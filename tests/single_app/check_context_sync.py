@@ -1059,6 +1059,52 @@ class Handoff(unittest.TestCase):
         self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
         self.assertEqual(self.call(self.grok,'status')['reason'],'scope_review')
 
+    def test_standalone_exact_backup(self):
+        from account_inventory import stamp
+        from context_service import ContextService
+        cancel(self.accounts,self.sid)
+        owner, group = '123@s.whatsapp.net','555@g.us'
+        def entry(chat,scope):
+            return dict(account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),
+                        chat_sha256=sha256(chat.encode()).hexdigest(),scope=scope)
+        entries = [entry(owner,'owner-self'),entry(group,'group')]
+        def setup(items,**extra):
+            return ContextService(self.sync,dict(managed=[],backup_scopes=items)|extra,
+                                  catalog=self.dot,resolve_self=lambda ref:owner)
+        for items in ([],entries*2,[entry('456@s.whatsapp.net','owner-self')],
+                      [entry(owner,'dm')],[dict(entries[0],generation_stamp='stale')]):
+            with self.assertRaises(ValueError):
+                setup(items)
+        for extra in (dict(managed=['dot']),dict(all_linked_chats=True),dict(reader_tokens={}),dict(scopes=[])):
+            with self.assertRaises(ValueError):
+                setup(entries,**extra)
+        service = setup(entries)
+        from responder import FormError
+        self.accounts.require_context_sync = True
+        with self.assertRaisesRegex(FormError,'Configure private context readers'):
+            save(self.accounts,'dot','','')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertFalse(service.managed or service.scopes or service.deployments)
+        self.assertNotIn('context_db_search',[t['name'] for t in self.dot.list_tools()])
+        path = self.accounts.root/'synthetic.db'
+        before = self.result_snapshot(self.grok)
+        for i,groups in enumerate(((group,),('888@g.us',),(),(group,'888@g.us'))):
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("DELETE FROM chats WHERE chat_scope='group'")
+                for chat in groups:
+                    db.execute("INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc) VALUES (?,?,'group','t','t')",(self.ref,chat))
+            self.sid = self.grok.call_tool('context_db_backup_start',dict(request_id=str(i)*64))['structuredContent']['switch_id']
+            data = path.read_bytes()
+            self.request(self.call(self.grok,'transfer'),data,403 if i else 200)
+            if not i:
+                self.assertEqual(self.call(self.grok,'backup_complete',switch_id=self.sid,
+                    sha256=sha256(data).hexdigest(),bytes=len(data),schema_version=4)['phase'],'backed_up')
+                good = self.sid
+            else:
+                self.assertEqual(self.call(self.grok,'status')['reason'],'scope_review')
+            self.assertEqual(self.db.execute('SELECT sid FROM context_slot').fetchone(),(good,))
+            self.assertEqual(before,self.result_snapshot(self.grok))
+
     def test_standby_controllers(self):
         from context_handoff import run_controller
         from context_merge import merge_v4,scope_validator

@@ -14,7 +14,7 @@ CHAT_SCOPES = ('owner-self', 'dm', 'group', 'member')
 TABLES = ('chats','turns','dedupe_refs','dropped_counts')
 
 
-def scope_validator(allowed):
+def scope_validator(allowed, *, expected_chats=None):
     """Require an explicit local policy for every account/chat, including tombstones."""
     if callable(allowed):
         accepts = allowed
@@ -25,9 +25,14 @@ def scope_validator(allowed):
         with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
             db.execute('PRAGMA trusted_schema=OFF')
             snapshot_version(db)
+            count = 0
             for account, chat, scope in db.execute('SELECT account, chat_id, chat_scope FROM chats'):
                 if not account or not chat or scope not in CHAT_SCOPES or accepts(account,chat,scope) is not True:
                     raise HistoryScopeError('Unapproved history scope')
+                count += 1
+            if expected_chats is not None and (count != expected_chats or db.execute(
+                    'SELECT 1 FROM chats GROUP BY account,chat_id HAVING count(*)!=1 LIMIT 1').fetchone()):
+                raise HistoryScopeError('History membership changed')
             for table in TABLES[1:]:
                 if db.execute(f"""SELECT 1 FROM {table} t LEFT JOIN chats c USING(account,chat_id)
                                   WHERE c.account IS NULL LIMIT 1""").fetchone():

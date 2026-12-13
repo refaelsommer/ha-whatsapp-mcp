@@ -30,6 +30,14 @@ The offline report counts `member` separately. Unapproved member chats remain ou
 
 Under fixed scopes, a new phone or group never expands history permissions. If the helper rejects a snapshot because a chat falls outside the current policy, it calls `context_db_failed` once with `switch_id` and the optional fixed `reason` value `scope_review`. No free text, identifiers, or chat data belong in the reason. An HA scope rejection also records this category. Read `context_db_status` for the same job to confirm `phase=failed` and `reason=scope_review`. The dashboard shows the review request and retains the last verified backup timestamp. Keep the source selected. Review scope privately before a new attempt. Never widen it automatically, silently drop rows or substitute an empty database.
 
+## Exact standalone backup scope
+
+From 0.0.210 the private `context_service` option accepts `managed: []` plus a nonempty `backup_scopes` array for an exact set of reviewed chats. Use this instead of `scopes` or `all_linked_chats`. Do not configure reader tokens. This standalone configuration permits no switch or managed history retrieval.
+
+Each entry has exactly four fields. Use the authenticated directory's `account` reference and `generation_stamp`, the reviewed `scope` (owner-self, dm or group) and `chat_sha256` (lowercase SHA-256 hex over the exact UTF-8 canonical chat ID). Use the account reference value from `account_ref`. Resolve SELF from the current linked identity and bind only SELF on a paired route. Treat fingerprints as private identifiers. Never derive a new allowlist automatically from incoming data or a set of counts.
+
+Before sending, the trusted worker must validate the same exact set against the coherent SQLite snapshot, including the number of chats. Use `scope_validator(policy, expected_chats=len(policy))` with an exact map and verify the generation separately. On any mismatch stop before uploading and report `scope_review`. HA independently checks the received file before promotion. A missing, substituted, duplicate or additional chat fails the backup and keeps the previous slot. Scope changes require a new review. This does not filter turns within a chat or establish permission to transfer history to another responder.
+
 ## Scheduled Grok backup
 
 To back up without switching, configure HA's private `context_service` JSON with `managed: []` and either approved all-linked history or a nonempty fixed `scopes` list as below. This mode needs no responder reader tokens and disables switching. The full service with managed Dot also supports external Grok backups. Refresh the active Grok connector. Only Grok's external controller exposes `context_db_backup_start`. No schedule is created by installing the app.

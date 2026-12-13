@@ -162,7 +162,16 @@ class ContextService:
         self.all_linked = config.get('all_linked_chats',False)
         if type(self.all_linked) is not bool:
             raise ValueError('Invalid history mode')
-        if self.all_linked:
+        if 'backup_scopes' in config:
+            from context_accounts import BackupScope
+            if self.managed or self.all_linked or 'scopes' in config or 'reader_tokens' in config:
+                raise ValueError('Exact backup requires standalone mode')
+            policy = BackupScope(config['backup_scopes'],self.accounts,resolve_self,
+                                 getattr(catalog,'paired_phones',{}))
+            self.generations = policy.generations
+            self.scopes = {}
+            self.validate = scope_validator(policy.permits,expected_chats=len(policy.allowed))
+        elif self.all_linked:
             from context_accounts import LinkedChats
             if 'scopes' in config or not catalog.local_generations:
                 raise ValueError('Choose one history policy for linked accounts')

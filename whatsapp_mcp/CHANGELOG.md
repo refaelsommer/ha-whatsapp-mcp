@@ -1,3 +1,7 @@
+## 0.0.210
+
+Standalone backups can require an exact set of reviewed account generations and chat fingerprints. A changed set fails verification without replacing the previous backup. This mode keeps switching and managed history access off.
+
 ## 0.0.209
 
 Edit the interval in hours beside the SQLite backup slot. The dashboard shows whether scheduling is ready, waiting or off. HA starts periodic backups only for active external Grok after a verified snapshot exists. Seed a new installation with an approved standalone backup before relying on the timer. No automatic first upload or additional bot schedules.

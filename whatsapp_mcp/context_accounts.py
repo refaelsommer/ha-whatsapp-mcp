@@ -1,5 +1,9 @@
 """Resolve history scope from linked accounts, independently of model input."""
 from contextlib import closing
+from hashlib import sha256
+import re
+
+from account_inventory import stamp
 
 from accounts import account_is_current
 from member_roster import GROUP, PERSON
@@ -49,3 +53,37 @@ class LinkedChats:
         key = account,chat
         # Preserve member-labeled records on transfer without granting recall.
         return key in self and (scope==self[key] or (scope=='member' and self[key]=='dm'))
+
+
+class BackupScope:
+    """Exact standalone snapshot membership. No reader or invocation routes."""
+    def __init__(self, entries, accounts, resolve_self, paired):
+        if not isinstance(entries,list) or not entries:
+            raise ValueError('Missing backup scope')
+        self.generations = {}
+        self.allowed = {}
+        for entry in entries:
+            if not isinstance(entry,dict) or set(entry)!={'account','generation_stamp','scope','chat_sha256'}:
+                raise ValueError('Invalid backup binding')
+            ref, scope, key = entry['account'],entry['scope'],entry['chat_sha256']
+            gen = accounts.generation(ref)
+            if not gen or stamp(ref,gen)!=entry['generation_stamp']:
+                raise ValueError('Unverified backup generation')
+            if (scope not in ('owner-self','group','dm') or (ref in paired and scope!='owner-self')
+                    or not isinstance(key,str) or not re.fullmatch('[0-9a-f]{64}',key)
+                    or (ref,key) in self.allowed):
+                raise ValueError('Invalid backup scope')
+            owner = resolve_self(ref)
+            if (not owner or not PERSON.fullmatch(owner)
+                    or (self.fingerprint(owner)==key)!=(scope=='owner-self')):
+                raise ValueError('Unverified linked identity')
+            self.generations[ref] = gen
+            self.allowed[ref,key] = scope
+
+    @staticmethod
+    def fingerprint(chat):
+        return sha256(chat.encode('utf-8')).hexdigest()
+
+    def permits(self,ref,chat,scope):
+        return (isinstance(chat,str) and bool((GROUP if scope=='group' else PERSON).fullmatch(chat))
+                and self.allowed.get((ref,self.fingerprint(chat)))==scope)

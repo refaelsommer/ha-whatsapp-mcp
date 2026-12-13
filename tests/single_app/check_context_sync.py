@@ -338,6 +338,8 @@ class Handoff(unittest.TestCase):
         self.assertNotEqual(service.path(self.db,'dot'),original)
         cancel(self.accounts,self.sid)
         self.assertEqual(service.path(self.db,'dot'),original)
+        self.assertNotIn('context_binding',self.result_snapshot(self.dot))
+        self.assertEqual(self.result_snapshot(self.grok)['context_binding']['switch_id'],service.path(self.db,'grok').name)
         self.assertEqual(settings(self.accounts)[0],'grok')
 
     def test_managed_return_restart_and_ack(self):
@@ -350,6 +352,9 @@ class Handoff(unittest.TestCase):
         self.assertTrue(awaiting_activation(self.db))
         selected = service.path(self.db,'grok')
         original = selected.read_bytes()
+        binding = dict(storage='ha_managed',switch_id=self.sid,state='pending')
+        self.assertEqual(self.result_snapshot(self.grok)['context_binding'],binding)
+        self.assertNotIn('context_binding',self.result_snapshot(self.dot))
         self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)
         service = create()
         selected.write_bytes(b'changed')
@@ -359,6 +364,8 @@ class Handoff(unittest.TestCase):
         selected.write_bytes(original)
         self.acknowledge_activation()
         self.assertFalse(awaiting_activation(self.db))
+        binding['state'] = 'active'
+        self.assertEqual(self.result_snapshot(self.grok)['context_binding'],binding)
         service.record(self.ref,'example-generation','123@s.whatsapp.net','on-grok','a'*32,'after return')
         with patch('responder_transport.post_webhook') as post:
             self.sync.request_backup(ResponderStatus.read(self.db).review_stamp)
@@ -367,6 +374,8 @@ class Handoff(unittest.TestCase):
         self.assertEqual(current(self.db)['phase'],'backed_up')
         with closing(sqlite3.connect(self.sync.root/current(self.db)['sid'])) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE text='after return'").fetchone(),(1,))
+        self.assertEqual(self.result_snapshot(self.grok)['context_binding'],binding)
+        self.assertNotIn('context_binding',self.result_snapshot(self.dot))
         # Repeat after bootstrap. A stale external DB can no longer become the source.
         self.begin('dot')
         with self.assertRaises(ValueError):

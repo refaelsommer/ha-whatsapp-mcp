@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**Offline candidate.** The [HA reader for both responders](context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+**Offline candidate.** The [HA reader for both responders](context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Check the active assignment’s `context_binding` after a restart or backup. A missing binding never authorizes a return to an old local copy. Keep production settings unchanged until the migration and rollback procedure are approved.
 
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In [automatic enrollment](owner-phone-pairing.md#automatic-enrollment), this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 

@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-**Offline candidate.** The [HA reader for both responders](../docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+**Offline candidate.** The [HA reader for both responders](../docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Check the active assignment’s `context_binding` after a restart or backup. A missing binding never authorizes a return to an old local copy. Keep production settings unchanged until the migration and rollback procedure are approved.
 
 **Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
 

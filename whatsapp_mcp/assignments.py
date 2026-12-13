@@ -99,6 +99,17 @@ def snapshot(db, routes):
     activation = activation_reference(db,bot)
     if activation:
         state['pending_context_activation'] = activation
+    # A later backup replaces context_switch. Keep writer ownership discoverable
+    # from the committed selection even when the original job is no longer current.
+    if bot==owner==state['default']:
+        selection = db.execute('''SELECT h.sid,a.sid FROM context_host_selection h
+            LEFT JOIN context_active a USING(bot) WHERE h.bot=?''',(bot,)).fetchone()
+        if selection:
+            sid,active = selection
+            if not sid or sid!=active or (activation and activation['switch_id']!=sid):
+                raise ValueError('Managed context binding changed')
+            state['context_binding'] = dict(storage='ha_managed',switch_id=sid,
+                                            state='pending' if activation else 'active')
     state.update(caller=bot,unlisted_native_state='preserve',direct_responder=owner)
     return state
 

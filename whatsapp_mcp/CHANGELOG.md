@@ -1,3 +1,7 @@
+## 0.0.216
+
+During a handoff, HA waits for the incoming responder’s switch acknowledgment before waking queued owner requests or granting their leases. This also covers the return to Grok. Original request deadlines still apply.
+
 ## 0.0.215
 
 Opening the admin pairing preview now reads the current QR from the pending phone session. If authorization expires or the worker has no valid image, HA withholds the preview. Reloading never sends another message.

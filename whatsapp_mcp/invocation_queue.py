@@ -270,9 +270,13 @@ def use_chat_lanes(db, responder):
 
 
 def next_wake(accounts, responder, account, generation):
+    from context_repository import awaiting_activation
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         cancel_expired_preparations(db, responder)
+        # Preserve the original deadline and wake budget until native activation.
+        if awaiting_activation(db):
+            return None
         now, = db.execute('SELECT unixepoch()').fetchone()
         if use_chat_lanes(db, responder):
             _prune_queue(db, responder)

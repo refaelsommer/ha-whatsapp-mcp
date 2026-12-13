@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Incoming responder activation
+
+- [x] Reproduced an early reservation on return to Grok. The 0.0.216 regression fixture holds wake and reservation until switch-bound acknowledgment and verifies that the same fresh request then wakes and reserves once.
+- [ ] Verify hosted handover only after shared-connection authorization and external responder readiness. Preserve the existing active responder and pins until the owner tests.
+
 ## December 13, 2026 · Pairing preview freshness
 
 - [x] The 0.0.215 preview checks current worker data, authorization and expiry. Fixtures cover code rotation, unavailable images, stale links and revocation during a read without repeat dispatch.

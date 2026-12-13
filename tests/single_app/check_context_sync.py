@@ -571,6 +571,44 @@ class Handoff(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT selection FROM automation_assignments WHERE key="example"').fetchone(),('dot',))
         self.assertEqual(self.db.execute('SELECT max(revision) FROM assignment_wakes').fetchone(),(2,))
 
+    def test_grok_cannot_reserve_before_activation_ack(self):
+        from responder_context import grok_request
+        from assignments import RESPONDER
+        self.dot.library.call('automation_save',dict(key=RESPONDER,revision=0,definition=dict(
+            schema_version=1,name='Fixture',instructions='Test',accounts=[self.ref],
+            triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+        self.upload(self.grok)
+        self.request(self.call(self.dot,'transfer'))
+        self.call(self.dot,'restore_complete',integrity_ok=True,**self.proof)
+        self.ready('dot')
+        self.acknowledge_activation()
+        self.begin('grok')
+        self.upload(self.dot)
+        self.request(self.call(self.grok,'transfer'))
+        self.call(self.grok,'restore_complete',integrity_ok=True,**self.proof)
+        self.ready('grok')
+        from invocation_identity import invocation_action_key
+        from invocation_queue import enqueue, next_wake
+        origin = (self.ref,'example-generation','123@s.whatsapp.net')
+        with self.db:
+            now, = self.db.execute('SELECT unixepoch()').fetchone()
+            enqueue(self.db,RESPONDER,*origin,invocation_action_key(*origin,'new'),'e'*32,now+60)
+        def wake():
+            return next_wake(self.accounts,RESPONDER,*origin[:2])
+        self.assertIsNone(wake())
+        self.assertEqual(self.db.execute('SELECT next_wake,deadline FROM invocation_queue').fetchone(),(0,now+60))
+        def reserve():
+            with grok_request(source=True):
+                return self.dot.library.reserve_verified_invocation(
+                    RESPONDER,self.ref,'example-generation','123@s.whatsapp.net','new','a'*64,0)
+        with self.assertRaisesRegex(ValueError,'Pending context activation'):
+            reserve()
+        self.assertEqual(self.db.execute('SELECT count(*) FROM invocation_delivery').fetchone()[0],0)
+        self.acknowledge_activation()
+        self.assertEqual(wake(),(origin[2],'e'*32))
+        self.assertIsNone(wake())
+        self.assertTrue(reserve()['may_execute'])
+
     def test_pending_activation_preserves_handoff(self):
         from context_repository import dashboard_state
         from responder_settings_views import panels

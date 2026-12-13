@@ -109,7 +109,7 @@ class AutomationLibrary:
             require_owner(db,key)
             from context_repository import activation_reference
             from responder_context import caller
-            if caller.get()=='dot' and (activation_reference(db,'dot') or {}).get('verification')=='ha_managed':
+            if activation_reference(db,caller.get()) is not None:
                 raise ValueError('Pending context activation')
             if source_event is not None:
                 kind, stamp = source_event

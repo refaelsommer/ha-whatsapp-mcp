@@ -114,6 +114,8 @@ The visible page polls once a second, including after reload. Progress measures 
 
 ### Activation acknowledgment
 
+From 0.0.216 both incoming responders wait for the matching switch acknowledgment before HA dispatches queued owner wakes or accepts owner reservations. The queue keeps the original deadline. A stale wake cannot claim a lease while activation is pending. Let HA wake a still-fresh queued request after acknowledgment. Do not call start again or resend the trigger. If activation stalls, reconcile the original switch and check the incoming assignment listener. Standalone backups never enter this gate.
+
 Before acknowledging an external Grok restore, require the [private responder restart check](../clients/README.md#private-grok-readiness-client) against the original locally verified candidate digest. Reopen with WhatsApp fenced and retain the last good selection on failure. An acknowledgment still requires the actual native-state and routing checks.
 
 For managed Dot also match the verification mode and staged digest described above. External workers must reopen and verify their selected file before native enablement. The adapter rejects an existing regular file at the pointer location and restores the previous symlink if selection readback fails.

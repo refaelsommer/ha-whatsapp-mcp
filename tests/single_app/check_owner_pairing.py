@@ -333,6 +333,18 @@ class PairingTests(TestCase):
                     self.assertEqual(first['structuredContent']['next_byte_offset'],96*1024)
                     self.assertEqual(listen(part=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
                     self.assertEqual(listen(byte_offset=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    # A valid continuation is still subject to current visibility and grants.
+                    archive.execute('UPDATE messages SET deleted=1 WHERE message_id=?',(expected,))
+                    denied = listen(byte_offset=96*1024)
+                    self.assertEqual(denied['structuredContent'],dict(error_code='AUDIO_SOURCE_UNAVAILABLE' if direct else 'ATTACHMENT_UNAVAILABLE'))
+                    self.assertNotIn('audio_base64',str(denied))
+                    archive.execute('UPDATE messages SET deleted=0 WHERE message_id=?',(expected,))
+                    if chat == self.phone:
+                        chat_permissions.set_account_role(self.accounts,self.target,generation,'individual')
+                        denied = listen(byte_offset=96*1024)
+                        self.assertEqual(denied['structuredContent'],dict(error_code='READ_NOT_GRANTED'))
+                        self.assertNotIn('audio_base64',str(denied))
+                        chat_permissions.set_account_role(self.accounts,self.target,generation,'read')
                     self.assertEqual(listen(byte_offset=96*1024)['structuredContent']['next_part'],1)
                     self.assertEqual(listen(part=0)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
                     self.assertEqual(listen(part=1)['structuredContent']['audio_base64'],'bGFzdA==')

@@ -38,7 +38,7 @@ import dashboard_responder
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | {
-    '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
+    '/context-self-repair', '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -317,6 +317,17 @@ class Handler(BaseHTTPRequestHandler):
                 return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
             if self.path == '/account-chat-access':
                 return dashboard_permissions.update_account_role(self, form, query)
+            if self.path == '/context-self-repair':
+                if not self.valid_form(form,'account','manifest'):
+                    return self.reply(403,'Invalid form')
+                from context_repair import repair
+                from subprocess import SubprocessError
+                try:
+                    result = repair(self.server.accounts,self.server.workers.storage,
+                                    form['account'][0],form['manifest'][0])
+                except (ValueError,OSError,sqlite3.Error,SubprocessError):
+                    return self.reply(400,'Unavailable','text/plain')
+                return self.reply(200,json.dumps(result),'application/json')
             if self.path == '/context-backup':
                 return dashboard_responder.request_backup(self,form)
             if self.path == '/context-interval':

@@ -78,6 +78,15 @@ def reaction_summaries(db, jid, ids, limit=24):
 
 
 def query(db, args):
+    if args['operation'] == 'self_repair':
+        result = []
+        for mid,epoch in args['items']:
+            rows = db.execute("""SELECT text FROM messages WHERE chat_jid=? AND message_id=?
+                AND from_me=1 AND forwarded=0 AND deleted=0 AND edited_at=0
+                AND expires_at=0 AND media_type='' AND timestamp BETWEEN ? AND ? LIMIT 2""",
+                (args['jid'],mid,epoch-600,epoch+15)).fetchall()
+            result.append(rows[0][0] if len(rows)==1 else None)
+        return result
     if args['operation'] == 'attachment_visible':
         return bool(db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
                                "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",

@@ -1,3 +1,7 @@
+## 0.0.223
+
+- Temporary administrator maintenance for individually approved SELF false positives. Match exact existing message IDs, bot, role and time against the local linked archive. Skip unavailable, deleted, ambiguous, edited and disappearing messages. No new bot capability.
+
 ## 0.0.222
 
 - Store and retrieve eligible managed turns without keyword, number, URL or word-count filters. Codes can now be retained in context and backups. Existing chat boundaries, approved group rules, size limits and past deletion/redaction markers still apply.

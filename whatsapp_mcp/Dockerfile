@@ -7,7 +7,7 @@ RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
 COPY media_rpc.py media_service.py media_workers.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py http_response.py /
 RUN cp /cloud_provision.py /media_*.py ./
-COPY account_inventory.py context_accounts.py context_sync.py context_repository.py context_transport.py sync_view_model.py context_service.py context_audit.py context_readback.py context_handoff.py context_merge.py context_v5.sql owner_phone_policy.py sync_views.py owner_pairing.py accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
+COPY account_inventory.py context_accounts.py context_sync.py context_repository.py context_transport.py sync_view_model.py context_service.py context_audit.py context_repair.py context_readback.py context_handoff.py context_merge.py context_v5.sql owner_phone_policy.py sync_views.py owner_pairing.py accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
      approval_notice_client.py approval_notices.py assignment_notices.py assignments.py automation_library.py automation_schema.py automation_snapshot.py automation_state.py \
      backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_payloads.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
      cloud_listener.py codex_sends.py config.yaml config_json.py dashboard.css \

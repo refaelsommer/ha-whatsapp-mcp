@@ -795,6 +795,26 @@ class Handoff(unittest.TestCase):
                 for invalid in (window+'&chat=other',window+'&account=other','account=other&start=0&end=1',f'account={self.ref}&start=0&end=3601'):
                     with self.assertRaises(ValueError):
                         self_audit(self.accounts,invalid)
+                if delivery=='direct':
+                    from context_repair import repair
+                    import named_archive
+                    with closing(sqlite3.connect(service.path(self.db,'grok'))) as db,db:
+                        db.execute("UPDATE turns SET status='redacted',text=NULL WHERE reply_to_event_ref=?",(event,))
+                    target = next(r['epoch'] for r in report['rows'] if r['role']=='assistant')
+                    plan = json.dumps([[target,'assistant','dot']])
+                    with closing(sqlite3.connect(':memory:')) as archive:
+                        archive.execute('CREATE TABLE messages(chat_jid,message_id,text,from_me,forwarded,deleted,edited_at,expires_at,media_type,timestamp)')
+                        archive.execute("INSERT INTO messages VALUES(?,?,?,1,0,0,0,0,'',?)",(chat,'dot-receipt',answer,target))
+                        def lookup(storage,ref,args):
+                            self.assertEqual(args['items'],[['dot-receipt',target]])
+                            return named_archive.query(archive,args)
+                        with patch('archive_client.paired_identity',return_value=chat),patch('archive_client.query',side_effect=lookup):
+                            for field in ('deleted','edited_at','expires_at','forwarded'):
+                                archive.execute(f'UPDATE messages SET {field}=1')
+                                self.assertEqual(repair(self.accounts,None,self.ref,plan)['restored'],0)
+                                archive.execute(f'UPDATE messages SET {field}=0')
+                            self.assertEqual(repair(self.accounts,None,self.ref,plan),dict(restored=1,skipped=0))
+                            self.assertEqual(repair(self.accounts,None,self.ref,plan)['restored'],0)
                 self.server.principals[self.server.authorization]=self.grok
                 sock.recv.return_value = f'SOURCE1 new {now} next {chat}'.encode()
                 receiver = InvocationSourceSocket(sock,self.accounts,self.ref,generation)

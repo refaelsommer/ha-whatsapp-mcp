@@ -362,6 +362,11 @@ class Reader:
             result = catalog.endpoints[ref].call_tool('account_permissions',fence)
             if result.get('structuredContent',{}).get('requesting_account')!=ref:
                 raise ValueError('Lease required')
+        # A cached recall schema is not a standby capability. Reject before
+        # contacting even the internal account permissions handler.
+        with closing(service.accounts.connect()) as guard:
+            guard.execute('BEGIN')
+            service.selected(guard,self.bot,ref,chat)
         authorize()
         with closing(service.accounts.connect()) as db,db:
             db.execute('BEGIN')

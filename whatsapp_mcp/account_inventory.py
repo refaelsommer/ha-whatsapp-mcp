@@ -98,10 +98,22 @@ def read(db, routes):
     return dict(accounts=entries,unrouted_account_count=setup)
 
 
+def route_check_schema():
+    from automation_schema import tool
+    check = tool('paired_phone__route_check',
+        'Check the current paired SELF route locally. No WhatsApp request, lease or delivery.',
+        dict(account_ref=dict(type='string',pattern='^person-[a-j]$'),
+             generation_stamp=dict(type='string',pattern='^[0-9a-f]{64}$'),
+             assignment_revision=dict(type='integer',minimum=0)))
+    check['annotations'] = {'readOnlyHint':True}
+    return check
+
+
 def paired_tools():
     """A stable schema for connectors that cache the catalog before enrollment."""
     from scoped_invocation import TOOLS, STATUS_TOOL
     from copy import deepcopy
+    yield route_check_schema()
     for template in (*TOOLS, STATUS_TOOL):
         entry = deepcopy(template)
         entry['name'] = 'paired_phone__'+entry['name']
@@ -123,7 +135,10 @@ def dispatch_paired(catalog, name, arguments):
     ref = args.pop('account_ref',None)
     expected = args.pop('generation_stamp',None)
     op = name.removeprefix('paired_phone__')
-    if not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status'):
+    if op=='route_check':
+        from automation_schema import validate
+        validate(arguments,route_check_schema()['inputSchema'],name)
+    elif not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status'):
         raise ValueError('Unsupported phone route')
     with closing(catalog.accounts.connect()) as db:
         db.execute('BEGIN')
@@ -135,4 +150,25 @@ def dispatch_paired(catalog, name, arguments):
                     ON a.ref=p.target AND a.request_key=p.generation WHERE a.ref=? AND p.generation=?
                     AND a.ref NOT IN (SELECT ref FROM deleting)""",(ref,generation)).fetchone()):
             raise ValueError('Refresh the account directory')
+        if op=='route_check':
+            revision = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',
+                                  (caller.get(),)).fetchone()
+            if revision!=(args['assignment_revision'],):
+                raise ValueError('Refresh the account directory')
+            metadata = db.execute('SELECT metadata FROM assignment_accounts WHERE ref=? AND stamp=?',
+                                  (ref,expected)).fetchone()
+            info = json.loads(metadata[0]) if metadata and metadata[0] else {}
+            endpoint = catalog.endpoints.get(ref)
+            required = INVOCATION_TOOLS | {'invocation_finish_status'}
+            if (not endpoint or info.get('scope')!='self_only'
+                    or info.get('stable_tool_prefix')!='paired_phone__'
+                    or info.get('generation_stamp')!=expected or info.get('account_ref')!=ref
+                    or info.get('responder_keys')!=['owner-phone-'+ref]
+                    or not info.get('invocation_configured')
+                    or not required.issubset(info.get('tools',[]))
+                    or not required.issubset(endpoint.allowed_tools)
+                    or any(catalog.routes.get(catalog.name(ref,key))!=(endpoint,key) for key in required)):
+                raise ValueError('Paired phone route not registered')
+            result = dict(arguments,scope='self_only',status='registered')
+            return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
     return catalog.call_tool(catalog.name(ref,op),args)

@@ -16,6 +16,12 @@ After automatic enrollment, refresh the authenticated assignment snapshot when i
 
 A connector may need an initial tool refresh to discover these stable routes. Once discovered, they can serve later automatic enrollments without relying on discovery of a newly generated account prefix. No new grant to read chat history or write outside SELF is implied.
 
+### Check registration without sending
+
+After enrollment or a switch, the effective responder can call `paired_phone__route_check` using three required values from the same unfiltered `automation_list({}).assignment_snapshot`. Pass `account_ref` and `generation_stamp` from the paired entry plus `assignment_revision` from the snapshot's integer `revision`. Use no extra fields. Treat the stamp as opaque.
+
+A successful result echoes those inputs with `status=registered` and `scope=self_only`. HA checks the committed phone generation, active assignment and all three registered invocation tools. This read does not contact the worker, claim a lease, send anything, or prove current connectivity. A transient restart can preserve the directory. On mismatch refresh the directory and stop if the current route is missing or inconsistent. Never substitute another prefix. Test delivery separately with an owner-requested fresh SELF invocation.
+
 ### Where the QR is shown
 
 - SELF gets the image directly.

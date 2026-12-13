@@ -1,6 +1,6 @@
 # Discover an existing WhatsApp MCP installation
 
-**0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
+**0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending.
 
 For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.
 

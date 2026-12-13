@@ -86,7 +86,11 @@ class PairingTests(TestCase):
         from owner_phone_policy import PUBLIC
         self.live.approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
         self.live.approvals.pairing = self.p
-        catalog = SimpleNamespace(routes={},endpoints={},invocation_providers={},local_generations={})
+        from cloud_catalog import CloudCatalog
+        catalog = CloudCatalog([],self.accounts)
+        catalog.library = self.p.library
+        catalog.invocation_providers = {}
+        catalog.paired_phones = self.p.managed
         lifecycle = Mock()
         with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
             self.p.reconcile(catalog,lifecycle)
@@ -103,6 +107,45 @@ class PairingTests(TestCase):
         self.assertIsNone(self.accounts.reserved_pairing_slot)
         lifecycle.monitor.assert_called_once()
         self.publisher()
+        return catalog
+
+    def test_enrolled_route_from_assignment_notice(self):
+        import account_inventory
+        import json
+        self.automatic()
+        self.request('begin')
+        self.assertEqual(self.request('status')['state'],'linked')
+        catalog = self.activate()
+        self.live.running[self.target] = Mock()
+        self.p.services.worker_sessions.health_by_account.return_value = {
+            self.source:'Signed out', self.target:'Logged in'}
+        account_inventory.refresh(self.p.services,catalog)
+        snapshot = json.loads(catalog.call_tool('automation_list',{})['content'][0]['text'])['assignment_snapshot']
+        entry, = snapshot['accounts']
+        self.assertEqual(entry['account_ref'],self.target)
+        self.assertEqual(entry['invocation_names'],list(DEFAULT_NAMES))
+        args = dict(account_ref=self.target,generation_stamp=entry['generation_stamp'],
+                    assignment_revision=snapshot['revision'])
+        result = catalog.call_tool('paired_phone__route_check',args)['structuredContent']
+        self.assertEqual(result,dict(args,scope='self_only',status='registered'))
+        from grok_runtime import GrokRuntime
+        from responder import save
+        grok = GrokRuntime(catalog)
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','fixture')
+        for bot in (catalog,grok):
+            with self.assertRaises(ValueError):
+                bot.call_tool('paired_phone__route_check',args)
+        incoming = json.loads(grok.call_tool('automation_list',{})['content'][0]['text'])['assignment_snapshot']
+        self.assertEqual(incoming['accounts'],[entry])
+        args['assignment_revision'] = incoming['revision']
+        self.assertEqual(grok.call_tool('paired_phone__route_check',args)['structuredContent']['status'],'registered')
+        with self.assertRaises(ValueError):
+            catalog.call_tool('paired_phone__route_check',args)
+        self.p.services.worker_sessions.health_by_account.return_value[self.target] = 'Signed out'
+        account_inventory.refresh(self.p.services,catalog)
+        with self.assertRaises(ValueError):
+            grok.call_tool('paired_phone__route_check',args)
 
     def test_expired_grants_skip_qr(self):
         self.automatic()

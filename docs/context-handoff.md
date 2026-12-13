@@ -6,6 +6,10 @@ For approved owner reactions, the managed history service records the exact same
 
 **0.0.202 candidate · December 13, 2026.** The installed 0.0.201 control tools alone cannot perform this workflow. Use the same release on the server and private worker. Production acceptance is pending.
 
+### Standby verification
+
+The Slack verification notice can wake an enabled listener. Its publisher metadata cannot identify which hosted task subsequently calls HA. Require the actual responder to have an exclusive authenticated reader and a verification wake while WhatsApp operations remain disabled. A shared connector or controller-only probe cannot demonstrate this. Standby recall is rejected before the account permission handler runs. Cancelling invalidates the proof even if a verification wake is already in flight. Hosted Dot has yet to demonstrate this binding and wake.
+
 ## Scheduled Grok backup
 
 To back up without switching, configure HA's private `context_service` JSON with `managed: []` and a nonempty `scopes` list as below. This mode needs no responder reader tokens and disables switching. The full service with managed Dot also supports external Grok backups. Refresh the active Grok connector. Only Grok's external controller exposes `context_db_backup_start`. No schedule is created by installing the app.

@@ -57,6 +57,40 @@ class Ownership(unittest.TestCase):
         self.dot.call_tool(route,args)
         handler.assert_called_once_with('invocation_start',dict(event_ref='c'*32,epoch=0,language='he'))
 
+    def test_no_send_paired_route_check(self):
+        from account_inventory import stamp
+        from cloud_catalog import AccountEndpoint
+        from unittest.mock import Mock
+        handler = Mock(side_effect=AssertionError('Unexpected worker call'))
+        ref,gen = self.ref,'example-generation'
+        ops = {'invocation_start','invocation_finish','invocation_finish_status'}
+        endpoint = AccountEndpoint(ref,ops,lambda:[],handler)
+        self.dot.paired_phones = {ref:'fixture'}
+        self.dot.endpoints[ref] = endpoint
+        self.dot.local_generations[ref] = gen
+        for op in ops:
+            self.dot.routes[self.dot.name(ref,op)] = endpoint,op
+        check = 'paired_phone__route_check'
+        self.assertTrue(next(t for t in self.dot.list_tools() if t['name']==check)['annotations']['readOnlyHint'])
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('CREATE TABLE owner_auto_phones(target,generation)')
+            db.execute('INSERT INTO owner_auto_phones VALUES(?,?)',(ref,gen))
+            rev = db.execute("SELECT revision FROM assignment_wakes WHERE bot='dot'").fetchone()[0]
+            args = dict(account_ref=ref,generation_stamp=stamp(ref,gen),assignment_revision=rev)
+            metadata = dict(account_ref=ref,generation_stamp=stamp(ref,gen),scope='self_only',
+                            stable_tool_prefix='paired_phone__',responder_keys=['owner-phone-'+ref],
+                            tools=sorted(ops),invocation_configured=True)
+            db.execute('INSERT INTO assignment_accounts VALUES(?,?,?)',(ref,stamp(ref,gen),json.dumps(metadata)))
+        self.assertEqual(self.result(self.dot,check,args),dict(args,scope='self_only',status='registered'))
+        for bot,request in [(self.grok,args),(self.dot,dict(args,assignment_revision=rev+1)),
+                            (self.dot,dict(args,generation_stamp='a'*64)),(self.dot,dict(args,extra=True))]:
+            with self.assertRaises(ValueError):
+                bot.call_tool(check,request)
+        self.dot.routes.pop(self.dot.name(ref,'invocation_finish'))
+        with self.assertRaises(ValueError):
+            self.dot.call_tool(check,args)
+        handler.assert_not_called()
+
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
 

@@ -202,6 +202,32 @@ class Handoff(unittest.TestCase):
         self.assertEqual(service.path(self.db,'dot'),path)
         self.assertTrue(path.exists())
 
+    def test_slack_verify_is_no_send_while_standby(self):
+        from unittest.mock import Mock
+        service = self.stage_dot()
+        endpoint = self.dot.endpoints[self.ref] = Mock()
+        self.dot.local_generations[self.ref] = 'example-generation'
+        with patch('slack_transport.post_signal') as post:
+            self.sync.tick({self.ref:dict(signal=dict(webhook='fixture'))})
+            self.sync.tick({self.ref:dict(signal=dict(webhook='fixture'))})
+            post.assert_called_once_with('fixture','DOT-HA-CONTEXT','','',context_notice=('verify',self.sid))
+        reader = self.readers['dot']
+        for op in ('person_a__invocation_start','person_a__write_approved_chat','automation_lease',
+                   'paired_phone__invocation_finish','context_db_transfer','automation_assignment_ack'):
+            with self.assertRaises(ValueError):
+                reader.call_tool(op,{})
+        with self.assertRaises(ValueError):
+            reader.call_tool('context_db_recall',dict(account_ref=self.ref,chat_jid='123@s.whatsapp.net',
+                             message_id='source',epoch=1,executor_token='x'*48))
+        proof = self.probe()
+        self.assertEqual(set(proof),{'switch_id','source_revision','sha256','canary'})
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        cancel(self.accounts,self.sid)
+        with self.assertRaises(ValueError):
+            reader.call_tool('context_db_ready',proof)
+        endpoint.call_tool.assert_not_called()
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
     def test_private_reader_auth_and_round_trip(self):
         import json
         service = self.stage_dot()

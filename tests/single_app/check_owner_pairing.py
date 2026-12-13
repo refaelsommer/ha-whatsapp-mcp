@@ -318,6 +318,15 @@ class PairingTests(TestCase):
         self.assertEqual(sum(c.args[0]=='send_media' for c in self.endpoint.call_tool.call_args_list),1)
         self.assertTrue(self.p.pending)
 
+    def test_admin_app_link(self):
+        from owner_phone_policy import dashboard_url
+        url = 'https://ha.example/app/abc123_whatsapp_mcp'
+        self.assertEqual(dashboard_url(url),url)
+        for other in (url+'?session=abc',url+'#token',url+'/settings',
+                      'https://ha.example/app/other', 'https://admin@ha.example/app/abc123_whatsapp_mcp'):
+            with self.assertRaises(ValueError):
+                dashboard_url(other)
+
     def test_link_cannot_contain_credential(self):
         for url in ['https://ha.example/api/hassio_ingress/token', 'https://ha.example/app/ingress?token=abc',
                     'https://user@ha.example/app/ingress','http://ha.example/app/ingress']:

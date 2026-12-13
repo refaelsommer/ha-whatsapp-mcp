@@ -4,7 +4,7 @@ Managed `context_db_recall` uses the current lease to distinguish an original me
 
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
 
-**0.0.202.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
+**0.0.204.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing with protected HA app links, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
 
 For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.
 

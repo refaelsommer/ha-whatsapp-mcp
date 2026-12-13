@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-**0.0.202.** See [SQLite backups and switching](../docs/context-handoff.md) for daily backups, responder access and [activation acknowledgment](../docs/context-handoff.md#activation-acknowledgment). See [owner phone enrollment](../docs/owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](../docs/owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
+**0.0.204.** See [SQLite backups and switching](../docs/context-handoff.md) for daily backups, responder access and [activation acknowledgment](../docs/context-handoff.md#activation-acknowledgment). See [owner phone enrollment](../docs/owner-phone-pairing.md) for QR routing with protected HA app links, the account directory and [checking registration without sending](../docs/owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
 
 For a replacement deployment, follow the [fresh bot restore checklist](../docs/context-handoff.md#restore-on-a-fresh-bot) before activation.
 

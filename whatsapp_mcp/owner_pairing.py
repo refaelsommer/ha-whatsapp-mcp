@@ -45,11 +45,7 @@ class OwnerPairing:
         self.preview = None
         if isinstance(config, dict) and 'dashboard_url' in config:
             config = config.copy()
-            self.dashboard_url = config.pop('dashboard_url')
-            # Never publish an ingress session URL, query string, or credentials.
-            if not isinstance(self.dashboard_url,str) or not re.fullmatch(
-                    r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/(?:hassio/ingress/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+/ingress)/?', self.dashboard_url):
-                raise ValueError('Expected a public HA dashboard address')
+            self.dashboard_url = owner_phone_policy.dashboard_url(config.pop('dashboard_url'))
         self.automatic = isinstance(config, dict) and set(config) == {'source'}
         self.managed = {}
         self.activation = None

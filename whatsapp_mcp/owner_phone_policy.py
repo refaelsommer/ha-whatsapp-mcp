@@ -15,6 +15,19 @@ SELF_TOOLS = {'message_context': 'chat_jid', 'typing': 'chat_jid', 'send_message
 PUBLIC = frozenset(('invocation_start', 'invocation_finish', 'invocation_finish_status'))
 
 
+# Never send a signed ingress session, URL credentials, query or fragment.
+DASHBOARD_URL = re.compile(
+    r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/'
+    r'(?:app/(?:[a-zA-Z0-9_-]+_)?whatsapp_mcp|hassio/ingress/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+/ingress)/?'
+)
+
+
+def dashboard_url(value):
+    if not isinstance(value,str) or not DASHBOARD_URL.fullmatch(value):
+        raise ValueError('Expected a public HA dashboard address')
+    return value
+
+
 def route(ref):
     return dict(ref=ref, tools=[*SELF_TOOLS, 'invocation_start', 'invocation_finish'])
 

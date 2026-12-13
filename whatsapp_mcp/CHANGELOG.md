@@ -1,3 +1,7 @@
+## 0.0.204
+
+Accept a protected HTTPS Home Assistant app link for owner pairing. Continue rejecting credential-bearing URLs, queries and fragments. The 400 ms reaction delay is unchanged.
+
 ## 0.0.203
 
 Increase the shared delay after an accepted or unconfirmed ✅ from 300 to 400 ms before owner and member text replies. Disabled reactions incur no delay. No responder change required.

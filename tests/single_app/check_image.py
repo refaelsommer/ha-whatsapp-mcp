@@ -16,6 +16,21 @@ from workers import Workers
 from worker_policy import parse_profiles, provision
 
 
+def verify_context_readback(root):
+    from context_readback import cold_read
+    from hashlib import sha256
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory(dir=root) as folder:
+        path = Path(folder) / 'candidate.sqlite'
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript(Path('/app/single/context_v5.sql').read_text())
+            db.execute("INSERT INTO schema_meta VALUES ('schema_version','5')")
+            db.execute("INSERT INTO chats(account,chat_id,created_at_utc,updated_at_utc) "
+                       "VALUES ('person-a','123@s.whatsapp.net','2026-12-13','2026-12-13')")
+        cold_read(path, sha256(path.read_bytes()).hexdigest())
+
+
 def verify_reaction_scope_file(accounts, root):
     from chat_permissions import initialize, set_account_role
     from reaction_scope import publish
@@ -44,6 +59,7 @@ def wait_for_database(path):
 
 
 root = Path('/data')
+verify_context_readback(root)
 accounts = Accounts(root / 'registry')
 for idx, ref in enumerate(SLOTS):
     assert accounts.add(f'Disposable {idx}', f'package-{idx}') == ref

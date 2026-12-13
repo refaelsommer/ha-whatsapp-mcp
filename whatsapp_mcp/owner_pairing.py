@@ -12,6 +12,7 @@ from archive_client import paired_identity, paired_label
 import owner_phone_policy
 from automation_schema import tool
 from invocation_provider import InvocationProvider
+from member_roster import PERSON, GROUP, ROSTER_TRANSPORT_ERRORS
 from runtime_config import PROCESS_SHUTDOWN_SECONDS
 from worker_sessions import WorkerSessions
 from workers import Workers
@@ -24,8 +25,8 @@ NAME = 'pair_owner_phone'
 
 
 def schema(common):
-    return tool(NAME, 'Only for an explicit request from the owner in SELF to link their own second phone. '
-                'Begin once. The server sends the QR directly to SELF. Poll status with the same invocation '
+    return tool(NAME, 'Only for an explicit owner request in an approved chat to link their own second phone. '
+                'Begin once. The server sends the QR to SELF for larger or unverified groups and posts a receipt-based notice there. Private chats and verified two-person groups get the admin link when configured. Never forward QR images. Poll status with the same invocation '
                 'until ready or expired. Finish with the returned introduction only on ready. Never retry an uncertain send.',
                 {**common, 'operation': {'type':'string','enum':['begin','status','cancel']}})
 
@@ -38,6 +39,15 @@ class OwnerPairing:
         self.sessions = services.worker_sessions
         self.services = services
         self.routes = routes
+        self.dashboard_url = None
+        self.preview = None
+        if isinstance(config, dict) and 'dashboard_url' in config:
+            config = config.copy()
+            self.dashboard_url = config.pop('dashboard_url')
+            # Never publish an ingress session URL, query string, or credentials.
+            if not isinstance(self.dashboard_url,str) or not re.fullmatch(
+                    r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/(?:hassio/ingress/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+/ingress)/?', self.dashboard_url):
+                raise ValueError('Expected a public HA dashboard address')
         self.automatic = isinstance(config, dict) and set(config) == {'source'}
         self.managed = {}
         if self.automatic:
@@ -160,6 +170,7 @@ class OwnerPairing:
             raise ValueError('No empty pairing slot')
 
     def _discard(self):
+        self.preview = None
         self.stage._stop_account(self.target, PROCESS_SHUTDOWN_SECONDS)
         if self.staged.exists():
             shutil.rmtree(self.staged)
@@ -188,9 +199,27 @@ class OwnerPairing:
             if self.pending:
                 self._end('expired')
 
-    def run(self, endpoint, generation, chat, action, operation, authorize):
-        if endpoint.ref != self.source or paired_identity(self.live.storage, self.source) != chat:
-            raise ValueError('Owner SELF required')
+    def admin_preview(self, ref=None):
+        # Called only by the admin ingress. A stale page cannot read a later job.
+        with self.lock:
+            if not self.preview or not self.pending or time.monotonic() >= self.deadline:
+                return None
+            key, image, authorize = self.preview
+            if ref is not None and not secrets.compare_digest(ref,key):
+                return None
+            try:
+                authorize()
+            except Exception:
+                return None
+            return key if ref is None else image
+
+    def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None):
+        if endpoint.ref != self.source:
+            raise ValueError('Wrong source account')
+        owner = paired_identity(self.live.storage, self.source)
+        if not owner or (chat != owner and (not message_id or
+                not (PERSON.fullmatch(chat) or GROUP.fullmatch(chat)))):
+            raise ValueError('Approved origin and dashboard link required')
         with self.lock:
             authorize()
             if self.pending and time.monotonic() >= self.deadline:
@@ -201,7 +230,7 @@ class OwnerPairing:
             if row and not self.automatic and row[2] != self.target:
                 raise ValueError('Different pairing target')
             if row and row[1] == 'linked':
-                return self._ready(row[0], row[2])
+                return self._ready(row[0], row[2], private=chat == owner)
             if row and action != self.pending:
                 return dict(state=row[1])
             if operation == 'begin' and not row:
@@ -210,7 +239,7 @@ class OwnerPairing:
                         raise ValueError('Activation in progress')
                     self._allocate()
                 if (self.pending or self.accounts.generation(self.target) or self.destination.exists()
-                        or self.expected == chat or self.target in self.live.running):
+                        or self.expected == owner or self.target in self.live.running):
                     raise ValueError('No empty pairing slot')
                 for ref,_ in self.accounts.list():
                     if self.expected and (self.live.storage / ref).is_dir() and paired_identity(self.live.storage,ref) == self.expected:
@@ -221,7 +250,7 @@ class OwnerPairing:
                 self.pending = action
                 self.deadline = time.monotonic() + PAIR_SECONDS
                 try:
-                    return self._send(endpoint, chat, authorize)
+                    return self._send(endpoint, chat, authorize, owner, message_id)
                 except Exception:
                     return self._end('unconfirmed')
             if not row:
@@ -232,7 +261,7 @@ class OwnerPairing:
                 return dict(state='waiting')
             if self.automatic:
                 jid = paired_identity(self.stage.storage,self.target)
-                if not re.fullmatch(r'[1-9][0-9]{6,14}@s\.whatsapp\.net',jid or '') or jid == chat:
+                if not re.fullmatch(r'[1-9][0-9]{6,14}@s\.whatsapp\.net',jid or '') or jid == owner:
                     return self._end('identity_mismatch')
                 if any((self.live.storage/ref).is_dir() and paired_identity(self.live.storage,ref)==jid
                        for ref,_ in self.accounts.list()):
@@ -241,6 +270,7 @@ class OwnerPairing:
                 self.label = paired_label(self.stage.storage,self.target) or 'WhatsApp • ' + jid.split('@')[0][-4:]
             if paired_identity(self.stage.storage,self.target) != self.expected:
                 return self._end('identity_mismatch')
+            self.preview = None
             self.stage._stop_account(self.target, PROCESS_SHUTDOWN_SECONDS)
             try:
                 authorize()
@@ -262,7 +292,31 @@ class OwnerPairing:
             self.pending = None
             return dict(state='linked')
 
-    def _send(self, endpoint, chat, authorize):
+    def _one_other(self, endpoint, chat, owner):
+        if PERSON.fullmatch(chat):
+            return chat != owner
+        if not GROUP.fullmatch(chat) or 'group_info' not in endpoint.allowed_tools:
+            return False
+        try:
+            response = endpoint.call_tool('group_info', dict(chat_jid=chat))
+            group = response['structuredContent']['group']
+            members = group['members']
+            if (response.get('isError') or group['jid'] != chat or not isinstance(members,list)
+                    or len(members) != 2 or group.get('truncated') or group.get('member_count',2) != 2):
+                return False
+            ids = {item['jid'] for item in members}
+            if len(ids) != 2 or not all(PERSON.fullmatch(jid) for jid in ids):
+                return False
+            if owner in ids:
+                return True
+            # WhatsApp can identify the owner by their linked-device ID.
+            identity = self.services.member_roster.archive(self.source, operation='member_picker_identity',jid=chat)
+            owners = set(identity['owners'])
+            return owner in owners and len(ids & owners) == 1
+        except (ValueError, TypeError, KeyError, AttributeError, *ROSTER_TRANSPORT_ERRORS):
+            return False
+
+    def _send(self, endpoint, chat, authorize, owner, message_id):
         self.stage.running[self.target] = self.stage._start(self.target)
         until = time.monotonic() + QR_START_SECONDS
         while time.monotonic() < until:
@@ -273,16 +327,35 @@ class OwnerPairing:
         else:
             return self._end('unavailable')
         authorize()
-        caption = ('🤖 קישור הטלפון הנוסף שלך לשרת WhatsApp MCP. הקישור מעניק לשרת גישה לחשבון ולהודעות. '
-                   'אין להעביר את הקוד. בטלפון הנוסף בחר מכשירים מקושרים ← קישור מכשיר וסרוק כעת.')
-        result = endpoint.call_tool('send_media',dict(recipient=chat,kind='image',mime_type='image/png',
-                                    data=base64.b64encode(qr.body).decode('ascii'),caption=caption))
-        if result.get('isError'):
-            return self._end('unconfirmed')
-        InvocationProvider._receipt(chat,result.get('structuredContent') or {})
+        provider = InvocationProvider(endpoint)
+        if chat != owner:
+            provider.verify_send_scope(chat, message_id)
+        if chat != owner and self.dashboard_url and self._one_other(endpoint,chat,owner):
+            authorize()
+            provider.send(chat, '🤖 קישור טלפון נוסף לבעל החשבון בלבד. הקוד זמין בממשק הניהול של Home Assistant לזמן קצר.\n' + self.dashboard_url, message_id)
+            self.preview = (secrets.token_hex(16),qr.body,authorize)
+        else:
+            caption = ('🤖 קישור הטלפון הנוסף שלך לשרת WhatsApp MCP. הקישור מעניק לשרת גישה לחשבון ולהודעות. '
+                       'אין להעביר את הקוד. בטלפון הנוסף בחר מכשירים מקושרים ← קישור מכשיר וסרוק כעת.')
+            authorize()
+            result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
+                                        data=base64.b64encode(qr.body).decode('ascii'),caption=caption))
+            if result.get('isError'):
+                return self._end('unconfirmed')
+            InvocationProvider._receipt(owner,result.get('structuredContent') or {})
+            if chat != owner:
+                try:
+                    authorize()
+                    provider.send(chat,'🤖 שלחתי את קוד הקישור לצ׳אט העצמי של בעל החשבון.',message_id)
+                except Exception:
+                    # The QR was accepted. A missing notice must never trigger another QR.
+                    return self._waiting(notice='unconfirmed')
+        return self._waiting()
+
+    def _waiting(self, **details):
         with closing(self.accounts.connect()) as db, db:
             db.execute("UPDATE owner_pairing_jobs SET state='waiting' WHERE action=?", (self.pending,))
-        return dict(state='waiting', expires_in_seconds=max(0,int(self.deadline-time.monotonic())))
+        return dict(state='waiting', **details, expires_in_seconds=max(0,int(self.deadline-time.monotonic())))
 
     def _promote(self, action, source_generation, generation):
         with closing(self.accounts.connect()) as db, db:
@@ -306,7 +379,7 @@ class OwnerPairing:
                               {self.target:generation})
             self.staged.rename(self.destination)
 
-    def _ready(self, generation, ref):
+    def _ready(self, generation, ref, *, private):
         expected = self.managed.get(ref) if self.automatic else self.expected
         label = dict(self.accounts.list()).get(ref)
         if (not expected or not label or (ref == self.target and not self.activated) or self.accounts.generation(ref) != generation or ref in self.accounts.deleting()
@@ -317,6 +390,9 @@ class OwnerPairing:
         names = self.live.profiles[ref]['signal']['invocation_names'].split(',')
         if not all(name in names for name in DEFAULT_NAMES):
             return dict(state='linked')
+        if not private:
+            return dict(state='ready',introduction='🤖 הטלפון הנוסף מחובר ופועל. בצ׳אט העצמי של החשבון החדש כתבו '
+                        f'{DEFAULT_NAMES[0]} או {DEFAULT_NAMES[1]} ואחר כך את השאלה.')
         suffix = expected.split('@')[0][-4:]
         return dict(state='ready',account_ref=ref, display_name=label,
                     introduction=f'🤖 שלום! WhatsApp MCP מחובר ופועל עבור {label} (מספר המסתיים ב־{suffix}). '

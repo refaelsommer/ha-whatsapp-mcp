@@ -176,3 +176,9 @@ def preference_cookie(headers, language):
     if not base.startswith('/') or not base.isascii() or not all(c.isalnum() or c in '/_-' for c in base):
         base = ''
     return f'{COOKIE_NAME}={language}; Path={base}/; Max-Age={COOKIE_LIFETIME_SECONDS}; HttpOnly; SameSite=Lax'
+
+HE.update({
+    'Link your additional phone': 'קישור הטלפון הנוסף שלך',
+    'Scan only with your own phone. Linking gives this server access to its WhatsApp messages.':
+        'יש לסרוק רק בטלפון שבבעלותך. הקישור מאפשר לשרת הזה לגשת להודעות WhatsApp בטלפון.',
+})

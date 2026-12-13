@@ -133,6 +133,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         tr = self.tr
         path = self.path.partition('?')[0]
+        if path == '/owner-pair-preview':
+            pairing = getattr(getattr(self.server.workers,'approvals',None),'pairing',None)
+            key = parse_qs(self.path.partition('?')[2]).get('ref',[])
+            if pairing and len(key)==1 and key[0].isascii():
+                image = pairing.admin_preview(key[0])
+                if image:
+                    return self.reply(200,image,'image/png')
+            return self.reply(404,'Unavailable','text/plain')
         if path == '/member-invocation-status':
             query = parse_qs(self.path.partition('?')[2], keep_blank_values=True)
             if any(len(query.get(key, [])) != 1 for key in ('account', 'grant')):
@@ -188,6 +196,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
         if path in ('/dot', '/grok'):
             return self.reply(200, dashboard_responder.overview(self.server, path[1:], self.params, tr, THEME))
+        if path == '/' and not self.path.partition('?')[2]:
+            pairing = getattr(getattr(self.server.workers,'approvals',None),'pairing',None)
+            key = pairing.admin_preview() if pairing and pairing.preview else None
+            if key:
+                title = tr('Link your additional phone')
+                content = (f'<section class="panel"><h1>{title}</h1>'
+                           f'<p>{tr("Scan only with your own phone. Linking gives this server access to its WhatsApp messages.")}</p>'
+                           f'<img class="qr" src="owner-pair-preview?ref={key}" alt="{tr("WhatsApp pairing QR code")}">'
+                           f'<a class="back-button" href="./?home=1">{tr("All accounts")}</a></section>')
+                return self.reply(200,dashboard_layout.document(title,THEME,content,'account-detail'))
         if path == '/':
             overview = account_overview.AccountOverview.load(
                 self.server.accounts, self.server.worker_sessions, self.params.get('q', ''), tr)

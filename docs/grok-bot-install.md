@@ -426,7 +426,7 @@ For immediate pickup, configure a dedicated Grok coordination routine to accept 
 
 ### Owner phone enrollment (0.0.200)
 
-[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Private chats and verified two-person groups receive a protected dashboard link when configured. Larger groups receive a notice after QR delivery to SELF. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
 
 ### December 13 context update and handoff status
 

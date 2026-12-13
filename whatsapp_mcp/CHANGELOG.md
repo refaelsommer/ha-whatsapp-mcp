@@ -1,6 +1,6 @@
 ## Unreleased
 
-Add automatic owner phone enrollment from an opted-in SELF account with post-scan identity and an automatically selected slot. Preserve fixed enrollment.
+Add automatic owner phone enrollment from an opted-in SELF account with post-scan identity and an automatically selected slot. Preserve fixed enrollment. Allow owner requests from approved chats with admin-only QR links or a receipt-confirmed SELF fallback.
 
 ## 0.0.201 · candidate
 

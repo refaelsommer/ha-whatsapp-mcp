@@ -219,7 +219,14 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             with closing(approvals.accounts.connect()) as db:
                 action = fenced_action(db,ref,generation,args['chat_jid'],args['message_id'],
                                        args['executor_token'],args['epoch'])
-            value = pairing.run(endpoint,generation,args['chat_jid'],action,args['operation'],authorize)
+            if args['operation'] == 'begin':
+                event, verify = source_verifier(args['chat_jid'], args['message_id'])
+                if (event[0] not in ('new','edit') or action != invocation_action_key(
+                        ref,generation,args['chat_jid'],args['message_id'],event[:2]) or not verify().get('verified')):
+                    raise ValueError('Owner text invocation required')
+                verify_owner_request(endpoint,args['chat_jid'],args['message_id'])
+            value = pairing.run(endpoint,generation,args['chat_jid'],action,args['operation'],authorize,
+                                message_id=args['message_id'])
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))])
 
         if name == PARTICIPANT_TOOL['name']:

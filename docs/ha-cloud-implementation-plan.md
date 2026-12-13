@@ -8982,4 +8982,4 @@ The account-qualified request API, owner dashboard, generation-bound grants and 
 
 ### 2026-12-13 · Automatic phone enrollment candidate
 
-See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning uses the existing authenticated SELF invocation contract. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.
+See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning requires a verified owner text invocation. Outside SELF use only the server-selected admin link or SELF fallback with notice. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.

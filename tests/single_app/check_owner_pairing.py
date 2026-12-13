@@ -135,6 +135,91 @@ class PairingTests(TestCase):
         self.assertEqual(self.request('status')['state'],'already_linked')
         self.assertEqual(len(self.accounts.list()),2)
 
+    def shared_request(self, chat, op='begin', members=None, failed=False, notice_failed=False):
+        self.p.dashboard_url = 'https://ha.example/whatsapp_mcp/ingress'
+        self.endpoint.allowed_tools = {'send_message','group_info'}
+        def send(tool,args):
+            if tool == 'group_info':
+                if members == 'offline':
+                    raise OSError('offline')
+                roster = members if members is not None else [self.chat,'456@lid']
+                return dict(structuredContent=dict(group=dict(jid=chat,members=[dict(jid=j) for j in roster])))
+            if tool == 'send_media':
+                return {} if failed else dict(structuredContent=dict(chat_jid=self.chat,from_me=True,id='qr'))
+            if tool == 'check_text_send':
+                return dict(structuredContent=dict(allow_send=True,recipient_allowed=True,jid=chat,
+                                                    reply_chat_jid=chat,reply_id='origin'))
+            if tool != 'send_message' or args['recipient'] != chat or args['reply_to'] != 'origin':
+                raise AssertionError('Unexpected send')
+            return {} if notice_failed else dict(structuredContent=dict(chat_jid=chat,from_me=True,id='receipt'))
+        self.endpoint.call_tool.side_effect = send
+        return self.p.run(self.endpoint,'gen',chat,'shared-action',op,self.authorize,message_id='origin')
+
+    def test_origin_group(self):
+        self.automatic()
+        group = '123-456@g.us'
+        self.assertEqual(self.shared_request(group)['state'],'waiting')
+        self.assertEqual(self.endpoint.call_tool.call_count,3)
+        sent = self.endpoint.call_tool.call_args.args[1]
+        self.assertEqual(set(sent),{'text','recipient','reply_to'})
+        self.assertTrue(sent['text'].endswith(self.p.dashboard_url))
+        preview = self.p.admin_preview()
+        self.assertTrue(preview)
+        self.assertNotIn(preview,sent['text'])
+        self.assertIsNone(self.p.admin_preview('wrong'))
+        self.assertTrue(self.p.admin_preview(preview).startswith(b'\x89PNG'))
+        self.assertEqual(self.shared_request(group,'status')['state'],'linked')
+        self.assertIsNone(self.p.admin_preview(preview))
+        self.p._install(self.target,self.p.expected,self.p.prepared)
+        self.p.sessions.health.return_value = 'Logged in'
+        self.live.source_handlers[self.target] = Mock()
+        self.p.activated = True
+        ready = self.shared_request(group,'status')
+        self.assertEqual(ready['state'],'ready')
+        self.assertNotIn('New phone',str(ready))
+        self.assertNotIn('0002',str(ready))
+
+    def test_private_origin_revocation_and_expiry(self):
+        self.automatic()
+        self.assertEqual(self.shared_request('123@s.whatsapp.net')['state'],'waiting')
+        key = self.p.admin_preview()
+        self.authorize.side_effect = ValueError('revoked')
+        self.assertIsNone(self.p.admin_preview(key))
+        self.authorize.side_effect = None
+        self.p.deadline = 0
+        self.assertIsNone(self.p.admin_preview(key))
+        self.p.expire()
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+
+    def test_larger_group_sends_to_self_before_notice(self):
+        self.automatic()
+        group = '123@g.us'
+        self.assertEqual(self.shared_request(group,members=[self.chat,'123@lid','456@lid'])['state'],'waiting')
+        sends = [c.args for c in self.endpoint.call_tool.call_args_list if c.args[0].startswith('send_')]
+        self.assertEqual([(t,a['recipient']) for t,a in sends],[('send_media',self.chat),('send_message',group)])
+        self.assertNotIn('https:',sends[-1][1]['text'])
+        self.assertIsNone(self.p.admin_preview())
+
+    def test_unverified_roster_no_receipt_no_group_claim(self):
+        self.automatic()
+        self.assertEqual(self.shared_request('123@g.us',members='offline',failed=True)['state'],'unconfirmed')
+        self.assertEqual(self.endpoint.call_tool.call_args.args[1]['recipient'],self.chat)
+        self.assertFalse(any(c.args[0]=='send_message' for c in self.endpoint.call_tool.call_args_list))
+
+    def test_notice_failure_does_not_resend_or_kill_pairing(self):
+        self.automatic()
+        result = self.shared_request('123@g.us',members=[],notice_failed=True)
+        self.assertEqual(result['notice'],'unconfirmed')
+        self.assertEqual(result['state'],'waiting')
+        self.assertEqual(sum(c.args[0]=='send_media' for c in self.endpoint.call_tool.call_args_list),1)
+        self.assertTrue(self.p.pending)
+
+    def test_link_cannot_contain_credential(self):
+        for url in ['https://ha.example/api/hassio_ingress/token', 'https://ha.example/app/ingress?token=abc',
+                    'https://user@ha.example/app/ingress','http://ha.example/app/ingress']:
+            with self.assertRaises(ValueError):
+                OwnerPairing(self.p.services,dict(source=self.source,dashboard_url=url),self.p.routes,self.p.library)
+
     def test_pair(self):
         self.assertEqual(self.request('begin')['state'],'waiting')
         self.assertEqual(len(self.accounts.list()),1)

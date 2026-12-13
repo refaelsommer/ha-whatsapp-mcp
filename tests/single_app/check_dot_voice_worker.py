@@ -217,5 +217,89 @@ class LocalWorker(unittest.TestCase):
         reader.close.assert_called_once()
 
 
+
+class StagedRecording(unittest.TestCase):
+    def test_long_recording_one_notice_and_local_recovery(self):
+        """Real codec, session, report sequencing and notice renderer, no network or model."""
+        from types import SimpleNamespace
+        from check_transfer_notice import VoiceNoticeTests, make_voice_progress
+        from check_voice_audio import worker as source
+        import voice_service
+
+        lane = VoiceNoticeTests()
+        self.addCleanup(lane.doCleanups)
+        lane.setUp()
+        from contextlib import closing
+        with closing(lane.accounts.connect()) as db, db:
+            voice_service.legacy_permissions.initialize(db)
+        host = Mock()
+        host.process.poll.return_value = None
+        workers = SimpleNamespace(running={lane.ref: host}, voice_jobs=VoiceJobs(), storage=None)
+        event = 'e' * 32
+        notify = make_voice_progress(lane.accounts, lane.provider, lane.ref, 'generation',
+                                     lane.chat, 'source', event, 'he', lane.access, direct=True)
+        session = worker.Session('/fixture', {})
+        attempts = [0] * 20
+
+        def call(action, index, offset=0, digest=None):
+            return voice_service.transcribe_authorized(
+                lane.accounts, workers, lane.ref, 'generation', lane.chat, 'source', 'en',
+                lambda: None, notify=notify, renew=lambda: time.time()+295, event_ref=event,
+                alias='test', all_access=lambda *_: True, part=index, byte_offset=offset,
+                progress_action=action, part_digest=digest)
+
+        def recognize(*args):
+            attempts[index] += 1
+            if index == 2 and attempts[index] < 3:
+                raise pipeline.Failure('recognition_resource')
+            return 'fixture'
+
+        with patch.object(voice_service.archive_client, 'query', return_value='audio'), \
+                patch('codex_sends.WorkerTextClient', return_value=source(1176)), \
+                patch.object(worker, '_infer', side_effect=recognize):
+            for index in range(20):
+                packets = []
+                offset = 0
+                deadline = time.monotonic()+120
+                while True:
+                    self.assertLess(time.monotonic(), deadline)
+                    page = call('read', index, offset)
+                    if page.get('state') == 'processing':
+                        time.sleep(page['retry_after_seconds'])
+                        continue
+                    self.assertNotIn('error_code', page)
+                    packets.append(page)
+                    if page['part_complete']:
+                        break
+                    offset = page['next_byte_offset']
+                digest = page['part_sha256']
+
+                def authorized():
+                    return call('verify', index, digest=digest) == dict(
+                        state='authorized', part=index, part_sha256=digest)
+
+                result = session.process(packets, lease_expires=page['lease_expires'],
+                                         authorize=authorized)
+                self.assertIsInstance(result, pipeline.Result)
+                self.assertTrue(authorized())
+                report = call('recognized', index, digest=digest)
+                self.assertEqual((report['state'], report['progress_percent']),
+                                 ('reported', 5*(index+1)))
+            self.assertEqual(call('translating', 19, digest=digest)['state'], 'reported')
+
+        self.assertEqual(session.samples, 1176 * worker.RATE)
+        self.assertEqual(attempts, [1, 1, 3] + [1]*17)
+        self.assertEqual(lane.operations[0][0], 'send_message')
+        for operation, payload in lane.operations[1:]:
+            self.assertEqual((operation, payload['message_id']), ('edit_transfer_notice', 'receipt'))
+        labels = [p['text'] for _, p in lane.operations]
+        self.assertTrue(all(any('א' <= c <= 'ת' for c in s) for s in labels))
+        self.assertNotIn('%', labels[0])
+        self.assertTrue(labels[-23].endswith('100%'))
+        for step, label in enumerate(labels[-22:-1]):
+            self.assertTrue(label.endswith(f' {step*5}%'), label)
+        self.assertIn('מתרגם', labels[-1])
+
+
 if __name__ == '__main__':
     unittest.main()

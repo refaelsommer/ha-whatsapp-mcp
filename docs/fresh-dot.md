@@ -111,7 +111,13 @@ epoch, lease_expires and this chat's checkpoint and revision. Renew only the
 current owned lease before expiry as needed. Do not extend source freshness.
 Follow the current grant. Do not use owner tools for members.
 
-For owner audio on 0.0.245 use only the current account's get_invocation_audio.
+For 0.0.246 first follow [the staged controller setup](voice-progress.md).
+Install the pinned worker and shared pipeline on the private Dot computer.
+Verify the hosted progress_action schema and synthetic speech before use.
+Keep the same handle when a worker response is late. Require fresh verify
+before local attempts and reports. Wait for reported before advancing.
+
+For legacy owner audio on 0.0.245 use only the current account's get_invocation_audio.
 Verify the private Dot computer and offline model before reading the audio.
 After installation or recovery, prove recognition with check_audio_playback.
 Require a direct audio reaction or quote and standing media access. Copy the

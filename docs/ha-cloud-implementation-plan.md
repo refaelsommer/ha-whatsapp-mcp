@@ -1,12 +1,18 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 14, 2026 · Voice progress rollout
+
+- [x] [0.0.246 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49170745126) passed on main. HA started with the voice-only notice setting on Person A. Verified the existing Drive restrictions, active assignment, absence of a pending switch and three server audio routes. Refreshed hosted tools.
+- [x] Private Dot preflight used the packaged-source worker and pipeline with the pinned four-file model. A single synthetic response arrived intact after 61 seconds. A transient failure succeeded on attempt three. Exhausted retries preserved later content and a gap. Revocation and hash mismatch stopped processing.
+- [ ] Confirm visible [phase changes](voice-progress.md), one edited WhatsApp notice and one final reply receipt on a fresh authorized Person A request. No replay. Check Grok's separate HA recognition configuration independently.
+
 ## December 13, 2026 · Staged voice progress candidate
 
 - [x] Identified an expired test profile suppressing native notices. Added an explicit signed voice-only option preserving Drive restrictions. [Controller and rollout](voice-progress.md).
 - [x] Offline 19-minute 36-second synthetic transfer, reassembly, exact decoded duration, staged percentages, localized edits and part-three failure checks. Local helper tests simulate inference.
 - [x] Replaced the short polling cutoff in the offline helper with one lease-bounded result handle. Tested delayed return, scoped local retries and explicit gaps with later content.
 - [x] Dot reported 20/20 private-cloud synthetic 57-second parts completed offline. The natural-sentence trial measured 0.86% overall word error. Both boundary anchors met the 32% criterion on 19/20 parts. Part five's ending measured 36.4%, so strict acceptance remains open.
-- [ ] Verify the exact packaged candidate and controller against a non-private spoken fixture, signed edits on one receipt, local transient recovery and final delivery. The cloud recognition benchmark alone does not exercise the hosted handoff.
+The cloud recognition benchmark alone does not exercise the hosted handoff.
 
 ## December 13, 2026 · Direct Dot audio
 

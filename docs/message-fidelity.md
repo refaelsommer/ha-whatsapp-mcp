@@ -61,7 +61,7 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 For the opt-in 0.0.246 Dot controller see [recording progress](voice-progress.md).
 
-**Owner workflow · 0.0.245.** Reply directly to the recording in WhatsApp. Start with the configured invocation name, then say what you want. For example, “Assistant, translate this English voice note into Hebrew in clear paragraphs.” Ask for a transcript if you want the original words, a translation for another language, or a summary for the main points.
+**Owner workflow · 0.0.245 and 0.0.246.** Reply directly to the recording in WhatsApp. Start with the configured invocation name, then say what you want. For example, “Assistant, translate this English voice note into Hebrew in clear paragraphs.” Ask for a transcript if you want the original words, a translation for another language, or a summary for the main points.
 
 | Question | [Dot](#direct-listening-on-dot) | [Grok](#grok-speech-recognition-in-home-assistant) |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ For the opt-in 0.0.246 Dot controller see [recording progress](voice-progress.md
 | What does MCP return? | Verified audio chunks. Dot reconstructs and recognizes each part. | Transcript text in pages. Grok receives no audio through this operation. |
 | Who translates? | Dot translates the speech it recognized. | Grok translates the text HA returned. |
 | What input works? | Supported single-stream recordings, including M4A, MP3 and Ogg. | Ogg/Opus voice notes. Dot’s extra input formats do not apply. |
-| What does progress measure? | Transfer of audio parts to Dot. Recognition and translation can still be running at 100%. | Audio processed by HA’s recognizer. Grok may still be translating at 100%. |
+| What does progress measure? | With the 0.0.246 controller, download uses measured bytes when available, splitting counts prepared parts and transcription starts over at zero. Only recognized parts count. Legacy clients measure transfer alone. | Audio processed by HA’s recognizer. Grok may still be translating at 100%. |
 | What must be installed? | FFmpeg, verified model files and the private Dot runtime described below. | The HA Whisper app with a multilingual model and its private Wyoming service. |
 
 ### Choose the tool by account and request

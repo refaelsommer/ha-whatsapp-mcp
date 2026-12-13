@@ -4,7 +4,9 @@
 
 - [x] Verified production 0.0.219 backup-only settings, both phone sessions, retained backup, interval and unchanged responder assignments. Switching remains disabled.
 - [x] In synthetic fixtures only, verified HA-owned restore in both directions, selected-file recheck after restart, cancellation during verification, tamper rejection, accepted Grok owner recall, older search, isolation, local backup and a subsequent switch.
-- [ ] Independent design review, deployment decision, native adoption, real QR flow, scheduled backup and full live round trip remain open. No managed activation or history transfer occurred in production.
+- [x] Verified the candidate’s pre-ack cancellation, missing-target recovery, retained previous slot and restart-safe assignment binding in synthetic fixtures. The packaged reader passed both image checks.
+- [ ] Preserve existing group continuity before cutover. The Grok member loader supports the previous five same-group turns under current rules, including a record-only opt-out. The HA candidate currently captures and discloses owner turns only. Retaining other rows in SQLite does not maintain that behavior. Require a verified member path, active grant and rule checks, and negative isolation tests. Hosted Dot member execution remains disabled.
+- [ ] Deployment, native adoption, real QR flow, scheduled backup and full live round trip remain open. No managed activation or history transfer occurred in production.
 
 ## December 13, 2026 · Backup-only operation restored
 

@@ -6,6 +6,8 @@
 
 **Offline only.** This branch changes where the active Grok responder obtains history after its first managed return. HA becomes the database reader and writer for both responders. It independently verifies what its own service reads. It cannot attest that Grok opened a remote local copy or that a model used any particular answer. Use the existing private reader design if a Grok-local database must remain authoritative.
 
+**Group continuity gap.** The [Grok member procedure](grok-bot-install.md#december-13-context-update-and-handoff-status) permits the five preceding same-group turns for eligible members unless the rules require record-only operation. Managed owner recall currently filters out member turns and does not implement member capture or retrieval. Do not leave the local helper writing to a stale database or assume a successful owner test covers these group follow-ups. Keep member search and cross-chat access disabled.
+
 For a synthetic fixture only, combine `managed: ["dot"]`, `dot_start_context: true`, exact `managed_accounts` and `managed_grok_return: true`. Omit `reader_tokens`, `all_linked_chats` and `grok_mcp_readback`. The opt-in changes the managed policy fingerprint. It cannot silently adopt an earlier installation’s active selection.
 
 1. Initially Grok retains its external database. The first authorized Grok → Dot switch still needs a fresh authenticated export. The last verified backup is never a shortcut.

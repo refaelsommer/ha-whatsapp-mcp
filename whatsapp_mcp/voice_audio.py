@@ -58,6 +58,11 @@ def prepare(client, jid, mid, *, download_progress=None, encoded=None):
         return tuple(clips)
 
 
+# Decoded fixture at 16 kHz mono s16le. Keep identity and boundaries paired.
+CHECK_SHA256 = 'dc1bb8ae4f3b7d5012220c7fc66115363bc33c555c16249015e16e73ca5dab81'
+CHECK_PCM_BYTES = 1121540
+
+
 CHECK = dict(name='check_audio_playback',
              description='Return a short synthetic speech sample to check direct audio support. No WhatsApp access.',
              inputSchema=dict(type='object', properties={'byte_offset':dict(type='integer',minimum=0),'byte_limit':LIMIT_SCHEMA}, additionalProperties=False),
@@ -91,7 +96,11 @@ def sample(arguments):
     if not isinstance(arguments,dict) or arguments.keys() - {'byte_offset','byte_limit'}:
         raise ValueError('Invalid sample arguments')
     try:
-        data = chunk(Path(__file__).with_name('audio_check.ogg').read_bytes(), arguments.get('byte_offset',0), arguments.get('byte_limit',CHUNK_BYTES))
+        raw = Path(__file__).with_name('audio_check.ogg').read_bytes()
+        if sha256(raw).hexdigest() != CHECK_SHA256:
+            raise ValueError('Audio fixture changed')
+        data = chunk(PreparedClip(raw, 0, CHECK_PCM_BYTES), arguments.get('byte_offset',0),
+                     arguments.get('byte_limit',CHUNK_BYTES))
     except TranscriptionError:
         raise ValueError('Invalid sample offset') from None
     return response(dict(data,part=0,parts=1))

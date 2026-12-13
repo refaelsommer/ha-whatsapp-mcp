@@ -43,6 +43,19 @@ class LocalWorker(unittest.TestCase):
         self.fake = self.infer_patch.start()
         self.addCleanup(self.infer_patch.stop)
 
+    def test_exact_preflight_packet_contract(self):
+        def read():
+            args = {}
+            while True:
+                packet = voice_audio.sample(args)['structuredContent']
+                yield packet
+                if packet['part_complete']:
+                    break
+                args['byte_offset'] = packet['next_byte_offset']
+        result = self.session.process(read(), authorize=lambda:True, lease_expires=time.time()+290)
+        self.assertEqual(result.samples*2,voice_audio.CHECK_PCM_BYTES)
+        self.assertEqual(result.part_sha256,voice_audio.CHECK_SHA256)
+
     def test_long_flow(self):
         for i in range(20):
             result = self.session.process(packets(self.clip, i, 20), authorize=lambda:True, lease_expires=time.time()+290)

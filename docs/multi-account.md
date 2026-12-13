@@ -1,5 +1,12 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Stream size and read failures
+
+- [x] Installed 0.0.240 after [packaged and worker checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49137392005) and 371 passing local tests. Confirmed active assignment and managed selection after startup.
+- [x] Streamed an exact 838,860,800-byte generated MP4 over loopback with a padded free box. Length and SHA-256 matched, six JPEG samples returned, no raw file in the response. This measures transport capacity separately from real-world download times and long-clip decode behavior.
+- [x] Verified coalesced reads, expiry, grant checks, prior alias recovery, known vs ambiguous failures and preservation of pending states. See [hosted inspection](message-fidelity.md#inspect-an-incoming-video).
+- [x] Hosted Dot recovered the existing authorized Person A alias and inspected the previously failing MP4 in one approved read. The source exceeded 2 MiB even before encoding. Six JPEG samples arrived and three were decoded and visually inspected. No grant change or original-file export. Person B live acceptance waived.
+
 ## December 13, 2026 · Incoming video inspection
 
 - [x] Installed 0.0.239 after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49136380271) and verified the existing responder selection and managed context binding. Both CPU architectures exercised the [private video reader](message-fidelity.md#inspect-an-incoming-video).

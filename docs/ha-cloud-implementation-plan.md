@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Video transport and responder diagnostics
+
+- [x] Verified [800 MiB video transport and read failure reporting](multi-account.md#december-13-2026--stream-size-and-read-failures) with synthetic media. Preserve the smaller inline output and the same chat permissions.
+- [x] Hosted Person A acceptance passed for the previously failing source on 0.0.240. Dot verified visual samples. Full playback and a real 800 MiB WhatsApp download remain untested. The standby Grok configuration confirmation is pending separately.
+
 ## December 13, 2026 · Approved video reads
 
 - [x] Reused the authenticated worker download transport for [bounded video inspection](message-fidelity.md#inspect-an-incoming-video). Verified deployment and synthetic size, integrity and access checks in [release evidence](multi-account.md#december-13-2026--incoming-video-inspection). No new grants or public download route.

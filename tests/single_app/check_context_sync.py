@@ -798,8 +798,21 @@ class Handoff(unittest.TestCase):
         service.backup_hours = 24
         self.sync.schedule_backup()
         self.assertEqual(current(self.db)['phase'],'cancelled')
+        self.assertIsNone(self.db.execute('SELECT 1 FROM context_backup_clock').fetchone())
+        with self.db:
+            self.db.execute('INSERT INTO context_backup_clock VALUES(1,unixepoch()-86401)')
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+        self.sid = self.grok.call_tool('context_db_backup_start',dict(request_id='1'*64))['structuredContent']['switch_id']
+        self.proof['switch_id'] = self.sid
+        self.request(self.call(self.grok,'transfer'),self.data)
+        self.assertEqual(self.call(self.grok,'backup_complete',**self.proof)['phase'],'backed_up')
         with self.db:
             self.db.execute('UPDATE context_backup_clock SET last_attempt=unixepoch()-86401')
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['phase'],'backed_up')
+        with self.db:
+            self.db.execute('UPDATE context_slot SET updated=unixepoch()-86401')
         self.sync.schedule_backup()
         s = current(self.db)
         self.assertEqual((s['source'],s['target'],s['phase']),('grok','grok','backup'))

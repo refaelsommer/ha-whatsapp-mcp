@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+[Scheduled backups](docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. HA owns the timer. It wakes the external Grok worker or snapshots managed Dot locally. Leave duplicate bot timers disabled.
+
 [0.0.208 managed history](docs/context-handoff.md#whole-database-transfer-and-owner-search) preserves the full retained history on switch. Use recent owner turns first and search older turns only in the exact authorized account and chat. Managed Dot uses `context_db_search` when exposed. External Grok uses its own SQLite reader. Pairing destinations and member permissions are unchanged.
 
 [0.0.207 owner pairing](docs/owner-phone-pairing.md) rechecks expiry before dispatch and enrollment. Stop on `expired` or `identity_mismatch`. Only a fresh owner request can start a new attempt. Only `ready` permits the welcome.

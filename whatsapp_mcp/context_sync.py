@@ -126,10 +126,13 @@ class Sync:
             return
         with closing(self.accounts.connect()) as db,db:
             db.execute('BEGIN IMMEDIATE')
-            db.execute("""INSERT OR IGNORE INTO context_backup_clock VALUES
-                (1,coalesce((SELECT updated FROM context_slot),unixepoch()))""")
-            if busy(db) or not db.execute("""SELECT 1 FROM context_backup_clock WHERE
-                    max(last_attempt,coalesce((SELECT updated FROM context_slot),0))+?<=unixepoch()""",
+            # Only a completed, verified export creates a slot. A failed first
+            # attempt or simply saving a schedule must never bootstrap uploads.
+            if busy(db) or not db.execute("""SELECT 1 FROM context_slot s
+                    JOIN context_evidence e USING(sid)
+                    LEFT JOIN context_backup_clock c ON c.id=s.id
+                    WHERE s.id=1 AND e.version IS NOT NULL AND
+                    max(coalesce(c.last_attempt,0),s.updated)+?<=unixepoch()""",
                     (hours*3600,)).fetchone():
                 return
             bot = default_responder(db)

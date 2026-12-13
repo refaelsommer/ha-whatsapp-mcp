@@ -2,11 +2,12 @@
 
 ## December 13, 2026 · Repeat handoff and confirmation
 
-- [x] Source only. Moved localized UI and notice text into English and Hebrew catalogs with a shared lookup. Added packaging and regression checks. No HA install for this refactor.
+- [x] Source only. Moved localized UI and notice text into English and Hebrew catalogs with a shared lookup. All three CI jobs passed, including both packaged architectures. No HA install for this refactor.
 - [x] Verified repeated managed handoffs in a local fixture after cancelling a pending Dot activation. HA rejected the cancelled switch ID with both the old and new revision.
 
 - [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.
-- [ ] Before repeating, replace the one-test restriction under appropriate authorization with transition checks against the current verified source and pending target. Preserve the same scope, proof, route, pin, native readback and switch-bound acknowledgment requirements.
+- [x] Verified native and backup parity for listener revision 7 and responder revision 47. Both remove the one-test restriction. The incoming notice must match the authenticated assignment and the pending source revision plus one. Scope, proof, routes, pins and switch-bound acknowledgment remain required. Grok stayed selected at revision 10 with no pending activation.
+- [ ] Verify the next operator-initiated Dot activation through the real assignment notice without manual intervention. Check the active binding after acknowledgment and check hosted recall separately.
 - [x] Tested [switch confirmation](context-handoff.md#confirming-a-switch) and rollback confirmation locally in both directions at phone and desktop widths in English and Hebrew. All 16 browser cases verified dismissal without submission and one confirmed request.
 - [x] Installed 0.0.230 after all three CI jobs passed. Read back the Dot destination dialog and submission guard on the live settings page. Verified both sessions, tunnel, unchanged Grok revision 10 and three pins. No switch or manual wake. Cancellation dialog tested locally only because no switch was pending.
 

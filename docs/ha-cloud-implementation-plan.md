@@ -4,6 +4,10 @@
 
 The opt-in owner start result reuses the managed SQLite reader. Synthetic checks cover the HTTP response, pending activation, role and requester mismatch, wrong caller, wrong chat, stale event and revoked lease. No production enablement or transfer. Hosted task-specific authentication and a cold no-send readiness wake remain unverified. The controller alone cannot supply that evidence.
 
+## December 13, 2026 · Hosted catalog refresh verified
+
+After Refresh tools in ChatGPT settings, the web catalog exposed all 100 operations. A subsequent hosted Dot turn verified the matching plugin, five pairing operations, optional switch ID and schema versions 4 and 5. This supersedes the older discovery result below. The managed owner-start fixture recovered a pre-transfer owner turn through an actual local reservation without disclosing a same-chat member turn. Live target verification is still pending.
+
 ## December 13, 2026 · Hosted catalog comparison
 
 Authenticated app ingress listed 100 shared operations, including all five automatic pairing tools. Hosted Dot reported 95, missing those five, v4-only completion schemas and revision-only assignment acknowledgment. Responder revision 38 and assignment listener revision 2 matched their backups. Recheck [pairing discovery](owner-phone-pairing.md#diagnose-missing-pairing-tools-before-requesting-a-qr) and [handoff schemas](context-handoff.md#detect-a-stale-connector) after refreshing the intended connection. Neither catalog establishes a live enrollment or target readback.

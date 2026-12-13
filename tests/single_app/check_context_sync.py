@@ -214,6 +214,83 @@ class Handoff(unittest.TestCase):
         self.assertEqual(service.path(self.db,'dot'),path)
         self.assertTrue(path.exists())
 
+    def test_owner_start_after_restore_through_real_reservation(self):
+        import json
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from cloud_catalog import AccountEndpoint
+        from scoped_invocation import bind
+        from worker_signals import InvocationSourceSocket
+        from chat_permissions import initialize
+        initialize(self.accounts)
+        chat = '123@s.whatsapp.net'
+        generation = 'example-generation'
+        source = self.accounts.root/'grok-source.db'
+        with closing(sqlite3.connect(source)) as db, db:
+            db.executescript((Path(__file__).resolve().parents[2]/'clients'/'context_v5.sql').read_text())
+            db.execute("INSERT INTO schema_meta VALUES ('schema_version','5')")
+            db.execute("""INSERT INTO chats(account,chat_id,created_at_utc,updated_at_utc)
+                          VALUES (?,?,datetime('now'),datetime('now'))""",(self.ref,chat))
+            for kind,phrase in [('owner','purple cloud'),('member','private member turn')]:
+                db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,
+                    israel_date,local_time,caller_kind,text,status,updated_at_utc,source_bot)
+                    VALUES (?,?,?,?,datetime('now','-1 minute'),unixepoch()-60,date('now'),
+                    time('now'),?,?,'ok',datetime('now'),'grok')""",
+                    (self.ref,chat,sha256(kind.encode()).hexdigest()[:32],kind,kind,phrase))
+        self.data = source.read_bytes()
+        self.proof.update(bytes=len(self.data),sha256=sha256(self.data).hexdigest(),schema_version=5)
+        service = self.stage_dot()
+        self.readers['dot'].call_tool('context_db_ready',self.probe())
+        self.acknowledge_activation()
+        service.dot_start_context = True
+        key = 'fixture-owner'
+        self.dot.library.call('automation_save',dict(key=key,revision=0,definition=dict(
+            schema_version=1,name='Fixture',instructions='Test',accounts=[self.ref],
+            triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+        def worker(name,args):
+            if name=='check_text_send':
+                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='source',
+                                                   allow_send=True,recipient_allowed=True))
+            if name in ('message_context','typing'):
+                return dict(structuredContent=dict(chat_jid=chat))
+            raise AssertionError(name)
+        endpoint = AccountEndpoint(self.ref,{'account_permissions','invocation_start','invocation_finish',
+            'message_context','typing','send_message'},lambda:[],worker)
+        profile = dict(cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],
+                       signal=dict(invocation_names='Example'),
+                       invocation_routes={chat:dict(automation=key,editable=False,quote_required=True)})
+        approvals = SimpleNamespace(accounts=self.accounts,root=self.accounts.root)
+        bound = bind(endpoint,profile,approvals,self.dot.library)
+        self.dot.endpoints[self.ref] = bound
+        self.dot.local_generations[self.ref] = generation
+        for name in bound.allowed_tools:
+            self.dot.routes[self.dot.name(self.ref,name)] = bound,name
+        sock = Mock()
+        now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()
+        receiver = InvocationSourceSocket(sock,self.accounts,self.ref,generation)
+        receiver.recv(256)
+        event = receiver.reference_for([('INVOKE:'+chat).encode()])
+        def rpc(operation,args):
+            request = dict(jsonrpc='2.0',id=1,method='tools/call',
+                           params=dict(name=self.dot.name(self.ref,operation),arguments=args))
+            with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
+                conn.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+'a'*32,
+                             'Content-Type':'application/json'})
+                reply = json.load(conn.getresponse())
+                self.assertNotIn('error',reply)
+                return reply['result']['structuredContent']
+        with patch('scoped_invocation.archive_client.query',return_value=dict(
+                verified=True,later_message=False,source_text='what did I write?')):
+            start = rpc('invocation_start',dict(event_ref=event,epoch=0,language='en'))
+            self.assertEqual(start['owner_context']['answer_previous']['text'],'purple cloud')
+            self.assertNotIn('private member turn',json.dumps(start))
+            fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}
+            self.assertNotIn('owner_context',rpc('invocation_start',dict(fence,language='en')))
+            rpc('invocation_finish',dict(fence,cancel=True,release_lease=True,
+                                        checkpoint_revision=0,checkpoint={}))
+
     def test_dot_start_context_in_authenticated_response(self):
         import json
         from invocation_identity import requester_identity

@@ -41,7 +41,7 @@ Disabled by default. The optional private `context_service.dot_start_context` bo
 
 A newly reserved, server-token owner `invocation_start` on an eligible account can include `structuredContent.owner_context` with the same `turns` and `answer_previous` limits as managed recall. This adds no start inputs. HA derives the scope from the accepted owner event and verifies the account generation, role, requester, chat, exact event, selected database, activation acknowledgment and live lease. It omits this field for other callers, delegated members, standby, stale data or unavailable reads. The reservation still succeeds if history is unavailable. A missing field never warrants repeating start. Retain ordinary finish and receipt behavior.
 
-This opt-in reads on each eligible start. The ordinary path incurs no extra history read. The HTTP fixture exercises a real listener with simulated start and account permission results. It cannot establish hosted responder identity or readiness.
+This opt-in reads on each eligible start. The ordinary path incurs no extra history read. The integration fixture restores a synthetic Grok v5 database, accepts a new owner start through the HTTP listener, checks the real reservation and permissions, excludes a member turn, suppresses history on replay, and cancels the fixture lease. The WhatsApp worker and archive are simulated. A separate negative fixture simulates revoked permissions. These checks cannot establish hosted responder identity or readiness.
 
 ## Private service configuration
 

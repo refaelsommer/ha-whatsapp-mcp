@@ -323,6 +323,31 @@ class PairingTests(TestCase):
         self.assertNotIn('New phone',str(ready))
         self.assertNotIn('0002',str(ready))
 
+    def test_preview_reads_current_qr_without_resending(self):
+        self.automatic()
+        self.shared_request('123@s.whatsapp.net')
+        sent = self.endpoint.call_tool.call_count
+        key = self.p.admin_preview()
+        self.assertIsNone(self.p.admin_preview('stale'))
+        self.p.reader.pairing_qr.assert_called_once_with(self.p.target)
+        current = b'\x89PNG\r\n\x1a\nrotated'
+        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=current)
+        self.assertEqual(self.p.admin_preview(key),current)
+        for result in (SimpleNamespace(status=503,body='offline'),SimpleNamespace(status=200,body=b'bad')):
+            self.p.reader.pairing_qr.return_value = result
+            self.assertIsNone(self.p.admin_preview(key))
+        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=current)
+        self.authorize.side_effect = [None,ValueError('revoked during read')]
+        self.assertIsNone(self.p.admin_preview(key))
+        self.authorize.side_effect = None
+        def late(ref):
+            self.p.deadline = 0
+            return SimpleNamespace(status=200,body=current)
+        self.p.reader.pairing_qr.side_effect = late
+        self.assertIsNone(self.p.admin_preview(key))
+        self.assertEqual(self.endpoint.call_tool.call_count,sent)
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+
     def test_private_origin_revocation_and_expiry(self):
         self.automatic()
         self.assertEqual(self.shared_request('123@s.whatsapp.net')['state'],'waiting')

@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Pairing preview freshness
+
+- [x] The 0.0.215 preview checks current worker data, authorization and expiry. Fixtures cover code rotation, unavailable images, stale links and revocation during a read without repeat dispatch.
+- [ ] Confirm an actual owner scan, successful-only enrollment, introduction receipt and new SELF reply in a separately initiated live request.
+
 ## December 13, 2026 · Selected-phone backup rollout
 
 - [x] Added standalone `backup_accounts` with pinned generations. Synthetic uploads accept new groups on selected accounts and reject unlisted phones. Exact chat lists remain available.

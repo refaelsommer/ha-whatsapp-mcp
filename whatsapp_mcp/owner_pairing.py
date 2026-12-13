@@ -255,21 +255,35 @@ class OwnerPairing:
             if self.pending:
                 self._end('expired')
 
+    def _current_qr(self):
+        result = self.reader.pairing_qr(self.target)
+        if (result.status == 200 and isinstance(result.body, bytes)
+                and result.body.startswith(b'\x89PNG\r\n\x1a\n')):
+            return result.body
+        return None
+
     def admin_preview(self, ref=None):
         # Called only by the admin ingress. A stale page cannot read a later job.
         with self.lock:
             if not self.preview or not self.pending or time.monotonic() >= self.deadline:
                 return None
-            key, image, authorize = self.preview
+            key, authorize = self.preview
             if ref is not None and not secrets.compare_digest(ref,key):
                 return None
             try:
                 authorize()
+                if time.monotonic() >= self.deadline:
+                    return None
+                if ref is None:
+                    return key
+                # The staging worker can rotate its code while the owner opens HA.
+                image = self._current_qr()
+                if not image:
+                    return None
+                authorize()
             except Exception:
                 return None
-            if time.monotonic() >= self.deadline:
-                return None
-            return key if ref is None else image
+            return image if time.monotonic() < self.deadline else None
 
     def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None):
         if endpoint.ref != self.source:
@@ -402,8 +416,8 @@ class OwnerPairing:
         self.stage.running[self.target] = self.stage._start(self.target)
         until = time.monotonic() + QR_START_SECONDS
         while time.monotonic() < until:
-            qr = self.reader.pairing_qr(self.target)
-            if qr.status == 200 and qr.body.startswith(b'\x89PNG\r\n\x1a\n'):
+            qr = self._current_qr()
+            if qr:
                 break
             time.sleep(QR_POLL_SECONDS)
         else:
@@ -417,7 +431,7 @@ class OwnerPairing:
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
             provider.send(chat, '🤖 קישור טלפון נוסף לבעל החשבון בלבד. הקוד זמין בממשק הניהול של Home Assistant לזמן קצר.\n' + self.dashboard_url, message_id)
-            self.preview = (secrets.token_hex(16),qr.body,authorize)
+            self.preview = (secrets.token_hex(16),authorize)
         else:
             caption = ('🤖 קישור הטלפון הנוסף שלך לשרת WhatsApp MCP. הקישור מעניק לשרת גישה לחשבון ולהודעות. '
                        'אין להעביר את הקוד. בטלפון הנוסף בחר מכשירים מקושרים ← קישור מכשיר וסרוק כעת.')
@@ -425,7 +439,7 @@ class OwnerPairing:
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
             result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
-                                        data=base64.b64encode(qr.body).decode('ascii'),caption=caption))
+                                        data=base64.b64encode(qr).decode('ascii'),caption=caption))
             if result.get('isError'):
                 return self._end('unconfirmed')
             InvocationProvider._receipt(owner,result.get('structuredContent') or {})

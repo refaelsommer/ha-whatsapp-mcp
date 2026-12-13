@@ -32,6 +32,8 @@ A successful result echoes those inputs with `status=registered` and `scope=self
 
 ### Where the QR is shown
 
+From 0.0.215 the authenticated admin preview reads the current PNG from the same pending worker when opened. If the QR changes while waiting, refresh the admin page within the original pairing window. HA checks the original authorization and deadline around the image read, never falls back to a cached QR, and sends no additional message. A reload cannot renew a lease or extend the pairing window. This does not update a static image already sent to SELF.
+
 - SELF gets the image directly.
 - In a private chat or a group verified to contain the owner and exactly one other participant, HA can reply to the request with an admin dashboard link. The other participant sees the link. Opening the QR requires HA admin access. Use a trusted admin environment. No extra bot confirmation is required.
 - For any other group, an unavailable roster or missing link configuration, HA sends the image to the paired source SELF and posts a short notice in the requesting chat only after a receipt. A notice failure can return `notice=unconfirmed` while the QR remains pending. Never repeat the send.

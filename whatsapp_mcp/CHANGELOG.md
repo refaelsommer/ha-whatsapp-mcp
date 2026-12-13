@@ -1,3 +1,7 @@
+## 0.0.215
+
+Opening the admin pairing preview now reads the current QR from the pending phone session. If authorization expires or the worker has no valid image, HA withholds the preview. Reloading never sends another message.
+
 ## 0.0.214
 
 HA-managed Dot can restrict restore, recording and owner recall to selected account generations. This opt-in is separate from standalone backups. New phones stay excluded by default under this policy.

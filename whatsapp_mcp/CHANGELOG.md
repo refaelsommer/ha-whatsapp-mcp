@@ -1,3 +1,7 @@
+## 0.0.224
+
+- Rebuild the derived full-text index inside the SELF repair transaction before comparing it with the content table. Roll back on failure.
+
 ## 0.0.223
 
 - Temporary administrator maintenance for individually approved SELF false positives. Match exact existing message IDs, bot, role and time against the local linked archive. Skip unavailable, deleted, ambiguous, edited and disappearing messages. No new bot capability.

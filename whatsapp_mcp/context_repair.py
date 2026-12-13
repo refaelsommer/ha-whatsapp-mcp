@@ -78,5 +78,8 @@ def repair(accounts,storage,ref,manifest):
             if count:
                 db.execute('UPDATE chats SET revision=revision+1,updated_at_utc=? WHERE account=? AND chat_id=?',
                            (now,ref,chat))
+                # Imported null-text rows already have FTS docsize entries. Reconcile
+                # the derived index before checking it against the content table.
+                db.execute("INSERT INTO turns_fts(turns_fts) VALUES('rebuild')")
                 db.execute("INSERT INTO turns_fts(turns_fts,rank) VALUES('integrity-check',1)")
     return dict(restored=count,skipped=len(plan)-count)

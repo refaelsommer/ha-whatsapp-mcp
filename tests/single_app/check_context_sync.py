@@ -800,6 +800,8 @@ class Handoff(unittest.TestCase):
                     import named_archive
                     with closing(sqlite3.connect(service.path(self.db,'grok'))) as db,db:
                         db.execute("UPDATE turns SET status='redacted',text=NULL WHERE reply_to_event_ref=?",(event,))
+                        # The managed return rebuilds FTS with the redacted rows already present.
+                        db.execute("INSERT INTO turns_fts(turns_fts) VALUES('rebuild')")
                     target = next(r['epoch'] for r in report['rows'] if r['role']=='assistant')
                     plan = json.dumps([[target,'assistant','dot']])
                     with closing(sqlite3.connect(':memory:')) as archive:

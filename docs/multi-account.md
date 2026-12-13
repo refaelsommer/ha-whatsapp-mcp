@@ -3,7 +3,8 @@
 ## December 13, 2026 · Enrolled owner pairing
 
 - [x] Added optional SELF-only pairing from automatically enrolled accounts. Simulated registration, second enrollment, restart, disabled mode, stale scope and delivery constraints tested.
-- [ ] Check deployed 0.0.232 configuration, refreshed hosted discovery and live scan separately. No expansion of group access or history scope.
+- [x] Verified 0.0.232 running with enrolled pairing enabled and the three pairing tools advertised by HA. The installed connector reported a successful refresh. The two current native routes advertise pairing. The worker catalog and both packaged builds passed CI.
+- [ ] Verify the stable paired tool in the hosted Dot task and a real enrolled SELF request separately. No enrolled third phone was available at deployment. No expansion of group access or history scope.
 
 ## December 13, 2026 · Owner SELF delivery
 

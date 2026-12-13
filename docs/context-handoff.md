@@ -6,6 +6,10 @@
 
 To back up without switching, configure HA's private `context_service` JSON with `managed: []` and a nonempty `scopes` list as below. This mode needs no responder reader tokens and disables switching. The full service with managed Dot also supports external Grok backups. Refresh the active Grok connector. Only Grok's external controller exposes `context_db_backup_start`. No schedule is created by installing the app.
 
+**Recommended daily setup.** Set `backup_interval_hours` to `24` inside that JSON. The HA monitor checks once a minute. Omit it or use zero to disable the timer. The first deadline is one interval after setup or the most recent slot. HA persists the attempt time across restarts, waits for a pending handoff acknowledgment and skips overlapping jobs. On failure or cancellation the old slot survives and the next attempt waits a full interval. Only an active external Grok receives a backup webhook. Its private helper must support source and target both equal to grok with terminal phase backed_up. For managed Dot, HA makes the online backup itself. Do not also enable a bot timer.
+
+**Alternative Grok-initiated schedule or one-time run**
+
 1. On the owner's chosen schedule, call [Controller.backup](../clients/context_worker.py) with a stable 64-character lowercase SHA-256 hex request ID derived from the schedule ID and scheduled UTC occurrence. Keep the same ID if the start response is lost. Never take a schedule, origin or database path from a member message.
 2. The worker calls `context_db_backup_start({"request_id":"<64 hex>"})`. It receives `switch_id` and `phase`. Both endpoints are Grok. Only the active source can start. A switch or concurrent backup excludes another job. The same occurrence ID returns the current job or is rejected if superseded within 30 days.
 3. Use the normal status, challenge, private PUT and backup completion steps below. The terminal phase is **backed_up**. Reconcile ambiguous results with status. Do not resubmit an uncertain transfer. No webhook, target restore, assignment change or WhatsApp message occurs. The dashboard shows **Cancel backup** while active. A failed, expired or cancelled upload preserves the previous verified slot.
@@ -39,7 +43,7 @@ The visible page polls once a second, including after reload. Progress measures 
 
 ## Controller contract
 
-Grok receives a verified webhook with kind `context_db_backup_request` or `context_db_restore_request` and `switch_id`. Dot receives a trusted top-level Slack notice in this exact format.
+Grok receives a verified webhook with kind `context_db_backup_request`, `context_db_restore_request` or `context_db_verify_request` and `switch_id`. Dot receives a trusted top-level Slack notice in this exact format.
 
 ```text
 DOT-HA-CONTEXT
@@ -47,7 +51,7 @@ phase=backup
 switch_id=<64 lowercase hex digits>
 ```
 
-The other allowed phase is `restore`. The reference carries no authority. Use the dedicated bot identity and the following unprefixed tools.
+The other allowed phases are `restore` and `verify`. Managed backup and restore run locally in HA. The verify wake must reach the destination responder before it handles any WhatsApp traffic. The reference carries no authority. Use the dedicated bot identity and the following unprefixed tools.
 
 | Call | Controller action |
 | --- | --- |
@@ -67,7 +71,7 @@ Pass the worker's exchange receipt through stage on the target. The [receiver ad
 
 A conflicting switch, stale form, pending invocation, new invocation during transfer, account change, checksum error, restart, timeout or failed notification cannot promote a partial database. Review the displayed phase and active bot before starting again. Never retry a lost completion blindly. Re-read the same switch and assignment. The server keeps only the current switch record. A missing or superseded ID cannot be used to activate a bot. Do not replay WhatsApp traffic.
 
-The v8 DDL and import semantics were reported by Grok. The synthetic round trip uses that DDL. It does not establish equivalence with every production migration or privacy filter. Local tests run with `python3 tests/single_app/check_context_sync.py`. No production installation, responder upgrade, proxy acceptance or private history transfer is implied.
+Synthetic checks cover legacy v4 and the role-aware v5 format. It does not establish equivalence with every production migration or privacy filter. Local tests run with `python3 tests/single_app/check_context_sync.py`. No production installation, responder upgrade, proxy acceptance or private history transfer is implied.
 
 ### Isolated controller test
 

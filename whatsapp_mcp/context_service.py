@@ -54,6 +54,9 @@ class ContextService:
         self.root.mkdir(mode=0o700, exist_ok=True)
         if self.root.is_symlink() or self.root.stat().st_mode & 0o077:
             raise ValueError('Private storage required')
+        self.backup_hours = config.get('backup_interval_hours',0)
+        if type(self.backup_hours) is not int or not 0 <= self.backup_hours <= 24*365:
+            raise ValueError('Invalid backup interval')
         self.managed = set(config['managed'])
         if not self.managed <= {'dot','grok'}:
             raise ValueError('Unknown managed responder')

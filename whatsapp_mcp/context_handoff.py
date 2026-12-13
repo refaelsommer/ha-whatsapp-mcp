@@ -246,12 +246,13 @@ def run_controller(*, bot, sid, phase, root, origin, call, assignment, validate_
         if not latest['transferred'] or any(latest[k]!=proof[k] for k in ('sha256','bytes')):
             raise ValueError('Transfer not confirmed')
     except Exception:
-        # This stage has not attempted completion. A stale failure is fenced by HA.
+        # The server may have committed the last block before a connection
+        # dropped. Reconcile without issuing a second transfer or abort.
         try:
-            call('context_db_failed',reference)
+            status()
         except Exception:
             pass
-        raise ValueError('Local transfer or verification failed') from None
+        raise ValueError('Transfer uncertain. Reconcile job status.') from None
     # Never repeat an ambiguous completion. Resolve the authoritative phase instead.
     try:
         call('context_db_'+phase+'_complete',proof)

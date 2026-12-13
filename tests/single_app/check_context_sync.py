@@ -408,6 +408,48 @@ class Handoff(unittest.TestCase):
                 with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
                     self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
 
+    def test_scheduled_grok_backup_once(self):
+        cancel(self.accounts,self.sid)
+        service = self.service(managed=())
+        self.sync.schedule_backup()
+        self.assertIsNone(self.db.execute('SELECT 1 FROM context_backup_clock').fetchone())
+        service.backup_hours = 24
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+        with self.db:
+            self.db.execute('UPDATE context_backup_clock SET last_attempt=unixepoch()-86401')
+        self.sync.schedule_backup()
+        s = current(self.db)
+        self.assertEqual((s['source'],s['target'],s['phase']),('grok','grok','backup'))
+        with patch('responder_transport.post_webhook') as wake:
+            self.sync.tick({})
+            self.sync.schedule_backup()
+            self.sync.tick({})
+            wake.assert_called_once_with('url','secret',dict(kind='context_db_backup_request',switch_id=s['sid']))
+        cancel(self.accounts,s['sid'])
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+
+    def test_scheduled_dot_backup_after_ack(self):
+        service = self.stage_dot()
+        self.readers['dot'].call_tool('context_db_ready',self.probe())
+        service.backup_hours = 24
+        with self.db:
+            self.db.execute('UPDATE context_slot SET updated=unixepoch()-86401')
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['phase'],'complete')
+        with self.db:
+            self.db.execute("UPDATE assignment_sync SET ack_revision=(SELECT max(revision) FROM assignment_wakes) WHERE bot='dot'")
+        before = self.result_snapshot(self.dot)
+        self.sync.schedule_backup()
+        with patch('responder_transport.post_webhook') as wake, patch('slack_transport.post_signal') as signal:
+            self.sync.tick({})
+            wake.assert_not_called()
+            signal.assert_not_called()
+        self.assertEqual(current(self.db)['phase'],'backed_up')
+        self.assertEqual(self.db.execute('SELECT source FROM context_slot').fetchone(),('dot',))
+        self.assertEqual(before,self.result_snapshot(self.dot))
+
     def test_backup_without_handoff(self):
         from context_worker import Controller
         name = 'context_db_backup_start'

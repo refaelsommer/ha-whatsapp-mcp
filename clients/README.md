@@ -32,4 +32,4 @@ optional local-client installations only.
 
 Tests: `python3 -m unittest discover -s tests -q` from the repository root.
 
-For an owner-selected periodic Grok job, run `Controller.backup(request_id)` with one deterministic lowercase 64-hex ID per scheduled occurrence. Only `backed_up` is success. See [standalone backup provisioning and recovery](../docs/context-handoff.md#scheduled-grok-backup).
+Prefer the single HA timer with `backup_interval_hours: 24` and only handle its authenticated wakes. For a separate Grok job with the HA timer off, run `Controller.backup(request_id)` with one deterministic lowercase 64-hex ID per scheduled occurrence. Only `backed_up` is success. See [standalone backup provisioning and recovery](../docs/context-handoff.md#scheduled-grok-backup).

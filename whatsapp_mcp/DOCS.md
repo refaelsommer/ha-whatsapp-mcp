@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-**0.0.202 candidate.** See [SQLite backups and switching](../docs/context-handoff.md) for Grok scheduled backups, responder-only access and the pre-activation check. See [owner phone enrollment](../docs/owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
+**0.0.202 candidate.** See [SQLite backups and switching](../docs/context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](../docs/owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
 
 On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
 

@@ -15,6 +15,7 @@ from context_handoff import SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version
 LIMIT = 200 * 1024 * 1024
 BLOCK = 256 * 1024
 TTL = 300
+BACKUP_POLL_SECONDS = 60
 ACTIVE = ('backup','restore','verify')
 ID = dict(type='string', pattern='^[0-9a-f]{64}$')
 PROOF = dict(switch_id=ID, sha256=ID, bytes=dict(type='integer', minimum=1, maximum=LIMIT),
@@ -39,6 +40,8 @@ def install(db):
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, target TEXT, phase TEXT,
         updated INTEGER, deadline INTEGER, notified INTEGER, ticket TEXT, transferred INTEGER,
         bytes INTEGER, digest TEXT, revision INTEGER, reason TEXT, progress INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_backup_clock(
+        id INTEGER PRIMARY KEY CHECK(id=1), last_attempt INTEGER)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_backup_requests(
         request_id TEXT PRIMARY KEY, sid TEXT UNIQUE, created INTEGER)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_slot(
@@ -148,6 +151,50 @@ class Sync:
             raise ValueError('Inactive context transfer')
         return s
 
+    def _backup_job(self,db,bot,*,notify):
+        from assignments import default_responder, effective_owner, RESPONDER
+        if (bot!=default_responder(db) or bot!=effective_owner(db,RESPONDER,bot)
+                or bot not in self.service.managed and bot!='grok'):
+            raise ValueError('Inactive backup source')
+        if bot=='grok' and not db.execute("SELECT 1 FROM responder WHERE id=1 AND accepted_id!=''").fetchone():
+            raise ValueError('Unverified source')
+        if busy(db) or db.execute('SELECT 1 FROM deleting LIMIT 1').fetchone():
+            raise ValueError('Context operation in progress')
+        # Preserve the completed handoff receipt until the incoming worker
+        # acknowledges the assignment after activating its verified database.
+        if current(db).get('phase')=='complete' and not db.execute("""SELECT 1
+                FROM assignment_sync JOIN assignment_wakes USING(bot)
+                WHERE bot=? AND ack_revision=revision""",(bot,)).fetchone():
+            if notify:
+                return
+            raise ValueError('Waiting for responder activation')
+        self.service.check(db)
+        if bot in self.service.managed and not self.service.path(db,bot):
+            raise ValueError('Missing active database')
+        sid = secrets.token_hex(32)
+        # Equal endpoints are snapshot-only. Only HA-initiated jobs need a wake.
+        db.execute("""INSERT OR REPLACE INTO context_switch VALUES
+            (1,?,?,?,'backup',unixepoch(),unixepoch()+?,?,NULL,0,0,'',
+             (SELECT max(revision) FROM assignment_wakes),'',0)""",(sid,bot,bot,TTL,int(not notify)))
+        db.execute('INSERT OR REPLACE INTO context_backup_clock VALUES(1,unixepoch())')
+        return sid
+
+    def schedule_backup(self):
+        from assignments import default_responder
+        hours = getattr(self.service,'backup_hours',0)
+        if not hours:
+            return
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute("""INSERT OR IGNORE INTO context_backup_clock VALUES
+                (1,coalesce((SELECT updated FROM context_slot),unixepoch()))""")
+            if busy(db) or not db.execute("""SELECT 1 FROM context_backup_clock WHERE
+                    max(last_attempt,coalesce((SELECT updated FROM context_slot),0))+?<=unixepoch()""",
+                    (hours*3600,)).fetchone():
+                return
+            bot = default_responder(db)
+            self._backup_job(db,bot,notify=True)
+
     def backup_start(self,args):
         validate(args,BACKUP_START['inputSchema'],'context_db_backup_start')
         if caller.get()!='grok' or not self.service or 'grok' in self.service.managed:
@@ -163,14 +210,7 @@ class Sync:
                 if prior[0]!=current(db).get('sid'):
                     raise ValueError('Backup already superseded')
                 return dict(switch_id=prior[0],phase=current(db)['phase'])
-            if busy(db) or db.execute('SELECT 1 FROM deleting LIMIT 1').fetchone():
-                raise ValueError('Context operation in progress')
-            sid = secrets.token_hex(32)
-            # Equal endpoints identify a snapshot-only job. The caller is already
-            # awake, so suppress webhook dispatch. Never enter restore or ready.
-            db.execute("""INSERT OR REPLACE INTO context_switch VALUES
-                (1,?,'grok','grok','backup',unixepoch(),unixepoch()+?,1,NULL,0,0,'',
-                 (SELECT max(revision) FROM assignment_wakes),'',0)""",(sid,TTL))
+            sid = self._backup_job(db,'grok',notify=False)
             db.execute('DELETE FROM context_backup_requests WHERE created<unixepoch()-30*86400')
             db.execute('INSERT INTO context_backup_requests VALUES(?,?,unixepoch())',(args['request_id'],sid))
             return dict(switch_id=sid,phase='backup')
@@ -370,7 +410,14 @@ class Sync:
                     stop(db,'Notification failed')
 
     def monitor(self,profiles,event):
+        next_check = 0
         while not event.wait(1):
+            if time.monotonic()>=next_check:
+                next_check = time.monotonic()+BACKUP_POLL_SECONDS
+                try:
+                    self.schedule_backup()
+                except (ValueError,OSError,sqlite3.Error):
+                    print('Scheduled context backup unavailable',flush=True)
             try:
                 self.tick(profiles)
             except (OSError,sqlite3.Error):

@@ -1,3 +1,8 @@
+## 0.0.232
+
+- Allow automatically enrolled owners to request another QR in their own SELF chat when the administrator enables `include_enrolled`. Use the stable generation-bound pairing tool without granting general media access.
+- Supply both empty source selectors required by constrained inline image workers.
+
 ## 0.0.231
 
 - Deliver a pairing QR only to the invoking owner’s verified SELF chat. Send a short notice elsewhere only after a receipt. Retire the dashboard link and accept multiple explicitly configured native owner sources.

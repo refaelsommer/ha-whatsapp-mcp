@@ -59,6 +59,13 @@ class OwnerPairing:
         if isinstance(config,dict) and 'dashboard_url' in config:
             config = config.copy()
             owner_phone_policy.dashboard_url(config.pop('dashboard_url'))
+        self.include_enrolled = False
+        if isinstance(config,dict) and 'include_enrolled' in config:
+            config = config.copy()
+            self.include_enrolled = config.pop('include_enrolled')
+            if type(self.include_enrolled) is not bool or set(config) not in ({'source'}, {'sources'}):
+                raise ValueError('Automatic enrollment required')
+        self.templates = {}
         self.automatic = isinstance(config,dict) and set(config) in ({'source'},{'sources'})
         self.pending_origin = None
         self.managed = {}
@@ -73,6 +80,7 @@ class OwnerPairing:
                     or len(set(sources))!=len(sources)):
                 raise ValueError('Distinct native owner routes required')
             self.sources = frozenset(sources)
+            self.native_sources = self.sources
             self.target = self.expected = None
         else:
             self._fixed(services, config, routes)
@@ -105,7 +113,7 @@ class OwnerPairing:
             if self.automatic:
                 for ref,generation,jid,source,source_generation in db.execute(
                         'SELECT target,generation,jid,source,source_generation FROM owner_auto_phones'):
-                    if source not in self.sources or not account_is_current(db,source,source_generation):
+                    if source not in self.native_sources or not account_is_current(db,source,source_generation):
                         continue
                     if account_is_current(db,ref,generation):
                         if ref in services.profiles or any(r['ref']==ref for r in routes):
@@ -113,7 +121,7 @@ class OwnerPairing:
                         if not (self.live.storage/ref).is_dir() or paired_identity(self.live.storage,ref) != jid:
                             # Never reconstruct cloud authority for a missing or replaced device.
                             continue
-                        self._install(ref, jid, self._profile(source,ref,jid,generation))
+                        self._install(ref, jid, self._profile(source,ref,jid,generation), source, source_generation)
         if self.target:
             self._discard()
         elif self.automatic:
@@ -159,14 +167,18 @@ class OwnerPairing:
         self.destination = self.live.storage / ref
 
     def _profile(self, source, ref, jid, generation):
-        return owner_phone_policy.build(self.services.profiles[source],ref,jid,DEFAULT_NAMES,generation)
+        return owner_phone_policy.build(self.services.profiles[source],ref,jid,DEFAULT_NAMES,generation,
+                                        pairing=self.include_enrolled)
 
-    def _install(self, ref, jid, profile):
+    def _install(self, ref, jid, profile, template, template_generation):
         lists = self.services.signal_lists
         lists.base[ref] = profile['signal']
         profile['signal'] = lists.signal(ref)
         self.services.profiles[ref] = profile
-        self.routes.append(owner_phone_policy.route(ref))
+        self.routes.append(owner_phone_policy.route(ref, pairing=self.include_enrolled))
+        if self.include_enrolled:
+            self.templates[ref] = (template, template_generation)
+            self.sources = self.sources | {ref}
         self.library.routes = self.library.routes | {ref}
         self.live.bound_routes.add(ref)
         self.managed[ref] = jid
@@ -193,7 +205,13 @@ class OwnerPairing:
             profiles = self.services.profiles
             lists = self.services.signal_lists
             if self.automatic and ref not in self.managed:
-                self._install(ref, self.expected, profile)
+                with closing(self.accounts.connect()) as db:
+                    template, template_generation = db.execute(
+                        'SELECT source,source_generation FROM owner_auto_phones WHERE target=? AND generation=?',
+                        (ref,generation)).fetchone()
+                if self.accounts.generation(template) != template_generation or template in self.accounts.deleting():
+                    raise ValueError('Pairing template changed')
+                self._install(ref, self.expected, profile, template, template_generation)
             route = next((r for r in self.routes if r['ref'] == ref), None)
             if route is None:
                 raise ValueError('Missing paired account route')
@@ -285,6 +303,13 @@ class OwnerPairing:
         if source not in self.sources:
             raise ValueError('Wrong source account')
         owner = paired_identity(self.live.storage, source)
+        if source in self.managed and (owner != self.managed[source] or chat != owner):
+            raise ValueError('Paired owner SELF required')
+        # Descendants use the original native template so restarts never
+        # depend on account order or on a sibling worker's credentials.
+        template, template_generation = self.templates.get(source, (source, generation))
+        if self.accounts.generation(template) != template_generation or template in self.accounts.deleting():
+            raise ValueError('Pairing template changed')
         if not owner or (chat != owner and (not message_id or
                 not (PERSON.fullmatch(chat) or GROUP.fullmatch(chat)))):
             raise ValueError('Approved owner and origin required')
@@ -369,7 +394,7 @@ class OwnerPairing:
                 prepared = None
                 if self.automatic:
                     owner_phone_policy.grant_windows(self.services.profiles[source],active=True)
-                    prepared = self._profile(source,self.target,self.expected,row[0])
+                    prepared = self._profile(template,self.target,self.expected,row[0])
                     self.library.routes = self.library.routes | {self.target}
                 self._promote(action, source, generation, row[0])
             except PairingExpired:
@@ -412,7 +437,7 @@ class OwnerPairing:
             return self._end('identity_mismatch')
         if time.monotonic() >= self.deadline:
             return self._end('expired')
-        result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
+        result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',path='',source_url='',
                                     data=base64.b64encode(qr).decode('ascii'),caption=caption))
         if result.get('isError'):
             return self._end('unconfirmed')
@@ -437,8 +462,11 @@ class OwnerPairing:
             if not account_is_current(db,source,source_generation) or self.destination.exists():
                 raise ValueError('Pairing scope changed')
             if self.automatic:
+                template, stamp = self.templates.get(source, (source, source_generation))
+                if not account_is_current(db,template,stamp):
+                    raise ValueError('Pairing template changed')
                 db.execute('INSERT INTO owner_auto_phones VALUES(?,?,?,?,?)',
-                           (self.target,generation,source,source_generation,self.expected))
+                           (self.target,generation,template,stamp,self.expected))
             db.execute('INSERT INTO accounts VALUES(?,?,?)',(self.target,self.label,generation))
             db.executemany("INSERT INTO signal_edits VALUES(?,?,'names',?,1)",
                            [(self.target,generation,name) for name in DEFAULT_NAMES])

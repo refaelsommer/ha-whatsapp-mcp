@@ -55,7 +55,7 @@ class PairingTests(TestCase):
     def request(self,op,chat=None):
         return self.p.run(self.endpoint,'gen',chat or self.chat,'action',op,self.authorize)
 
-    def automatic(self, *, legacy=False):
+    def automatic(self, *, legacy=False, enrolled=False):
         import json
         from owner_phone_policy import SELF_TOOLS
         self.p.close()
@@ -64,12 +64,18 @@ class PairingTests(TestCase):
         grants = [dict(tool=tool,argument_scope='constrained',arguments={field:[self.chat]},
                        starts_at="2020-01-01T00:00:00Z",expires_at="2099-01-01T00:00:00Z")
                   for tool,field in SELF_TOOLS.items()]
+        if enrolled:
+            grants.append(dict(tool='send_media',argument_scope='constrained',
+                               starts_at="2020-01-01T00:00:00Z",expires_at="2099-01-01T00:00:00Z",
+                               arguments=dict(recipient=[self.chat],kind=['image'],path=[''],source_url=[''])))
         source = dict(policy=json.dumps(dict(account=self.source,grants=grants,version=1,backend_revision='a'*40,catalog_sha256='b'*64)),
                       token='a'*48,signal=dict(label='FIRST',invocation_names='First',watches={}))
         services.profiles.clear()
         services.profiles[self.source] = source
         self.lists = services.signal_lists = SignalLists(self.accounts,services.profiles)
         config = dict(source=self.source)
+        if enrolled:
+            config['include_enrolled'] = True
         if legacy:
             config['dashboard_url'] = 'https://ha.example/whatsapp_mcp/ingress'
         self.p = OwnerPairing(services,config,self.p.routes[:1],AutomationLibrary(self.accounts,[self.source]))
@@ -94,6 +100,7 @@ class PairingTests(TestCase):
         catalog.library = self.p.library
         catalog.invocation_providers = {}
         catalog.paired_phones = self.p.managed
+        catalog.paired_enrollment = self.p.include_enrolled
         lifecycle = Mock()
         with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
             self.p.reconcile(catalog,lifecycle)
@@ -167,6 +174,54 @@ class PairingTests(TestCase):
             self.request('begin')
         self.assertIsNone(self.accounts.reserved_pairing_slot)
         self.endpoint.call_tool.assert_not_called()
+
+    def test_enrolled_source_is_private_and_survives_restart(self):
+        import json
+        from account_inventory import stamp, paired_tools
+        from worker_policy import native_policy
+        self.automatic(enrolled=True)
+        self.request('begin')
+        self.assertEqual(self.request('status')['state'],'linked')
+        catalog = self.activate()
+        name = 'paired_phone__pair_owner_phone'
+        self.assertNotIn(name,{t['name'] for t in paired_tools()})
+        self.assertIn(name,{t['name'] for t in catalog.list_tools()})
+        self.assertNotIn('person_b__send_media',catalog.routes)
+        self.assertNotIn('person_b__pair_owner_phone',catalog.routes)
+        profile = self.live.profiles[self.target]
+        media, = [g for g in json.loads(native_policy(profile))['grants'] if g['tool']=='send_media']
+        self.assertEqual(media['arguments'],dict(recipient=[self.phone],kind=['image'],
+                         mime_type=['image/png'],path=[''],source_url=['']))
+        generation = self.accounts.generation(self.target)
+        args = dict(account_ref=self.target,generation_stamp=stamp(self.target,generation),
+                    chat_jid=self.phone,operation='begin',executor_token='x'*48,epoch=1,message_id='fixture')
+        from worker_signals import InvocationSourceSocket
+        InvocationSourceSocket(Mock(), self.accounts, self.target, generation)
+        for changes in ({'generation_stamp':'a'*64},{'chat_jid':self.chat},{'recipient':self.chat},{}):
+            with self.assertRaises(ValueError):
+                catalog.call_tool(name,dict(args,**changes))
+        endpoint = Mock(ref=self.target)
+        endpoint.call_tool.return_value = dict(structuredContent=dict(chat_jid=self.phone,from_me=True,id='sent'))
+        def run(op,chat=self.phone):
+            return self.p.run(endpoint,generation,chat,'second',op,self.authorize,message_id='fixture')
+        with self.assertRaises(ValueError):
+            run('begin','101@g.us')
+        endpoint.call_tool.assert_not_called()
+        other = '100000003@s.whatsapp.net'
+        self.identity.side_effect = lambda storage,ref: other if ref=='person-c' else self.identity_for(storage,ref)
+        self.assertEqual(run('begin')['state'],'waiting')
+        endpoint.call_tool.assert_called_once()
+        payload = endpoint.call_tool.call_args.args[1]
+        for field, allowed in media['arguments'].items():
+            self.assertIn(payload[field],allowed)
+        self.assertEqual(run('status')['state'],'linked')
+        self.automatic(enrolled=True)
+        self.assertEqual(self.p.managed,{self.target:self.phone,'person-c':other})
+        self.assertIn('person-c',self.p.sources)
+        self.assertEqual(self.live.profiles['person-c']['send_recipients'],[other])
+        self.automatic()
+        self.assertEqual(self.p.sources,{self.source})
+        self.assertNotIn('send_media',self.live.profiles['person-c']['policy'])
 
     def test_auto(self):
         import json

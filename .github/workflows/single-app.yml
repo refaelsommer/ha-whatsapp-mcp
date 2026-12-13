@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'whatsapp_mcp/**'
+      - 'candidates/reactions/cloud-tests/owner_phone_catalog_test.go'
       - 'docs/fresh-install.md'
       - 'docs/fresh-dot.md'
       - 'clients/context*'
@@ -17,6 +18,13 @@ on:
 permissions:
   contents: read
 jobs:
+  owner-catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check SELF pairing grants against the pinned worker
+        run: python3 tests/integration/run_cloud_read.py --cloud-scope --reactions --test-pattern '^TestOwnerPhoneCatalog$'
   workers:
     runs-on: ubuntu-24.04
     steps:

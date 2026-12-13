@@ -54,9 +54,9 @@ func TestOwnerPhoneCatalog(t *testing.T) {
 import json, sys
 from owner_phone_policy import build, SELF_TOOLS
 from worker_policy import native_policy
-grants = [dict(tool=op,argument_scope='constrained',starts_at='2020-01-01T00:00:00Z',expires_at='2099-01-01T00:00:00Z') for op in SELF_TOOLS]
+grants = [dict(tool=op,argument_scope='constrained',starts_at='2020-01-01T00:00:00Z',expires_at='2099-01-01T00:00:00Z') for op in (*SELF_TOOLS, 'send_media')]
 source = dict(policy=json.dumps(dict(backend_revision='a'*40,version=1,catalog_sha256='b'*64,grants=grants)),token='a'*48,signal={})
-print(native_policy(build(source,sys.argv[1],'100000002@s.whatsapp.net',('Botfather','test'),'f'*48)))
+print(native_policy(build(source,sys.argv[1],'100000002@s.whatsapp.net',('Botfather','test'),'f'*48,pairing=True)))
 `
 		cmd := exec.Command("python3", "-B", "-c", fixture, account)
 		root := os.Getenv("CLOUD_READ_TEST_REPO")

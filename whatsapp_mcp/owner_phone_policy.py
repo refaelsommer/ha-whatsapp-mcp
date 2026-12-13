@@ -28,8 +28,11 @@ def dashboard_url(value):
     return value
 
 
-def route(ref):
-    return dict(ref=ref, tools=[*SELF_TOOLS, 'invocation_start', 'invocation_finish'])
+def route(ref, *, pairing=False):
+    tools = [*SELF_TOOLS, 'invocation_start', 'invocation_finish']
+    if pairing:
+        tools.append('send_media')
+    return dict(ref=ref, tools=tools)
 
 
 def grant_windows(source, *, active):
@@ -50,7 +53,7 @@ def grant_windows(source, *, active):
     return windows
 
 
-def build(source, ref, jid, names, generation):
+def build(source, ref, jid, names, generation, *, pairing=False):
     if not re.fullmatch(r'[1-9][0-9]{6,14}@s\.whatsapp\.net', jid or ''):
         raise ValueError('No verified phone identity')
     # Reuse only the backend revision, grant validity windows and the trusted
@@ -70,6 +73,16 @@ def build(source, ref, jid, names, generation):
     windows = grant_windows(source, active=False)
     for op, field in SELF_TOOLS.items():
         manifest['grants'].append(dict(windows[op], tool=op, argument_scope='constrained', arguments={field:[jid]}))
+    if pairing:
+        # Only the pairing service can call this worker operation. Inherit the
+        # approved validity window but never the template's actual recipients.
+        media, = [g for g in base['grants'] if g['tool']=='send_media' and g.get('argument_scope')=='constrained']
+        args = dict(recipient=[jid], kind=['image'], mime_type=['image/png'], path=[''], source_url=[''])
+        if any(field!='recipient' and (field not in args or args[field][0] not in values)
+               for field,values in media.get('arguments',{}).items()):
+            raise ValueError('Incompatible pairing image grant')
+        manifest['grants'].append(dict(tool='send_media', argument_scope='constrained',
+            arguments=args, starts_at=media['starts_at'], expires_at=media['expires_at']))
     signal = {k:v for k,v in source['signal'].items() if k in ('bot_token','channel','webhook')}
     signal.update(label=ref.upper(), invocation_names=','.join(names), watches={})
     profile = dict(token=derive('worker'), policy=json.dumps(manifest), signal=signal,

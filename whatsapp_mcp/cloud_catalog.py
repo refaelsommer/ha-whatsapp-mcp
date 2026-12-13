@@ -291,7 +291,7 @@ class CloudCatalog:
             result.append(schema)
         if hasattr(self,'paired_phones'):
             from account_inventory import paired_tools
-            result.extend(paired_tools())
+            result.extend(paired_tools(enrollment=getattr(self,'paired_enrollment',False)))
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
             if hasattr(self,'context_sync'):

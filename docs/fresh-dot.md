@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.
+
 Use this checklist first. The [operating guide](dot-operating-guide.md) provides feature details and historical procedures. Start with one approved phone and one owner SELF chat, meaning the linked phone's **Message yourself** conversation.
 
 ## What to give a new Dot

@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.
+
 For an empty installation use [HA setup](fresh-install.md) and [new Dot setup](fresh-dot.md). On an existing system use the recovery steps below.
 
 **Current setup.** In backup-only mode keep the existing assignment. Check [account enrollment and routing](owner-phone-pairing.md#diagnose-missing-pairing-tools-before-requesting-a-qr) and [backup status](context-handoff.md#scheduled-grok-backup) before a handoff. For 0.0.220 managed deployments also verify the [HA-managed selection](context-handoff.md#ha-reader-for-both-responders) and, only on the approved Grok member route, [history mode and tool schema](authorized-users.md#managed-group-history). Check discovery again after a refresh in the actual hosted task. An advertised schema alone cannot establish successful access.

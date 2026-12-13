@@ -1,5 +1,7 @@
 # Project rules
 
+For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.
+
 Keep owner phone QR delivery bound to the verified requesting account’s SELF only. Test private and group origins, including two-person groups, and multiple sources without real login material. See [owner pairing](docs/owner-phone-pairing.md).
 
 For a fresh installation start with [HA provisioning](docs/fresh-install.md) and [Dot templates and feature acceptance](docs/fresh-dot.md). Keep both current with dashboard, listener, route, storage and hosted contract changes. Never copy private deployment bindings into templates. Distinguish an empty first install from restoring existing accounts.

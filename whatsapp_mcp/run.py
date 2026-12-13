@@ -155,6 +155,7 @@ def run_services(root, storage, options, services, lifecycle):
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             if pairing and pairing.automatic:
                 catalog.paired_phones = pairing.managed
+                catalog.paired_enrollment = pairing.include_enrolled
             if library:
                 services.bind_context_sync(catalog)
             workers.member_providers = catalog.invocation_providers

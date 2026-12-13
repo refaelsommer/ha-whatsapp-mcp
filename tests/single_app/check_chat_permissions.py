@@ -231,6 +231,7 @@ class SharedPermissions(unittest.TestCase):
                 return endpoint.call_tool(tool,args)
             with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["1@g.us"]')):
                 alias = call(RESOLVE,name='Group')['structuredContent']['alias']
+            self.assertEqual(call(RESOLVE,name='1@g.us',chat_type='group')['structuredContent']['error_code'],'NOT_FOUND')
             def request():
                 return grants.request(accounts,(ref,'generation',alias),'Group',['read','send_text'])
             profile['send_recipients'] = []
@@ -243,6 +244,9 @@ class SharedPermissions(unittest.TestCase):
             with closing(accounts.connect()) as db:
                 keys = dict(db.execute('SELECT operation,id FROM shared_chat_permissions'))
             grants.decide(accounts,keys['read'],'approve')
+            self.assertEqual(call(RESOLVE,name='1@g.us',chat_type='group')['structuredContent'],dict(alias=alias))
+            for jid,kind in [('1@g.us','contact'), ('2@g.us','group')]:
+                self.assertEqual(call(RESOLVE,name=jid,chat_type=kind)['structuredContent']['error_code'],'NOT_FOUND')
             grants.decide(accounts,keys['send_text'],'decline')
             self.assertEqual(request(),{'read':'approved','send_text':'pending'})
             self.assertEqual(call(STATUS,alias=alias)['structuredContent']['access'],'standing')
@@ -278,6 +282,10 @@ class SharedPermissions(unittest.TestCase):
                     fetch.assert_called_once_with('tools/call',{'name':'get_media','arguments':{'chat_jid':'1@g.us','message_id':'fixture'}})
                     with self.assertRaises(ValueError):
                         call(attachment,alias=alias,message_id='fixture',chat_jid='2@g.us')
+                from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES
+                with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='"document"')), patch('codex_sends.WorkerTextClient.request',side_effect=InlineMediaTooLarge):
+                    large = call(attachment,alias=alias,message_id='fixture')
+                    self.assertEqual(large['structuredContent'],dict(error_code='MEDIA_INLINE_TOO_LARGE',limit_bytes=MAX_RESPONSE_BYTES))
                 image = dict(kind='image',data='/9j/',mime_type='image/jpeg')
                 call('write_approved_chat',alias=alias,operation='send_media',arguments=image)
                 self.assertEqual(send.call_args.args[1]['arguments'],dict(image,recipient='1@g.us'))

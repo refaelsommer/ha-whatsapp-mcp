@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Incoming video inspection
+
+- [x] Installed 0.0.239 after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49136380271) and verified the existing responder selection and managed context binding. Both CPU architectures exercised the [private video reader](message-fidelity.md#inspect-an-incoming-video).
+- [x] Reproduced the old 2 MiB response limit with a generated 2,900,745-byte MP4. Its encoded JSON exceeded 3.8 MB. The new path returned six ordered JPEG samples in approximately 216 KB locally. All 366 local tests passed, including failed downloads and revocation during retrieval.
+
 ## December 13, 2026 · Automatic managed history
 
 - [x] Installed 0.0.238 after [worker, catalog and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49129069257). All 363 local tests passed, including paired SELF retrieval through both responders, later registration, restart and isolation failures.

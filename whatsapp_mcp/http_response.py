@@ -6,6 +6,10 @@ class ResponseBodyError(OSError):
     """The HTTP response body cannot be used as a complete result."""
 
 
+class ResponseTooLarge(ResponseBodyError):
+    """The response crossed the encoded transport budget."""
+
+
 def read_bounded_body(response, limit):
     # HTTPResponse.read(size) can silently return short bytes at EOF.
     # Its length attribute is the remaining length and changes during read().
@@ -15,7 +19,7 @@ def read_bounded_body(response, limit):
     except HTTPException:
         raise ResponseBodyError('Incomplete HTTP response') from None
     if len(body) > limit:
-        raise ResponseBodyError('HTTP response too large')
+        raise ResponseTooLarge('HTTP response too large')
     if declared is not None and len(body) != declared:
         raise ResponseBodyError('Incomplete HTTP response')
     return body

@@ -275,6 +275,23 @@ def bind(endpoint, profile, approvals, workers=None):
             if (set(args)-{'name','chat_type','match_mode'} or args.get('match_mode','exact') not in ('exact','smart') or not isinstance(display,str) or not display.strip()
                     or len(display)>256 or args.get('chat_type','group') not in ('group','contact')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
+            if shared and legacy_permissions.CHAT.fullmatch(display):
+                # A previously bound alias can outlive the contact's display name.
+                # Never create a binding, change a label or infer authority from a JID.
+                alias = chat_alias(generation,display)
+                binding = (ref,generation,alias)
+                group = display.endswith('@g.us')
+                with closing(accounts.connect()) as db:
+                    db.execute('BEGIN')
+                    if (generation != bound_generation or not current()
+                            or args.get('chat_type','group') != ('group' if group else 'contact')
+                            or not chat_reads._can_read(db,binding)
+                            or legacy_permissions.blocked(db,ref,generation,'named archive read','alias',alias)
+                            or not db.execute('SELECT 1 FROM named_aliases JOIN named_read_labels '
+                                'USING(account,generation,alias) WHERE account=? AND generation=? AND alias=? AND jid=?',
+                                (*binding,display)).fetchone()):
+                        return result(dict(error_code='NOT_FOUND'),True)
+                return result(dict(alias=alias))
             if display.strip().casefold() == 'self' and args.get('chat_type') == 'contact':
                 jid = archive_client.paired_identity(approvals.root / 'workers', ref)
                 if jid is None:

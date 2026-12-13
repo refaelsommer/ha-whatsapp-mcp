@@ -19,7 +19,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
-| Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) with the existing approved attachment reader in 0.0.239. |
+| Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) for approved MP4 clips up to 800 MiB in 0.0.240. The attachment reader can report progress while HA prepares the preview. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |
 | Update the active or incoming bot | [Account directory refresh](docs/owner-phone-pairing.md#account-directory-refresh) explains how to replace stale routes without changing pins. |
 | Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context backup**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |

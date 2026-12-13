@@ -1,6 +1,7 @@
 """Decode bounded visual samples of an authorized native WhatsApp video."""
 import base64
 from contextlib import closing
+import errno
 import hashlib
 import http.client
 import json
@@ -13,7 +14,10 @@ import time
 
 from chat_payloads import result
 
-MAX_BYTES = 64 * 1024 * 1024
+MAX_BYTES = 800 * 1024 * 1024
+STREAM_SECONDS = 20 * 60
+WAIT_SECONDS = 8
+READY_SECONDS = 120
 INLINE_BYTES = 1024 * 1024
 capacity = threading.BoundedSemaphore(1)
 
@@ -28,7 +32,7 @@ def _decode(file, args, deadline):
 
 
 def _sample(file, size, digest):
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + 90
     source = ['-v','error','-max_alloc','67108864','-protocol_whitelist','fd',
               '-f','mov','-fd','0','-i','fd:']
     duration = float(_decode(file, ['ffprobe', *source, '-show_entries','format=duration',
@@ -65,19 +69,59 @@ def _sample(file, size, digest):
     return reply
 
 
+class VideoJobs:
+    """One in-flight read per account reader. Only the short preview outlives the stream."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.current = None
+
+    def _discard(self, job):
+        with self.lock:
+            if self.current is job:
+                self.current = None
+
+    def _run(self, job, client, jid, mid):
+        try:
+            job['reply'] = fetch_video(client, jid, mid)
+        except Exception:
+            job['reply'] = result(dict(error_code='VIDEO_PROCESSING_FAILED'), True)
+        job['done'].set()
+        # The worker retains only the bounded result until consumed or expired.
+        if not job['consumed'].wait(READY_SECONDS):
+            self._discard(job)
+
+    def read(self, worker, client, jid, mid):
+        with self.lock:
+            job = self.current
+            if job and (job['worker'] is not worker or job['source'] != (jid, mid)):
+                return result(dict(error_code='VIDEO_BUSY'), True)
+            if not job:
+                job = dict(worker=worker, source=(jid, mid), done=threading.Event(), consumed=threading.Event())
+                threading.Thread(target=self._run, args=(job, client, jid, mid), daemon=True).start()
+                self.current = job
+        if not job['done'].wait(WAIT_SECONDS):
+            return result(dict(error_code='VIDEO_PREPARING', state='processing', retry_after_seconds=3))
+        self._discard(job)
+        job['consumed'].set()
+        return job['reply']
+
+
 def fetch_video(client, jid, mid):
     """Use the worker's private binary transport, never a model-supplied URL."""
     if not capacity.acquire(blocking=False):
         return result(dict(error_code='VIDEO_BUSY'),True)
     try:
-        with tempfile.TemporaryFile() as file:
+        deadline = time.monotonic() + STREAM_SECONDS
+        with tempfile.TemporaryFile(dir='/data' if os.path.isdir('/data') else None) as file:
             with closing(client.connection()) as conn:
+                conn.timeout = STREAM_SECONDS
                 conn.request('POST','/media-download',json.dumps(dict(chat_jid=jid,message_id=mid)),
                              headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'})
                 with conn.getresponse() as response:
                     if response.status != 200:
                         code = {429:'VIDEO_BUSY',404:'ATTACHMENT_UNAVAILABLE',422:'VIDEO_SOURCE_UNAVAILABLE'}
-                        return result(dict(error_code=code.get(response.status,'VIDEO_DOWNLOAD_FAILED')),True)
+                        return result(dict(error_code=code.get(response.status,'VIDEO_DOWNLOAD_FAILED'),
+                                           worker_status=response.status,limit_bytes=MAX_BYTES),True)
                     mime = (response.getheader('X-Media-Type') or '').split(';')[0].strip().lower()
                     if mime != 'video/mp4':
                         return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'),True)
@@ -86,9 +130,14 @@ def fetch_video(client, jid, mid):
                         return result(dict(error_code='VIDEO_INVALID_LENGTH'),True)
                     size = int(length)
                     if size > MAX_BYTES:
-                        return result(dict(error_code='VIDEO_TOO_LARGE',bytes=size),True)
+                        return result(dict(error_code='VIDEO_TOO_LARGE',bytes=size,limit_bytes=MAX_BYTES),True)
                     digest = hashlib.sha256()
                     while file.tell() < size:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise TimeoutError
+                        if conn.sock is not None:
+                            conn.sock.settimeout(remaining)
                         chunk = response.read(min(256*1024,size-file.tell()))
                         if not chunk:
                             return result(dict(error_code='VIDEO_INCOMPLETE'),True)
@@ -98,7 +147,13 @@ def fetch_video(client, jid, mid):
                 return _sample(file, size, digest.hexdigest())
             except (ValueError, OSError, subprocess.SubprocessError):
                 return result(dict(error_code='VIDEO_DECODE_FAILED',bytes=size),True)
-    except (OSError, http.client.HTTPException):
+    except TimeoutError:
+        return result(dict(error_code='VIDEO_DOWNLOAD_TIMEOUT',timeout_seconds=STREAM_SECONDS),True)
+    except OSError as exc:
+        if exc.errno in (errno.ENOSPC,errno.EDQUOT):
+            return result(dict(error_code='VIDEO_STORAGE_FULL'),True)
+        return result(dict(error_code='VIDEO_DOWNLOAD_FAILED'),True)
+    except http.client.HTTPException:
         return result(dict(error_code='VIDEO_DOWNLOAD_FAILED'),True)
     finally:
         capacity.release()

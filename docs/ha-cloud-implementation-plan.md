@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Approved video reads
+
+- [x] Reused the authenticated worker download transport for [bounded video inspection](message-fidelity.md#inspect-an-incoming-video). Verified deployment and synthetic size, integrity and access checks in [release evidence](multi-account.md#december-13-2026--incoming-video-inspection). No new grants or public download route.
+
 ## December 13, 2026 · Linked route migration
 
 - [x] Verified the [managed enrollment migration](multi-account.md#december-13-2026--automatic-managed-history) on 0.0.238 with protected account generations and unchanged grants. The existing paired route now passes the same empty-window storage check as the original accounts.

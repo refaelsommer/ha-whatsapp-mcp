@@ -1,5 +1,6 @@
 """Exercise the private worker stream with generated MP4s, without WhatsApp."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from http.client import HTTPResponse
 import io
@@ -9,11 +10,12 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'whatsapp_mcp'))
-from video_preview import fetch_video
+from video_preview import VideoJobs, fetch_video
 from named_chat_reads import ApprovedChatReads, CHAT_MEDIA
 
 
@@ -127,8 +129,92 @@ class VideoPreview(unittest.TestCase):
                 else:
                     self.assertEqual(result, preview)
 
+    def test_slow_concurrent_reads_share_one_worker_download(self):
+        jobs = VideoJobs()
+        worker, client = Mock(), Mock()
+        jid, mid = 'example@g.us', 'test-id'
+        started, release = Event(), Event()
+        preview = dict(content=[dict(type='image', data='first-worker')])
+
+        def slow_fetch(*_):
+            started.set()
+            if not release.wait(5):
+                raise TimeoutError('test did not release download')
+            return preview
+
+        with patch('video_preview.fetch_video', side_effect=slow_fetch) as fetch:
+            with patch('video_preview.WAIT_SECONDS', 0.05), ThreadPoolExecutor(2) as pool:
+                try:
+                    first = pool.submit(jobs.read, worker, client, jid, mid)
+                    self.assertTrue(started.wait(2))
+                    second = pool.submit(jobs.read, worker, client, jid, mid)
+                    for future in (first, second):
+                        pending = future.result(timeout=2)
+                        self.assertEqual(pending['structuredContent']['error_code'], 'VIDEO_PREPARING')
+                        self.assertGreater(pending['structuredContent']['retry_after_seconds'], 0)
+                        self.assertNotIn('first-worker', json.dumps(pending))
+                    for target in [('other@g.us', mid), (jid, 'other')]:
+                        busy = jobs.read(worker, client, *target)
+                        self.assertEqual(busy['structuredContent']['error_code'], 'VIDEO_BUSY')
+                finally:
+                    release.set()
+            # A follow-up uses a fresh client for the same live worker.
+            self.assertEqual(jobs.read(worker, Mock(), jid, mid), preview)
+            fetch.assert_called_once_with(client, jid, mid)
+
+    def test_unused_preview_expires(self):
+        jobs = VideoJobs()
+        ready = Event()
+        with patch('video_preview.WAIT_SECONDS',0), patch('video_preview.READY_SECONDS',0.01), \
+                patch('video_preview.fetch_video',side_effect=lambda *_: ready.wait(2)):
+            response = jobs.read(Mock(), Mock(), 'example@g.us', 'fixture')
+            self.assertEqual(response['structuredContent']['state'],'processing')
+            with jobs.lock:
+                done = jobs.current['done']
+            ready.set()
+            self.assertTrue(done.wait(1))
+            Event().wait(0.1)
+            with jobs.lock:
+                self.assertIsNone(jobs.current)
+
+    def test_worker_replacement_cannot_consume_pending_result(self):
+        jobs = VideoJobs()
+        old, new = Mock(), Mock()
+        old_client, new_client = Mock(), Mock()
+        jid, mid = 'example@g.us', 'test-id'
+        release, finished = Event(), Event()
+
+        def fetch(client, *args):
+            if client is old_client:
+                if not release.wait(5):
+                    raise TimeoutError('test did not release download')
+                finished.set()
+                return dict(content=[dict(type='image', data='old-worker')])
+            return dict(content=[dict(type='image', data='new-worker')])
+
+        with patch('video_preview.fetch_video', side_effect=fetch):
+            with patch('video_preview.WAIT_SECONDS', 0.05):
+                try:
+                    pending = jobs.read(old, old_client, jid, mid)
+                    self.assertEqual(pending['structuredContent']['error_code'], 'VIDEO_PREPARING')
+                finally:
+                    release.set()
+            self.assertTrue(finished.wait(2))
+            result = jobs.read(new, new_client, jid, mid)
+            self.assertEqual(result['structuredContent']['error_code'], 'VIDEO_BUSY')
+            self.assertNotIn('old-worker', json.dumps(result))
+            self.assertEqual(jobs.read(old, old_client, jid, mid)['content'][0]['data'], 'old-worker')
+            self.assertEqual(jobs.read(new, new_client, jid, mid)['content'][0]['data'], 'new-worker')
+
+    def test_binary_stream_length_ceiling(self):
+        limit = 800 * 1024 * 1024
+        for length, error in [(limit, 'VIDEO_INCOMPLETE'), (limit + 1, 'VIDEO_TOO_LARGE')]:
+            with self.subTest(length=length):
+                result = self.fetch(b'short', length=length)
+                self.assertEqual(result['structuredContent']['error_code'], error)
+
     def test_invalid_or_failed_download_never_returns_partial_media(self):
-        for options in [dict(status=422), dict(status=429), dict(length=64 * 1024 * 1024 + 1),
+        for options in [dict(status=422), dict(status=429),
                         dict(length=1024), dict(mime='text/html'), {}]:
             with self.subTest(options=options):
                 result = self.fetch(b'invalid-media-fixture', **options)

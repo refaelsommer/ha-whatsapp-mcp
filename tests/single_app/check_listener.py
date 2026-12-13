@@ -13,6 +13,53 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def test_guidance_for_read_failures_only(self):
+        from unittest.mock import Mock
+        token = secrets.token_hex(32)
+        catalog = Mock()
+        server = CloudServer(0, token, catalog)
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            def call(name, **args):
+                request = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name=name, arguments=args))
+                with closing(HTTPConnection(*server.server_address, timeout=3)) as http:
+                    http.request('POST', '/mcp', json.dumps(request), {'Authorization':'Bearer '+token,
+                                                                        'Content-Type':'application/json'})
+                    return json.load(http.getresponse())
+
+            media = 'person_a__get_approved_chat_media'
+            for code, phrase in [('VIDEO_TOO_LARGE', 'compressed clip'),
+                                 ('MEDIA_INLINE_TOO_LARGE', 'inline attachment limit'),
+                                 ('VIDEO_SOURCE_UNAVAILABLE', 'does not prove'),
+                                 ('VIDEO_DOWNLOAD_TIMEOUT', 'confirmed reason')]:
+                value = dict(error_code=code, limit_bytes=100)
+                original = dict(isError=True, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
+                catalog.call_tool.return_value = original
+                reply = call(media)['result']
+                self.assertEqual(reply['structuredContent'], value)
+                self.assertEqual(reply['content'][:-1], original['content'])
+                hint = reply['content'][-1]['text']
+                self.assertIn(phrase, hint)
+                self.assertIn('accepted owner request', hint)
+                self.assertIn('original lease', hint)
+            for op in ('invocation_start', 'invocation_finish', 'invocation_finish_status', 'write_approved_chat'):
+                self.assertEqual(call('person_b__'+op)['result'], original)
+            for error in (True, False):
+                pending = dict(isError=error, structuredContent=dict(error_code='VIDEO_PREPARING'), content=[])
+                catalog.call_tool.return_value = pending
+                self.assertEqual(call(media)['result'], pending)
+            catalog.call_tool.side_effect = OSError('private-fixture')
+            msg = call(media)['error']['message']
+            self.assertIn('Account service unavailable', msg)
+            self.assertIn('cause is unknown', msg)
+            self.assertNotIn('private-fixture', msg)
+            self.assertIn('בקשת בעל החשבון', call('person_b__transcribe_message', language='he')['error']['message'])
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
     def test_paired_finish_validation_is_specific_without_leaking_values(self):
         from unittest.mock import Mock
         token = secrets.token_hex(32)

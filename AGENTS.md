@@ -1,6 +1,6 @@
 # Project rules
 
-For [incoming video](docs/message-fidelity.md#inspect-an-incoming-video), preserve the exact account, chat, message, visibility and grant checks. Test small and larger clips through the authorized reader. Verify that the hosted responder can inspect actual JPEG frames before claiming visual coverage.
+For [incoming video](docs/message-fidelity.md#inspect-an-incoming-video), preserve the exact account, chat, message, visibility and grant checks. Recover existing aliases only with a verified canonical chat JID and standing access. Test small, large and delayed clips. On `VIDEO_PREPARING` wait `retry_after_seconds` and repeat only the same authorized read within the lease. The result expires 120 seconds after completion. Verify that the hosted responder can inspect actual JPEG frames before claiming visual coverage.
 
 For [automatic managed history](docs/context-handoff.md#automatic-history-for-linked-accounts), preserve configured generation pins and SELF restrictions. Test existing selections, later enrollment, restart and identity mismatch. Never infer history access from pairing alone or backfill old messages.
 

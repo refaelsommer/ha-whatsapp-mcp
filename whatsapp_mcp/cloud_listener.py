@@ -13,6 +13,32 @@ import time
 
 
 from automation_schema import DefinitionError
+from cloud_catalog import CHAT_READS
+from translation import translate
+
+
+def read_failure_hint(params, detail=None):
+    """Read tools may also be called outside an invocation. Never grant a send here."""
+    name = params.get('name')
+    if not isinstance(name, str):
+        return ''
+    account, _, operation = name.partition('__')
+    if name != 'context_db_search' and not (
+            account in ('person_a', 'person_b', 'paired_phone') and operation in CHAT_READS):
+        return ''
+    args = params.get('arguments')
+    locale = 'he' if isinstance(args, dict) and args.get('language') == 'he' else 'en'
+    hint = translate('responder.read_failure', locale)
+    code = detail.get('error_code') if isinstance(detail, dict) else None
+    if code == 'VIDEO_PREPARING':
+        return ''
+    if code == 'VIDEO_TOO_LARGE':
+        return hint + ' ' + translate('responder.video_size', locale)
+    if code == 'MEDIA_INLINE_TOO_LARGE':
+        return hint + ' ' + translate('responder.inline_size', locale)
+    if code == 'VIDEO_SOURCE_UNAVAILABLE':
+        return hint + ' ' + translate('responder.video_source', locale)
+    return hint
 
 
 # These messages contain no request values and identify pre-dispatch corrections.
@@ -193,6 +219,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'tools': catalog.list_tools()}
             elif method == 'tools/call':
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if result.get('isError') is True:
+                    hint = read_failure_hint(params, result.get('structuredContent'))
+                    if hint:
+                        result = {**result, 'content': [*result.get('content', []), {'type':'text', 'text':hint}]}
                 if self.trace_operation=='context_db_search' and not result.get('isError'):
                     page = result.get('structuredContent',{})
                     args = params.get('arguments',{})
@@ -252,7 +282,11 @@ class Handler(BaseHTTPRequestHandler):
                 value = dict(error_code='SCOPE_OR_INPUT_REJECTED',reason='The authenticated request failed operation, scope or input validation.')
                 return self.respond(200, {'jsonrpc':'2.0','id':identifier,'result':{'isError':True,
                     'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}})
-            return error(-32602, 'Unknown or unauthorized account operation')
+            hint = read_failure_hint(params) if method == 'tools/call' else ''
+            return error(-32602, 'Unknown or unauthorized account operation' + ('. ' + hint if hint else ''))
         except (OSError, RuntimeError):
+            hint = read_failure_hint(params) if method == 'tools/call' else ''
+            if hint:
+                return error(-32603, 'Account service unavailable. ' + hint)
             return error(-32603, 'Account service unavailable. Check status before retrying a write.')
         self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'result':result})

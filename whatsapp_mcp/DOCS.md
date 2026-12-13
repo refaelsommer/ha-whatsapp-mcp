@@ -157,7 +157,9 @@ A source used to request dashboard approval is terminal. Repeated delivery of it
 
 From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
 
-From 0.0.239, use the same reader and exact alias and message ID for approved MP4 videos up to 64 MiB. Inspect the chronological JPEG samples. The original accompanies them only up to 1 MiB. Explain gaps between samples and distinguish any separate voice-note transcript from visual evidence.
+From 0.0.240, use the same reader with the exact alias and video message ID for approved MP4 clips up to 800 MiB. To recover an existing `CHAT_` alias under standing access, pass the exact verified canonical chat JID as `name` to that account’s `resolve_chat_by_name` with `chat_type` set to `contact` or `group`. No display name is needed.
+
+On `VIDEO_PREPARING`, wait `retry_after_seconds` and repeat only the identical authorized read while the lease remains valid. Never start another invocation or request a grant to poll. Prepared results expire 120 seconds after completion. Inspect the chronological JPEG samples. The original accompanies them only up to 1 MiB. Explain gaps between samples and distinguish any separate voice-note transcript from visual evidence.
 
 ### Invoking with a reaction
 

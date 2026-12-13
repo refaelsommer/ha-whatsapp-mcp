@@ -9,12 +9,15 @@ import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
+from video_preview import VideoJobs
+from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES
 
 
 class ApprovedChatReads:
     def __init__(self, accounts, workers, ref, generation, all_access, archive, chat_alias):
         self.accounts = accounts
         self.workers = workers
+        self.videos = VideoJobs()
         self.ref = ref
         self.generation = generation
         self.all_access = all_access
@@ -109,11 +112,13 @@ class ApprovedChatReads:
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
             if kind == 'video' and output == 'native':
-                from video_preview import fetch_video
-                response = fetch_video(client, jid, mid)
+                response = self.videos.read(worker, client, jid, mid)
             else:
                 endpoint = client.endpoint(self.ref, {operation})
-                response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
+                try:
+                    response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
+                except InlineMediaTooLarge:
+                    response = result(dict(error_code='MEDIA_INLINE_TOO_LARGE', limit_bytes=MAX_RESPONSE_BYTES), True)
             if self.archive(visibility) != kind:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
         else:

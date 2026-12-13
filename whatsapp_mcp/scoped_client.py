@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
 from config_json import unique_fields
-from http_response import ResponseBodyError, read_bounded_body
+from http_response import ResponseBodyError, ResponseTooLarge, read_bounded_body
 from worker_http import WorkerConnection
 
 
@@ -82,6 +82,10 @@ def _rpc_result(raw, mime, request_id):
     return matches[0]['result']
 
 
+class InlineMediaTooLarge(RuntimeError):
+    """Attachment bytes cannot be returned through this inline channel."""
+
+
 class ScopedClient:
     path = "/cloud/mcp"
     def __init__(self, url, token, ca_pem):
@@ -124,6 +128,10 @@ class ScopedClient:
                     return None, session
                 mime = response.getheader('Content-Type', '').partition(';')[0].strip().lower()
                 return _rpc_result(raw, mime, body['id']), session
+        except ResponseTooLarge:
+            if body and body.get('method') == 'tools/call' and body['params'].get('name') == 'get_media':
+                raise InlineMediaTooLarge('Scoped account response unavailable') from None
+            raise RuntimeError('Scoped account response unavailable') from None
         except (http.client.HTTPException, ResponseBodyError):
             raise RuntimeError('Scoped account response unavailable') from None
         finally:

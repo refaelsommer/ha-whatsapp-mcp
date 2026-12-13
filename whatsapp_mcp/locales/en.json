@@ -429,5 +429,9 @@
   "trigger.explicit": "Include the action and exact trigger in your message.",
   "trigger.stale": "No current request matches that code in this chat.",
   "trigger.decision": "Use the invocation name, approve or decline, and the request code.",
-  "trigger.pending": "“{value}” is pending owner approval for all authorized users on this account. Within 24 hours the owner can reply here with “{name} approve {code}” or “{name} decline {code}”."
+  "trigger.pending": "“{value}” is pending owner approval for all authorized users on this account. Within 24 hours the owner can reply here with “{name} approve {code}” or “{name} decline {code}”.",
+  "responder.read_failure": "If this blocks an accepted owner request and its original lease is still valid, explain the failed step, confirmed reason and any practical next step in the normal same-chat final reply in the requester’s language. Say when the cause is unknown. Never guess, expose private details, send separately or retry a write.",
+  "responder.video_size": "Report the video size and limit from bytes and limit_bytes if available. Suggest a shorter or compressed clip.",
+  "responder.inline_size": "Report the inline attachment limit from limit_bytes if available. Suggest a smaller file.",
+  "responder.video_source": "The video source is unavailable. A limit_bytes value alone does not prove that the video exceeded it."
 }

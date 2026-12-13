@@ -1,3 +1,10 @@
+## 0.0.240
+
+- Give responders explicit failure reporting guidance on blocked reads, including known attachment limits and uncertain source failures.
+
+- Support approved MP4 previews up to the private worker’s 800 MiB stream limit. Slow previews report `VIDEO_PREPARING` with `retry_after_seconds`. Prepared results expire 120 seconds after completion. Inline image and original-file limits stay unchanged.
+- Allow the existing chat resolver to recover a previously issued alias from the exact verified canonical chat JID under current standing access. No new grant or display name is needed.
+
 ## 0.0.239
 
 - Return sampled JPEG frames for approved incoming MP4 videos up to 64 MiB through the existing attachment reader. Keep originals up to 1 MiB in the response. No new chat access is required.

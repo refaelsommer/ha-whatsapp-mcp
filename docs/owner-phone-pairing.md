@@ -2,13 +2,13 @@
 
 Version 0.0.200 adds opt-in enrollment for one privately provisioned second phone. The source account owner must control both phones. Linking a device allows the server to access the linked account and its messages. Keep the QR private. Never forward it, store it in prompts, copy it into logs, or scan one from an unexpected request. Review Linked devices on the phone and unlink any unexpected device, including after an interrupted setup.
 
-## Automatic enrollment candidate
+## Automatic enrollment
 
 For automatic setup, the administrator opts in once on the existing native source with the private option `owner_phone_pairing` set to the JSON string `{"source":"person-a"}`. The automation library, verified publisher, approved SELF invocation and QR delivery on this source must already work. Keep this option for subsequent restarts. Leave enrollment off until independently reviewed. Only link another phone you own. Without a number allowlist the server cannot prove legal ownership of the scanning phone. Never share the QR.
 
 A fresh verified owner text request reserves a clean internal slot. No target phone number, name or slot is supplied by the assistant. After a logged-in scan, HA reads the authenticated device identity, rejects an already linked phone, and uses its printable profile label or a masked fallback. It creates a separate SELF-only profile and responder, with no group access. Only the invocation start, finish and receipt tools are published for this target. The publisher destination and worker build revision come from the existing source. The generated policy uses the limited SELF worker’s own native catalog digest. All three required grant windows must be current before issuing the QR and again before promotion. The new account inherits no source recipients, group access or general media permissions. The label is display-only. A cancelled or expired request releases the slot.
 
-HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. This candidate has no live scan acceptance. The older fixed policy below remains available for installations that require an exact number allowlist.
+HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. The 0.0.204 server supports authenticated HA app links. A live scan and new-account SELF reply have yet to be verified. The older fixed policy below remains available for installations that require an exact number allowlist.
 
 ### Routing a newly linked phone
 

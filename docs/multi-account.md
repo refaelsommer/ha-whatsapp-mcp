@@ -2,7 +2,7 @@
 
 ## December 13, 2026 · Pairing link compatibility
 
-0.0.203 installed with the 400 ms delay, two worker logins and the shared tunnel running. Dot verified its saved instructions and controller against their backups. The authenticated HA dashboard used a newer app path. 0.0.204 accepts that path for admin-only pairing links. Hosted discovery, actual pairing, preview order and cold responder activation remain separate acceptance steps.
+Supervisor confirmed 0.0.204 started after the app-link setting was applied and the app restarted. The dashboard showed two logged-in accounts and the tunnel running. The first connector read failed during startup. A fresh assignment read confirmed Grok as default and direct responder at revision 6 with three pins. Dot remains paused, with responder revision 38 and assignment listener revision 2 matching their backups. Dot's last catalog lacked the pairing routes. The server gap remains 400 ms. Phone preview order, live enrollment, a verified backup and a cold responder handoff remain unverified. Keep the current responder until the target has proved access.
 
 ## December 13, 2026 · 0.0.202 cutover and 0.0.203 timing
 

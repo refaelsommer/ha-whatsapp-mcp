@@ -4,7 +4,7 @@ Managed `context_db_recall` uses the current lease to distinguish an original me
 
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
 
-**0.0.202 · December 13, 2026.** The installed 0.0.201 control tools alone cannot perform this workflow. Use the same release on the server and private worker. Production acceptance is pending.
+**0.0.202 · December 13, 2026.** The server was updated through 0.0.204. A connector still advertising only the 0.0.201 controls cannot perform this workflow. Use the same release on the server and private worker. Production acceptance is pending.
 
 ### Standby verification
 

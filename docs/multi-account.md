@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Scheduled update reconciliation
+
+- [x] Verified the portable watcher instructions separate scan position from item completion, normalize source timestamps and handle future and recurring items independently of today's agenda. Schedule and route settings were preserved. See [schedule watcher checkpoints](dot-automation-library.md#schedule-watcher-checkpoints).
+- [ ] Verify automatic reconciliation on a normal scheduled wake, including calendar readback, any required outgoing receipt and duplicate suppression on the following scan.
+
 ## December 13, 2026 · Invocation triggers
 
 - [x] Implemented [owner changes and member proposals](invocation-triggers.md) in 0.0.234. Fixture coverage includes native and paired SELF, revocation, exact-chat approval, decline and duplicate rejection. Checked the English and Hebrew dashboard on desktop and mobile.

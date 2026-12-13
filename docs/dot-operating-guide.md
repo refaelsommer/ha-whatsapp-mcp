@@ -1403,7 +1403,7 @@ During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain th
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
 
-For an independent calendar reminder blocked by a historical uncertain edit, see the [scheduled calendar journal policy](dot-automation-library.md#independent-scheduled-calendar-reminders).
+For an independent calendar reminder blocked by a historical uncertain edit, see the [scheduled calendar journal policy](dot-automation-library.md#independent-scheduled-calendar-reminders). See [schedule watcher checkpoints](dot-automation-library.md#schedule-watcher-checkpoints) for future events, recurrence and interrupted updates.
 
 If the earlier file outcome is unknown, preserve its job or action ID for reconciliation. The new invocation cannot retry that file.
 

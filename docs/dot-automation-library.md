@@ -35,6 +35,16 @@ Each definition and each checkpoint independently accepts up to 256 KiB of UTF-8
 
 Save a separate checkpoint object with verified per-source cursors, processed IDs, pending jobs, disposition, receipts and cleanup evidence. To verify readback independently, SHA-256 the UTF-8 bytes of Python `json.dumps(obj, sort_keys=True, ensure_ascii=False)` (default separators). For the definition use the returned definition object. For the checkpoint digest use the object containing exactly `checkpoint_revision`, `checkpoint` and `actions` from the same snapshot.
 
+### Schedule watcher checkpoints
+
+For a watcher authorized to handle future plans, classify each new or edited item **before** deciding whether today's agenda changed. A quiet day can still have work due. Apply the existing calendar, timezone, recurrence and notification policy independently of the daily agenda. A one-week exception must leave the rest of a series intact. For a new recurring appointment, verify the series, its local time and its first applicable occurrence.
+
+Keep observation and completion separate. A latest-seen ID says how far the scan reached. For each actionable source and version, persist a pending disposition before moving the scan past it. Retain unresolved items across quiet scans, restarts and executor changes. If the checkpoint cannot be saved, keep the previous safe boundary. Reconcile a known gap by exact source and version under current grants.
+
+Check the action journal and provider evidence before writing. Verify the intended calendar result by reading it back. If a group update is required, track its receipt separately. A verified calendar change with an uncertain post still needs reconciliation. Never recreate the event, repeat an uncertain send or report success on the strength of a scan alone. Preserve blocked work and the reason under the existing lease and approval rules.
+
+Rehearse with synthetic inputs before activation. Cover a future one-off change, a recurring event with no change today, an already-seen unresolved item, an edit, a restart between calendar write and post, and a duplicate scan after both receipts. Check that each authorized effect happens once and no unresolved item disappears.
+
 ### Restore rehearsal and handoff
 
 1. The original agent exports all saved definitions and reads each back. Keep existing schedules running. If the executor already has a lease, coordinate with it for checkpoint export.

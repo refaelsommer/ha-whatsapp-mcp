@@ -74,6 +74,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
         items.append(list_cell(value, details_html=details, actions_html=delete))
     timing = ('dashboard.changes_apply_automatically' if kind in ('names', 'reactions') else
               'dashboard.signals.restart')
+    limits = r' minlength="3" pattern="(?:[^\p{L}]*\p{L}){3}.*"' if kind=='names' else ''
     direction = 'ltr' if kind == 'chats' else 'auto'
     empty = tr('dashboard.no_matches' if rows else 'dashboard.no_entries_yet')
     return (f'<section class="panel signal-panel"><div class="section-heading"><h2>{tr(SIGNAL_TITLES[kind])}</h2>'
@@ -83,7 +84,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
             + (''.join(items) or f'<p class="permission-empty">{empty}</p>')
             + f'<div popover id="add" role="dialog" aria-labelledby="signal-add-title"><h2 id="signal-add-title">{tr(add_title)}</h2>'
             f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
-            f'<label>{tr(label)}<input name="value" required maxlength="{MAX_SIGNAL_VALUE_CHARS}" '
+            f'<label>{tr(label)}<input name="value" required{limits} maxlength="{MAX_SIGNAL_VALUE_CHARS}" '
             f'autocomplete="off" dir="{direction}" aria-describedby="signal-format"></label>'
             f'<small id="signal-format">{tr(entry_hint)}</small>'
             f'<div class="actions">{dismiss_button("add", tr("dashboard.cancel"))}'

@@ -93,7 +93,7 @@ def verify_owner_request(endpoint, group_id, message_id):
     return message['text']
 
 
-def bind(endpoint, profile, approvals, library, source_handlers=None, providers=None):
+def bind(endpoint, profile, approvals, library, source_handlers=None, providers=None, signal_lists=None):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
@@ -176,7 +176,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-                if paired_text:
+                if paired_text or (event_ref and 'source_text' in verified):
                     verified['trigger_kind'] = event[0]
             target_required = event[0]=='reaction' and managed_source
             if owner_context and (include_verified_source.get() or target_required) and verified.get('verified') and not response.get('isError'):
@@ -232,6 +232,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         from owner_pairing import schema
         pairing_tool = schema(COMMON, automatic=pairing.automatic)
         extra.append(pairing_tool)
+
+    import trigger_policy
+    triggers = signal_lists is not None and ref in signal_lists.base
+    if triggers:
+        trigger_tool = trigger_policy.schema(COMMON)
+        extra.append(trigger_tool)
 
     def call(name,args):
         history = get_history()
@@ -295,9 +301,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             from invocation_outbox import status
             value = status(library.accounts,ref,generation,args['job_id'],args['executor_token'],args.get('wait_seconds',0))
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
-        if name not in (START,FINISH,PERMISSIONS):
+        if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
-        schema = (PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
+        schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
         validate(args,schema,'invocation')
         entered = time.time_ns() // 1_000_000
         exact_event = None
@@ -369,9 +375,21 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
         target = (rules['automation'],generation,chat,mid)
-        if name == PERMISSIONS:
-            with closing(approvals.accounts.connect()) as db:
-                db.execute('BEGIN')
+        if name in (PERMISSIONS,trigger_policy.TOOL):
+            changing = name == trigger_policy.TOOL
+            if changing:
+                call(PERMISSIONS,{k:args[k] for k in COMMON})
+                event, verify = source_verifier(chat,mid)
+                if event[0] not in ('new','edit') or not verify().get('verified'):
+                    raise ValueError('Owner text invocation required')
+                text = verify_owner_request(endpoint,chat,mid)
+                verified_event = None
+                if args['operation'] in ('approve','decline') and args['kind']=='request':
+                    from trigger_requests import verify_request
+                    with closing(approvals.accounts.connect()) as db:
+                        verified_event = verify_request(db,ref,generation,chat,args['value'].strip().upper(),endpoint)
+            with closing(approvals.accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE' if changing else 'BEGIN')
                 action = fenced_action(db,ref,generation,chat,mid,args['executor_token'],args['epoch'])
                 active = db.execute("""
                     SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
@@ -385,6 +403,14 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
                 if not active or participant_source:
                     raise ValueError('Active requesting account required')
+                if changing:
+                    from assignments import require_owner
+                    from context_repository import awaiting_activation
+                    require_owner(db,rules['automation'])
+                    if awaiting_activation(db) or action!=invocation_action_key(ref,generation,chat,mid,event[:2]):
+                        raise ValueError('Current owner invocation required')
+                    value = trigger_policy.apply(db,signal_lists,ref,generation,chat,text,names,args,action,verified_event)
+                    return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))])
                 rows = delegations(db, ref, generation)
                 value = dict(requesting_account=ref, accounts=[
                     dict(account_ref=row.account, display_name=row.name, granted=row.role!='none',

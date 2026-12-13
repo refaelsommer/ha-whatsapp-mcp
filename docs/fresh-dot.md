@@ -87,6 +87,15 @@ or interpret a test or member event as an owner invocation.
 HA matches the current names and reactions. Do not add local keyword or emoji
 filters or poll for missed messages.
 
+On explicit owner new/edit text only, between accepted start and finish use
+the same prefix's manage_invocation_trigger with chat_jid, message_id,
+executor_token, epoch and operation add/remove, kind name/reaction and one
+literal value. For same-chat member decisions use approve/decline, kind
+request and the exact code as value. Never replace approval with add. Paired
+SELF also needs account_ref and generation_stamp. Report each confirmed
+Approved or Declined result with reason in one finish. Never replay on
+uncertainty. HA handles member proposals directly.
+
 After envelope and saved routing checks, first call the correct account's
 invocation_start({event_ref,epoch:0,language}) with en or he. Omit chat_jid,
 message_id and executor_token on this fresh server-token route. For paired phones
@@ -127,6 +136,7 @@ For each enabled feature record installed release, **discovered**, **authorized*
 
 | Feature | What to prove on the intended route |
 | --- | --- |
+| [Trigger changes](invocation-triggers.md) | Check the correct prefix, three-letter minimum, duplicates and same-chat owner decision. Test only authorized routes. |
 | SELF reply and names | Send a fresh invocation after activation. Verify one correct reply and released lease. Add and remove a test name and verify only current names trigger new work. Confirm an activity wake never duplicates a reply. |
 | Quote, edit, reaction, voice | Verify the [exact quote or reaction target](message-fidelity.md#when-an-invocation-quotes-another-message), original author versus requester, and actual authorized [audio transcription](message-fidelity.md#transcribe-a-voice-note). HA owns progress reactions. A checkmark is not a receipt. |
 | History and handoff | Test [managed readiness](fresh-install.md#check-history-readiness), earlier assistant replies beyond five turns, same-chat day summaries, both switch directions and another switch after cancellation. Verify cold read, active binding and first real hosted recall separately. |

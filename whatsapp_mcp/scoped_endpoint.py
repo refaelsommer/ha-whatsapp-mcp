@@ -90,7 +90,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation
-            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers, providers)
+            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers, providers, signal_lists)
         if 'list_invocation_names' in permitted:
             if signal_lists is None or 'url' in route:
                 raise ValueError('Invocation name discovery requires a native account')
@@ -118,5 +118,6 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             endpoints.append(endpoint)
     catalog = CloudCatalog(endpoints, approvals.accounts if approvals else None,
                         [r['ref'] for r in routes if 'url' not in r])
+    catalog.trigger_edits = signal_lists is not None
     catalog.invocation_providers = providers
     return catalog

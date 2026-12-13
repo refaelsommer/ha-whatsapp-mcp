@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Invocation triggers
+
+- [x] Implemented [owner changes and member proposals](invocation-triggers.md) in 0.0.234. Fixture coverage includes native and paired SELF, revocation, exact-chat approval, decline and duplicate rejection. Checked the English and Hebrew dashboard on desktop and mobile.
+- [ ] Verify install and hosted Dot discovery, then a genuine authorized Person A request. Person B live acceptance waived. Grok synchronization deferred.
+
 ## December 13, 2026 · Repeat handoff and confirmation
 
 - [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.

@@ -15,6 +15,60 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_member_trigger_proposal(self):
+        from signal_lists import SignalLists
+        from trigger_requests import MemberCommands, decide, proposal
+        from member_wakes import next_wake
+        from trigger_policy import Declined
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Account','generation')
+            profiles = {ref:dict(signal=dict(invocation_names='Botfather'))}
+            lists = SignalLists(accounts,profiles)
+            chat,person = '123@g.us','22@lid'
+            grant = accounts.approve_member(ref,'generation',chat,person,'Group','Member','Announcements',0,['Public'])
+            event = 'f'*32
+            with closing(accounts.connect()) as db,db:
+                db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,topic_revision,
+                    rule_revision,message,kind,source_time,expires) VALUES(?,?,?,?,?,1,1,'m','new','s',unixepoch()+60)""",
+                           (event,'generation',chat,person,grant))
+            endpoint = Mock(allowed_tools={'send_message','message_context','group_info'})
+            def transport(op,args):
+                value = dict(group=dict(jid=chat,members=[dict(jid=person)]),chat_jid=chat,
+                             target_index=0,messages=[dict(chat_jid=chat,id='m')],jid=chat,
+                             reply_chat_jid=chat,reply_id='m',allow_send=True,recipient_allowed=True,
+                             id='receipt',from_me=True)
+                return dict(structuredContent=value)
+            endpoint.call_tool.side_effect = transport
+            services = SimpleNamespace(accounts=accounts,profiles=profiles,signal_lists=lists,
+                                       member_roster=Mock(archive=Mock(return_value='Botfather add name Ruby')))
+            commands = MemberCommands(services,SimpleNamespace(endpoints={ref:endpoint},invocation_providers={}))
+            self.assertEqual(next_wake(accounts,{},commands=True),('dot',event))
+            self.assertTrue(commands.handle('dot',event))
+            self.assertFalse(commands.handle('dot',event))
+            self.assertEqual(proposal('Botfather הוסף תגובה 🔔',['Botfather']),('reactions','🔔','he'))
+            self.assertIsNone(proposal('Botfather remove name Ruby',['Botfather']))
+            with closing(accounts.connect()) as db,db:
+                code, = db.execute('SELECT code FROM trigger_requests').fetchone()
+                self.assertIn(code,endpoint.call_tool.call_args.args[1]['text'])
+                self.assertNotIn('Ruby',lists.values(ref,'names',db))
+                def approve(origin):
+                    return decide(db,lists,ref,'generation',origin,'approve',code,'approve '+code,event)
+                with self.assertRaises(Declined):
+                    approve('other@g.us')
+                db.execute('SAVEPOINT revoke')
+                db.execute('DELETE FROM invocation_participants WHERE id=?',(grant,))
+                with self.assertRaises(Declined):
+                    approve(chat)
+                db.execute('ROLLBACK TO revoke')
+                decide(db,lists,ref,'generation',chat,'decline',code,'דחה '+code,event)
+                self.assertNotIn('Ruby',lists.values(ref,'names',db))
+                db.execute('ROLLBACK TO revoke')
+                self.assertEqual(approve(chat),'Ruby')
+                self.assertIn('Ruby',lists.values(ref,'names',db))
+                with self.assertRaises(Declined):
+                    approve(chat)
+
     def test_whitespace_only_default_edit_preserves_pending_invocation(self):
         from member_policy import defaults
 

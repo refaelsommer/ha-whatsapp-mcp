@@ -205,7 +205,9 @@ class InvocationProviderTests(unittest.TestCase):
             a = accounts.add('First', 'a')
             b = accounts.add('Second', 'b')
             lists = SignalLists(accounts, {ref: {'signal': {}} for ref in (a, b)})
-            lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻,🔔', True)
+            with self.assertRaisesRegex(ValueError,'duplicate'):
+                lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻,🔔', True)
+            lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻', True)
             with self.assertRaises(ValueError):
                 lists.edit(a, 'a', 'reactions', '🚀,🤔', True)
             with closing(accounts.connect()) as db, db:
@@ -235,6 +237,11 @@ class InvocationProviderTests(unittest.TestCase):
             ref = accounts.add('Same name', 'first')
             accounts.add('Peer', 'peer')
             lists = SignalLists(accounts, {ref: {'signal': {'invocation_names':'Hello', 'watches':{}}}})
+            for invalid in ('ab', '1א2ב!', '123', 'a b', 'HELLO'):
+                with self.assertRaises(ValueError):
+                    lists.edit(ref,'first','names',invalid,True)
+            lists.edit(ref,'first','names','רובי',True)
+            lists.edit(ref,'first','names','רובי',False)
             accounts.begin_delete(ref, 'first')
             for kind, value in [('names', 'Test'), ('chats', '111@g.us'), ('reactions', '🔔')]:
                 with self.assertRaisesRegex(ValueError, 'Account changed'):

@@ -1,0 +1,29 @@
+# Manage invocation names and reactions
+
+Available from 0.0.234 on configured native owner routes and automatically enrolled SELF routes. The account must have a live invocation worker, private connector and automation library. Refresh hosted tools after installing. A new trigger changes how existing authorized users can invoke the account. It never grants access to a chat, history or another account.
+
+## Use it in WhatsApp
+
+Start with an existing invocation name. Replace Botfather in these examples if needed.
+
+| Who | Example | Result |
+| --- | --- | --- |
+| Linked owner | `Botfather add name Ruby` or `Botfather תוסיף שם רובי` | HA saves a valid name immediately and the responder replies Approved. |
+| Linked owner | `Botfather add reaction 🔔` or `Botfather הוסף תגובה 🔔` | HA saves one reaction. |
+| Linked owner | `Botfather remove name Ruby` or `Botfather remove reaction 🔔` | Remove an existing trigger. Keep one name available. |
+| Authorized member | `Botfather add name Ruby` or `Botfather add reaction 🔔` | HA replies in the originating chat with the proposed value and an expiring request code. Nothing is added yet. |
+| Same account owner in that chat | `Botfather approve A12BC34DEF` or `Botfather decline A12BC34DEF` | Use the actual code within 24 hours. Hebrew commands are `Botfather אשר A12BC34DEF` and `Botfather דחה A12BC34DEF`. Only approval saves the trigger. |
+
+Members use the exact command forms above, one addition per message. Hebrew members can use `הוסף שם` or `הוסף תגובה` after the current invocation name. The fixed HA handler reads the verified current member command, checks the live grant, roster, source and write route, and quotes the request once. No personal Dot member tools or history access are needed. The owner must have an authorized invocation route in that same chat. A reaction, a forward, a quoted instruction, another participant, a different chat or a code alone cannot authorize a decision. The owner decision checks the existing account generation, grant, policy revisions, roster, proposal receipt, expiry and current list again. A stale request requires a new proposal. Never retry an uncertain delivery.
+
+Both the dashboard and API require at least three Unicode letters for a new name. Digits, punctuation and spaces do not count. No commas in names. Previously configured short names can still be removed. Duplicate names ignore case and repeated whitespace. Emoji presentation variants count as the same reaction. Lifecycle 👀 🤔 ✅ ❌ are reserved. A duplicate or invalid request receives Declined with the reason. Dashboard reaction batches must contain distinct valid entries. Changes apply automatically. Allow the current reply to finish and the affected worker to refresh before testing a new name.
+
+## Hosted responder contract
+
+Discover `person_a__manage_invocation_trigger`, the equivalent Person B method, or `paired_phone__manage_invocation_trigger` on the actual connection. Use only the verified owner's explicit original text on a fresh new/edit invocation. After accepted start and before finish, pass exactly its `chat_jid`, `message_id`, `executor_token` and `epoch` plus:
+
+- `operation=add|remove`, `kind=name|reaction`, `value` equal to one literal requested trigger.
+- For an owner decision, `operation=approve|decline`, `kind=request`, `value` equal to the code in that owner's command. Do not replace approval with add.
+- For paired SELF only, also pass the current verified directory's `account_ref` and `generation_stamp` after the route check. Never substitute a native account.
+
+Return each confirmed `status` (approved or declined) and localized `message` with the reason in one ordinary finish. An authorization error or ambiguous result is not approval. Do not repeat a write, claim a second lease or use general send as fallback. Verify the final receipt and release. For acceptance, verify the dashboard list and a fresh invocation after refresh. Test member pending, refusal, revocation and wrong-chat rejection in fixtures before a live owner-approved trial.

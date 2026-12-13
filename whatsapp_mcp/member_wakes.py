@@ -11,6 +11,11 @@ from responder_transport import post_prepared_webhook, post_webhook
 from slack_signal import post_signal, valid_webhook
 
 
+class CommandWake(NamedTuple):
+    bot: str
+    event_ref: str
+
+
 class LocalWake(NamedTuple):
     event_ref: str
 
@@ -60,14 +65,19 @@ def start_dashboard_routing(accounts, previous_grant, previous_event):
                 AND grant_id IS NOT ? AND ref IS NOT ?""",(previous_grant,previous_event))
 
 
-def next_wake(accounts,routes,shared=None,local_grok=False):
+def next_wake(accounts,routes,shared=None,local_grok=False,commands=False):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         default,personal_url = db.execute('SELECT mode,url FROM responder WHERE id=1').fetchone() or ('dot','')
         bot = effective_owner(db,RESPONDER,default)
+        if commands:
+            from context_repository import awaiting_activation
+            if awaiting_activation(db):
+                return None
         shared_delivery = shared is not None and bot in shared
         local = local_grok and bot == "grok"
-        if not local and not shared_delivery and (bot not in routes or routes[bot][0]==personal_url):
+        commands_only = not local and not shared_delivery and (bot not in routes or routes[bot][0]==personal_url)
+        if commands_only and not commands:
             return None
         # Slack delivery is configured per account. Limit the FIFO to accounts
         # with a destination so a missing route cannot starve unrelated members.
@@ -80,6 +90,9 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
                 return None
             placeholders = ','.join('?' for _ in route_accounts)
             account_clause = f' AND a.ref IN ({placeholders})'
+        if commands_only:
+            account_clause += " AND i.kind IN ('new','edit') AND i.wake_bot<>?"
+            route_accounts = (*route_accounts, bot)
         event = db.execute("""SELECT i.ref,a.ref FROM member_invocations i
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
               AND p.chat=i.chat AND p.participant=i.participant
@@ -102,6 +115,8 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
                 return None
         db.execute('UPDATE member_invocations SET next_wake=unixepoch()+?,wake_bot=? WHERE ref=?',
                    (MEMBER_REWAKE_SECONDS, bot, event[0]))
+        if commands_only:
+            return CommandWake(bot,event[0])
         if local:
             return LocalWake(event[0])
         if shared_delivery:
@@ -131,12 +146,14 @@ def deliver(wake, routes, local_grok, hosted):
             post_prepared_webhook(*wake.destination, prepare)
 
 
-def publish(accounts, routes, stop, shared=None, local_grok=None, hosted=None):
+def publish(accounts, routes, stop, shared=None, local_grok=None, hosted=None, commands=None):
     while not stop.is_set():
         try:
-            wake = next_wake(accounts, routes, shared, local_grok is not None)
+            wake = next_wake(accounts, routes, shared, local_grok is not None, commands is not None)
             if wake is not None:
-                deliver(wake, routes, local_grok, hosted)
+                handled = commands and commands.handle(getattr(wake,'bot','grok'),wake.event_ref)
+                if not handled and not isinstance(wake,CommandWake):
+                    deliver(wake, routes, local_grok, hosted)
         except (HTTPException, OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error):
             print('Restricted member wake unavailable', flush=True)
         stop.wait(MEMBER_WAKE_POLL_SECONDS)

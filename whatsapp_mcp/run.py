@@ -34,6 +34,8 @@ def refresh_invocation_names(workers, routes, profiles, catalog, library, lists)
             names = lists.signal(ref)['invocation_names']
             if names == signal['invocation_names']:
                 continue
+            if lists.replying(ref):
+                continue
             workers.stop_for_policy_reload(ref)
             profile['signal'] = dict(signal, invocation_names=names)
             if ref not in native:
@@ -117,9 +119,10 @@ def start_cloud_monitors(lifecycle, services, catalog, members):
             if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
                 lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
         lifecycle.monitor(notify, accounts, profiles, stop, services, catalog)
-    if members.wake_bots:
+    if members.wake_bots or catalog.library:
+        from trigger_requests import MemberCommands
         lifecycle.monitor(publish, accounts, members.routes, stop, members.shared_signals,
-                          members.local_run, members.hosted)
+                          members.local_run, members.hosted, MemberCommands(services,catalog) if catalog.library else None)
     for endpoint in catalog.endpoints.values():
         if {BEGIN, SYNC} <= endpoint.allowed_tools:
             lifecycle.monitor(poll_notices, accounts, endpoint, stop)

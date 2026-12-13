@@ -23,7 +23,7 @@ COPY account_inventory.py context_accounts.py context_sync.py context_repository
      responder.py responder_context.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \
      runtime_lifecycle.py schedule_dispatch.py scoped_client.py scoped_endpoint.py scoped_invocation.py \
      scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
-     signal_lists.py watch_registry.py slack_signal.py slack_transport.py stage_account.py \
+     signal_lists.py trigger_policy.py trigger_requests.py watch_registry.py slack_signal.py slack_transport.py stage_account.py \
      transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
      voice_transcription.py whisper_client.py worker_entry.py http_response.py worker_http.py \
      worker_media.py worker_archive_policy.py worker_policy.py worker_sessions.py worker_signals.py worker_snapshots.py \

@@ -1,3 +1,8 @@
+## 0.0.234
+
+- Add and remove invocation names and emoji from a verified owner invocation, including enrolled SELF. Members can propose additions for owner approval or refusal in the same chat.
+- Require three letters for new names in both the dashboard and the API. Decline duplicate and invalid entries with reasons. Delay name reload while the current reply is in progress.
+
 ## 0.0.233
 
 - Return verified current owner text and trigger kind on accepted event-reference starts for enrolled SELF accounts, including phones outside managed history. No new archive, member or cross-chat access.

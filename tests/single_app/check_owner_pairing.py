@@ -101,6 +101,7 @@ class PairingTests(TestCase):
         catalog.invocation_providers = {}
         catalog.paired_phones = self.p.managed
         catalog.paired_enrollment = self.p.include_enrolled
+        catalog.trigger_edits = True
         lifecycle = Mock()
         with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
             self.p.reconcile(catalog,lifecycle)
@@ -197,6 +198,9 @@ class PairingTests(TestCase):
         archive.execute('CREATE TABLE messages(seq,chat_jid,message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded)')
         def native(method, params):
             args = params['arguments']
+            if params['name']=='message_context':
+                return dict(structuredContent=dict(chat_jid=self.phone,target_index=0,messages=[
+                    dict(id=mid,chat_jid=self.phone,text=text,from_me=True)]))
             if params['name']=='check_text_send':
                 return dict(structuredContent=dict(jid=self.phone,reply_chat_jid=self.phone,
                     reply_id=args['reply_to'],allow_send=True,recipient_allowed=True))
@@ -206,7 +210,7 @@ class PairingTests(TestCase):
         for index,kind in enumerate(('new','edit','reaction')):
             now = datetime.now(timezone.utc).replace(microsecond=0)
             mid = 'msg'+str(index)
-            text = 'Botfather שלום ' + mid
+            text = 'Botfather תוסיף שם רובי ' + mid
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0)',
@@ -226,6 +230,17 @@ class PairingTests(TestCase):
                 self.assertEqual(start['source_text'],text)
             self.assertFalse({'owner_context','reply_to','target_message','source_group_name'} & start.keys())
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+            args = dict(binding,operation='add',kind='name',value='רובי',
+                        **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
+            tool = 'paired_phone__manage_invocation_trigger'
+            if kind=='new':
+                self.assertEqual(catalog.call_tool(tool,args)['structuredContent']['status'],'approved')
+                self.assertIn('רובי',self.lists.saved_values(self.target,generation,'names'))
+                with self.assertRaises(ValueError):
+                    catalog.call_tool(tool,dict(args,generation_stamp='0'*64))
+            elif kind=='reaction':
+                with self.assertRaises(ValueError):
+                    catalog.call_tool(tool,args)
             catalog.call_tool('paired_phone__invocation_finish',dict(binding,**fields,cancel=True,release_lease=True))
 
     def test_enrolled_source_is_private_and_survives_restart(self):

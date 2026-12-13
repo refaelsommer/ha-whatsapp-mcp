@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Invocation triggers** · Use an existing name followed by `add name Ruby` or `add reaction 🔔`. Three letters minimum. Members need the account owner to approve the code in the same chat. See [examples and setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/invocation-triggers.md).
+
 **First installation** — [Link a phone and configure HA](../docs/fresh-install.md) · [Create the two Dot tasks](../docs/fresh-dot.md) · [Prepare Grok](../docs/grok-bot-install.md#start-here-on-a-new-grok-account). A linked phone alone does not enable cloud replies. Check [source database readiness](../docs/fresh-install.md#check-history-readiness) before the first switch.
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.

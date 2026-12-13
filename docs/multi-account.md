@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Invocation triggers
+
+- [x] Implemented [owner changes and member proposals](invocation-triggers.md) in 0.0.234. Fixture coverage includes native and paired SELF, revocation, exact-chat approval, decline and duplicate rejection. Checked the English and Hebrew dashboard on desktop and mobile.
+- [ ] Verify install and hosted Dot discovery, then a genuine authorized Person A request. Person B live acceptance waived. Grok synchronization deferred.
+
 ## December 13, 2026 · First enrolled SELF invocation
 
 - [x] Live private QR receipt, linked → ready, welcome receipt and route registration verified on 0.0.232. Two enrolled SELF requests reached start and finish but lacked the current message text. No second enrollment attempted.

@@ -109,12 +109,16 @@ def route_check_schema():
     return check
 
 
-def paired_tools(*, enrollment=False):
+def paired_tools(*, enrollment=False, triggers=False):
     """A stable schema for connectors that cache the catalog before enrollment."""
     from scoped_invocation import TOOLS, STATUS_TOOL
     from copy import deepcopy
     yield route_check_schema()
     templates = [*TOOLS, STATUS_TOOL]
+    if triggers:
+        import trigger_policy
+        from scoped_invocation import COMMON
+        templates.append(trigger_policy.schema(COMMON))
     if enrollment:
         from owner_pairing import schema
         from scoped_invocation import COMMON
@@ -143,7 +147,8 @@ def dispatch_paired(catalog, name, arguments):
     if op=='route_check':
         from automation_schema import validate
         validate(arguments,route_check_schema()['inputSchema'],name)
-    elif op=='pair_owner_phone' and getattr(catalog,'paired_enrollment',False):
+    elif ((op=='pair_owner_phone' and getattr(catalog,'paired_enrollment',False)) or
+          (op=='manage_invocation_trigger' and getattr(catalog,'trigger_edits',False))):
         if not isinstance(ref,str) or not isinstance(args.get('chat_jid'),str) or args['chat_jid']!=catalog.paired_phones.get(ref):
             raise ValueError('Paired owner SELF required')
     elif not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status'):
@@ -179,7 +184,7 @@ def dispatch_paired(catalog, name, arguments):
                 raise ValueError('Paired phone route not registered')
             result = dict(arguments,scope='self_only',status='registered')
             return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
-    if op=='pair_owner_phone':
+    if op in ('pair_owner_phone','manage_invocation_trigger'):
         # Only the stable dispatcher can reach this private invocation-bound
         # handler. There is no per-slot public pairing or media operation.
         endpoint = catalog.endpoints.get(ref)

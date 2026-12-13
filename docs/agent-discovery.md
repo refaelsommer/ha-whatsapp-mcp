@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+From 0.0.234 use the [invocation trigger contract](invocation-triggers.md) on verified owner text. Discover the exact account or paired SELF prefix, require an accepted lease and report the decision and reason. Members propose through HA. Only the owner can approve in the original chat. Verify hosted support per connector.
+
 On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.
 
 For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.

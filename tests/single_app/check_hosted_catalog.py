@@ -255,6 +255,65 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(pairing.run.call_args.kwargs['language'],'he')
         self.invoke('person_b__invocation_finish',**start,cancel=True)
 
+    def test_dot_same_chat_member_approval(self):
+        from signal_lists import SignalLists
+        from trigger_requests import submit
+        routes, profiles, approvals, library = self.policy_fixture
+        lists = SignalLists(self.accounts,profiles)
+        ref,chat = 'person-a',CHAT['person-a']
+        grant = self.accounts.approve_member(ref,ref,chat,'333@lid','Room','Member','Public',0,['Public'])
+        event = 'd'*32
+        with closing(self.accounts.connect()) as db,db:
+            db.execute("UPDATE responder SET mode='dot' WHERE id=1")
+            db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,topic_revision,
+                rule_revision,message,kind,source_time,expires,state,receipt)
+                VALUES(?,?,?,'333@lid',?,1,1,'source','new','stamp',unixepoch()+60,'sent','receipt')""",
+                (event,ref,chat,grant))
+            submit(db,lists,ref,ref,chat,event,'reactions','🌻','en','Assistant')
+            code, = db.execute('SELECT code FROM trigger_requests').fetchone()
+        self.runtime = configured_catalog(routes,profiles,approvals,library,lists,workers=self.workers)
+        self.runtime.library = library
+        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+        self.archives[ref].execute("UPDATE messages SET text=?",('Assistant אשר '+code,))
+        start = self.start_fixture_reply(ref)
+        args = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+        tool = 'person_a__manage_invocation_trigger'
+        self.assertFalse(lists.saved_values(ref,ref,'reactions'))
+        self.assertEqual(self.invoke(tool,operation='decline',kind='request',value=code,**args)['status'],'declined')
+        self.assertEqual(self.invoke(tool,operation='approve',kind='request',value=code,**args)['status'],'approved')
+        self.assertIn('🌻',lists.saved_values(ref,ref,'reactions'))
+        self.invoke('person_a__invocation_finish',**start,cancel=True)
+
+    def test_dot_manage_triggers(self):
+        from signal_lists import SignalLists
+        routes, profiles, approvals, library = self.policy_fixture
+        lists = SignalLists(self.accounts,profiles)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE responder SET mode='dot' WHERE id=1")
+        self.runtime = configured_catalog(routes,profiles,approvals,library,lists,workers=self.workers)
+        self.runtime.library = library
+        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+        self.archives['person-b'].execute("UPDATE messages SET text='Assistant תוסיף את רובי וגם רו ואת התגובה 🔔'")
+        start = self.start_fixture_reply('person-b')
+        fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+        tool = 'person_b__manage_invocation_trigger'
+        def edit(kind,value):
+            return self.invoke(tool,operation='add',kind=kind,value=value,**fields)
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool('person_a__manage_invocation_trigger',dict(fields,operation='add',kind='name',value='רובי'))
+        self.assertEqual(edit('name','רו')['reason'],'short')
+        self.assertEqual(edit('name','רובי')['status'],'approved')
+        self.assertEqual(edit('name','רובי')['reason'],'duplicate')
+        self.assertEqual(edit('name','Stranger')['reason'],'explicit')
+        self.assertEqual(edit('reaction','🔔')['status'],'approved')
+        self.assertTrue(lists.replying('person-b'))
+        self.assertEqual(set(lists.saved_values('person-b','person-b','names')),{'Assistant','רובי'})
+        self.assertNotIn('רובי',lists.saved_values('person-a','person-a','names'))
+        self.invoke('person_b__invocation_finish',**start,cancel=True)
+        self.assertFalse(lists.replying('person-b'))
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(tool,dict(fields,operation='add',kind='name',value='רובי'))
+
     def start_fixture_reply(self, ref='person-a'):
         call = self.invoke
         prefix = ref.replace('-', '_') + '__'

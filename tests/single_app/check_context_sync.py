@@ -455,6 +455,38 @@ class Handoff(unittest.TestCase):
         self.assertEqual(self.result_snapshot(self.grok)['context_binding']['switch_id'],service.path(self.db,'grok').name)
         self.assertEqual(settings(self.accounts)[0],'grok')
 
+    def test_managed_timer_waits_for_ack_and_survives_restart(self):
+        from context_repository import save_interval
+        service,create = self._managed_stage()
+        self.sync.tick({})
+        # Simulate an interval already configured before the handoff.
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO context_schedule VALUES(1,24)")
+            self.db.execute('UPDATE context_slot SET updated=unixepoch()-86401')
+        with patch('responder_transport.post_webhook') as post:
+            self.sync.schedule_backup()
+            self.assertEqual(current(self.db)['sid'],self.sid)
+            self.acknowledge_activation()
+            service.record(self.ref,'example-generation','123@s.whatsapp.net','timer','d'*32,'newest managed turn')
+            self.sync = self.accounts.context_sync = self.dot.context_sync = Sync(self.accounts)
+            service = create()
+            self.sync.schedule_backup()
+            job = current(self.db)
+            self.assertEqual((job['phase'],job['source'],job['target']),('backup','grok','grok'))
+            self.sync.tick({})
+            self.sync.schedule_backup()
+            self.assertEqual((current(self.db)['phase'],current(self.db)['sid']),('backed_up',job['sid']))
+            self.assertEqual(self.result_snapshot(self.grok)['context_binding']['switch_id'],self.sid)
+            post.assert_not_called()
+        with closing(sqlite3.connect((self.sync.root/job['sid']).as_uri()+'?mode=ro',uri=True)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE text='newest managed turn'").fetchone(),(1,))
+        save_interval(self.accounts,'0','24')
+        with self.db:
+            self.db.execute('UPDATE context_slot SET updated=unixepoch()-86401')
+            self.db.execute('UPDATE context_backup_clock SET last_attempt=unixepoch()-86401')
+        self.sync.schedule_backup()
+        self.assertEqual(current(self.db)['sid'],job['sid'])
+
     def test_managed_return_restart_and_ack(self):
         from context_repository import awaiting_activation
         from responder import ResponderStatus

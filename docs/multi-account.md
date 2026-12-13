@@ -3,7 +3,8 @@
 ## December 13, 2026 · Owner SELF delivery
 
 - [x] Retired the unpublished consent site and private link preview. A fresh owner request can deliver only to that account’s own verified SELF. Tested multiple native sources, identity changes, private and group notices, expiry, cancellation and registration with simulated workers.
-- [ ] Confirm installed source configuration and hosted Dot guidance. Verify live delivery and a successful scan separately. Grok contact deferred.
+- [x] Installed 0.0.231 with both native owners configured. After restart, HA advertised both source-qualified pairing operations. Dot verified matching responder and library instructions at revision 50. Check hosted discovery separately for each source.
+- [ ] Verify actual SELF delivery, the origin notice and a successful scan separately. Grok contact deferred.
 
 ## December 13, 2026 · Installation guides
 

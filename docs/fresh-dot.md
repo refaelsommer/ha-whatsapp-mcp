@@ -111,6 +111,18 @@ epoch, lease_expires and this chat's checkpoint and revision. Renew only the
 current owned lease before expiry as needed. Do not extend source freshness.
 Follow the current grant. Do not use owner tools for members.
 
+For requested voice transcription on 0.0.242, use the native account's
+transcribe_invocation_audio or paired_phone__transcribe_message for an enrolled
+owner. Require existing media authorization and an exact audio quote or direct
+reaction target. Copy chat_jid, message_id (invocation source), event_ref,
+executor_token and epoch from start. Only paired calls also need account_ref
+and generation_stamp. Set language to spoken en, he or auto. While processing,
+wait retry_after_seconds before repeating only that pending call. Track the
+renewed lease_expires. Use next_offset as offset promptly until exhausted.
+Leave progress to HA. Translate recognized speech if asked. State omissions
+or partial coverage in the one reply, including when 4,096 characters cannot
+hold the full translation. Never use another chat or a generic media fallback.
+
 For managed history use only a matching active HA binding and this accepted
 owner start. HA records eligible invocations and confirmed replies. Do not run
 another local writer, timer or content heuristic. Recent context is bounded.
@@ -141,7 +153,8 @@ For each enabled feature record installed release, **discovered**, **authorized*
 | [Trigger changes](invocation-triggers.md) | Check the correct prefix, three-letter minimum, duplicates and same-chat owner decision. Test only authorized routes. |
 | SELF reply and names | Send a fresh invocation after activation. Verify one correct reply and released lease. Add and remove a test name and verify only current names trigger new work. Confirm an activity wake never duplicates a reply. |
 | Incoming video | Verify [chronological JPEG samples](message-fidelity.md#inspect-an-incoming-video) from an approved MP4. For slow previews, check that `VIDEO_PREPARING` results in the same authorized read after `retry_after_seconds` within the lease. Test that this hosted responder can interpret the images. Report any audio or sampling gaps. |
-| Quote, edit, reaction, voice | Verify the [exact quote or reaction target](message-fidelity.md#when-an-invocation-quotes-another-message), original author versus requester, and actual authorized [audio transcription](message-fidelity.md#transcribe-a-voice-note). HA owns progress reactions. A checkmark is not a receipt. |
+| Voice notes | [Check the owner route](message-fidelity.md#transcribe-a-voice-note). Verify a quoted note, direct audio reaction, pending poll, signed progress where supported, complete page sequence and current grant. Check recognition, requested translation and delivery separately. |
+| Quote, edit, reaction | Verify the [exact quote or reaction target](message-fidelity.md#when-an-invocation-quotes-another-message), and original author versus requester. HA owns progress reactions. A checkmark is not a receipt. |
 | New phone history | With [automatic history](context-handoff.md#automatic-history-for-linked-accounts) enabled, verify the new route and generation. Ask a fresh SELF question, then request the earlier answer without quoting it. Check a confirmed reply is available in that SELF only. Use fixtures for cross-account denials. |
 | History and handoff | Test [managed readiness](fresh-install.md#check-history-readiness), earlier assistant replies beyond five turns, same-chat day summaries, both switch directions and another switch after cancellation. Verify cold read, active binding and first real hosted recall separately. |
 | Additional phones | Enable [owner pairing](owner-phone-pairing.md#automatic-enrollment) separately. Recognize an explicit add-account or link-by-QR request in the user's language. Call the source account’s `pair_owner_phone` once. HA sends the image only to that owner’s SELF. All other origins get only a notice after confirmed delivery. Never retry expiry. Welcome only on `ready`. Check `העוזר האישי שלי` and `Botfather`. Refresh the [directory](owner-phone-pairing.md#account-directory-refresh), verify `paired_phone__route_check` and test a fresh SELF reply and receipt with the exact new generation. |

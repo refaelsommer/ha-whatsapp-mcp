@@ -71,6 +71,7 @@ class HostedCatalog(unittest.TestCase):
         chat_permissions.initialize(self.accounts)
         self.jobs = {}
         self.events = {}
+        self.voice_quotes = set()
         self.approvals = {}
         self.archives = {}
         profiles = {}
@@ -175,6 +176,12 @@ class HostedCatalog(unittest.TestCase):
                         "SELECT text FROM messages WHERE message_id='source'").fetchone()
                     value = dict(chat_jid=jid,target_index=0,messages=[dict(chat_jid=jid,id='source',
                                  from_me=True,text=source)])
+                    if ref in self.voice_quotes:
+                        row = value['messages'][0]
+                        if args['message_id']=='voice':
+                            row.update(id='voice',text='',media_type='audio',from_me=False)
+                        else:
+                            row['reply_to'] = 'voice'
                 if op=='group_info':
                     value = dict(group=dict(jid=jid,name='Fixture',members=[dict(jid='333@lid',name='Member')]))
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
@@ -730,8 +737,17 @@ class HostedCatalog(unittest.TestCase):
             tool = prefix+'manage_invocation_permission'
             self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')
             self.assertEqual(call(tool,action='revoke',**proposal)['status'],'revoked')
+            self.voice_quotes.add(ref)
+            self.archives[ref].execute("INSERT INTO messages VALUES(0,?,'voice','',?,0,0,0,0,NULL,0,'audio')",
+                                       (jid,self.now-1))
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['responder_rules'],metadata)
+            fence = {k:starts[ref][k] for k in ('epoch','chat_jid','message_id','executor_token','event_ref')}
+            with patch('voice_transcription.transcribe_stream',return_value=dict(language='en',transcript='fixture')) as decode:
+                speech = call(prefix+'transcribe_invocation_audio',**fence,language='en')
+                self.assertEqual(speech['message_id'],'voice')
+                self.assertEqual(decode.call_args.args[1:], (jid,'voice','en'))
+            self.voice_quotes.remove(ref)
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
             self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))
         start = starts['person-a']
@@ -1074,7 +1090,7 @@ class HostedCatalog(unittest.TestCase):
         call('message_context',chat_jid=jid,message_id='source')
         self.assertEqual(items[0]['media_type'],'audio')
         call('get_approved_chat_media',alias=alias,message_id='source')
-        with patch('voice_transcription.transcribe',return_value={'language':'he','transcript':'בדיקה'}) as decoder:
+        with patch('voice_transcription.transcribe_stream',return_value={'language':'he','transcript':'בדיקה'}) as decoder:
             self.assertEqual(call('transcribe_message',chat_jid=jid,message_id='source',language='he')['transcript'],'בדיקה')
             self.assertEqual(call('transcribe_message',chat_jid=alias,message_id='source',language='he')['transcript'],'בדיקה')
             self.assertLessEqual(decoder.call_count,1)

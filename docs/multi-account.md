@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Scoped voice transcription
+
+- [x] Implemented [0.0.242 voice transcription](message-fidelity.md#transcribe-a-voice-note) for native and automatically enrolled owner routes. Private streaming, bounded decoding, permission checks, progress edits, active voice lease renewal and paged output have offline coverage.
+- [x] Verified the Ogg decoder at 45 minutes and rejection at 45:01 with synthetic data and a simulated recognizer. Existing permissions, exact chat and current source remain required.
+- [ ] Verify the packaged app, deployment and hosted discovery. Track actual progress edits, speech recognition, requested translation and same-chat delivery separately.
+
 ## December 13, 2026 · Enrolled owner replies
 
 - [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.

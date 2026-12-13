@@ -24,13 +24,13 @@ def read_failure_hint(params, detail=None):
         return ''
     account, _, operation = name.partition('__')
     if name != 'context_db_search' and not (
-            account in ('person_a', 'person_b', 'paired_phone') and operation in CHAT_READS):
+            account in ('person_a', 'person_b', 'paired_phone') and (operation in CHAT_READS or operation == "transcribe_invocation_audio")):
         return ''
     args = params.get('arguments')
     locale = 'he' if isinstance(args, dict) and args.get('language') == 'he' else 'en'
     hint = translate('responder.read_failure', locale)
     code = detail.get('error_code') if isinstance(detail, dict) else None
-    if code == 'VIDEO_PREPARING':
+    if code in ('VIDEO_PREPARING', 'TRANSCRIPTION_PREPARING'):
         return ''
     if code == 'VIDEO_TOO_LARGE':
         return hint + ' ' + translate('responder.video_size', locale)

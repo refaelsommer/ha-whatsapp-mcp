@@ -1,0 +1,117 @@
+"""Transcribe only the audio selected by an accepted owner event."""
+from contextlib import closing
+from hashlib import sha256
+import json
+import re
+
+from assignments import require_owner
+from chat_alias import alias_for_chat
+from automation_schema import MAX_STORED_COUNTER, tool, validate
+from context_repository import awaiting_activation
+from invocation_identity import invocation_action_key, require_active_owner
+from invocation_provider import MESSAGE_ID
+from responder_context import caller
+
+
+TOOL = 'transcribe_message'
+NATIVE_TOOL = 'transcribe_invocation_audio'
+
+
+def schema(common, *, native=False):
+    entry = tool(NATIVE_TOOL if native else TOOL,
+        'Transcribe only the same-chat quoted audio or direct audio reaction target from a fresh '
+        'preparing owner start. Copy its chat_jid, message_id (invocation source, never the audio ID), '
+        'event_ref, executor_token and epoch. Requires current media access. Language is spoken language. May post progress in this chat. '
+        'On TRANSCRIPTION_PREPARING wait retry_after_seconds and poll identical arguments only within '
+        'the live lease. Up to 45 minutes. If next_offset is present pass it as offset on the same call. Returns transcript text, language and audio message_id, never media bytes.',
+        {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
+    entry['inputSchema']['properties']['language'] = dict(type='string',enum=['auto','en','he'],default='auto')
+    entry['inputSchema']['properties']['offset'] = dict(type='integer',minimum=0)
+    entry['annotations'] = {'readOnlyHint': False}
+    return entry
+
+
+def audio_source(verified, event_ref, kind):
+    """Bind the verified selection at start. Never redirect to a different quote on a later poll."""
+    if not event_ref:
+        return None, None
+    quote = verified.get('reply_to') or {}
+    direct = verified.get('target_message') or {}
+    if kind == 'reaction' and direct.get('media_type') == 'audio':
+        origin, mid = 'reaction', direct.get('id')
+    elif quote.get('status') == 'available' and quote.get('media_type') == 'audio':
+        origin, mid = 'quote', quote.get('message_id')
+    else:
+        return None, None
+    if not isinstance(mid,str) or not MESSAGE_ID.fullmatch(mid):
+        return None, None
+    # Store a digest only, alongside the existing action’s exact account, chat and epoch fence.
+    binding = [caller.get(), event_ref, verified.get('owner_reply_scope','native'), origin, mid]
+    return mid, sha256(json.dumps(binding,separators=(',',':')).encode()).hexdigest()
+
+
+def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token):
+    from voice_service import transcribe_authorized
+    from voice_progress import make_voice_progress
+    entry = schema(common,native=not enrolled)
+    validate(args, entry['inputSchema'], entry['name'])
+    chat, source, event_ref = args['chat_jid'], args['message_id'], args['event_ref']
+    if (chat not in scope or not MESSAGE_ID.fullmatch(source) or not re.fullmatch('[0-9a-f]{32}',event_ref)
+            or not 0 < args['epoch'] <= MAX_STORED_COUNTER or len(args['executor_token']) < 32
+            or (enrolled and scope[chat]['automation'] != 'owner-phone-' + ref)):
+        raise ValueError('Invalid enrolled audio invocation')
+
+    def fence():
+        with closing(accounts.connect()) as db:
+            db.execute('BEGIN')
+            key = scope[chat]['automation']
+            require_owner(db,key)
+            action = require_active_owner(db,ref,generation,key,args)
+            row = db.execute("""SELECT e.kind,e.source_time,d.audio_binding,d.language
+                FROM invocation_event_refs e JOIN invocation_delivery d ON d.action=?
+                WHERE e.ref=? AND e.account=? AND e.generation=? AND e.chat=? AND e.message_id=?""",
+                (action,event_ref,ref,generation,chat,source)).fetchone()
+            if enrolled and not db.execute('SELECT 1 FROM owner_auto_phones WHERE target=? AND generation=?',
+                                           (ref,generation)).fetchone():
+                raise ValueError('Inactive enrollment')
+            if (not row or not row[2] or awaiting_activation(db)
+                    or action != invocation_action_key(ref,generation,chat,source,row[:2])):
+                raise ValueError('Active enrolled audio invocation required')
+            return row
+
+    def selection():
+        kind, stamp, binding, language = fence()
+        event, verify = source_verifier(chat, source, event_ref, owner_context=True, retire_obsolete=False, voice_args=args)
+        if event[:2] != (kind, stamp):
+            return None
+        verified = verify()
+        if not verified.get('verified'):
+            return None
+        mid, digest = audio_source(verified, event_ref, kind)
+        if digest == binding and fence() == (kind, stamp, binding, language):
+            return mid, language
+
+    try:
+        selected = selection()
+    except ValueError:
+        selected = None
+    if not selected:
+        return dict(error_code='AUDIO_SOURCE_UNAVAILABLE')
+
+    def check_access():
+        try:
+            if selection() == selected:
+                return None
+        except ValueError:
+            pass
+        return 'AUDIO_SOURCE_UNAVAILABLE'
+
+    from voice_window import renew
+    def extend():
+        return renew(accounts, ref, generation, scope[chat]['automation'], args)
+
+    mid, language = selected
+    notify = None if "notice_fixture" in workers.profiles.get(ref,{}) else make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access)
+    return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
+                                 check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
+                                 alias=alias_for_chat(token, ref, generation, chat))

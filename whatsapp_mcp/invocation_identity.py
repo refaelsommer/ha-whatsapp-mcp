@@ -38,3 +38,23 @@ def requester_identity(account, generation, chat, kind, subject, name, event_ref
     return dict(account_ref=account, chat_id=chat, caller_kind=kind,
                 requester_id=digest(scope),
                 requester_name=name or None, event_ref=event_ref)
+
+
+def require_active_owner(db, ref, generation, responder, args):
+    """Check the current owner reservation on the exact responder or its same-chat lane."""
+    chat, mid = args['chat_jid'], args['message_id']
+    token, epoch = args['executor_token'], args['epoch']
+    action = fenced_action(db,ref,generation,chat,mid,token,epoch)
+    active = db.execute("""
+        SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
+        JOIN accounts s ON s.ref=? AND s.request_key=?
+        WHERE d.action=? AND (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes
+            WHERE responder=? AND account=? AND generation=? AND chat=?)) AND d.state='preparing'
+        AND d.epoch=? AND r.epoch=d.epoch AND r.expires>unixepoch()
+        AND r.owner=? AND s.ref NOT IN (SELECT ref FROM deleting)
+    """, (ref,generation,action,responder,responder,ref,generation,chat,epoch,digest(token))).fetchone()
+    participant = db.execute('SELECT 1 FROM participant_sources WHERE '
+        'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
+    if not active or participant:
+        raise ValueError('Active requesting account required')
+    return action

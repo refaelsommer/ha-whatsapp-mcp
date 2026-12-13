@@ -101,6 +101,12 @@ Start with one dedicated direct responder and a separate assignment listener. Ke
 
 Use the live account prefix from `list_accounts({})`. Verify the designated automation key, routes and grants against the actual installation. Start with matching disabled definitions and [save and read back both copies](dot-automation-library.md#deploy-and-verify-each-automation-change). Only enable the approved owner of the route. Verify one fresh, unquoted SELF message with a distinctive harmless phrase, one reply, confirmed receipt and released lease. Test a second invocation separately. Do not use a real send to probe tool discovery.
 
+## Optional local voice transcription
+
+For 0.0.242, install the HA **Whisper** app with a multilingual model, enable automatic boot and check that the private service is reachable. Refresh the hosted connector and verify the [owner voice-note tool for each route](message-fidelity.md#transcribe-a-voice-note). The minimal SELF profile alone does not establish standing media access. Check existing grants and the exact authorized chat. No public file endpoint or local bot storage is required.
+
+Before relying on transcription, test a harmless quoted English recording longer than five minutes on an approved route. Confirm recognition, any requested Hebrew translation, disclosure of gaps and the actual reply receipt separately. Use offline fixtures for denied access and expired leases.
+
 ## Check history readiness
 
 **Clean-install limitation in 0.0.230.** A new system defaults to Dot. There is no selected SQLite history file simply because the phone is linked. The managed source backup requires an active file. The documented first import starts with an existing active Grok and its external database. It does not initialize a blank Dot source. If there is no selected source, keep the working responder and stop before switching. The repository still needs a supported first-database setup for that case. Do not create placeholder database files, edit the registry or force an acknowledgment. See [source selection](../whatsapp_mcp/context_service.py) and [switch prerequisites](../whatsapp_mcp/responder.py).

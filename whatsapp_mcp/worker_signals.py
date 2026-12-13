@@ -98,14 +98,14 @@ class InvocationSourceSocket:
                         db, self.ref, self.generation, chat, match.group(5).decode('ascii'),
                         message_id, kind, stamp, int(source.timestamp()), feedback=self.member_provider is not None)
                 else:
-                    db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - INVOCATION_WINDOW_SECONDS,))
+                    from voice_window import prune_sources
+                    prune_sources(db, now)
                     inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
                                'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
                                'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
                                (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
                     if inserted:
                         event_ref = secrets.token_hex(16)
-                        db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-INVOCATION_WINDOW_SECONDS,))
                         db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
                                    (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
                         if chat in self.queue_routes:

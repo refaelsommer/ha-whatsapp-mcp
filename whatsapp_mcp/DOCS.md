@@ -25,7 +25,7 @@ Select English or Hebrew in Settings. During a switch, wait for the incoming res
 
 **Optional in 0.0.220.** Installing this release keeps backup-only configurations in place. Verify both hosted responders before enabling managed mode. In [HA-managed mode](../docs/context-handoff.md#candidate-ha-reader-for-both-responders), the dashboard locks the selector during backup, restore, verification and activation. If the incoming bot does not acknowledge, use **Cancel switch** while offered. HA restores the previous selection with a fresh assignment revision. After acknowledgment, returning requires a new verified transfer. Avoid switching again or repeating a request after an uncertain outcome.
 
-For a Hebrew or English voice note, use the account-qualified [transcription API](../docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
+**Voice transcription in 0.0.242.** Install and start the multilingual Whisper app, refresh the responder’s tools and [check its account route](../docs/message-fidelity.md#transcribe-a-voice-note). Reply directly to a recording using an invocation name and the requested task. HA accepts supported Ogg/Opus voice notes up to 45 minutes and 800 MiB on eligible native and enrolled accounts with current media access. Progress may appear in the same chat. The responder can translate recognized text and must flag omissions or a partial reply.
 
 An assistant with standing Read or Write can retrieve observed emoji on messages in that chat. Use the resolved chat alias with `list_messages` for a list or `message_reactions` for one message. An empty archive result can reflect missed history. Existing dashboard decisions govern the read.
 

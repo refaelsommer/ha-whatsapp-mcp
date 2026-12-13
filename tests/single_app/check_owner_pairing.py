@@ -1,4 +1,5 @@
 """Exercise SELF enrollment without a WhatsApp session or network."""
+from contextlib import closing
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -214,15 +215,25 @@ class PairingTests(TestCase):
         self.addCleanup(archive.close)
         archive.execute('CREATE TABLE chats(jid,name)')
         archive.execute('CREATE TABLE messages(seq,chat_jid,message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded)')
+        archive.execute("ALTER TABLE messages ADD COLUMN media_type TEXT DEFAULT ''")
+        archive.execute("INSERT INTO messages VALUES(-1,?,'original','',0,0,0,0,0,NULL,0,'audio')", (chat,))
+        self.live.running[self.target] = SimpleNamespace(process=SimpleNamespace(poll=lambda:None),token='fixture')
+        tool_names = {t['name'] for t in catalog.list_tools()}
+        self.assertIn('paired_phone__transcribe_message', tool_names)
+        self.assertNotIn('person_b__transcribe_message', tool_names)
+        self.assertNotIn('person_b__get_media', tool_names)
         sent = []
+        quote = 'original'
         def native(method, params):
             args = params['arguments']
             if params['name']=='message_context':
                 self.assertEqual((args['before'],args['after']),(0,0))
-                if args['message_id']=='original':
-                    row = dict(id='original',chat_jid=chat,text='Original question',from_me=True)
+                if args['message_id'] in ('original','replacement'):
+                    row = dict(id=args['message_id'],chat_jid=chat,text='Original question',from_me=False,media_type='audio')
                 else:
-                    row = dict(id=mid,chat_jid=chat,text=text,from_me=True,reply_to='original')
+                    row = dict(id=mid,chat_jid=chat,text=text,from_me=True,reply_to=quote)
+                    if kind=='reaction' and chat==self.phone:
+                        row['media_type']='audio'
                 return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
             if params['name']=='send_message':
                 sent.append(args)
@@ -239,8 +250,9 @@ class PairingTests(TestCase):
             text = ('Botfather תמחק שם רובי ' if kind=='edit' else 'Botfather תוסיף שם רובי ') + mid
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
-            archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0)',
-                            (index,chat,mid,text,seconds,seconds if kind=='edit' else 0))
+            archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0,?)',
+                            (index,chat,mid,text,seconds,seconds if kind=='edit' else 0,
+                             'audio' if kind=='reaction' and chat==self.phone else ''))
             sock.recv.return_value = f'SOURCE1 {kind} {stamp_utc} {mid} {chat}'.encode()
             receiver.recv(256)
             batch = [('INVOKE:'+chat).encode()]
@@ -283,18 +295,60 @@ class PairingTests(TestCase):
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
             args = dict(binding,operation='add',kind='name',value='רובי',
                         **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
+            voice = 'paired_phone__transcribe_message'
+            request = dict(binding,event_ref=event,language='en',
+                           **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
+            def transcribe(**edits):
+                return catalog.call_tool(voice, dict(request,**edits))['structuredContent']
+            with patch('voice_transcription.transcribe_stream',return_value=dict(language='en',transcript='fixture')) as decode:
+                for invalid in (dict(message_id='original'), dict(event_ref='f'*32), dict(executor_token='x'*48),
+                                dict(epoch=request['epoch']+1)):
+                    self.assertEqual(transcribe(**invalid)['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
+                for invalid in (dict(audio_id='original'),dict(generation_stamp='0'*64),dict(chat_jid='elsewhere')):
+                    with self.assertRaises(ValueError):
+                        transcribe(**invalid)
+                direct = chat==self.phone and kind=='reaction'
+                if not direct:
+                    quote = 'replacement'
+                    self.assertEqual(transcribe()['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
+                    quote = 'original'
+                if chat==self.phone:
+                    chat_permissions.set_account_role(self.accounts,self.target,generation,'individual')
+                    self.assertEqual(transcribe()['error_code'],'READ_NOT_GRANTED')
+                    chat_permissions.set_account_role(self.accounts,self.target,generation,'read')
+                decode.assert_not_called()
+                expected = mid if direct else 'original'
+                self.assertEqual(transcribe(),dict(language='en',transcript='fixture',message_id=expected))
+                self.assertEqual(decode.call_args.args[1:],(chat,expected,'en'))
+                import voice_window
+                with closing(self.accounts.connect()) as db:
+                    self.assertEqual(voice_window.window(db,self.target,generation,chat,mid,request),3600)
+                    self.assertEqual(voice_window.window(db,self.target,generation,chat,mid,None),1800)
+                    self.assertEqual(voice_window.window(db,self.target,generation,chat,mid,
+                                     dict(request,executor_token='x'*48)),1800)
+                    self.assertEqual(db.execute('SELECT deadline FROM voice_windows WHERE event_ref=?',
+                                                 (event,)).fetchone(),(seconds+3600,))
+
+                def delete_before_release(*args,**kwargs):
+                    archive.execute('UPDATE messages SET deleted=1 WHERE message_id=?',(expected,))
+                    return dict(language='en',transcript='withhold')
+                decode.side_effect = delete_before_release
+                self.assertEqual(transcribe(),dict(error_code='ATTACHMENT_UNAVAILABLE'))
+                archive.execute('UPDATE messages SET deleted=0 WHERE message_id=?',(expected,))
             tool = 'paired_phone__manage_invocation_trigger'
             if chat != self.phone:
                 with self.assertRaisesRegex(ValueError,'Paired owner SELF required'):
                     catalog.call_tool(tool,args)
                 finish = dict(binding,**fields,text='Answer',release_lease=True)
                 role('read')
+                self.assertEqual(transcribe()['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
                 self.assertTrue(catalog.call_tool('paired_phone__invocation_finish',finish)['isError'])
                 self.assertEqual(len(sent),index)
                 role('write')
                 result = catalog.call_tool('paired_phone__invocation_finish',finish)['structuredContent']
                 self.assertEqual(result['receipt'],'reply')
                 self.assertEqual(sent[-1]['recipient'],chat)
+                self.assertEqual(transcribe()['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
                 continue
             if kind=='new':
                 approved = catalog.call_tool(tool,args)['structuredContent']

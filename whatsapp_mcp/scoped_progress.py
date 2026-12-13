@@ -41,21 +41,26 @@ class ScopedNoticeProvider:
 
     def edit(self, job, receipt, text):
         jid, quote = self.target(job)
-        args = dict(chat_jid=jid,message_id=receipt,text=text)
-        tool = 'edit_message'
-        if self.signing_key:
-            tool = 'edit_transfer_notice'
-            expires = int(time.time()) + 25
-            fields = ['notice-edit-v1', self.endpoint.ref, job, jid, receipt, quote, text, str(expires)]
-            proof = hmac.new(bytes.fromhex(self.signing_key), chr(0).join(fields).encode(), hashlib.sha256).hexdigest()
-            args.update(job=job,reply_to=quote,expires=expires,proof=proof)
-        response = self.endpoint.call_tool(tool,args)
-        message = response.get('structuredContent') or {}
-        if response.get('isError') and message.get('error_code') == 'EDIT_WINDOW_CLOSED':
-            raise EditWindowClosed()
-        if (response.get('isError') or message.get('chat_jid') != jid or message.get('id') != receipt
-                or message.get('from_me') is not True):
-            raise RuntimeError('Progress edit unconfirmed')
+        edit_notice(self.endpoint, self.signing_key, job, jid, quote, receipt, text)
+
+
+def edit_notice(endpoint, signing_key, job, jid, quote, receipt, text):
+    """Edit only an existing quoted progress receipt on the same account."""
+    args = dict(chat_jid=jid,message_id=receipt,text=text)
+    tool = 'edit_message'
+    if signing_key:
+        tool = 'edit_transfer_notice'
+        expires = int(time.time()) + 25
+        fields = ['notice-edit-v1', endpoint.ref, job, jid, receipt, quote, text, str(expires)]
+        proof = hmac.new(bytes.fromhex(signing_key), chr(0).join(fields).encode(), hashlib.sha256).hexdigest()
+        args.update(job=job,reply_to=quote,expires=expires,proof=proof)
+    response = endpoint.call_tool(tool,args)
+    message = response.get('structuredContent') or {}
+    if response.get('isError') and message.get('error_code') == 'EDIT_WINDOW_CLOSED':
+        raise EditWindowClosed()
+    if (response.get('isError') or message.get('chat_jid') != jid or message.get('id') != receipt
+            or message.get('from_me') is not True):
+        raise RuntimeError('Progress edit unconfirmed')
 
 
 def notice_database(accounts, ref, generation):

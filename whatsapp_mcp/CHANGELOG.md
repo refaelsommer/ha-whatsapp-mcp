@@ -1,3 +1,9 @@
+## 0.0.242
+
+- Add invocation-bound transcription of directly quoted audio and audio reaction targets for native and automatically enrolled owners. Require current standing media access and recheck the same account, event, chat and live lease. Existing grants remain unchanged.
+- Stream supported Ogg/Opus voice notes privately up to 45 minutes and 800 MiB. HA recognizes chunks locally and reports gaps. Eligible routes can show one signed, editable progress notice.
+- Return `TRANSCRIPTION_PREPARING` for slow jobs. Authorized owner polls renew the same five-minute chat lease within 60 minutes of the source. Retrieve 6,000-character pages via `next_offset` within 120 seconds of completion. Final WhatsApp replies retain their 4,096-character limit.
+
 ## 0.0.241
 
 - Return MCP’s verified owner reply scope and current request on paired phones in approved private chats and groups. Recheck Write on delivery. Preserve SELF pairing and history restrictions.

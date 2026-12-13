@@ -44,7 +44,8 @@ def shared_schemas(allowed_tools, writes):
         shared_tools.append(schema('transcribe_message',
             'Transcribe one archived WhatsApp Ogg/Opus voice note privately on HA. Supply the verified chat JID '
             'or CHAT_ alias plus its exact message ID. For a quoted recording use the reply_to ID from '
-            'message_context. Language he, en or auto. Returns transcript text under current chat Read or Write.',
+            'message_context. Language he, en or auto. Returns transcript text under current chat Read or Write. '
+            'Up to 45 minutes. On TRANSCRIPTION_PREPARING wait retry_after_seconds and repeat only this same authorized read.',
             ['chat_jid','message_id'],dict(chat_jid=dict(type='string',minLength=1,maxLength=256),
                 message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),language=dict(type='string',enum=['he','en','auto']))))
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}

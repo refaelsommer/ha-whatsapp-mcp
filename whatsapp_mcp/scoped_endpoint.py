@@ -40,7 +40,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             from legacy_permissions import guard
             bindings = getattr(approvals,'write_bindings',{}).get(endpoint.ref,{})
             def guarded(name,args,e=endpoint,bindings=bindings):
-                if name in ('message_context','group_info','send_message','typing','check_text_send','set_invocation_reaction'):
+                if name in ('message_context','group_info','send_message','typing','check_text_send','set_invocation_reaction','edit_transfer_notice'):
                     field = {'send_message':'recipient','check_text_send':'canonical_jid'}.get(name,'chat_jid')
                     target = args.get(field)
                     if isinstance(target,str) and target in bindings:
@@ -85,7 +85,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation
-            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers, providers, signal_lists)
+            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers, providers, signal_lists, workers)
         if 'list_invocation_names' in permitted:
             if signal_lists is None or 'url' in route:
                 raise ValueError('Invocation name discovery requires a native account')

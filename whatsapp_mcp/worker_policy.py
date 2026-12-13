@@ -290,6 +290,12 @@ def native_policy(profile):
         # archived reply belong to the same approved recipient on each call.
         grants.append(dict(sends[0], tool='check_text_send',
                            arguments={'chat_ref': sorted(routes), 'canonical_jid': sorted(routes)}))
+        # Signed, receipt-bound voice progress edits inherit the exact send
+        # window and invocation chats. Never expand a restricted notice fixture.
+        if (profile.get('notice_edit_key') and 'notice_fixture' not in profile
+                and not any(g['tool'] == 'edit_transfer_notice' for g in grants)):
+            grants.append(dict(sends[0], tool='edit_transfer_notice',
+                               arguments={'chat_jid': sorted(routes)}))
         if profile.get('invocation_reactions') is True:
             if not profile.get('notice_edit_key') or any(g['tool'] == 'set_invocation_reaction' for g in grants):
                 raise ValueError('Invocation reactions require an account signing key and a derived grant')

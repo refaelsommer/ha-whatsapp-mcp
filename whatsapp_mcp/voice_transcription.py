@@ -1,19 +1,127 @@
-"""Decode WhatsApp Ogg/Opus audio for the Home Assistant Whisper client."""
+"""Decode authorized Ogg voice notes in a private spool, then recognize bounded chunks."""
 import base64
+from contextlib import contextmanager
+import errno
+import os
 import subprocess
 from threading import BoundedSemaphore
 
 from transcript_cache import cached_transcript
 from whisper_client import PCM, PCM_BYTES_PER_SECOND, TranscriptionError, recognize
+from worker_download import DownloadError, download, private_file
 
 
 MAX_CONCURRENT_DECODERS = 2
-MAX_SECONDS = 300
-DECODE_TIMEOUT_SECONDS = 30
+MAX_SECONDS = 45 * 60
+DECODE_TIMEOUT_SECONDS = 60
+PROGRESS_PARTS = 20
+MIN_PART_SECONDS = 15
+PAUSE_SCAN_SECONDS = 2
+PAUSE_FRAME_BYTES = PCM_BYTES_PER_SECOND // 20  # 50 ms of signed 16-bit mono audio
 capacity = BoundedSemaphore(MAX_CONCURRENT_DECODERS)
 
 
-def transcribe(content, language):
+@contextmanager
+def _slot():
+    if not capacity.acquire(blocking=False):
+        raise TranscriptionError('TRANSCRIPTION_BUSY')
+    try:
+        yield
+    except OSError as exc:
+        if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+            raise TranscriptionError('AUDIO_STORAGE_FULL') from None
+        raise TranscriptionError('AUDIO_DECODE_FAILED') from None
+    finally:
+        capacity.release()
+
+
+def _decode(source, pcm):
+    if source.read(4) != b'OggS':
+        raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
+    source.seek(0)
+    identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
+    try:
+        # Bound output by both time and bytes, including one extra second to detect overflow.
+        subprocess.run(
+            ['ffmpeg','-nostdin','-v','error','-xerror','-protocol_whitelist','pipe',
+             '-max_alloc','67108864','-threads','1','-f','ogg','-i','pipe:0','-map','0:a:0',
+             '-t',str(MAX_SECONDS+1),'-fs',str((MAX_SECONDS+1)*PCM_BYTES_PER_SECOND),
+             '-threads','1','-ar',str(PCM['rate']),'-ac',str(PCM['channels']),'-f','s16le','pipe:1'],
+            stdin=source, stdout=pcm, stderr=subprocess.DEVNULL, env={'PATH': os.environ['PATH']},
+            cwd='/', timeout=DECODE_TIMEOUT_SECONDS, check=True, **identity)
+    except subprocess.TimeoutExpired:
+        raise TranscriptionError('AUDIO_DECODE_TIMEOUT') from None
+    except (OSError, subprocess.SubprocessError):
+        raise TranscriptionError('AUDIO_DECODE_FAILED') from None
+    size = pcm.tell()
+    if not size or size > MAX_SECONDS * PCM_BYTES_PER_SECOND:
+        raise TranscriptionError('AUDIO_DURATION_UNSUPPORTED')
+    pcm.seek(0)
+    return size
+
+
+def _boundary(pcm, end):
+    """Prefer a pause near each split. Keep every sample in exactly one chunk."""
+    start = pcm.tell()
+    pcm.seek(end - PAUSE_SCAN_SECONDS * PCM_BYTES_PER_SECOND)
+    window = pcm.read(PAUSE_SCAN_SECONDS * PCM_BYTES_PER_SECOND)
+    pcm.seek(start)
+    for offset in range(len(window), 0, -PAUSE_FRAME_BYTES):
+        samples = memoryview(window)[offset - PAUSE_FRAME_BYTES:offset].cast('h')
+        if max(map(abs, samples)) < 256:
+            return end - len(window) + offset
+    return end
+
+
+def _recognize(pcm, size, language, progress):
+    parts = max(1, min(PROGRESS_PARTS, size // (MIN_PART_SECONDS * PCM_BYTES_PER_SECOND)))
+    texts = []
+    unrecognized = []
+    detected = language
+    for index in range(1, parts + 1):
+        start = pcm.tell()
+        end = size if index == parts else _boundary(pcm, (size // PCM['width'] * index // parts) * PCM['width'])
+        chunk = pcm.read(end - start)
+        if not chunk or pcm.tell() != end:
+            raise TranscriptionError('AUDIO_DECODE_FAILED')
+        try:
+            result = recognize(chunk, language)
+        except TranscriptionError as exc:
+            if str(exc) != 'NO_SPEECH_RECOGNIZED' or parts == 1:
+                raise
+            unrecognized.append([round(start / PCM_BYTES_PER_SECOND, 3), round(end / PCM_BYTES_PER_SECOND, 3)])
+        else:
+            if parts == 1:
+                if progress:
+                    progress(100)
+                return result
+            if not texts:
+                detected = result.get('language') or language
+            texts.append(result['transcript'])
+        if progress and (end < size or texts):
+            progress(round(100 * end / size))
+    if not texts:
+        raise TranscriptionError('NO_SPEECH_RECOGNIZED')
+    result = dict(transcript='\n\n'.join(texts), language=detected)
+    if unrecognized:
+        result['unrecognized_ranges_seconds'] = unrecognized
+    return result
+
+
+def transcribe_stream(client, jid, mid, language, progress=None):
+    """Read exactly one attachment through the worker, without an inline JSON size cap."""
+    with _slot(), private_file() as pcm:
+        with private_file() as source:
+            try:
+                download(client, jid, mid, source, 'AUDIO', {'audio/ogg', 'audio/opus', 'application/ogg'})
+            except DownloadError as exc:
+                raise TranscriptionError(str(exc)) from None
+            size = _decode(source, pcm)
+        return _recognize(pcm, size, language, progress)
+
+
+def transcribe(content, language, progress=None):
+    """Decode an already supplied audio block with the same checks as the private stream."""
     if not isinstance(content, list) or not all(isinstance(block, dict) for block in content):
         raise TranscriptionError('AUDIO_UNAVAILABLE')
     blocks = [block for block in content if block.get('type') == 'audio']
@@ -23,22 +131,10 @@ def transcribe(content, language):
         audio = base64.b64decode(blocks[0]['data'], validate=True)
     except (KeyError, TypeError, ValueError):
         raise TranscriptionError('AUDIO_UNAVAILABLE') from None
-    if not audio.startswith(b'OggS'):
-        raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
-    if not capacity.acquire(blocking=False):
-        raise TranscriptionError('TRANSCRIPTION_BUSY')
-    try:
-        try:
-            decoded = subprocess.run(
-                ['ffmpeg','-nostdin','-v','error','-xerror','-protocol_whitelist','pipe',
-                 '-f','ogg','-i','pipe:0','-map','0:a:0','-t',str(MAX_SECONDS+1),
-                 '-threads','1','-ar',str(PCM['rate']),'-ac',str(PCM['channels']),'-f','s16le','pipe:1'],
-                input=audio,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=DECODE_TIMEOUT_SECONDS,check=True)
-        except (OSError, subprocess.SubprocessError):
-            raise TranscriptionError('AUDIO_DECODE_FAILED') from None
-        pcm = decoded.stdout
-        if not pcm or len(pcm) > MAX_SECONDS * PCM_BYTES_PER_SECOND:
-            raise TranscriptionError('AUDIO_DURATION_UNSUPPORTED')
-        return recognize(pcm,language)
-    finally:
-        capacity.release()
+    with _slot(), private_file() as pcm:
+        with private_file() as source:
+            if source.write(audio) != len(audio):
+                raise TranscriptionError('AUDIO_INCOMPLETE')
+            source.seek(0)
+            size = _decode(source, pcm)
+        return _recognize(pcm, size, language, progress)

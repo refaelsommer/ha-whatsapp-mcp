@@ -67,6 +67,8 @@ class Workers:
         self.profiles = profiles or {}
         self.approvals = approvals
         self.binary = binary
+        from voice_service import VoiceJobs
+        self.voice_jobs = VoiceJobs()
         self.account_locks = {ref: RLock() for ref in SLOTS}
         # Keep the inventory snapshot and slot deletion ordered. Network calls
         # never take this lock. A poll only tries account locks without waiting.

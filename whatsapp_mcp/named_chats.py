@@ -12,7 +12,7 @@ import named_chat_catalog as catalog
 from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
 import archive_client
-import voice_transcription
+import voice_service
 import legacy_permissions
 import read_requests
 import chat_permissions
@@ -125,40 +125,10 @@ def bind(endpoint, profile, approvals, workers=None):
                         return result(dict(error_code='READ_NOT_GRANTED'),True)
                 else:
                     jid = target
-            binding = (ref,bound_generation,chat_alias(bound_generation,jid))
-            def check_access():
-                with closing(accounts.connect()) as db:
-                    if (bound_generation!=accounts.generation(ref) or ref in accounts.deleting()
-                            or not legacy_permissions.CHAT.fullmatch(jid)
-                            or legacy_permissions.blocked(db,ref,bound_generation,'get_media','chat_jid',jid)
-                            or not (all_access(db,bound_generation) or any(
-                                chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')))):
-                        return 'READ_NOT_GRANTED'
-                if not archive(dict(operation='attachment_visible',jid=jid,message_id=mid)):
-                    return 'ATTACHMENT_UNAVAILABLE'
-            error = check_access()
-            if error:
-                return result(dict(error_code=error),True)
-            def fetch_and_transcribe():
-                worker = workers.running.get(ref)
-                if worker is None or worker.process.poll() is not None:
-                    raise voice_transcription.TranscriptionError('ACCOUNT_UNAVAILABLE')
-                from codex_sends import WorkerTextClient
-                client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
-                try:
-                    media = client.call_tool('get_media',dict(chat_jid=jid,message_id=mid))
-                except (RuntimeError,OSError):
-                    raise voice_transcription.TranscriptionError('MEDIA_FETCH_FAILED')
-                if media.get('isError'):
-                    raise voice_transcription.TranscriptionError('MEDIA_FETCH_FAILED')
-                return voice_transcription.transcribe(media.get('content',[]),language)
-
-            try:
-                value = voice_transcription.cached_transcript(accounts, (bound_generation,jid,mid,language), fetch_and_transcribe)
-            except voice_transcription.TranscriptionError as exc:
-                return result(dict(error_code=str(exc)),True)
-            error = check_access()
-            return result(dict(error_code=error),True) if error else result(dict(value,message_id=mid))
+            value = voice_service.transcribe_authorized(
+                accounts, workers, ref, bound_generation, jid, mid, language, lambda: None,
+                alias=chat_alias(bound_generation,jid), all_access=all_access)
+            return result(value, 'error_code' in value and value.get('state') != 'processing')
         if dashboard_reactions and name == catalog.REACTIONS:
             target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit', catalog.DEFAULT_REACTION_LIMIT)
             if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)

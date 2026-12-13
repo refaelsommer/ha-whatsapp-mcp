@@ -1,0 +1,82 @@
+"""One private, receipt-bound progress notice per verified owner audio request."""
+from contextlib import closing
+from hashlib import sha256
+import json
+import re
+
+from accounts import account_is_current
+from drive_jobs import PROGRESS_INCREMENT_PERCENT, valid_receipt
+from scoped_progress import edit_notice
+from translation import translate
+
+
+# Outlives the entire invocation, including any late progress callbacks.
+NOTICE_RETENTION_SECONDS = 24 * 60 * 60
+STOPPED = 101
+
+
+def _reserve(accounts, ref, generation, job, step):
+    """Reserve before any write. Leave an uncertain operation reserved forever on this event."""
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        if not account_is_current(db, ref, generation):
+            return
+        db.execute("""CREATE TABLE IF NOT EXISTS voice_notices (
+            job TEXT PRIMARY KEY, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE,
+            receipt TEXT, step INTEGER NOT NULL, reserved INTEGER NOT NULL, updated INTEGER NOT NULL)""")
+        db.execute('DELETE FROM voice_notices WHERE updated < unixepoch()-?', (NOTICE_RETENTION_SECONDS,))
+        row = db.execute('SELECT step,receipt,reserved FROM voice_notices WHERE job=? AND generation=?',
+                         (job,generation)).fetchone()
+        if row is None:
+            if step >= 100:
+                # Short clips or early failures only need the final invocation reply.
+                return
+            db.execute('INSERT INTO voice_notices VALUES (?,?,NULL,?,1,unixepoch())', (job,generation,step))
+            return (None,)
+        previous, receipt, reserved = row
+        if reserved or previous >= step or previous >= 100 or not valid_receipt(receipt):
+            return
+        db.execute('UPDATE voice_notices SET reserved=1,step=?,updated=unixepoch() WHERE job=?', (step,job))
+        return (receipt,)
+
+
+def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access):
+    """Internal invocation callback only. Standalone archive reads never opt in."""
+    if (not callable(check_access) or not valid_receipt(source_id)
+            or not isinstance(event_ref,str) or not re.fullmatch('[0-9a-f]{32}',event_ref)
+            or language not in ('en','he') or provider.endpoint.ref != ref
+            or 'send_message' not in provider.endpoint.allowed_tools
+            or not isinstance(provider.reaction_key,str) or not re.fullmatch('[0-9a-f]{64}',provider.reaction_key)):
+        return None
+    binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
+    job = 'media_' + sha256(binding.encode()).hexdigest()[:32]
+
+    def notify(percent):
+        if percent is not None and (type(percent) is not int or not 0 <= percent <= 100):
+            return
+        step = STOPPED if percent is None else percent - percent % PROGRESS_INCREMENT_PERCENT
+        if step == 0:
+            return
+        try:
+            reservation = _reserve(accounts, ref, generation, job, step)
+            if not reservation:
+                return
+            receipt, = reservation
+            key = 'voice.stopped' if step == STOPPED else 'voice.complete' if step == 100 else 'voice.progress'
+            text = translate(key, language, percent=step)
+            provider.verify_send_scope(chat, source_id)
+            if check_access() is not None:
+                return
+            if receipt:
+                edit_notice(provider.endpoint, provider.reaction_key, job, chat, source_id, receipt, text)
+            else:
+                receipt = provider.send(chat, text, source_id)
+                if not valid_receipt(receipt):
+                    return
+            with closing(accounts.connect()) as db, db:
+                db.execute('UPDATE voice_notices SET receipt=?,reserved=0 WHERE job=? AND generation=? AND step=?',
+                           (receipt,job,generation,step))
+        except Exception:
+            # Never resend a notice or fail a transcript because the notice was uncertain.
+            return
+    return notify

@@ -1,21 +1,15 @@
 """Decode bounded visual samples of an authorized native WhatsApp video."""
 import base64
-from contextlib import closing
 import errno
-import hashlib
-import http.client
-import json
 import math
 import os
 import subprocess
-import tempfile
 import threading
 import time
 
 from chat_payloads import result
+from worker_download import DownloadError, download, private_file
 
-MAX_BYTES = 800 * 1024 * 1024
-STREAM_SECONDS = 20 * 60
 WAIT_SECONDS = 8
 READY_SECONDS = 120
 INLINE_BYTES = 1024 * 1024
@@ -111,49 +105,17 @@ def fetch_video(client, jid, mid):
     if not capacity.acquire(blocking=False):
         return result(dict(error_code='VIDEO_BUSY'),True)
     try:
-        deadline = time.monotonic() + STREAM_SECONDS
-        with tempfile.TemporaryFile(dir='/data' if os.path.isdir('/data') else None) as file:
-            with closing(client.connection()) as conn:
-                conn.timeout = STREAM_SECONDS
-                conn.request('POST','/media-download',json.dumps(dict(chat_jid=jid,message_id=mid)),
-                             headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'})
-                with conn.getresponse() as response:
-                    if response.status != 200:
-                        code = {429:'VIDEO_BUSY',404:'ATTACHMENT_UNAVAILABLE',422:'VIDEO_SOURCE_UNAVAILABLE'}
-                        return result(dict(error_code=code.get(response.status,'VIDEO_DOWNLOAD_FAILED'),
-                                           worker_status=response.status,limit_bytes=MAX_BYTES),True)
-                    mime = (response.getheader('X-Media-Type') or '').split(';')[0].strip().lower()
-                    if mime != 'video/mp4':
-                        return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'),True)
-                    length = response.getheader('Content-Length') or ''
-                    if not length.isdecimal() or len(length)>12 or int(length)==0:
-                        return result(dict(error_code='VIDEO_INVALID_LENGTH'),True)
-                    size = int(length)
-                    if size > MAX_BYTES:
-                        return result(dict(error_code='VIDEO_TOO_LARGE',bytes=size,limit_bytes=MAX_BYTES),True)
-                    digest = hashlib.sha256()
-                    while file.tell() < size:
-                        remaining = deadline - time.monotonic()
-                        if remaining <= 0:
-                            raise TimeoutError
-                        if conn.sock is not None:
-                            conn.sock.settimeout(remaining)
-                        chunk = response.read(min(256*1024,size-file.tell()))
-                        if not chunk:
-                            return result(dict(error_code='VIDEO_INCOMPLETE'),True)
-                        file.write(chunk)
-                        digest.update(chunk)
+        with private_file() as file:
+            size, digest = download(client, jid, mid, file, 'VIDEO', {'video/mp4'})
             try:
-                return _sample(file, size, digest.hexdigest())
+                return _sample(file, size, digest)
             except (ValueError, OSError, subprocess.SubprocessError):
                 return result(dict(error_code='VIDEO_DECODE_FAILED',bytes=size),True)
-    except TimeoutError:
-        return result(dict(error_code='VIDEO_DOWNLOAD_TIMEOUT',timeout_seconds=STREAM_SECONDS),True)
+    except DownloadError as exc:
+        return result(dict(error_code=str(exc), **exc.details), True)
     except OSError as exc:
         if exc.errno in (errno.ENOSPC,errno.EDQUOT):
             return result(dict(error_code='VIDEO_STORAGE_FULL'),True)
-        return result(dict(error_code='VIDEO_DOWNLOAD_FAILED'),True)
-    except http.client.HTTPException:
         return result(dict(error_code='VIDEO_DOWNLOAD_FAILED'),True)
     finally:
         capacity.release()

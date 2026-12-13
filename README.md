@@ -19,6 +19,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
+| Transcribe or translate a voice note | [Use local Whisper on a native or enrolled account](docs/message-fidelity.md#transcribe-a-voice-note). In 0.0.242 the private stream accepts supported Ogg/Opus recordings up to 45 minutes and 800 MiB, subject to existing permissions. |
 | Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) for approved MP4 clips up to 800 MiB in 0.0.240. The attachment reader can report progress while HA prepares the preview. |
 | Let an enrolled owner get replies in other chats | [Use dashboard Write permissions](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). MCP verifies each request and binds the reply to its source chat. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |
@@ -31,8 +32,6 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 **Backup-only mode** (0.0.219 and later) keeps the switch disabled. A successful backup does not authorize migration. A job reporting `scope_review` needs a [scope check](docs/context-handoff.md#when-a-backup-needs-scope-review) before another attempt. HA owns reactions, with 400 ms between an enabled ✅ and text dispatch. Confirm delivery by receipt.
 
 **Optional in 0.0.220.** The [HA reader for both responders](docs/context-handoff.md#ha-reader-for-both-responders) takes over history reads and writes after the first managed return to Grok. HA verifies the selected database before [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment). Check the [deployment evidence](docs/multi-account.md) before attempting a switch. For installations that keep Grok-local history, see [external worker verification](clients/README.md#private-grok-readiness-client).
-
-For a Hebrew or English voice note, use the account-qualified [transcription API](docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
 
 WhatsApp reactions on existing messages are available on standing chat reads. Assistants should use the live tool schemas and returned fields when a request depends on a feature added after installation. [Reading shopping markers and other reactions](docs/message-fidelity.md#dashboard-reaction-reads)
 

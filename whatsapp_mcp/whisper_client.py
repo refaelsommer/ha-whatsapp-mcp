@@ -10,8 +10,8 @@ class TranscriptionError(Exception):
 PCM = dict(rate=16000, width=2, channels=1)
 PCM_BYTES_PER_SECOND = PCM['rate'] * PCM['width'] * PCM['channels']
 WHISPER_ADDRESS = ('core-whisper', 10300)
-CONNECT_TIMEOUT_SECONDS = 5
-RESPONSE_TIMEOUT_SECONDS = 600
+CONNECT_TIMEOUT_SECONDS = 10
+RESPONSE_TIMEOUT_SECONDS = 1200
 MAX_RESPONSE_EVENTS = 512
 MAX_HEADER_BYTES = 65536
 MAX_DATA_BYTES = 262144
@@ -53,6 +53,8 @@ def recognize(pcm, language):
                         if not isinstance(text,str) or not text.strip():
                             raise TranscriptionError('NO_SPEECH_RECOGNIZED')
                         return dict(transcript=text.strip(),language=data.get('language') or language)
+    except TimeoutError:
+        raise TranscriptionError('WHISPER_TIMEOUT') from None
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         raise TranscriptionError('WHISPER_UNAVAILABLE') from None
     raise TranscriptionError('WHISPER_RESPONSE_UNAVAILABLE')

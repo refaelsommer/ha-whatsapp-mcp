@@ -45,7 +45,7 @@ class InstallDocs(unittest.TestCase):
         profiles = parse_profiles(raw)
         policy = json.loads(packaged_policy(profiles[ref], ref, revision_pair))
         self.assertEqual({g['tool'] for g in policy['grants']},
-                         {'typing', 'send_message', 'message_context', 'check_text_send', 'set_invocation_reaction'})
+                         {'typing', 'send_message', 'message_context', 'check_text_send', 'set_invocation_reaction', 'edit_transfer_notice'})
         self.assertEqual(routes, [route(ref)])
         with TemporaryDirectory() as folder:
             accounts = Accounts(folder)

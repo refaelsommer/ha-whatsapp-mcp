@@ -17,6 +17,8 @@ JOB_ID_HEX_LENGTH = JOB_ID_BYTES * 2
 
 
 def install(db):
+    import voice_window
+    voice_window.install(db)
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
         action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
         ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
@@ -24,6 +26,8 @@ def install(db):
         db.execute('ALTER TABLE invocation_delivery ADD COLUMN language TEXT')
     if 'trigger_changed' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
         db.execute('ALTER TABLE invocation_delivery ADD COLUMN trigger_changed INTEGER NOT NULL DEFAULT 0')
+    if 'audio_binding' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
+        db.execute('ALTER TABLE invocation_delivery ADD COLUMN audio_binding TEXT')
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_outbox (
         job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
         holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,

@@ -43,9 +43,11 @@ For an uncertain result reconcile the target before another attempt.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.
+**Owner voice requests in 0.0.242.** Refresh the hosted connector and follow [voice transcription and translation](message-fidelity.md#transcribe-a-voice-note). Use the account’s `transcribe_invocation_audio` or, on an enrolled phone, `paired_phone__transcribe_message`. Copy the accepted owner’s chat, invocation message ID, event, token and epoch. Include the enrolled account and generation only on the paired route. HA resolves the exact quote or direct audio reaction and independently checks media access. Set the spoken language, then translate the recognized text if asked.
 
-When the user invokes the responder by replying to a message, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
+For `TRANSCRIPTION_PREPARING` wait `retry_after_seconds`, check the returned lease and repeat only that pending call. Immediately follow `next_offset` as `offset` until exhausted. HA owns progress messages. Report gaps and any partial answer within the one 4,096-character finish. An archive read has a separate authorization and cache. Never substitute it for a denied owner call.
+
+For other authorized quoted-message requests, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
 
 Give a new responder one standing discovery instruction. For each requested capability, inspect the live account-specific descriptions, argument and output schemas, and returned fields. Use tools with the current HA permission and the verified target. For emoji-marked shopping items, read the resolved alias with `list_messages` and use `message_reactions` for a particular item. Report the actual historical coverage before drawing conclusions. [Response contract](message-fidelity.md#dashboard-reaction-reads)
 
@@ -312,7 +314,7 @@ If HA and the hosted routine see different tool lists, compare the names on the 
 
 For file and voice-note requests, check the [hosted media capabilities by direction](2gb-file-send.md#hosted-media-capabilities-by-direction) against current discovery.
 
-From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
+For separate native or explicitly delegated attachment reads from 0.0.130, discover the qualified `get_approved_chat_media`. Automatically enrolled phones use the narrower voice procedure above. Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
 
 From 0.0.240, use the same reader with the exact alias and video message ID for approved MP4 clips up to 800 MiB. To recover an existing `CHAT_` alias under standing access, pass the exact verified canonical chat JID as `name` to that account’s `resolve_chat_by_name` with `chat_type` set to `contact` or `group`. No display name is needed.
 
@@ -342,7 +344,7 @@ A Grok queue wake can repeat after 45 seconds while its source is fresh. An unre
 
 During a preparing invocation, reserve a file action with the shared `automation_action` tool, the responder definition key, the current executor token and epoch, and a stable child action key. Only a newly granted reservation permits upload. HA tracks the invocation parent separately for both Dot and Grok. Reconcile any outstanding sibling before starting another file.
 
-The invocation freshness window is 30 minutes from the source event, including time spent queued and preparing the reply. Lease renewal does not extend source freshness.
+The invocation freshness window is 30 minutes from the source event, including time spent queued and preparing the reply. Ordinary lease renewal does not extend source freshness. Only a previously admitted [owner voice action](message-fidelity.md#transcribe-a-voice-note) can receive HA’s bounded polling extension.
 
 During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.
 

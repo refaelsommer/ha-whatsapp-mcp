@@ -10,9 +10,11 @@ CACHE_SECONDS = 4 * 60 * 60
 _cache_locks = KeyedLocks()
 
 
-def cached_transcript(accounts, key, compute):
+def cached_transcript(accounts, key, compute, *, authorize=None):
     # Serialize matching misses only. Other recordings can decode independently.
     with _cache_locks.for_key(key):
+        if authorize:
+            authorize()
         now = int(time.time())
         with closing(accounts.connect()) as db, db:
             db.execute('DELETE FROM voice_transcripts WHERE expires <= ?', (now,))
@@ -28,6 +30,10 @@ def cached_transcript(accounts, key, compute):
                 return cached
             # Damaged cache data must not prevent a fresh decode.
         value = compute()
+        if value.get("error_code"):
+            return value
+        if authorize:
+            authorize()
         with closing(accounts.connect()) as db, db:
             db.execute(
                 'INSERT OR REPLACE INTO voice_transcripts(generation,chat,message,language,expires,result) '

@@ -1,10 +1,16 @@
 from pathlib import Path
+import json
+import hashlib
+import hmac
 from tempfile import TemporaryDirectory
 import sys
 import unittest
 from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
 from accounts import Accounts
+from invocation_provider import InvocationProvider
+from voice_progress import make_voice_progress
+from worker_policy import native_policy
 from cloud_catalog import AccountEndpoint
 from scoped_progress import bind, BEGIN, SYNC, poll_notices
 from transfer_notice import TransferNotices, EditWindowClosed
@@ -158,6 +164,96 @@ class NoticesTest(unittest.TestCase):
                 tracker.update('job',dict(job='job',upload_percent=30))
             TransferNotices(path,provider).update('job',dict(job='job',upload_percent=35))
             self.assertEqual(provider.send.call_count,1)
+
+
+class VoiceNoticeTests(unittest.TestCase):
+    def setUp(self):
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.accounts = Accounts(Path(root.name))
+        self.ref = self.accounts.add('Example', 'generation')
+        self.chat = '100000001@s.whatsapp.net'
+        self.key = 'ab'*32
+        self.operations = []
+        self.access = Mock(return_value=None)
+        self.rpc = Mock(side_effect=self.worker)
+        self.provider = InvocationProvider(AccountEndpoint(
+            self.ref, {'send_message'}, lambda: [], self.rpc), reaction_key=self.key)
+
+    def worker(self, tool, args):
+        if tool == 'check_text_send':
+            return dict(structuredContent=dict(allow_send=True, recipient_allowed=True,
+                jid=self.chat, reply_chat_jid=self.chat, reply_id='source'))
+        self.operations.append((tool,args))
+        return dict(structuredContent=dict(from_me=True,chat_jid=self.chat,id='receipt'))
+
+    def callback(self, event='e'*32, language='he'):
+        return make_voice_progress(self.accounts,self.provider,self.ref,'generation',
+                                   self.chat,'source',event,language,self.access)
+
+    def test_signed_same_chat_edits_only_at_reached_steps(self):
+        notify = self.callback()
+        for value in (5, 6, 5, True, 4, -1, 101, 11):
+            notify(value)
+        # Restart and repeated polls keep the original receipt and high water mark.
+        self.callback()(10)
+        self.callback()(100)
+        self.callback()(None)
+        self.assertEqual([op for op, _ in self.operations],
+                         ['send_message','edit_transfer_notice','edit_transfer_notice'])
+        self.assertEqual(self.operations[0][1], dict(recipient=self.chat,reply_to='source',
+                                                     text='🤖 מתמלל את ההקלטה… 5%'))
+        for (_, args), pct in zip(self.operations[1:], ('10%', '100%')):
+            self.assertEqual(args['message_id'], 'receipt')
+            self.assertIn(pct, args['text'])
+            self.assertRegex(args['job'],r'^media_[0-9a-f]{32}$')
+            fields = ['notice-edit-v1',self.ref,args['job'],self.chat,'receipt','source',
+                      args['text'],str(args['expires'])]
+            self.assertEqual(args['proof'],hmac.new(bytes.fromhex(self.key),
+                             chr(0).join(fields).encode(),hashlib.sha256).hexdigest())
+
+    def test_no_fallback_after_revocation_ambiguity_or_stale_generation(self):
+        self.assertIsNone(self.callback(event=''))
+        self.callback()(100)
+        self.callback()(None)
+        self.assertFalse(self.operations)
+        self.access.return_value = 'DENIED'
+        self.callback()(5)
+        self.access.return_value = None
+        self.callback()(30)
+        self.assertFalse(self.operations)
+        self.rpc.side_effect = lambda op, args: (self.worker(op,args) if op=='check_text_send'
+                                               else self.operations.append((op,args)))
+        self.callback('a'*32)(5)
+        self.rpc.side_effect = self.worker
+        self.callback('a'*32)(15)
+        self.assertEqual(len(self.operations), 1)
+        self.callback('b'*32)(5)
+        self.access.return_value = 'DENIED'
+        self.callback('b'*32)(10)
+        self.assertEqual(len(self.operations), 2)
+        self.accounts.begin_delete(self.ref, 'generation')
+        self.access.return_value = None
+        self.callback('c'*32)(5)
+        self.assertEqual(len(self.operations), 2)
+
+    def test_stopped_edits_only_the_existing_notice(self):
+        notify = self.callback(language='en')
+        notify(5)
+        notify(None)
+        notify(100)
+        self.assertEqual(len(self.operations), 2)
+        self.assertEqual(self.operations[1][1]['text'], '🤖 Transcription stopped')
+
+    def test_derived_signed_edit_grant_inherits_only_invocation_send_scope(self):
+        send = dict(tool='send_message', argument_scope='constrained', starts_at='start',expires_at='end',
+                    arguments=dict(recipient=['eligible','other']))
+        profile = dict(policy=json.dumps(dict(grants=[send])),cloud_write_preflight=True,
+                       invocation_routes={'eligible':{}},send_recipients=['eligible','other'])
+        self.assertFalse(any('edit' in g['tool'] for g in json.loads(native_policy(profile))['grants']))
+        profile['notice_edit_key'] = self.key
+        grants = [g for g in json.loads(native_policy(profile))['grants'] if 'edit' in g['tool']]
+        self.assertEqual(grants,[dict(send,tool='edit_transfer_notice',arguments=dict(chat_jid=['eligible']))])
 
 
 if __name__=='__main__':

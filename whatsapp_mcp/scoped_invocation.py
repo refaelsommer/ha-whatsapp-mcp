@@ -7,7 +7,7 @@ from invocation_timing import APPROVAL_RECEIPT_WORKERS, FINISH_STATUS_WAIT_MAX_S
 from account_delegation import delegations
 from invocation_identity import requester_identity
 from contextlib import closing
-from hashlib import sha256
+import paired_audio
 import json
 from threading import BoundedSemaphore
 import re
@@ -20,7 +20,7 @@ import member_context
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
 from responder_context import caller, include_verified_source
-from invocation_identity import fenced_action, invocation_action_key
+from invocation_identity import fenced_action, invocation_action_key, require_active_owner
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
@@ -93,7 +93,7 @@ def verify_owner_request(endpoint, group_id, message_id):
     return message['text']
 
 
-def bind(endpoint, profile, approvals, library, source_handlers=None, providers=None, signal_lists=None):
+def bind(endpoint, profile, approvals, library, source_handlers=None, providers=None, signal_lists=None, workers=None):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
@@ -153,13 +153,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         require_invocation_write(approvals.accounts, binding, chat)
         return 'approved_chat'
 
-    def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
+    def source_verifier(chat, mid, event_ref=None, *, owner_context=False, retire_obsolete=True, voice_args=None):
         with closing(approvals.accounts.connect()) as db:
+            from voice_window import window
+            seconds = window(db,ref,generation,chat,mid,voice_args)
             event = db.execute("SELECT kind,source_time,unixepoch(source_time),accounts.name FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
                                "WHERE account=? AND generation=? AND chat=? AND message_id=? "
-                               f"AND observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
-                               f"AND unixepoch(source_time) BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
+                               f"AND observed BETWEEN unixepoch()-{seconds} AND unixepoch() "
+                               f"AND unixepoch(source_time) BETWEEN unixepoch()-{seconds} AND unixepoch() "
                                "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
                                "ORDER BY julianday(source_time) DESC,kind ASC,invocation_sources.rowid DESC LIMIT 1",
                                (ref,generation,chat,mid)).fetchone()
@@ -182,7 +184,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             # The verified current request is independent of retained history.
             paired_request = (owner_context and event_ref and event[0] in ('new','edit','reaction')
                               and paired_reply_scope(chat))
-            include_quote = include_verified_source.get() or paired_request
+            audio_request = native_audio and owner_context and event_ref and event[0] in ('new','edit','reaction')
+            include_quote = include_verified_source.get() or paired_request or audio_request
             if include_verified_source.get() or managed_source or (paired_request and event[0]!='reaction'):
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
@@ -210,7 +213,17 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     if include_quote and rows[0].get('reply_to'):
                         verified['reply_to'] = member_context.quoted_message(endpoint,chat,rows[0]['reply_to'])
 
-            if event_ref and (verified.get('deleted') or verified.get('superseded')):
+            if paired_request or audio_request:
+                _, verified['audio_binding'] = paired_audio.audio_source(verified, event_ref, event[0])
+            if audio_request and not include_verified_source.get() and not paired_request:
+                # Preserve native wake disclosure. Extra lookups bind audio internally only.
+                for field in ('reply_to','target_message'):
+                    if field == 'target_message' and target_required:
+                        continue
+                    item = verified.pop(field, None)
+                    if item and item.get('media_type') == 'audio':
+                        verified[field] = {k:item[k] for k in ('status','message_id','id','media_type') if k in item}
+            if retire_obsolete and event_ref and (verified.get('deleted') or verified.get('superseded')):
                 retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)
             if response.get('isError') and not verified.get('deleted'):
                 return {'verified': False}
@@ -248,6 +261,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
 
     pairing = getattr(approvals, 'pairing', None)
     extra = [PARTICIPANT_TOOL, STATUS_TOOL]
+    enrolled = ref in getattr(pairing, 'managed', {})
+    native_audio = not enrolled and workers is not None and bool(profile.get("token"))
+    if native_audio:
+        extra.append(paired_audio.schema(COMMON, native=True))
     if pairing and ref in pairing.sources:
         from owner_pairing import schema
         pairing_tool = schema(COMMON, automatic=pairing.automatic)
@@ -261,6 +278,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
 
     def call(name,args):
         history = get_history()
+        if (name == paired_audio.TOOL and enrolled) or (name == paired_audio.NATIVE_TOOL and native_audio):
+            value = paired_audio.execute(approvals.accounts, workers, ref, generation, args, COMMON, scope,
+                                         source_verifier, session.provider, enrolled, profile['token'])
+            return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))],
+                        isError='error_code' in value and value.get('state')!='processing')
         if name == 'pair_owner_phone' and pairing and ref in pairing.sources:
             validate(args, pairing_tool['inputSchema'], name)
             fence = {key: args[key] for key in COMMON}
@@ -410,19 +432,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         verified_event = verify_request(db,ref,generation,chat,args['value'].strip().upper(),endpoint)
             with closing(approvals.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE' if changing else 'BEGIN')
-                action = fenced_action(db,ref,generation,chat,mid,args['executor_token'],args['epoch'])
-                active = db.execute("""
-                    SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
-                    JOIN accounts s ON s.ref=? AND s.request_key=?
-                    WHERE d.action=? AND (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes WHERE responder=?)) AND d.state='preparing'
-                    AND d.epoch=? AND r.epoch=d.epoch AND r.expires>unixepoch()
-                    AND r.owner=? AND s.ref NOT IN (SELECT ref FROM deleting)
-                """, (ref,generation,action,rules['automation'],rules['automation'],args['epoch'],
-                      sha256(args['executor_token'].encode()).hexdigest())).fetchone()
-                participant_source = db.execute('SELECT 1 FROM participant_sources WHERE '
-                    'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
-                if not active or participant_source:
-                    raise ValueError('Active requesting account required')
+                action = require_active_owner(db,ref,generation,rules['automation'],args)
                 if changing:
                     from assignments import require_owner
                     from context_repository import awaiting_activation
@@ -449,7 +459,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                        args['checkpoint_revision'],args['checkpoint'],
                                        deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)),release=args.get('release_lease',False))
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None,owner_context=name==START)
+        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None,owner_context=name==START,
+                                        voice_args=args if name==FINISH else None)
         if exact_event and exact_event[2:] != event[:2]:
             retire_unreserved_ref(approvals.accounts, ref, generation, args['event_ref'])
             raise ValueError('Fresh invocation unavailable')

@@ -3,7 +3,8 @@
 ## December 13, 2026 · Enrolled owner replies
 
 - [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.
-- [ ] Confirm production rollout, hosted responder alignment and a fresh approved same-chat receipt separately.
+- [x] Deployed 0.0.241 after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49147632610). Confirmed the effective responder, active managed selection, unchanged pins, registered base route and new directory policy. Dot independently verified that the active native instructions and MCP backup match at revision 59.
+- [ ] Check a fresh authorized non-SELF owner request and its delivery receipt. Grok acknowledged the handoff in its mailbox. Its native alignment remains unverified.
 
 ## December 13, 2026 · Stream size and read failures
 

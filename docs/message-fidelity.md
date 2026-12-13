@@ -63,6 +63,10 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 ### Direct listening on Dot
 
+From 0.0.245, the Dot route accepts verified single-stream Ogg, M4A/MP4 audio, AAC (ADTS), MP3, PCM WAV, WebM audio, FLAC and AMR within the [codec allowlist](../whatsapp_mcp/voice_format.py). A missing or generic media label is acceptable only if the header selects a known container and the private probe confirms exactly one supported audio stream. A video or embedded cover-art stream fails this check. The original quote, visibility, grant, event, account and lease restrictions still apply. HA normalizes the recording into Ogg/Opus parts without running speech recognition.
+
+Distinguish unsupported declared type (`AUDIO_FORMAT_UNSUPPORTED`), unrecognized container (`AUDIO_CONTAINER_UNSUPPORTED`), failed inspection (`AUDIO_PROBE_FAILED`), additional or non-audio streams (`AUDIO_SINGLE_STREAM_REQUIRED`) and unsupported codec (`AUDIO_CODEC_UNSUPPORTED`). Report the observed stage only. The `voice_format` log uses fixed format labels without names, paths or message identifiers.
+
 From 0.0.244, check the refreshed Dot connector with `check_audio_playback({})` before requesting private audio. The sample is synthetic English speech generated with eSpeak NG. Confirm the spoken details using the model or a recognizer in Dot’s private runtime, without looking up the answer. If the host drops audio, stop and explain. Never switch to HA Whisper, a public link, another account or a generic archive read.
 
 The tested private Dot setup uses Faster-Whisper 1.2.1 and multilingual `Systran/faster-whisper-small` revision `536b0662742c02347bc0e980a01041f333bce120` (weights SHA-256 `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671`). Provision the isolated environment and verify all model files before using any private recording. Require the actual hosted responder to verify its private computer and open the model offline with `local_files_only=True`. An interactive test on another host is insufficient. If either is missing, stop and explain.

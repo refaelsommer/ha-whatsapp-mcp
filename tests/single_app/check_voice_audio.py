@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
@@ -18,9 +19,15 @@ def worker(seconds):
         f'sine=frequency=440:sample_rate=16000:duration={seconds}',
         '-c:a', 'libopus', '-compression_level', '0', '-b:a', '24k', '-vbr', 'off',
         '-frame_duration', '60', '-f', 'ogg', 'pipe:1'], timeout=90)
+    return response_client(data, 'audio/ogg; codecs=opus')
+
+
+def response_client(data, mime, length=None):
+    media = f'X-Media-Type: {mime}\r\n' if mime else ''
+    size = len(data) if length is None else length
     sock = Mock()
     sock.makefile.return_value = io.BytesIO(
-        f'HTTP/1.1 200 OK\r\nX-Media-Type: audio/ogg; codecs=opus\r\nContent-Length: {len(data)}\r\n\r\n'.encode() + data)
+        f'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n{media}Content-Length: {size}\r\n\r\n'.encode() + data)
     response = HTTPResponse(sock)
     response.begin()
     client = Mock(token='fixture')
@@ -28,7 +35,64 @@ def worker(seconds):
     return client
 
 
+def tone(container, codec, *, video=False, duration=1):
+    # A seekable output produces ordinary phone-style MP4 with a trailing moov.
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / 'recording'
+        command = ['ffmpeg', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+                   f'sine=frequency=440:sample_rate=44100:duration={duration}']
+        if video:
+            command += ['-f', 'lavfi', '-i', 'color=size=32x32:duration=1', '-c:v', 'mpeg4']
+        subprocess.run([*command, '-c:a', codec, '-f', container, str(path)], check=True, timeout=30)
+        return path.read_bytes()
+
+
 class DirectVoiceTests(unittest.TestCase):
+    def decode(self, clip):
+        pcm = subprocess.check_output([
+            'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-f', 'ogg', '-i', 'pipe:0',
+            '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'], input=clip, timeout=30)
+        self.assertTrue(any(pcm))
+        return pcm
+
+    def test_worker_audio_formats(self):
+        for container, codec, mimes in (
+            ('ogg', 'libopus', (None, 'application/octet-stream')),
+            ('ipod', 'aac', ('audio/mp4', 'audio/x-m4a')),
+            ('mp3', 'libmp3lame', ('audio/mpeg',)),
+            ('wav', 'pcm_s16le', ('audio/wav',)),
+            ('adts', 'aac', ('audio/aac',)),
+            ('flac', 'flac', ('audio/flac',)),
+            ('webm', 'libopus', ('audio/webm',)),
+        ):
+            duration = 12 if container == 'ipod' else 1
+            data = tone(container, codec, duration=duration)
+            if container == 'ipod':
+                self.assertGreater(data.index(b'moov'), data.index(b'mdat') + 65536)
+            for mime in mimes:
+                with self.subTest(container=container, mime=mime), patch.object(voice, 'recognize') as recognize:
+                    client = response_client(data, mime)
+                    clip, = voice_audio.prepare(client, 'example@g.us', 'voice')
+                    recognize.assert_not_called()
+                    self.assertIn(b'OpusHead', clip[:100])
+                    pcm = self.decode(clip)
+                    self.assertAlmostEqual(len(pcm) / voice.PCM_BYTES_PER_SECOND, duration, delta=0.15)
+
+    def test_reject_non_audio_and_truncation_before_encoding(self):
+        audio = tone('ipod', 'aac')
+        for case, data, mime, length, reason in (
+            ('audio with video', tone('mp4', 'aac', video=True), 'audio/mp4', None, 'AUDIO_SINGLE_STREAM_REQUIRED'),
+            ('html', b'<html>Unavailable</html>', 'application/octet-stream', None, 'AUDIO_CONTAINER_UNSUPPORTED'),
+            ('image', b'P6\n1 1\n255\n\xff\x00\x00', 'audio/mpeg', None, 'AUDIO_CONTAINER_UNSUPPORTED'),
+            ('playlist', b'#EXTM3U\n#EXTINF:1,tone\ntone.ogg\n', 'audio/aac', None, 'AUDIO_CONTAINER_UNSUPPORTED'),
+            ('missing moov', audio[:audio.index(b'moov') - 4], 'audio/mp4', None, 'AUDIO_PROBE_FAILED'),
+            ('short HTTP body', audio[:-12], 'audio/mp4', len(audio), 'AUDIO_INCOMPLETE'),
+        ):
+            with self.subTest(case=case), patch.object(voice_audio, '_encode') as encode:
+                with self.assertRaisesRegex(voice.TranscriptionError, f'^{reason}$'):
+                    voice_audio.prepare(response_client(data, mime, length), 'example@g.us', 'voice')
+                encode.assert_not_called()
+
     def test_independent_blocks_cover_entire_voice_once(self):
         for seconds, count in [(1, 1), (300, 20), (2700, 20)]:
             with self.subTest(seconds=seconds), patch.object(voice, 'recognize') as recognize:
@@ -43,10 +107,7 @@ class DirectVoiceTests(unittest.TestCase):
                 for clip in clips:
                     self.assertLessEqual(len(clip), 500 * 1024)
                     self.assertIn(b'OpusHead', clip[:100])
-                    pcm = subprocess.check_output([
-                        'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-f', 'ogg', '-i', 'pipe:0',
-                        '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'], input=clip, timeout=30)
-                    self.assertTrue(any(pcm))
+                    pcm = self.decode(clip)
                     total += len(pcm)
                     self.assertAlmostEqual(len(pcm) / voice.PCM_BYTES_PER_SECOND, seconds / count, delta=2)
                 self.assertEqual(total, seconds * voice.PCM_BYTES_PER_SECOND)

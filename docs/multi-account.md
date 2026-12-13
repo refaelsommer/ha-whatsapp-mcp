@@ -10,7 +10,9 @@
 - [x] The hosted .244 check retrieved two chunks and verified all 108,040 bytes in Dot’s private computer. FFmpeg decoded 35 seconds. The model omitted native audio and the earlier temporary recognition environment had been removed after its test.
 - [x] Reopened a private offline model in a fresh process. Tiny misheard the synthetic sentence. The pinned multilingual small model with silence trimming matched the hidden sentence exactly. This tests one short English sentence and does not measure long-form accuracy.
 - [x] A one-time scheduled Dot wake on the private host independently verified the full synthetic audio and recognized the sentence offline in a fresh process. The active responder and its backup agree on the local-only workflow. The first real run must also pass the synthetic test in its own execution context before reading private media.
-- [ ] Verify the first authorized recording, transfer edits, requested translation and final receipt. No real audio was used for these checks.
+- [x] The first genuine owner request passed the responder’s offline synthetic preflight. The .244 worker MIME check returned `AUDIO_FORMAT_UNSUPPORTED` before body processing. The limitation reply had a receipt. No original format could be determined from those logs.
+- [x] .245 offline tests cover supported audio including generic and missing MIME, a trailing MP4 index, rejected video and incomplete media.
+- [ ] Verify .245 packaging and deployment, then a fresh approved recording, transfer edits, requested translation and final receipt.
 
 ## December 13, 2026 · Scoped voice transcription
 

@@ -35,16 +35,20 @@ def _slot():
         capacity.release()
 
 
-def _decode(source, pcm):
-    if source.read(4) != b'OggS':
+def _decode(source, pcm, *, mime=None):
+    if mime is None and source.read(4) != b'OggS':
         raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
     source.seek(0)
     identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
     try:
+        if mime is not None:
+            from voice_format import inspect_audio
+            options = inspect_audio(source, mime, identity)
+        else:
+            options = ['-protocol_whitelist','pipe','-max_alloc','67108864','-threads','1','-f','ogg','-i','pipe:0']
         # Bound output by both time and bytes, including one extra second to detect overflow.
         subprocess.run(
-            ['ffmpeg','-nostdin','-v','error','-xerror','-protocol_whitelist','pipe',
-             '-max_alloc','67108864','-threads','1','-f','ogg','-i','pipe:0','-map','0:a:0',
+            ['ffmpeg','-nostdin','-v','error','-xerror',*options,'-map','0:a:0',
              '-t',str(MAX_SECONDS+1),'-fs',str((MAX_SECONDS+1)*PCM_BYTES_PER_SECOND),
              '-threads','1','-ar',str(PCM['rate']),'-ac',str(PCM['channels']),'-f','s16le','pipe:1'],
             stdin=source, stdout=pcm, stderr=subprocess.DEVNULL, env={'PATH': os.environ['PATH']},
@@ -115,18 +119,23 @@ def _recognize(pcm, size, language, progress):
 
 
 @contextmanager
-def decoded_stream(client, jid, mid):
+def decoded_stream(client, jid, mid, *, direct=False):
     """Read exactly one attachment through the worker, without an inline JSON size cap."""
     with _slot(), private_file() as pcm:
         with private_file() as source:
             try:
-                download(client, jid, mid, source, 'AUDIO', {'audio/ogg', 'audio/opus', 'application/ogg'})
+                from voice_format import MIMES, trace
+                metadata = {}
+                types = MIMES if direct else {'audio/ogg', 'audio/opus', 'application/ogg'}
+                download(client, jid, mid, source, 'AUDIO', types, metadata=metadata)
             except DownloadError as exc:
                 code = str(exc)
+                if direct and code == 'AUDIO_FORMAT_UNSUPPORTED':
+                    trace('other','unchecked','unchecked')
                 if code == 'AUDIO_SOURCE_UNAVAILABLE':
                     code = 'AUDIO_SOURCE_UNAVAILABLE_AT_WORKER'
                 raise TranscriptionError(code) from None
-            size = _decode(source, pcm)
+            size = _decode(source, pcm, mime=metadata["mime"] if direct else None)
         yield pcm, size
 
 

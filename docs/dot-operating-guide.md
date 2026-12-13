@@ -43,7 +43,7 @@ For an uncertain result reconcile the target before another attempt.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-**Owner voice requests in 0.0.244.** Dot receives audio and transcribes inside its own runtime. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. Dot can use its own private Faster-Whisper. Do not call HA Whisper, a third-party service or an alternate archive route.
+**Owner voice requests in 0.0.245.** HA validates supported single-stream audio and normalizes it to Ogg/Opus. Explain the returned format error without guessing the incoming format. Dot receives audio and transcribes inside its own runtime. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. Dot can use its own private Faster-Whisper. Do not call HA Whisper, a third-party service or an alternate archive route.
 
 Copy the accepted owner fence into the source-qualified `get_invocation_audio`. Reassemble verified structured chunks privately following the linked byte offset and SHA-256 checks. Use `part=0` and continue in order with `next_part` only after hearing the current part. Wait the returned interval only on explicit processing. Report missing audio or partial coverage in the single authorized finish. HA measures audio preparation for delivery. It cannot observe transcription inside Dot.
 

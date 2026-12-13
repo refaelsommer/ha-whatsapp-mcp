@@ -24,7 +24,7 @@ class DownloadError(Exception):
         self.details = details
 
 
-def download(client, jid, mid, file, kind, accepted_mimes):
+def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None):
     """Reject short, oversized and mismatched bodies before any decoder sees bytes."""
     deadline = time.monotonic() + STREAM_SECONDS
     try:
@@ -40,6 +40,8 @@ def download(client, jid, mid, file, kind, accepted_mimes):
                 mime = (response.getheader('X-Media-Type') or '').split(';')[0].strip().lower()
                 if mime not in accepted_mimes:
                     raise DownloadError(kind+'_FORMAT_UNSUPPORTED')
+                if metadata is not None:
+                    metadata['mime'] = mime
                 length = response.getheader('Content-Length') or ''
                 if not length.isdecimal() or len(length)>12 or int(length)==0:
                     raise DownloadError(kind+'_INVALID_LENGTH')

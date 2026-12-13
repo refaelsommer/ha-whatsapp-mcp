@@ -1,3 +1,7 @@
+## 0.0.245
+
+- Accept common single-stream audio recordings on Dot owner routes. Verify container and codec on a private file descriptor, including when the media label is missing or generic. Return distinct format errors. Dot continues to recognize speech privately.
+
 ## 0.0.244
 
 - Transfer audio to Dot as verified, bounded structured chunks. The synthetic playback check now spans multiple chunks. Keep HA recognition separate.

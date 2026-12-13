@@ -111,7 +111,7 @@ epoch, lease_expires and this chat's checkpoint and revision. Renew only the
 current owned lease before expiry as needed. Do not extend source freshness.
 Follow the current grant. Do not use owner tools for members.
 
-For owner audio on 0.0.244 use only the current account's get_invocation_audio.
+For owner audio on 0.0.245 use only the current account's get_invocation_audio.
 Require a direct audio reaction or quote and standing media access. Copy the
 accepted chat_jid, message_id, event_ref, executor_token and epoch. Include
 account_ref and generation_stamp on paired calls. Begin at part 0. Verify structured audio_base64

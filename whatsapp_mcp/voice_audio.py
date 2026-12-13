@@ -39,7 +39,7 @@ def _encode(chunk):
 
 def prepare(client, jid, mid):
     """Download once and return complete playable clips, in order, without recognition."""
-    with decoded_stream(client, jid, mid) as (pcm, size):
+    with decoded_stream(client, jid, mid, direct=True) as (pcm, size):
         return tuple(_encode(chunk) for _, _, chunk in pcm_parts(pcm, size))
 
 

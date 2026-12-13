@@ -153,8 +153,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(503, 'Shared cloud disabled', 'text/plain')
             try:
                 names = sorted(tool['name'] for tool in self.server.catalog.list_tools())
-            except (HTTPException, OSError, RuntimeError, ValueError, KeyError):
-                return self.reply(503, 'Shared catalog unavailable', 'text/plain')
+            except (HTTPException, OSError, RuntimeError, ValueError, KeyError) as error:
+                # Report code locations only. Upstream errors may contain private data.
+                import traceback
+                frames = traceback.extract_tb(error.__traceback__)
+                trace = [f'{Path(f.filename).stem}.{f.name}:{f.lineno}' for f in frames[-8:]]
+                detail = dict(error='catalog_unavailable',category=type(error).__name__,locations=trace)
+                return self.reply(503, json.dumps(detail), 'application/json')
             return self.reply(200, json.dumps({'tools': names}), 'application/json')
         if path.startswith('/backup-delete/'):
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME,'grok' if parse_qs(self.path.partition('?')[2]).get('origin')==['grok'] else 'dot')

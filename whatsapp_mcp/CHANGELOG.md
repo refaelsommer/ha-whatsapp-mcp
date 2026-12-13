@@ -1,3 +1,7 @@
+## 0.0.235
+
+- Keep HA's verified invocation schemas authoritative when a worker advertises the same tool. Include a sanitized failure category and code locations on the protected catalog diagnostic.
+
 ## 0.0.234
 
 - Add and remove invocation names and emoji from a verified owner invocation, including enrolled SELF. Members can propose additions for owner approval or refusal in the same chat.

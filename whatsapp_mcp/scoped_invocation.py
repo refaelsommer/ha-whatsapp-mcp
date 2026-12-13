@@ -479,5 +479,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 except Exception:
                     print('Context receipt unavailable',flush=True)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools | {item['name'] for item in extra},
-                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,*extra],call)
+    def discover():
+        # HA owns the compound schemas. A worker cannot shadow an owner-only
+        # operation or supply an alternative version of its input contract.
+        compound = [*TOOLS,PERMISSION_TOOL,*extra]
+        reserved = {entry['name'] for entry in compound}
+        return [entry for entry in endpoint.list_tools() if entry['name'] not in reserved] + compound
+
+    return AccountEndpoint(ref,endpoint.allowed_tools | {item['name'] for item in extra},discover,call)

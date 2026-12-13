@@ -290,9 +290,17 @@ class HostedCatalog(unittest.TestCase):
         lists = SignalLists(self.accounts,profiles)
         with closing(self.accounts.connect()) as db, db:
             db.execute("UPDATE responder SET mode='dot' WHERE id=1")
-        self.runtime = configured_catalog(routes,profiles,approvals,library,lists,workers=self.workers)
-        self.runtime.library = library
-        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+        approvals.pairing = SimpleNamespace(automatic=True,sources=tuple(CHAT),target='person-c',managed={})
+        with patch(__name__+'.NATIVE',NATIVE | {'manage_invocation_trigger'}):
+            self.runtime = configured_catalog(routes,profiles,approvals,library,lists,workers=self.workers)
+            self.runtime.library = library
+            self.runtime.paired_phones = {}
+            self.runtime.paired_enrollment = True
+            self.schema = {t['name']:t for t in self.runtime.list_tools()}
+            for prefix in ('person_a','person_b','paired_phone'):
+                fields = self.schema[prefix+'__manage_invocation_trigger']['inputSchema']['required']
+                self.assertIn('executor_token',fields)
+                self.assertIn('operation',fields)
         self.archives['person-b'].execute("UPDATE messages SET text='Assistant תוסיף את רובי וגם רו ואת התגובה 🔔'")
         start = self.start_fixture_reply('person-b')
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}

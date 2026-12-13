@@ -27,3 +27,7 @@ Discover `person_a__manage_invocation_trigger`, the equivalent Person B method, 
 - For paired SELF only, also pass the current verified directory's `account_ref` and `generation_stamp` after the route check. Never substitute a native account.
 
 Return each confirmed `status` (approved or declined) and localized `message` with the reason in one ordinary finish. An authorization error or ambiguous result is not approval. Do not repeat a write, claim a second lease or use general send as fallback. Verify the final receipt and release. For acceptance, verify the dashboard list and a fresh invocation after refresh. Test member pending, refusal, revocation and wrong-chat rejection in fixtures before a live owner-approved trial.
+
+## Discovery troubleshooting
+
+On 0.0.235 HA supplies the compound schemas even if a worker advertises a matching name. The protected HA ingress `GET /cloud-tools` lists the exposed operations. A 503 with `catalog_unavailable` includes a category and code locations. Inspect these before refreshing a connector. Never use a worker's raw tool as an alternative to the verified HA operation.

@@ -1,5 +1,7 @@
 # Project rules
 
+For [incoming video](docs/message-fidelity.md#inspect-an-incoming-video), preserve the exact account, chat, message, visibility and grant checks. Test small and larger clips through the authorized reader. Verify that the hosted responder can inspect actual JPEG frames before claiming visual coverage.
+
 For [automatic managed history](docs/context-handoff.md#automatic-history-for-linked-accounts), preserve configured generation pins and SELF restrictions. Test existing selections, later enrollment, restart and identity mismatch. Never infer history access from pairing alone or backfill old messages.
 
 Keep [trigger decisions](docs/invocation-triggers.md) account-bound. Require three letters on new names, server validation for both surfaces and same-chat owner approval for member proposals. Never turn a member event into an owner write.

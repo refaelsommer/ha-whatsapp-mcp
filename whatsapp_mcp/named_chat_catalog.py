@@ -50,7 +50,7 @@ def shared_schemas(allowed_tools, writes):
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
         shared_tools.append(schema(CHAT_MEDIA,
             'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
-            'Returns inline audio for a voice note, image or embedded file. For small recordings up to 64 KiB, '
+            'Returns inline audio for a voice note, image or embedded file. MP4 video up to 64 MiB returns sampled JPEG frames and metadata, plus original only up to 1 MiB. For small recordings up to 64 KiB, '
             'audio_output=base64 supports clients with a separate audio processor. Retrieval does not transcribe.',
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
                                         audio_output=dict(type='string',enum=['native','base64']))))

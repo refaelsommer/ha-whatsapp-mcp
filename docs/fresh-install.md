@@ -37,7 +37,7 @@ Keep secrets in approved private settings. Never put a real policy, QR, bearer, 
 
 ### SELF profile example
 
-This is a **shape example** for one owner and one self-chat. Replace every angle-bracket field locally. Use the verified canonical SELF JID of the linked phone. Use the same value in every recipient, route and grant. The app cannot infer a trusted worker manifest from a display name. This example assumes the minimal native feature set with signed invocation reactions, no optional media or archive features.
+This is a **shape example** for one owner and one self-chat. Replace every angle-bracket field locally. Use the verified canonical SELF JID of the linked phone. Use the same value in every recipient, route and grant. The app cannot infer a trusted worker manifest from a display name. This example assumes the minimal native feature set with signed invocation reactions, no optional media or archive features. For [incoming video previews](message-fidelity.md#inspect-an-incoming-video), verify that this account already has the approved attachment reader.
 
 First prepare this inner policy. Use the backend revision of the packaged worker, not the HA app version or your Git checkout. For the matching single-app build, check the replacement revision after the colon in [the Dockerfile](../whatsapp_mcp/Dockerfile) and the minimal signed-reaction catalog digest in [owner_phone_policy.py](../whatsapp_mcp/owner_phone_policy.py). Verify the actual worker build and tool set match before use. For any other feature set obtain its reviewed catalog digest. Choose an approved finite UTC time window and track expiry.
 

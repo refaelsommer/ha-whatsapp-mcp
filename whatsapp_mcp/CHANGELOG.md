@@ -1,3 +1,7 @@
+## 0.0.239
+
+- Return sampled JPEG frames for approved incoming MP4 videos up to 64 MiB through the existing attachment reader. Keep originals up to 1 MiB in the response. No new chat access is required.
+
 ## 0.0.238
 
 - Add optional `auto_include_linked` for installations using HA-managed history on both responders. Preserve existing account restrictions and enroll verified linked routes automatically. Paired accounts stay SELF-only. No archive backfill or new grants.

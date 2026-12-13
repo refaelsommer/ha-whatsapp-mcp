@@ -1381,6 +1381,8 @@ For file and voice-note requests, check the [hosted media capabilities by direct
 
 From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
 
+From 0.0.239, use the same reader and exact alias and message ID for approved MP4 videos up to 64 MiB. Inspect the chronological JPEG samples. The original accompanies them only up to 1 MiB. Explain gaps between samples and distinguish any separate voice-note transcript from visual evidence. See [incoming video checks](message-fidelity.md#inspect-an-incoming-video).
+
 ### Invoking with a reaction
 
 Open the linked account in the dashboard, choose **Invocation reactions → Add emoji**, and enter one or more emoji separated by commas. The list starts empty. Changes apply automatically. Use a distinctive emoji such as 🔔. The responder uses 👀, 🤔, ✅ and ❌ for progress, so those four are reserved.

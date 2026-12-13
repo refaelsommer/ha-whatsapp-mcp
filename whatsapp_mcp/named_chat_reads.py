@@ -103,13 +103,18 @@ class ApprovedChatReads:
             return result(dict(error_code='READ_NOT_GRANTED'), True)
         client = WorkerTextClient(self.ref, worker.token)
         if attachment:
-            if not self.archive(visibility):
+            kind = self.archive(visibility)
+            if not kind:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
-            endpoint = client.endpoint(self.ref, {operation})
-            response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
-            if not self.archive(visibility):
+            if kind == 'video' and output == 'native':
+                from video_preview import fetch_video
+                response = fetch_video(client, jid, mid)
+            else:
+                endpoint = client.endpoint(self.ref, {operation})
+                response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
+            if self.archive(visibility) != kind:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
         else:
             response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))

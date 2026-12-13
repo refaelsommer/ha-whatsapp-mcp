@@ -79,9 +79,10 @@ def reaction_summaries(db, jid, ids, limit=24):
 
 def query(db, args):
     if args['operation'] == 'attachment_visible':
-        return bool(db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
-                               "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",
-                               (args['jid'],args['message_id'])).fetchone())
+        row = db.execute("SELECT media_type FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
+                         "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",
+                         (args['jid'],args['message_id'])).fetchone()
+        return row[0] if row else False
     if args['operation'] == 'message_reactions':
         mid, jid = args['message_id'], args['jid']
         if not db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 '

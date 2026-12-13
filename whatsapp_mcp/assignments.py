@@ -103,7 +103,7 @@ def snapshot(db, routes):
     return state
 
 
-def acknowledge(db,revision,switch_id=None,selected_sha256=None):
+def acknowledge(db,revision,switch_id=None,selected_sha256=None,*,verified_selection=False):
     bot = caller.get()
     row = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',(bot,)).fetchone()
     if type(revision) is not int or not row or revision != row[0]:
@@ -112,6 +112,12 @@ def acknowledge(db,revision,switch_id=None,selected_sha256=None):
     pending = activation_reference(db,bot)
     if switch_id != (pending['switch_id'] if pending else None):
         raise ValueError('Read the current assignment and verify context activation.')
+    if pending and db.execute('SELECT 1 FROM context_host_selection WHERE bot=? AND sid=?',
+                              (bot,switch_id)).fetchone():
+        if (not verified_selection or pending.get('verification')!='ha_managed'
+                or revision!=pending['source_revision']+1 or default_responder(db)!=bot
+                or effective_owner(db,RESPONDER,bot)!=bot):
+            raise ValueError('Managed selection proof missing')
     if pending and pending.get('verification')=='grok_mcp':
         if (bot!='grok' or selected_sha256!=pending['staged_sha256']
                 or revision!=pending['source_revision']+1 or default_responder(db)!=bot

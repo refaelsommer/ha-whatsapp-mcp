@@ -1,5 +1,7 @@
 # Private responder adapters
 
+**Offline candidate.** The [HA reader for both responders](../docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+
 For [Grok MCP readback](../docs/context-handoff.md#grok-mcp-readback), explicitly supply `ResponderVerifier(origin,None,readback)` only on the opted-in host. The callback must launch a fresh real responder read and return the digest of the opened file. Pin the switch and staged digest independently before reporting readiness. Use `confirm_selection` after activation and before acknowledging. Never interpret a failed private credential as permission to change modes.
 
 [Selected-phone backups](../docs/context-handoff.md#back-up-selected-phones) allow new chats on approved account generations while keeping new phones and Dot access out of scope. [Managed Dot on selected phones](../docs/context-handoff.md#managed-dot-on-selected-phones) requires separate setup and approval. During a switch, [activation acknowledgment](../docs/context-handoff.md#activation-acknowledgment) releases still-fresh queued requests for either bot.

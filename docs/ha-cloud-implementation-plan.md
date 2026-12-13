@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Independent HA readback candidate
+
+- [x] Verified production 0.0.219 backup-only settings, both phone sessions, retained backup, interval and unchanged responder assignments. Switching remains disabled.
+- [x] In synthetic fixtures only, verified HA-owned restore in both directions, selected-file recheck after restart, cancellation during verification, tamper rejection, accepted Grok owner recall, older search, isolation, local backup and a subsequent switch.
+- [ ] Independent design review, deployment decision, native adoption, real QR flow, scheduled backup and full live round trip remain open. No managed activation or history transfer occurred in production.
+
 ## December 13, 2026 · Backup-only operation restored
 
 - [x] After managed discovery was verified, HA returned to standalone backups with the original interval, slot, default and pinned assignments. The hosted Grok worker reported offline cold-open checks. Its own report cannot establish independent verification.

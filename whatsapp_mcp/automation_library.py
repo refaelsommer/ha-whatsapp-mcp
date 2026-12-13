@@ -211,6 +211,12 @@ class AutomationLibrary:
     def call(self, name, args):
         validate_library_arguments(name, args)
         key = args.get('key', '')
+        selection = None
+        if name=='automation_assignment_ack' and args.get('switch_id'):
+            from responder_context import caller
+            service = getattr(getattr(self.accounts,'context_sync',None),'service',None)
+            if service and service.managed_return:
+                selection = service.selection_proof(caller.get(),args['switch_id'])
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE' if name in ('automation_assignment_ack','automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
             current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
@@ -219,7 +225,13 @@ class AutomationLibrary:
                 result = snapshot(db,self.routes)
             elif name == 'automation_assignment_ack':
                 from assignments import acknowledge
-                result = acknowledge(db,args['revision'],args.get('switch_id'),args.get('selected_sha256'))
+                if selection is not None:
+                    from context_readback import frozen_stamp
+                    path = service.path(db,caller.get())
+                    if path!=service.root/args['switch_id'] or frozen_stamp(path)!=selection:
+                        raise ValueError('Managed selection changed')
+                result = acknowledge(db,args['revision'],args.get('switch_id'),args.get('selected_sha256'),
+                                     verified_selection=selection is not None)
             elif name == 'automation_revision':
                 row = db.execute("""SELECT d.bindings,d.revision,h.instructions,h.definition,h.updated_at
                     FROM dot_automations d JOIN automation_digests h USING(key,revision)

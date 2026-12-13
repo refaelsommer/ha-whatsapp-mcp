@@ -257,7 +257,91 @@ class Handoff(unittest.TestCase):
     def test_selected_managed_owner_restore(self):
         self._owner_restore(True)
 
-    def _owner_restore(self,selected):
+    def _managed_stage(self):
+        from account_inventory import stamp
+        from context_service import ContextService
+        self.dot.local_generations[self.ref]='example-generation'
+        entry = dict(account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),self_only=False)
+        config = dict(managed=['dot'],dot_start_context=True,managed_grok_return=True,managed_accounts=[entry])
+        def create(**extra):
+            return ContextService(self.sync,config|extra,catalog=self.dot,resolve_self=lambda ref:'123@s.whatsapp.net')
+        for extra in (dict(grok_mcp_readback=True),dict(reader_tokens={}),dict(managed_grok_return=1)):
+            with self.assertRaises(ValueError):
+                create(**extra)
+        service = create()
+        self.upload()
+        self.sync.tick({})
+        self.sync.tick({})
+        self.acknowledge_activation()
+        self.begin('grok')
+        self.sync.tick({})
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'verify')
+        return service,create
+
+    def test_managed_return_cancel_during_cold_read(self):
+        service,_ = self._managed_stage()
+        with patch('context_readback.cold_read',side_effect=lambda *a:cancel(self.accounts,self.sid)):
+            self.sync.tick({})
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+        self.assertIsNone(service.path(self.db,'grok'))
+
+    def test_managed_return_tamper_before_selection(self):
+        service,_ = self._managed_stage()
+        (service.root/self.sid).write_bytes(b'invalid')
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertEqual(settings(self.accounts)[0],'dot')
+
+    def test_managed_return_restart_and_ack(self):
+        from context_repository import awaiting_activation
+        from responder import ResponderStatus
+        service,create = self._managed_stage()
+        with self.assertRaises(ValueError):
+            self.call(self.grok,'grok_ready',switch_id=self.sid)
+        self.sync.tick({})
+        self.assertTrue(awaiting_activation(self.db))
+        selected = service.path(self.db,'grok')
+        original = selected.read_bytes()
+        self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)
+        service = create()
+        selected.write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            self.acknowledge_activation()
+        self.assertTrue(awaiting_activation(self.db))
+        selected.write_bytes(original)
+        self.acknowledge_activation()
+        self.assertFalse(awaiting_activation(self.db))
+        service.record(self.ref,'example-generation','123@s.whatsapp.net','on-grok','a'*32,'after return')
+        with patch('responder_transport.post_webhook') as post:
+            self.sync.request_backup(ResponderStatus.read(self.db).review_stamp)
+            self.sync.tick({})
+            post.assert_not_called()
+        self.assertEqual(current(self.db)['phase'],'backed_up')
+        with closing(sqlite3.connect(self.sync.root/current(self.db)['sid'])) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE text='after return'").fetchone(),(1,))
+        # Repeat after bootstrap. A stale external DB can no longer become the source.
+        self.begin('dot')
+        with self.assertRaises(ValueError):
+            self.call(self.grok,'transfer')
+        with patch('responder_transport.post_webhook') as post:
+            for phase in ('restore','verify','complete'):
+                self.sync.tick({})
+                self.assertEqual(current(self.db)['phase'],phase)
+            post.assert_not_called()
+        self.acknowledge_activation()
+        with closing(sqlite3.connect(service.path(self.db,'dot').as_uri()+'?mode=ro',uri=True)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE text='after return'").fetchone(),(1,))
+        with self.db:
+            self.db.execute("DELETE FROM context_active WHERE bot='grok'")
+        with self.assertRaises(ValueError):
+            create()
+
+    def test_managed_return_owner_restore(self):
+        self._owner_restore(True,return_to_grok=True)
+
+    def _owner_restore(self,selected,return_to_grok=False):
         import json
         from datetime import datetime, timezone
         from types import SimpleNamespace
@@ -275,7 +359,7 @@ class Handoff(unittest.TestCase):
         self.dot.local_generations.update({self.ref:generation,second:'other-generation'})
         from account_inventory import stamp
         entry = dict(account=self.ref,generation_stamp=stamp(self.ref,generation),self_only=False)
-        config = dict(managed=['dot'],dot_start_context=True)
+        config = dict(managed=['dot'],dot_start_context=True,managed_grok_return=return_to_grok)
         if selected:
             config.update(managed_accounts=[entry])
             for extra in (dict(managed=[]),dict(dot_start_context=False),dict(all_linked_chats=True),
@@ -342,6 +426,19 @@ class Handoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Pending context activation'):
             self.dot.library.reserve_verified_invocation(key,self.ref,generation,chat,'source',None,0)
         self.acknowledge_activation()
+        if return_to_grok:
+            service.record(self.ref,generation,chat,'on-dot','e'*32,'known on Dot')
+            self.begin('grok')
+            with patch('responder_transport.post_webhook') as post:
+                for phase in ('restore','verify','complete'):
+                    self.sync.tick({})
+                    self.assertEqual(current(self.db)['phase'],phase)
+                post.assert_not_called()
+            status = self.call(self.grok,'status')
+            self.assertEqual(status['verification'],'ha_managed')
+            self.assertEqual(status['staged_sha256'],sha256(service.path(self.db,'grok').read_bytes()).hexdigest())
+            self.acknowledge_activation()
+            self.server.principals[self.server.authorization]=self.grok
         def worker(name,args):
             if name=='check_text_send':
                 return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='source',
@@ -366,25 +463,28 @@ class Handoff(unittest.TestCase):
         receiver = InvocationSourceSocket(sock,self.accounts,self.ref,generation)
         receiver.recv(256)
         event = receiver.reference_for([('INVOKE:'+chat).encode()])
-        def rpc(operation,args):
+        def rpc(operation,args,*,repeated=False):
             request = dict(jsonrpc='2.0',id=1,method='tools/call',
                            params=dict(name=operation if operation=='context_db_search' else self.dot.name(self.ref,operation),arguments=args))
             with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
                 conn.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+'a'*32,
                              'Content-Type':'application/json'})
                 reply = json.load(conn.getresponse())
+                if repeated and return_to_grok:
+                    self.assertEqual(reply['error']['message'],'Invocation already journaled')
+                    return reply
                 self.assertNotIn('error',reply)
                 return reply['result']['structuredContent']
         with patch('scoped_invocation.archive_client.query',return_value=dict(
                 verified=True,later_message=False,source_text='what did I write?')):
             start = rpc('invocation_start',dict(event_ref=event,epoch=0,language='en'))
             self.assertEqual(start['owner_context']['switch_id'],self.sid)
-            self.assertEqual(start['owner_context']['answer_previous']['text'],'purple cloud')
+            self.assertEqual(start['owner_context']['answer_previous']['text'],'known on Dot' if return_to_grok else 'purple cloud')
             self.assertNotIn('private member turn',json.dumps(start))
             fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}
             search = dict(fence,account_ref=self.ref,event_ref=event,query='older message')
             self.assertIn('context_db_search',[t['name'] for t in self.dot.list_tools()])
-            self.assertNotIn('context_db_search',[t['name'] for t in self.grok.list_tools()])
+            self.assertEqual('context_db_search' in [t['name'] for t in self.grok.list_tools()],return_to_grok)
             page = rpc('context_db_search',search)
             self.assertEqual(page['next_offset'],5)
             tail = rpc('context_db_search',dict(search,offset=page['next_offset']))
@@ -392,16 +492,17 @@ class Handoff(unittest.TestCase):
             self.assertEqual([r['text'] for r in page['turns']+tail['turns']],
                              ['older message '+str(i) for i in reversed(range(7))])
             self.assertFalse(rpc('context_db_search',dict(search,query='member'))['turns'])
+            active,other = (self.grok,self.dot) if return_to_grok else (self.dot,self.grok)
             for wrong in [dict(account_ref=second),dict(chat_jid='123@g.us'),dict(event_ref='0'*32)]:
                 with self.assertRaises(ValueError):
-                    self.dot.call_tool('context_db_search',dict(search,**wrong))
+                    active.call_tool('context_db_search',dict(search,**wrong))
             with self.assertRaises(ValueError):
-                self.grok.call_tool('context_db_search',search)
-            self.assertNotIn('owner_context',rpc('invocation_start',dict(fence,language='en')))
+                other.call_tool('context_db_search',search)
+            self.assertNotIn('owner_context',rpc('invocation_start',dict(fence,language='en'),repeated=True))
             rpc('invocation_finish',dict(fence,cancel=True,release_lease=True,
                                         checkpoint_revision=0,checkpoint={}))
             with self.assertRaises(ValueError):
-                self.dot.call_tool('context_db_search',search)
+                active.call_tool('context_db_search',search)
 
     def test_dot_start_context_in_authenticated_response(self):
         import json

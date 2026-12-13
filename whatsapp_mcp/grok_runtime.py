@@ -16,8 +16,9 @@ class GrokRuntime:
         self.member = member
 
     def list_tools(self):
-        entries = [deepcopy(t) for t in self.catalog.list_tools() if t['name']!='context_db_search']
         sync = getattr(self.catalog,'context_sync',None)
+        managed = getattr(getattr(sync,'service',None),'managed_return',False)
+        entries = [deepcopy(t) for t in self.catalog.list_tools() if managed or t['name']!='context_db_search']
         if sync and sync.service and 'grok' not in sync.service.managed:
             from context_sync import BACKUP_START
             entries.append(deepcopy(BACKUP_START))
@@ -51,6 +52,11 @@ class GrokRuntime:
                 return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             reply = self.catalog.call_tool(name, args)
             value = reply.get('structuredContent', {})
+            if is_start and 'timings' in value and not reply.get('isError'):
+                service = getattr(getattr(self.catalog,'context_sync',None),'service',None)
+                if getattr(service,'managed_return',False):
+                    service.attach_owner_context(self.catalog,name,value)
+                    reply = dict(reply,content=[{'type':'text','text':json.dumps(value)}])
             if is_start and 'accepted_at_ms' in value and self.catalog.library:
                 try:
                     metadata = self.catalog.library.call('automation_revision', {'key': PREFIX + RESPONDER})

@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Offline candidate.** The [HA reader for both responders](../docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+
 **Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
 
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In [automatic enrollment](../docs/owner-phone-pairing.md#automatic-enrollment), this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.

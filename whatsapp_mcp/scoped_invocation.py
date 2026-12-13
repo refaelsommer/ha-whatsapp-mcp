@@ -157,7 +157,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
             history = get_history()
-            managed_source = (history and owner_context and caller.get() in history.managed
+            managed_source = (history and owner_context and (caller.get() in history.managed
+                              or (caller.get()=='grok' and getattr(history,'managed_return',False)))
                               and (ref,chat) in history.scopes)
             if include_verified_source.get() or managed_source:
                 request['include_source_text'] = True

@@ -163,6 +163,11 @@ class ContextService:
         if type(self.grok_mcp_readback) is not bool or (self.grok_mcp_readback and
                 (not self.dot_start_context or 'reader_tokens' in config)):
             raise ValueError('Grok MCP readback requires managed Dot and no private reader tokens')
+        self.managed_return = config.get('managed_grok_return',False)
+        if type(self.managed_return) is not bool or (self.managed_return and (
+                not self.dot_start_context or self.grok_mcp_readback or 'reader_tokens' in config
+                or 'managed_accounts' not in config)):
+            raise ValueError('Managed return requires pinned accounts and HA owner readers only')
         self.all_linked = config.get('all_linked_chats',False)
         if type(self.all_linked) is not bool:
             raise ValueError('Invalid history mode')
@@ -176,7 +181,8 @@ class ContextService:
             self.scopes = LinkedChats.selected(entries,self.accounts,catalog,resolve_self)
             self.generations = self.scopes.generations
             bindings = sorted(entries,key=lambda item:item['account'])
-            self.policy = digest(json.dumps(['managed-accounts-v1',bindings],sort_keys=True))
+            mode = 'managed-both-v1' if self.managed_return else 'managed-accounts-v1'
+            self.policy = digest(json.dumps([mode,bindings],sort_keys=True))
             self.validate = scope_validator(self.scopes.permits)
             self.full_history = True
         elif standalone:
@@ -205,8 +211,23 @@ class ContextService:
             self.validate = scope_validator(self.scopes.permits)
         else:
             self._fixed_scopes(config,resolve_self)
+        with closing(self.accounts.connect()) as db:
+            for bot, in db.execute('SELECT bot FROM context_host_selection'):
+                self.path(db,bot)
         self.deployments = {}
         sync.service = self
+
+    def owner_reader(self,bot):
+        return self.dot_start_context and (bot=='dot' or (bot=='grok' and self.managed_return))
+
+    def handles_phase(self,db,bot,phase):
+        if bot=='grok':
+            # Refuse to fall back to an old external writer after local cutover.
+            if self.managed_return:
+                return phase!='backup' or self.path(db,bot) is not None
+            if db.execute("SELECT 1 FROM context_host_selection WHERE bot='grok'").fetchone():
+                raise ValueError('Missing managed Grok reader')
+        return bot in self.managed
 
     def _fixed_scopes(self,config,resolve_self):
         self.scopes = {}
@@ -255,6 +276,9 @@ class ContextService:
     def path(self,db,bot):
         self.check(db)
         row = db.execute('SELECT sid,policy FROM context_active WHERE bot=?',(bot,)).fetchone()
+        anchor = db.execute('SELECT sid FROM context_host_selection WHERE bot=?',(bot,)).fetchone()
+        if anchor and (not self.managed_return or not row or row[0]!=anchor[0]):
+            raise ValueError('Missing managed selection')
         if not row:
             return None
         if row[1]!=self.policy or not re.fullmatch(ID['pattern'],row[0]):
@@ -313,7 +337,7 @@ class ContextService:
     def preflight(self,bot,args,commit):
         if bot=='grok' and self.grok_mcp_readback:
             raise ValueError('Grok MCP readback only')
-        if bot=='dot' and self.dot_start_context:
+        if self.owner_reader(bot):
             raise ValueError('Managed verification only')
         return self._verify(bot,args,commit,internal=False)
 
@@ -322,10 +346,10 @@ class ContextService:
             raise ValueError('Grok MCP readback disabled')
         return self._verify('grok',args,True,internal=False,grok_report=True)
 
-    def verify_managed_dot(self,sid):
-        if not self.dot_start_context or self.managed!={'dot'}:
+    def verify_managed(self,bot,sid):
+        if not self.owner_reader(bot):
             raise ValueError('Managed verification disabled')
-        return self._verify('dot',dict(switch_id=sid),True,internal=True)
+        return self._verify(bot,dict(switch_id=sid),True,internal=True)
 
     def _verify(self,bot,args,commit,*,internal,grok_report=False):
         sid = args['switch_id']
@@ -334,7 +358,7 @@ class ContextService:
             initial = self.sync.check(db,sid,bot)
             if initial['phase']!='verify':
                 raise ValueError('No pending preflight')
-            managed = bot in self.managed
+            managed = self.handles_phase(db,bot,'verify')
             path = (self.root if managed else self.sync.root)/sid
             files = [path]
             if internal:
@@ -350,7 +374,10 @@ class ContextService:
                     raise ValueError('Transfer mismatch')
             proof = check_file(path)
             self.validate(path)
-            if managed:
+            if managed and self.managed_return:
+                from context_readback import cold_read
+                cold_read(path,proof['sha256'])
+            elif managed:
                 with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                     reader.execute('PRAGMA trusted_schema=OFF')
                     for ref,chat in reader.execute('SELECT account,chat_id FROM chats'):
@@ -383,14 +410,29 @@ class ContextService:
                 if (any(args[k]!=v for k,v in binding.items()) or not challenge or
                         not secrets.compare_digest(challenge,digest(prefix+args['canary']))):
                     raise ValueError('Invalid readiness receipt')
+            if self.managed_return:
+                db.execute('INSERT OR REPLACE INTO context_host_selection VALUES(?,?)',(bot,sid))
             if managed:
                 db.execute('INSERT OR REPLACE INTO context_active VALUES(?,?,?)',(bot,sid,self.policy))
             db.execute('UPDATE context_evidence SET canary_digest=NULL WHERE sid=?',(sid,))
             self.sync.ready(db,s)
             return dict(phase='complete',switch_id=sid)
 
+    def selection_proof(self,bot,sid):
+        from context_repository import activation_reference
+        from context_readback import cold_read
+        with closing(self.accounts.connect()) as db:
+            db.execute('BEGIN')
+            pending = activation_reference(db,bot)
+            if not pending or pending['switch_id']!=sid or pending.get('verification')!='ha_managed':
+                raise ValueError('Unverified managed activation')
+            path = self.path(db,bot)
+            if path!=self.root/sid:
+                raise ValueError('Managed selection mismatch')
+        return cold_read(path,pending['staged_sha256'])
+
     def search(self,catalog,arguments):
-        if not self.dot_start_context or catalog is not self.catalog or caller.get()!='dot':
+        if not self.owner_reader(caller.get()) or catalog is not self.catalog:
             raise ValueError('Managed owner search unavailable')
         validate(arguments,search_schema()['inputSchema'],SEARCH_NAME)
         args = dict(arguments)
@@ -399,11 +441,11 @@ class ContextService:
         needle = args.pop('query','')
         if not 0<=offset<=MAX_OFFSET or args['account_ref'] not in self.generations:
             raise ValueError('Invalid search scope')
-        return Reader(self,'dot').recall(args,expected_event=event,search=(needle,offset))
+        return Reader(self,caller.get()).recall(args,expected_event=event,search=(needle,offset))
 
     def attach_owner_context(self, catalog, operation, accepted):
-        """Only enrich a fresh, server-issued Dot owner reservation. Never accept scope from tool inputs."""
-        if not self.dot_start_context or catalog is not self.catalog:
+        """Only enrich a fresh server-issued owner reservation. Never accept scope from tool inputs."""
+        if not self.owner_reader(caller.get()) or catalog is not self.catalog:
             return
         try:
             ref = accepted['account_ref']
@@ -418,7 +460,7 @@ class ContextService:
             if accepted.get('requester_id')!=identity['requester_id']:
                 return
             fence = {key:accepted[key] for key in ('account_ref','chat_jid','message_id','executor_token','epoch')}
-            accepted['owner_context'] = Reader(self,'dot').recall(fence,expected_event=event)
+            accepted['owner_context'] = Reader(self,caller.get()).recall(fence,expected_event=event)
         except Exception:
             # A reservation has already succeeded. Never lose its token or retry start.
             print('Owner context unavailable',flush=True)
@@ -431,7 +473,7 @@ class ContextService:
         return sorted(json.loads(row[0])['invocation_names'],key=len,reverse=True)
 
     def selected(self,db,bot,ref,chat):
-        if ((ref,chat) not in self.scopes or bot not in self.managed or
+        if ((ref,chat) not in self.scopes or not self.handles_phase(db,bot,'backup') or
             bot!=default_responder(db) or effective_owner(db,RESPONDER,bot)!=bot):
             raise ValueError('Context unavailable')
         path = self.path(db,bot)
@@ -467,7 +509,8 @@ class ContextService:
         with closing(self.accounts.connect()) as registry,registry:
             registry.execute('BEGIN IMMEDIATE')
             bot = default_responder(registry)
-            if bot not in self.managed or (ref,chat) not in self.scopes:
+            if (not self.handles_phase(registry,bot,'backup') or (ref,chat) not in self.scopes
+                    or (self.managed_return and awaiting_activation(registry))):
                 return
             path = self.selected(registry,bot,ref,chat)
             state = current(registry)

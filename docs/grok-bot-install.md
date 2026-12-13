@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**Offline candidate.** The [HA reader for both responders](context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In [automatic enrollment](owner-phone-pairing.md#automatic-enrollment), this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 
 The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. Default verification uses a separate host credential. With explicit opt-in, [Grok MCP readback](context-handoff.md#grok-mcp-readback) uses the existing Grok connection for a reported restore check. Only Grok includes `selected_sha256` when acknowledging that return. Dot keeps its managed verification and switch-bound acknowledgment.

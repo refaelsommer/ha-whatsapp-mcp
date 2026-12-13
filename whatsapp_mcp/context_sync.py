@@ -178,6 +178,8 @@ class Sync:
                 if prior[0]!=current(db).get('sid'):
                     raise ValueError('Backup already superseded')
                 return dict(switch_id=prior[0],phase=current(db)['phase'])
+            if self.service.handles_phase(db,'grok','backup'):
+                raise ValueError('HA owns the active backup')
             sid = self._backup_job(db,'grok',notify=False)
             db.execute('DELETE FROM context_backup_requests WHERE created<unixepoch()-?',(CONTEXT_REQUEST_RETENTION_SECONDS,))
             db.execute('INSERT INTO context_backup_requests VALUES(?,?,unixepoch())',(args['request_id'],sid))
@@ -219,7 +221,8 @@ class Sync:
             db.execute('BEGIN IMMEDIATE')
             s = self.check(db,args['switch_id'],caller.get())
             sid,phase = s['sid'],s['phase']
-            if name!='context_db_failed' and (phase=='verify' or self.service and caller.get() in self.service.managed):
+            if (self.service and self.service.managed_return and self.service.handles_phase(db,caller.get(),phase)
+                    or name!='context_db_failed' and (phase=='verify' or self.service and caller.get() in self.service.managed)):
                 raise ValueError('Private responder operation required')
             if name=='context_db_failed':
                 if args.get('reason')=='scope_review':
@@ -305,15 +308,18 @@ class Sync:
             if not busy(db) or not db.execute('UPDATE context_switch SET notified=1 WHERE notified=0').rowcount:
                 return
             webhook = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone()
-        bot = s['source'] if s['phase']=='backup' else s['target']
-        managed_verify = bot=='dot' and s['phase']=='verify' and self.service and self.service.dot_start_context
+            bot = s['source'] if s['phase']=='backup' else s['target']
+        managed_verify = s['phase']=='verify' and self.service and self.service.owner_reader(bot)
         try:
             if managed_verify:
-                self.service.verify_managed_dot(s['sid'])
+                self.service.verify_managed(bot,s['sid'])
                 return
-            if self.service and bot in self.service.managed and s['phase']!='verify':
-                self.service.stage(s,bot)
-                return
+            if self.service and s['phase']!='verify':
+                with closing(self.accounts.connect()) as guard:
+                    local = self.service.handles_phase(guard,bot,s['phase'])
+                if local:
+                    self.service.stage(s,bot)
+                    return
             if bot=='grok':
                 from responder_transport import post_webhook
                 post_webhook(*webhook,dict(kind='context_db_'+s['phase']+'_request',switch_id=s['sid']))

@@ -28,6 +28,8 @@ def install(db):
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT NOT NULL, staged_digest TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_grok_readback(
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_host_selection(
+        bot TEXT PRIMARY KEY,sid TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
 
 
@@ -53,7 +55,7 @@ def awaiting_activation(db):
 
 def verification_evidence(db, sid):
     row = db.execute("""SELECT v.staged_digest FROM context_managed_verification v
-        JOIN context_switch c USING(sid) WHERE c.sid=? AND c.phase='complete' AND c.target='dot'""",
+        JOIN context_switch c USING(sid) WHERE c.sid=? AND c.phase='complete' AND c.target IN ('dot','grok')""",
         (sid,)).fetchone()
     if row:
         return dict(verification='ha_managed', staged_sha256=row[0])

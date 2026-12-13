@@ -2,6 +2,18 @@
 
 **Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
 
+## Candidate HA reader for both responders
+
+**Offline only.** This branch changes where the active Grok responder obtains history after its first managed return. HA becomes the database reader and writer for both responders. It independently verifies what its own service reads. It cannot attest that Grok opened a remote local copy or that a model used any particular answer. Use the existing private reader design if a Grok-local database must remain authoritative.
+
+For a synthetic fixture only, combine `managed: ["dot"]`, `dot_start_context: true`, exact `managed_accounts` and `managed_grok_return: true`. Omit `reader_tokens`, `all_linked_chats` and `grok_mcp_readback`. The opt-in changes the managed policy fingerprint. It cannot silently adopt an earlier installation’s active selection.
+
+1. Initially Grok retains its external database. The first authorized Grok → Dot switch still needs a fresh authenticated export. The last verified backup is never a shortcut.
+2. HA checks the full transferred file against approved generations and scope. It merges into a separate staged database. An HA child process opens the frozen file read-only, checks SQLite integrity and uses the production history reader for each chat. Only the digest leaves the child. Cancellation or failure before commit keeps the prior selection.
+3. For either incoming bot, match the current assignment, target, routes, source revision, switch, transfer metadata and separate staged digest with `verification=ha_managed`. Confirm the intended native reader mode, enablement and unchanged pins before `automation_assignment_ack({revision,switch_id})`. HA cold-opens the selected file again outside the registry write transaction, compares its digest to the stored proof, and checks the file identity inside the transaction. A changed selection blocks traffic. Never send `selected_sha256` or `context_db_grok_ready` in this mode.
+4. After a managed return, Grok must disable external local recording and recall. Use only accepted owner start context and same-lease `context_db_search`. Keep member recall disabled. HA handles manual and scheduled snapshots locally when Grok is active. Further switches take a fresh HA snapshot. Never resume the old external database as an automatic fallback.
+5. Before any production adoption, independently review hosting, storage, two current generations, owner exposure, native controller changes and rollback. Verify deployment packaging and real discovery, including search in Grok. Prove functional access separately on a genuine accepted owner invocation. A return to an external writer after cutover requires a separately verified migration of the current data. Simply removing the flag would risk divergence.
+
 ## Grok MCP readback
 
 From 0.0.217, set `grok_mcp_readback: true` only with `managed: ["dot"]`, `dot_start_context: true`, approved history scope and no `reader_tokens`. Refresh Grok discovery. Default and standalone configurations keep their existing behavior. This mode trusts the authenticated Grok caller to report what its responder opened. HA verifies the original transfer and compares two reported digests. It cannot independently observe the remote process. Use separate credentials when independent proof is required.

@@ -1,6 +1,6 @@
 ## 0.0.202 · candidate
 
-Add an optional active-bot backup interval in hours and a Grok backup API independent of switching. Accept legacy v4 and role-aware v5 snapshots. Gate handoff on target responder readback with separate credentials. Publish an authenticated replacement directory on enrollment or handoff and support generation-bound paired phone invocation tools.
+Add an optional active-bot backup interval in hours and a Grok backup API independent of switching. Accept legacy v4 and role-aware v5 snapshots. Preserve the previous backup if an upload omits required columns, contains unrelated tables or links replies across caller roles. Gate handoff on target responder readback with separate credentials. Publish an authenticated replacement directory on enrollment or handoff and support generation-bound paired phone invocation tools.
 
 Add automatic owner phone enrollment from an opted-in SELF account with post-scan identity and an automatically selected slot. Preserve fixed enrollment. Allow owner requests from approved chats with admin-only QR links or a receipt-confirmed SELF fallback.
 

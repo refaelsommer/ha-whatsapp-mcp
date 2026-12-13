@@ -78,7 +78,8 @@ class ContextV5(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM turns_fts WHERE turns_fts MATCH 'answer'").fetchone(),(0,))
 
     def test_invalid_link_or_role(self):
-        for sql in ("UPDATE turns SET role='system'",
+        for sql in ("UPDATE turns SET caller_kind='member' WHERE role='assistant'",
+                    "UPDATE turns SET role='system'",
                     "UPDATE turns SET reply_to_event_ref='bad'",
                     "UPDATE turns SET reply_to_event_ref=NULL",
                     "UPDATE turns SET reply_to_event_ref=event_ref",

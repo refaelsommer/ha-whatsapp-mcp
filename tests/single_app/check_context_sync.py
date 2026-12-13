@@ -497,6 +497,28 @@ class Handoff(unittest.TestCase):
         self.assertTrue((self.sync.root/result['switch_id']).is_file())
         self.assertEqual(live,self.result_snapshot(self.grok))
 
+    def test_bad_layout_preserves_verified_slot(self):
+        self.service()
+        self.upload()
+        cancel(self.accounts,self.sid)
+        saved = self.db.execute('SELECT * FROM context_slot').fetchone()
+        for i,ddl in enumerate(['ALTER TABLE turns DROP COLUMN updated_at_utc',
+                                'CREATE TABLE unrelated(private_notes TEXT)']):
+            with self.subTest(ddl=ddl):
+                path = self.accounts.root/f'invalid-{i}.sqlite'
+                path.write_bytes(self.data)
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute('DROP INDEX idx_turns_chat_updated')
+                    db.execute(ddl)
+                    self.assertEqual(db.execute('PRAGMA quick_check').fetchone(),('ok',))
+                self.sid = self.grok.call_tool('context_db_backup_start',
+                    dict(request_id=str(i)*64))['structuredContent']['switch_id']
+                self.request(self.call(self.grok,'transfer'),path.read_bytes(),403)
+                self.sync.tick({})
+                self.assertEqual(self.db.execute('SELECT * FROM context_slot').fetchone(),saved)
+                self.assertEqual((self.sync.root/saved[1]).read_bytes(),self.data)
+                self.assertFalse((self.sync.root/self.sid).exists())
+
     def test_inactive_and_out_of_scope_backup(self):
         cancel(self.accounts,self.sid)
         self.service()

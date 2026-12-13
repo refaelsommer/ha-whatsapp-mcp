@@ -1,5 +1,6 @@
 """Trusted worker adapter. Instantiate with local configuration, never a chat-supplied origin or path."""
 from contextlib import closing
+from functools import lru_cache
 from hashlib import sha256
 from http.client import HTTPSConnection
 from pathlib import Path
@@ -16,16 +17,38 @@ SCHEMA_VERSION = 5
 READABLE_SCHEMAS = (4, SCHEMA_VERSION)
 
 
+@lru_cache(maxsize=1)
+def _snapshot_layout():
+    """Derive importer requirements from trusted local DDL, never from an upload."""
+    with closing(sqlite3.connect(':memory:')) as reference:
+        reference.executescript(Path(__file__).with_name('context_v5.sql').read_text())
+        tables = frozenset(row[0] for row in reference.execute(
+            "SELECT name FROM sqlite_schema WHERE type='table'"))
+        fields = {table:frozenset(row[1] for row in reference.execute(f'PRAGMA table_xinfo({table})'))
+                  for table in ('schema_meta','chats','turns','dedupe_refs','dropped_counts')}
+        return tables,fields
+
+
+def _verify_layout(db,version):
+    allowed,fields = _snapshot_layout()
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+    if tables - allowed - {'sqlite_stat1','sqlite_stat4'}:
+        raise ValueError('Unexpected context table')
+    for table,expected in fields.items():
+        if version==4 and table=='turns':
+            expected = expected - {'role','reply_to_event_ref'}
+        actual = {row[1] for row in db.execute(f'PRAGMA table_xinfo({table})') if not row[6]}
+        if actual!=expected:
+            raise ValueError('Unsupported context columns')
+
+
 def snapshot_version(db):
     """A legacy file must not hide role data behind a v4 version stamp."""
     versions = db.execute("SELECT value FROM schema_meta WHERE key IN ('version','schema_version')").fetchall()
     if len(versions) != 1 or versions[0][0] not in tuple(map(str, READABLE_SCHEMAS)):
         raise ValueError('Invalid context version')
     version = int(versions[0][0])
-    columns = {row[1] for row in db.execute('PRAGMA table_xinfo(turns)')}
-    role_fields = {'role', 'reply_to_event_ref'}
-    if not columns or (columns & role_fields) != (role_fields if version == SCHEMA_VERSION else set()):
-        raise ValueError('Mismatched context version')
+    _verify_layout(db,version)
     if version == SCHEMA_VERSION and db.execute("""
         SELECT 1 FROM turns WHERE role IS NULL OR role NOT IN ('user','assistant')
            OR (role='user' AND reply_to_event_ref IS NOT NULL)
@@ -35,7 +58,19 @@ def snapshot_version(db):
                OR requester_name IS NOT NULL OR is_recall_question!=0))
            LIMIT 1""").fetchone():
         raise ValueError('Invalid context role or reply link')
+    if version == SCHEMA_VERSION:
+        verify_reply_targets(db)
     return version
+
+
+def verify_reply_targets(db):
+    # A trigger may have expired, but any remaining parent must be a request in the same lane.
+    if db.execute("""
+        SELECT 1 FROM turns r JOIN turns t ON r.account=t.account
+            AND r.chat_id=t.chat_id AND r.reply_to_event_ref=t.event_ref
+        WHERE r.role='assistant' AND (t.role!='user' OR t.caller_kind!=r.caller_kind)
+        LIMIT 1""").fetchone():
+        raise ValueError('Mismatched reply target')
 
 
 def online_backup(source, destination):

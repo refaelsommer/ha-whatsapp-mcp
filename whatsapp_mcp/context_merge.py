@@ -5,7 +5,7 @@ from pathlib import Path
 import sqlite3
 from zoneinfo import ZoneInfo
 
-from context_handoff import SCHEMA_VERSION, online_backup, check_file, snapshot_version
+from context_handoff import SCHEMA_VERSION, online_backup, check_file, snapshot_version, verify_reply_targets
 
 SCHEMA = Path(__file__).with_name('context_v5.sql').read_text()
 TURN_LIMIT = 100_000
@@ -102,13 +102,7 @@ def merge_v5(previous, bot, validate_scope):
                     baseline.unlink(missing_ok=True)
             validate_scope(incoming)
             _merge(db,incoming)
-            # An expired trigger may have fallen out of retention. If present, it
-            # must be a user request in this same chat and caller lane.
-            if db.execute("""SELECT 1 FROM turns r JOIN turns t ON r.account=t.account
-                    AND r.chat_id=t.chat_id AND r.reply_to_event_ref=t.event_ref
-                    WHERE r.role='assistant' AND (t.role!='user' OR t.caller_kind!=r.caller_kind)
-                    LIMIT 1""").fetchone():
-                raise ValueError('Mismatched reply target')
+            verify_reply_targets(db)  # A parent and reply can originate in different snapshots.
             db.execute("""INSERT OR IGNORE INTO dedupe_refs
                 SELECT account,chat_id,event_ref,updated_at_utc FROM turns""")
             db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN (

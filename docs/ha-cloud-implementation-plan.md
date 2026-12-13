@@ -13,7 +13,8 @@
 - [x] The first genuine owner request passed the responder’s offline synthetic preflight. The .244 worker MIME check returned `AUDIO_FORMAT_UNSUPPORTED` before body processing. The limitation reply had a receipt. No original format could be determined from those logs.
 - [x] .245 offline tests cover supported audio including generic and missing MIME, a trailing MP4 index, rejected video and incomplete media.
 - [x] All four [0.0.245 release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49157516097) passed including packaged audio fixtures on both architectures. Supervisor reported 0.0.245 started after the install requested with backup.
-- [ ] Verify a fresh approved recording, transfer edits, requested translation and final receipt.
+- [x] Live .245 acceptance on one approved enrolled owner route passed. The hosted responder passed its synthetic check, verified all 20 parts of a nearly six-minute recording and transcribed it privately inside Dot. The owner saw transfer updates from 5% through 100%. Individual intermediate edits were only partially observed.
+- [x] One reply delivered the full Hebrew translation and a labeled English excerpt within the message limit. The owner confirmed the result. The delivery receipt, completion reaction and lease release were verified. Full English delivery, other routes and other input formats remain outside this live test.
 
 ## December 13, 2026 · Scoped voice transcription
 

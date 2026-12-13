@@ -2,7 +2,15 @@
 
 Version 0.0.200 adds opt-in enrollment for one privately provisioned second phone. The source account owner must control both phones. Linking a device allows the server to access the linked account and its messages. Keep the QR private. Never forward it, store it in prompts, copy it into logs, or scan one from an unexpected request. Review Linked devices on the phone and unlink any unexpected device, including after an interrupted setup.
 
-## Administrator preparation
+## Automatic enrollment candidate
+
+For automatic setup, the administrator opts in once on the existing native source with the private option `owner_phone_pairing` set to the JSON string `{"source":"person-a"}`. The automation library, verified publisher, approved SELF invocation and QR delivery on this source must already work. Keep this option for subsequent restarts. Leave enrollment off until independently reviewed. Only link another phone you own. Without a number allowlist the server cannot prove legal ownership of the scanning phone. Never share the QR.
+
+A fresh owner SELF request reserves a clean internal slot. No target phone number, name or slot is supplied by the assistant. After a logged-in scan, HA reads the authenticated device identity, rejects an already linked phone, and uses its printable profile label or a masked fallback. It creates a separate SELF-only profile and responder, with no group access. Only the invocation start, finish and receipt tools are published for this target. The existing publisher and worker build metadata are reused. The new grants follow the source worker validity windows. The label is display-only. A cancelled or expired request releases the slot.
+
+The new account prefix may require hosted catalog refresh. Verify native tool discovery and a real SELF reply separately. This candidate has no live scan acceptance. The older fixed policy below remains available for installations that require an exact number allowlist.
+
+## Administrator preparation for fixed enrollment
 
 Keep the option unset to disable enrollment. The HA app, the two hosted catalogs and a successful real scan are separate acceptance checks.
 
@@ -19,5 +27,5 @@ While waiting, poll operation `status` with the same fence every few seconds, st
 
 - `waiting` means scan or verification pending. Keep polling. Only status processing can promote the staged session.
 - `linked` means the phone is registered and the responder is starting. Continue status checks. Do not promise that replies work.
-- `ready` returns the administrator's display label, account reference and a Hebrew introduction with masked number, both invocation names and an example. Send that introduction once through the original invocation_finish. Confirm only by receipt. Readiness is server-side worker and identity status. Verify actual response with a fresh SELF invocation from the second phone.
-- For expired, identity_mismatch, cancelled, unavailable, unconfirmed, a stale lease or uncertain delivery, stop. Do not resend or claim success. Reconcile before any new request. If the tool is absent, report that administrator setup is required. Do not use a raw QR endpoint or a fallback media send.
+- `ready` returns the account display label, account reference and a Hebrew introduction with masked number, both invocation names and an example. Send that introduction once through the original invocation_finish. Confirm only by receipt. Readiness is server-side worker and identity status. Verify actual response with a fresh SELF invocation from the second phone.
+- For expired, already_linked, identity_mismatch, cancelled, unavailable, unconfirmed, a stale lease or uncertain delivery, stop. Do not resend or claim success. Reconcile before any new request. If the tool is absent, report that administrator setup is required. Do not use a raw QR endpoint or a fallback media send.

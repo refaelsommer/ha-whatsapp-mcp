@@ -32,3 +32,13 @@ def query(storage, ref, request, *, timeout=ARCHIVE_TIMEOUT_SECONDS):
     if result.returncode:
         raise subprocess.CalledProcessError(result.returncode, 'named_archive.py')
     return json.loads(result.stdout)
+
+
+def paired_label(storage, ref):
+    """Only use a printable display label. The verified JID establishes identity."""
+    from accounts import MAX_ACCOUNT_NAME_CHARS
+    result = _run_reader(storage, ref, 'worker_entry.py', ['--paired-label'], PAIRED_IDENTITY_TIMEOUT_SECONDS)
+    label = result.stdout.strip()
+    if result.returncode == 0 and label.isprintable() and 0 < len(label) <= MAX_ACCOUNT_NAME_CHARS:
+        return label
+    return None

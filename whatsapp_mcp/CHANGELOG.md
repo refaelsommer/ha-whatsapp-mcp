@@ -1,3 +1,7 @@
+## Unreleased
+
+Add automatic owner phone enrollment from an opted-in SELF account with post-scan identity and an automatically selected slot. Preserve fixed enrollment.
+
 ## 0.0.201 · candidate
 
 Add a two-stage SQLite handoff with private transfer tools, live backup status and cancellation. Keep the existing responder active until a verified restore. Hosted workers still require provisioning.

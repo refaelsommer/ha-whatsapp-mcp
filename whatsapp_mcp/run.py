@@ -257,13 +257,19 @@ def run_services(root, storage, options, services, lifecycle):
         if cloud and pairing:
             pairing.expire()
             ref = pairing.target
-            if not pairing.activated and accounts.generation(ref):
+            if ref and not pairing.activated and accounts.generation(ref):
+                if pairing.automatic:
+                    pairing._install(ref, pairing.expected, pairing.prepared)
                 route = next(r for r in routes if r['ref'] == ref)
                 profiles[ref]['signal'] = lists.signal(ref)
                 rebuilt = configured_catalog([route], profiles, workers.approvals, library,
                                              lists, workers.source_handlers, workers)
                 replace_routes(catalog, rebuilt, ref)
                 catalog.local_generations[ref] = rebuilt.local_generations[ref]
+                if pairing.automatic:
+                    from invocation_outbox import consume
+                    lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
+                    accounts.reserved_pairing_slot = None
                 pairing.activated = True
         workers.reconcile()
         stop.wait(WORKER_POLL_SECONDS)

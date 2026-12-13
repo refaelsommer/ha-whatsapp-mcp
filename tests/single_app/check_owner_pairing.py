@@ -55,6 +55,86 @@ class PairingTests(TestCase):
     def request(self,op,chat=None):
         return self.p.run(self.endpoint,'gen',chat or self.chat,'action',op,self.authorize)
 
+    def automatic(self):
+        import json
+        from owner_phone_policy import SELF_TOOLS
+        self.p.close()
+        services = self.p.services
+        grants = [dict(tool=tool,argument_scope='constrained',arguments={field:[self.chat]})
+                  for tool,field in SELF_TOOLS.items()]
+        source = dict(policy=json.dumps(dict(account=self.source,grants=grants,version=1,backend_revision='a'*40,catalog_sha256='b'*64)),
+                      token='a'*48,signal=dict(label='FIRST',invocation_names='First',watches={}))
+        services.profiles.clear()
+        services.profiles[self.source] = source
+        self.lists = services.signal_lists = SignalLists(self.accounts,services.profiles)
+        self.p = OwnerPairing(services,dict(source=self.source),self.p.routes[:1],AutomationLibrary(self.accounts,[self.source]))
+        self.addCleanup(self.p.close)
+        self.p.stage._start = Mock(side_effect=self.start)
+        self.p.reader = Mock()
+        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=b'\x89PNG\r\n\x1a\nfixture')
+        self.p.reader.health.return_value = 'Logged in'
+        patch('owner_pairing.paired_label',return_value='New phone').start()
+
+    def test_auto(self):
+        from scoped_endpoint import configured_catalog
+        from invoked_approval import InvokedApprovals
+        from owner_phone_policy import PUBLIC
+        self.automatic()
+        self.assertEqual(self.request('begin')['state'],'waiting')
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        self.assertNotEqual(self.accounts.add('Other','concurrent'),self.target)
+        self.assertEqual(self.request('status')['state'],'linked')
+        self.p._install(self.target,self.p.expected,self.p.prepared)
+        profile = self.live.profiles[self.target]
+        self.assertEqual(profile['send_recipients'],[self.phone])
+        self.assertNotIn(self.chat,profile['policy'])
+        self.assertNotEqual(profile['token'],self.live.profiles[self.source]['token'])
+        approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
+        approvals.pairing = self.p
+        catalog = configured_catalog(self.p.routes[-1:],self.live.profiles,approvals,self.p.library,
+                                     self.lists,self.live.source_handlers,self.live)
+        self.assertEqual(catalog.endpoints[self.target].allowed_tools,PUBLIC)
+        self.p.activated = True
+        self.p.sessions.health.return_value = 'Logged in'
+        self.assertEqual(self.request('status')['display_name'],'New phone')
+        self.assertEqual(self.request('status')['state'],'ready')
+        self.automatic()
+        self.assertEqual(self.p.managed,{self.target:self.phone})
+        self.assertEqual(profile['token'],self.live.profiles[self.target]['token'])
+        self.assertEqual(self.request('status')['state'],'ready')
+
+    def test_auto_cancel_and_expiry(self):
+        self.automatic()
+        self.request('begin')
+        self.request('cancel')
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.assertEqual(self.accounts.add('Other','other'),self.target)
+
+    def test_auto_expired(self):
+        self.automatic()
+        self.request('begin')
+        self.p.deadline = 0
+        self.p.expire()
+        self.assertEqual(self.request('status')['state'],'expired')
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.assertFalse(self.p.staged.exists())
+
+    def test_auto_invalid_identity(self):
+        self.automatic()
+        self.phone = 'unverified'
+        self.request('begin')
+        self.assertEqual(self.request('status')['state'],'identity_mismatch')
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+
+    def test_auto_duplicate_phone(self):
+        self.automatic()
+        ref = self.accounts.add('Other','other')
+        (self.live.storage/ref).mkdir()
+        self.request('begin')
+        self.assertEqual(self.request('status')['state'],'already_linked')
+        self.assertEqual(len(self.accounts.list()),2)
+
     def test_pair(self):
         self.assertEqual(self.request('begin')['state'],'waiting')
         self.assertEqual(len(self.accounts.list()),1)

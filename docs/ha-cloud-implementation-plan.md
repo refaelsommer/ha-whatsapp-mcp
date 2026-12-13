@@ -8978,3 +8978,8 @@ The account-qualified request API, owner dashboard, generation-bound grants and 
 - [x] Dot rediscovered all five context operations after Refresh tools. The transfer tool requires challenge and switch_id. Discovery only.
 - [ ] Hosted Dot reports no native binding for an isolated helper with authenticated callbacks and a durable pre-enable readback gate. A prior scheduled file read does not supply this binding. Keep native activation separate from receipt until resolved.
 - [ ] Obtain Grok native worker and hosted discovery readback. Verify independent, trusted receivers on both platforms before recommending a dashboard switch.
+
+
+### 2026-12-13 · Automatic phone enrollment candidate
+
+See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning uses the existing authenticated SELF invocation contract. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.

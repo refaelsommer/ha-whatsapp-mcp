@@ -120,3 +120,8 @@ When the owner asks for a result, map the intent to the live account-qualified t
 For example, a WhatsApp voice-note summary needs an authorized message lookup, attachment bytes and a private audio interpreter. From 0.0.130 the hosted connection exposes the inline attachment reader for A, B and the approved A-on-B route. A successful catalog check establishes discovery. A synthetic speech test in the actual responder environment establishes whether it can transcribe. See the [transfer guide](2gb-file-send.md#hosted-media-capabilities-by-direction).
 
 For an owner invocation, read `owner_name` from the accepted start (0.0.186). For an authorized member, read `member_name` from the verified member rules. Keep these invoker labels separate from group titles and quoted-message authors.
+
+
+### 2026-12-13 · Automatic phone enrollment candidate
+
+See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning uses the existing authenticated SELF invocation contract. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.

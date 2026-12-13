@@ -29,6 +29,14 @@ def verify_self_fixture(database, expected):
 
 
 def main():
+    if sys.argv[1:] == ['--paired-label']:
+        database = Path('whatsapp.db').resolve()
+        paired_self(database)
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+            db.execute('PRAGMA trusted_schema=OFF')
+            if 'push_name' in {row[1] for row in db.execute('PRAGMA table_info(whatsmeow_device)')}:
+                print(db.execute('SELECT substr(push_name,1,64) FROM whatsmeow_device LIMIT 1').fetchone()[0] or '')
+        return
     if sys.argv[1:] == ['--paired-self']:
         print(paired_self(Path('whatsapp.db').resolve()))
         return

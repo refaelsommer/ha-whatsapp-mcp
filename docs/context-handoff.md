@@ -54,3 +54,8 @@ The v8 DDL and import semantics were reported by Grok. The synthetic round trip 
 ### Isolated controller test
 
 From a clean checkout with Python 3.11+, OpenSSL and SQLite FTS5 trigram, run `python3 -I tests/single_app/check_context_sync.py`. The TLS case uses a fresh temporary certificate, two synthetic principals and loopback only. It uses real HTTPS for the control RPCs and binary transfer in both directions, verifies a synthetic publisher, rejects untrusted or repeated events and checks the active database. Native Slack and webhook authentication, hosted cold starts and private proxy behavior require separate evidence. Closing the temporary test server and removing the checkout leaves no deployed worker or assignment.
+
+
+### 2026-12-13 · Hosted readiness
+
+Both responders reported discovery of the five context tools. Grok reported its live control branch and two successful synthetic 12-test runs. Neither report establishes a live transfer. The private controller, history scope checks, authenticated binary round trip and cold event-driven readback before activation remain open. Dot also needs a supported host binding for that helper. Leave the current responder selected.

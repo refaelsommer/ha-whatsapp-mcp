@@ -4,7 +4,7 @@
 
 - [x] Installed 0.0.238 after [worker, catalog and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49129069257). All 363 local tests passed, including paired SELF retrieval through both responders, later registration, restart and isolation failures.
 - [x] Verified the pre-update app backup, then enabled [automatic enrollment](context-handoff.md#automatic-history-for-linked-accounts) and restarted. The active HA selection, assignment, original generations and verified backup slot stayed unchanged. An empty-window SELF audit passed for both original routes before and after, and for the newly included SELF route only after migration. No archive import.
-- [x] Sent the release contract to both responders. The scheduled private Grok mailbox confirmed receipt. Track responder configuration and actual hosted retrieval separately.
+- [x] Sent the release contract to both responders. Dot independently verified the deployed service and matched its native and MCP responder instructions at revision 56. The scheduled private Grok mailbox confirmed receipt. Track responder configuration and actual hosted retrieval separately.
 - [ ] Verify a fresh enrolled SELF exchange followed by a separate genuine request that recalls both roles. Repeat on the other responder only during its next authorized assignment. Verify the next new enrollment on live traffic.
 
 ## December 13, 2026 · Paired replies

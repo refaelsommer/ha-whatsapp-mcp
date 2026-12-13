@@ -24,13 +24,16 @@ def direct_schema(common):
         'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
         'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
         'For staged notices use progress_action=read on every read. After locally recognizing each verified '
-        'part report recognized with its part and part_sha256 before the next read. Report stopped on local '
-        'failure or translating after final recognition when translation actually starts. Reports return no audio. '
+        'part report recognized with its part and part_sha256 before the next read. For an isolated failure '
+        'on a fully verified part report gap with that same part and digest and failure_stage decode or '
+        'recognition. Continue only after state=reported, label gaps in the final reply. Report stopped '
+        'on terminal local failure or translating after all parts if translation starts. Reports return '
+        'completed and gaps counts, never audio. '
         'On state=processing wait retry_after_seconds and repeat this part. On failed or missing audio stop. '
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
     entry['inputSchema']['properties'].update(
-        progress_action=dict(type='string',enum=['read','recognized','translating','stopped']),
+        progress_action=dict(type='string',enum=['read','recognized','gap','translating','stopped']),
         failure_stage=dict(type="string",enum=["transfer","decode","recognition"]),
         part_sha256=dict(type='string',pattern='^[0-9a-f]{64}$'))
     entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
@@ -83,9 +86,11 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     progress_action = args.get('progress_action')
-    if 'failure_stage' in args and progress_action != 'stopped':
+    if progress_action == 'gap' and args.get('failure_stage') not in ('decode', 'recognition'):
+        raise ValueError('Invalid audio gap')
+    if 'failure_stage' in args and progress_action not in ('stopped','gap'):
         raise ValueError('Unexpected failure stage')
-    if progress_action in ('recognized','translating','stopped'):
+    if progress_action in ('recognized','gap','translating','stopped'):
         if ('part' not in args or not re.fullmatch('[0-9a-f]{64}',args.get('part_sha256',''))
                 or 'byte_offset' in args or 'byte_limit' in args):
             raise ValueError('Invalid audio report')

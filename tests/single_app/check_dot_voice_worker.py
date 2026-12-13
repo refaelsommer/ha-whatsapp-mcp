@@ -2,6 +2,8 @@
 from pathlib import Path
 import subprocess
 import sys
+import time
+from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
@@ -9,15 +11,25 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'clients'), str(ROOT / 'whatsapp_mcp')]
 import dot_voice_worker as worker
 import voice_audio
+import voice_pipeline as pipeline
 from voice_service import VoiceJobs
 
 
 def packets(clip, index, count):
     for offset in range(0, len(clip), voice_audio.CHUNK_BYTES):
         item = dict(voice_audio.chunk(clip, offset), part=index, parts=count)
+        duration = 60000 if len(clip)==len(getattr(LocalWorker,'long_clip',b'')) else 58800
+        item.update(part_start_ms=index*duration,part_end_ms=(index+1)*duration)
         if item['part_complete'] and index + 1 < count:
             item['next_part'] = index + 1
         yield item
+
+
+def delayed_child(pipe, *args):
+    # Exceed the old local poll budget and the normal capacity of an IPC pipe.
+    time.sleep(60)
+    pipe.send((None, 'fixture'*25000))
+    pipe.close()
 
 
 class LocalWorker(unittest.TestCase):
@@ -33,7 +45,7 @@ class LocalWorker(unittest.TestCase):
 
     def test_long_flow(self):
         for i in range(20):
-            result = self.session.process(packets(self.clip, i, 20))
+            result = self.session.process(packets(self.clip, i, 20), authorize=lambda:True, lease_expires=time.time()+290)
             self.assertEqual(result.part, i)
             self.assertNotIn('synthetic', repr(result))
         self.assertEqual(self.session.samples, worker.RATE * 1176)
@@ -48,29 +60,30 @@ class LocalWorker(unittest.TestCase):
             while True:
                 packet = jobs.read('slot',identity,'event',prepare,part=index,
                                    staged=True,byte_offset=offset)
+                packet.update(part_start_ms=index*58800,part_end_ms=(index+1)*58800)
                 yield packet
                 if packet['part_complete']:
                     return
                 offset = packet['next_byte_offset']
         for index in range(20):
-            result = self.session.process(read(index))
+            result = self.session.process(read(index), authorize=lambda:True, lease_expires=time.time()+290)
             self.assertEqual(jobs.reports['slot','event'].completed,index)
             report = jobs.report('slot',identity,'event',index,result.part_sha256,'recognized')
-            self.assertEqual(report,('recognition',5*(index+1),20))
+            self.assertEqual(report,('recognition',5*(index+1),20,index+1,0))
         self.assertEqual(self.session.samples, worker.RATE * 1176)
         self.assertEqual(jobs.report('slot',identity,'event',19,result.part_sha256,'translating'),
-                         ('translate',None,20))
+                         ('translate',None,20,20,0))
 
     def test_stop_at_third(self):
         for i in range(2):
-            self.session.process(packets(self.clip, i, 20))
+            self.session.process(packets(self.clip, i, 20), authorize=lambda:True, lease_expires=time.time()+290)
         self.fake.side_effect = RuntimeError('sensitive')
         with self.assertRaisesRegex(worker.Failure, '^recognition$'):
-            self.session.process(packets(self.clip, 2, 20))
+            self.session.process(packets(self.clip, 2, 20), authorize=lambda:True, lease_expires=time.time()+290)
         self.assertEqual(self.session.completed, 2)
         self.assertEqual(self.session.samples, worker.RATE * 1176 // 10)
         with self.assertRaisesRegex(worker.Failure, 'closed'):
-            self.session.process(packets(self.clip, 2, 20))
+            self.session.process(packets(self.clip, 2, 20), authorize=lambda:True, lease_expires=time.time()+290)
 
     def test_bad_chunks(self):
         items = list(packets(self.clip, 0, 20))
@@ -79,27 +92,116 @@ class LocalWorker(unittest.TestCase):
                          [dict(v, chunk_sha256='0'*64) for v in items],
                          [dict(v, parts=True) for v in items]):
             with self.assertRaises(worker.Failure):
-                worker.Session('/fixture', {}).process(modified)
+                worker.Session('/fixture', {}).process(modified, authorize=lambda:True, lease_expires=time.time()+290)
         self.fake.assert_not_called()
 
     def test_decode_timeout(self):
-        with patch.object(subprocess, 'check_output', side_effect=subprocess.TimeoutExpired('ffmpeg', 30)):
-            with self.assertRaisesRegex(worker.Failure, 'decode_timeout'):
-                self.session.process(packets(self.clip, 0, 20))
+        with patch.object(subprocess, 'check_output', side_effect=subprocess.TimeoutExpired('ffmpeg', 30)) as decode, patch.object(pipeline,'sleep'):
+            gap = self.session.process(packets(self.clip,0,20),authorize=lambda:True,lease_expires=time.time()+290)
+            self.assertEqual(decode.call_count,3)
+            self.assertEqual(gap.stage,'decode_timeout')
         self.assertEqual(self.session.completed, 0)
         self.fake.assert_not_called()
 
-    def test_inference_timeout(self):
+    def test_retries_reuse_exact_part_then_succeed(self):
+        self.fake.side_effect = [worker.Failure('recognition_resource'),worker.Failure('recognition_resource'),'ok']
+        with patch.object(pipeline,'sleep') as delay:
+            result = self.session.process(packets(self.clip,0,20),authorize=lambda: True,lease_expires=time.time()+290)
+        self.assertEqual([call.args[0] for call in delay.call_args_list],[0.25,0.5])
+        self.assertEqual(len({id(c.args[0]) for c in self.fake.call_args_list}),1)
+        self.assertEqual((self.fake.call_count,self.session.completed,result.text),(3,1,'ok'))
+
+    def test_exhausted_recognition_preserves_later_parts(self):
+        jobs, identity = VoiceJobs(), object()
+        def read(i):
+            offset = 0
+            while True:
+                packet = jobs.read('a',identity,'event',lambda _: (self.clip,)*4,
+                                   part=i,byte_offset=offset,staged=True)
+                packet.update(part_start_ms=i*58800,part_end_ms=(i+1)*58800)
+                yield packet
+                if packet['part_complete']:
+                    break
+                offset = packet['next_byte_offset']
+        self.fake.side_effect = ['ok','ok'] + [worker.Failure('recognition_resource')]*3 + ['later']
+        with patch.object(pipeline,'sleep'):
+            for i in range(4):
+                result = self.session.process(read(i),authorize=lambda:True,lease_expires=time.time()+290)
+                gap = isinstance(result,worker.Gap)
+                self.assertEqual(gap,i==2)
+                report = jobs.report('a',identity,'event',i,result.part_sha256,'gap' if gap else 'recognized',
+                                     failure_stage='recognition' if gap else None)
+                self.assertEqual(report[1],[25,50,50,75][i])
+        self.assertEqual(report[3:],(3,1))
+        self.assertEqual(result.text,'later')
+        self.assertEqual(self.session.gaps[0].part,2)
+        self.assertEqual((self.session.gaps[0].start_ms,self.session.gaps[0].end_ms),(117600,176400))
+        self.assertEqual(self.session.completed,3)
+
+    def test_no_retry_after_revocation_or_format_failure(self):
+        self.fake.side_effect = worker.Failure('recognition_resource')
+        with patch.object(pipeline,'sleep'), self.assertRaisesRegex(worker.Failure,'authorization'):
+            self.session.process(packets(self.clip,0,20),authorize=Mock(side_effect=[True,True,False]),
+                                 lease_expires=time.time()+290)
+        self.fake.assert_called_once()
+        self.assertFalse(self.session.gaps)
+        with patch.object(worker,'_decode',side_effect=worker.Failure('decode')) as decode, self.assertRaisesRegex(worker.Failure,'decode'):
+            worker.Session('/fixture',{}).process(packets(self.clip,0,20),authorize=lambda:True,lease_expires=time.time()+290)
+        decode.assert_called_once()
+
+    def test_pending_across_yields(self):
+        release = Event()
+        self.addCleanup(release.set)
+        self.fake.side_effect = lambda *_: release.wait(10) and 'success'
+        job = self.session.submit(packets(self.clip,0,20), authorize=lambda:True, lease_expires=time.time()+290)
+        for _ in range(10):
+            self.assertIsNone(job.poll(0.01))
+        self.assertEqual(self.session.completed,0)
+        release.set()
+        self.assertEqual(job.poll(5).text,'success')
+        self.assertEqual(self.session.completed,1)
+        self.fake.assert_called_once()
+
+    def test_no_empty_or_late_completion(self):
+        self.fake.return_value = ' '
+        with self.assertRaisesRegex(worker.Failure,'no_speech'):
+            self.session.process(packets(self.clip,0,20), authorize=lambda:True, lease_expires=time.time()+290)
+        self.assertEqual(self.session.completed,0)
+        with self.assertRaisesRegex(worker.Failure,'lease_deadline'):
+            worker.Session('/fixture',{}).submit([],authorize=lambda:True, lease_expires=time.time()-1)
+        session = worker.Session('/fixture',{})
+        with patch.object(pipeline,'monotonic',return_value=0) as clock:
+            def late(*args):
+                clock.return_value = 300
+                return 'late'
+            self.fake.side_effect = late
+            with self.assertRaisesRegex(worker.Failure,'lease_deadline'):
+                session.process(packets(self.clip,0,20), authorize=lambda:True, lease_expires=time.time()+290)
+        self.assertEqual(session.completed,0)
+
+    def test_delayed_large_frame(self):
+        self.infer_patch.stop()
+        clip = LocalWorker.long_clip = voice_audio._encode(b'\x00\x40' * (worker.RATE*60))
+        with patch.object(worker, '_child', delayed_child):
+            job = self.session.submit(packets(clip,0,20),authorize=lambda:True, lease_expires=time.time()+150)
+            self.assertIsNone(job.poll(1))
+            result = job.poll(100)
+            self.assertEqual(result.samples, worker.RATE*60)
+            self.assertEqual(result.text, 'fixture'*25000)
+            self.assertEqual(self.session.completed, 1)
+
+    def test_incomplete_frame_and_cleanup(self):
         self.infer_patch.stop()
         ctx = Mock()
         reader = Mock()
-        reader.poll.return_value = False
+        reader.recv.side_effect = EOFError()
         ctx.Pipe.return_value = (reader, Mock())
         with patch.object(worker.multiprocessing, 'get_context', return_value=ctx):
-            with self.assertRaisesRegex(worker.Failure, 'recognition_timeout'):
-                self.session.process(packets(self.clip, 0, 20))
+            with self.assertRaisesRegex(worker.Failure, 'incomplete_frame'):
+                worker._infer(b'', '/fixture', {}, None, time.monotonic()+30)
+        ctx.Process.return_value.terminate.assert_called_once()
         ctx.Process.return_value.kill.assert_called_once()
-        self.assertEqual(self.session.completed, 0)
+        reader.close.assert_called_once()
 
 
 if __name__ == '__main__':

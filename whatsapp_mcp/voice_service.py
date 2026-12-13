@@ -6,6 +6,7 @@ from time import monotonic
 
 from invocation_timing import CHAT_LEASE_SECONDS
 from voice_stages import Recognition
+from voice_pipeline import MeasuredProgress
 from drive_jobs import PROGRESS_INCREMENT_PERCENT
 
 from accounts import account_is_current
@@ -35,12 +36,12 @@ class VoiceJobs:
             del self.reports[key]
         return self.reports.get((slot, source))
 
-    def report(self, slot, worker, source, part, digest, action):
+    def report(self, slot, worker, source, part, digest, action, *, failure_stage=None):
         with self.lock:
             tracker = self._tracker(slot, source)
             if not tracker:
                 raise voice.TranscriptionError('AUDIO_REPORT_INVALID')
-            result = tracker.report(worker,source,part,digest,action)
+            result = tracker.report(worker,source,part,digest,action,failure_stage=failure_stage)
             job = self.current.get(slot)
             if job and job['source'] == source and job['worker'] is worker:
                 if action == 'stopped':
@@ -48,7 +49,7 @@ class VoiceJobs:
                     job['consumed'].set()
                 else:
                     job['idle_deadline'] = tracker.expires
-            return (*result, tracker.total)
+            return (*result, tracker.total, tracker.completed, tracker.gaps)
 
     def _run(self, slot, job, compute):
         def progress(percent):
@@ -83,7 +84,7 @@ class VoiceJobs:
             if staged:
                 tracker = self._tracker(slot, source)
                 if tracker and tracker.source == source and (tracker.worker is not worker or tracker.waiting
-                        or tracker.terminal or tracker.completed != part or tracker.completed == tracker.total):
+                        or tracker.terminal or tracker.processed != part or tracker.processed == tracker.total):
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
                 if part and (not tracker or tracker.source != source):
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
@@ -192,10 +193,17 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
 
     staged = progress_action is not None
 
-    def announce(stage, percent=None, *, completed=None, total=None):
+    def announce(stage, percent=None, *, part_number=None, total=None, gaps=0):
         verify()
         if notify:
-            notify(percent,stage=stage,part=completed,total=total)
+            notify(percent,stage=stage,part=part_number,total=total,gaps=gaps)
+
+    def measured(event: MeasuredProgress):
+        if event.stage == 'download':
+            announce(event.stage, event.percent)
+        else:
+            announce(event.stage, event.percent, part_number=event.measured,
+                     total=event.total, gaps=event.gaps)
 
     def compute(report):
         from codex_sends import WorkerTextClient
@@ -215,20 +223,20 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 last = -1
                 def received(count, total):
                     nonlocal last
-                    percent = 100 * count // total
-                    step = percent - percent % PROGRESS_INCREMENT_PERCENT
+                    event = MeasuredProgress('download', count, total)
+                    step = event.percent - event.percent % PROGRESS_INCREMENT_PERCENT
                     if step > last:
                         last = step
-                        announce('download',percent)
+                        measured(event)
                     if count == total:
                         announce('prepare')
                 def encoded(count, total):
-                    announce('split',completed=count,total=total)
+                    measured(MeasuredProgress('split', count, total))
                 clips = prepare(client, jid, mid, download_progress=received, encoded=encoded)
-                announce('recognition',completed=0,total=len(clips))
+                measured(MeasuredProgress('recognition', 0, len(clips)))
                 return clips
             return voice.transcribe_stream(WorkerTextClient(ref, worker.token), jid, mid, language,
-                                           progress=progress)
+                                           progress=progress, authorize=lambda: verify() is None)
         except Exception:
             if notify:
                 try:
@@ -250,11 +258,18 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         verify()
         source = (*key, event_ref)
         if staged and progress_action != 'read':
-            stage, percent, total = workers.voice_jobs.report(ref,worker,source,part,part_digest,progress_action)
+            stage, percent, total, completed, gaps = workers.voice_jobs.report(
+                ref,worker,source,part,part_digest,progress_action,failure_stage=failure_stage)
             if stage == 'stop' and failure_stage:
                 stage = 'stop_' + failure_stage
-            announce(stage, percent, completed=part+1, total=total)
-            return dict(state='reported',stage=stage,progress_percent=percent)
+            if stage == 'recognition':
+                measured(MeasuredProgress(stage, completed + gaps, total, gaps))
+            else:
+                announce(stage, percent, part_number=part+1, total=total, gaps=gaps)
+            result = dict(state='reported',stage=stage,progress_percent=percent,completed=completed,gaps=gaps)
+            if progress_action == 'gap':
+                result['failure_stage'] = failure_stage
+            return result
         return workers.voice_jobs.read(ref, worker, source, compute, offset if event_ref and part is None else None,
                                        renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit, staged=staged)
 

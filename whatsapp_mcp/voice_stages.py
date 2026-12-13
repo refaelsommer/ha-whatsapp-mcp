@@ -15,14 +15,20 @@ TRANSLATE = RECOGNIZE + 101
 STOP = TRANSLATE + 1
 
 
-def notice(stage, percent, part, total):
+def notice(stage, percent, part, total, *, gaps=0):
     if stage in ('split','recognition'):
         if not (type(total) is int and type(part) is int and 0 <= part <= total and total > 0):
             raise ValueError('Invalid part count')
-        percent = 100 * part // total
+        if type(gaps) is not int or not 0 <= gaps <= part or (gaps and stage != 'recognition'):
+            raise ValueError('Invalid gap count')
+        # Always advance the journal on processed parts, even when coverage stays flat.
+        step = 100 * part // total
+        percent = 100 * (part - gaps) // total
         base = SPLIT if stage == 'split' else RECOGNIZE
         key = 'begin_recognition' if stage == 'recognition' and part == 0 else stage
-        return base + percent, 'voice.stage.' + key, percent
+        if gaps:
+            key = 'partial' if part == total else 'recognition_partial'
+        return base + step, 'voice.stage.' + key, percent
     if stage in ('stop_transfer', 'stop_decode', 'stop_recognition'):
         return STOP, 'voice.stage.' + stage, None
     if stage == 'download':
@@ -39,35 +45,43 @@ class Recognition:
     source: tuple
     total: int
     completed: int = 0
+    gaps: int = 0
     digest: str = ''
     waiting: bool = False
     terminal: bool = False
     expires: float = 0
 
+    @property
+    def processed(self):
+        return self.completed + self.gaps
+
     def released(self, part, digest, complete=True):
-        if self.waiting or self.terminal or part != self.completed or part >= self.total:
+        if self.waiting or self.terminal or part != self.processed or part >= self.total:
             raise TranscriptionError('AUDIO_PART_UNAVAILABLE')
         self.digest = digest
         self.waiting = complete
         self.expires = monotonic() + CHAT_LEASE_SECONDS
 
-    def report(self, worker, source, part, digest, action):
+    def report(self, worker, source, part, digest, action, *, failure_stage=None):
         if (worker is not self.worker or source != self.source or self.terminal or
                 monotonic() >= self.expires or not digest or digest != self.digest):
             raise TranscriptionError('AUDIO_REPORT_INVALID')
-        if action == 'translating' and self.completed == self.total and part == self.total - 1:
+        if action == 'translating' and self.completed and self.processed == self.total and part == self.total - 1:
             self.terminal = True
             return 'translate', None
-        if part != self.completed or (not self.waiting and action != 'stopped'):
+        if part != self.processed or (not self.waiting and action != 'stopped'):
             raise TranscriptionError('AUDIO_REPORT_INVALID')
         if action == 'stopped':
             self.terminal = True
             return 'stop', None
-        if action != 'recognized':
+        if action == 'gap' and failure_stage in ('decode', 'recognition'):
+            self.gaps += 1
+        elif action == 'recognized':
+            self.completed += 1
+        else:
             raise TranscriptionError('AUDIO_REPORT_INVALID')
         self.waiting = False
-        self.completed += 1
-        if self.completed < self.total:
+        if self.processed < self.total:
             self.digest = ''
         self.expires = monotonic() + CHAT_LEASE_SECONDS
         return 'recognition', 100 * self.completed // self.total

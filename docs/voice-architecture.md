@@ -1,0 +1,30 @@
+# Voice service boundaries
+
+## Existing implementation
+
+The transcription service is a set of functions and one shared job registry. [Startup](../whatsapp_mcp/run.py) calls [`ServicesProvider.create`](../whatsapp_mcp/services_provider.py), which builds [`Workers`](../whatsapp_mcp/workers.py). Each Workers instance owns one [`voice_service.VoiceJobs`](../whatsapp_mcp/voice_service.py) shared by its account routes. There is no separate `TranscribeService` class in this implementation.
+
+| Boundary | Responsibility |
+| --- | --- |
+| HA owner entry | [`paired_audio.execute`](../whatsapp_mcp/paired_audio.py) handles native and enrolled accounts. It binds the exact approved quote or audio reaction to the current owner, account generation, event, chat, source and lease. |
+| HA orchestration | `voice_service.transcribe_authorized` rechecks worker identity, attachment visibility, standing media permission and invocation access. `VoiceJobs.read` serializes account work. [`named_chats`](../whatsapp_mcp/named_chats.py) uses a separate authorized archive path with its own cache. Invocation work stays outside that cache. |
+| Grok recognition | [`voice_transcription.transcribe_stream`](../whatsapp_mcp/voice_transcription.py) decodes and splits audio. [`whisper_client.recognize`](../whatsapp_mcp/whisper_client.py) calls HA's Wyoming Whisper service. Grok receives text pages. |
+| Dot transport | [`voice_audio.prepare` and `chunk`](../whatsapp_mcp/voice_audio.py) decode and encode independent Ogg/Opus parts on HA and release bounded chunks with hashes. Dot never calls HA speech recognition. |
+| Dot recognition | The [private helper](../clients/dot_voice_worker.py) runs exclusively in Dot's verified offline environment. One `Session` per invocation verifies chunks, decodes each part and runs pinned Faster-Whisper. `submit` returns a `Pending` handle. Poll the same handle until a `Result`, allowed `Gap` or terminal `Failure`. The helper has no messaging authority. |
+
+See [deployed behavior](message-fidelity.md#transcribe-a-voice-note) and the [staged progress candidate](voice-progress.md). In the candidate, `VoiceJobs.report` validates ordered Dot reports through `voice_stages.Recognition`. HA can verify the released digest and sequence. Dot attests to recognition. Only the original invocation finish and its receipt establish delivery.
+
+## Shared lifecycle in the candidate
+
+[`voice_pipeline.TranscriptionPipeline`](../whatsapp_mcp/voice_pipeline.py) defines the portable contract for HA's `voice_transcription._recognize` and Dot's `Session`. Each host creates its own pipeline. Only this dependency-free module travels with the Dot helper. Keep the helper, model and inference dependencies out of the HA image.
+
+| Type | Meaning |
+| --- | --- |
+| `Part(index, total, start_ms, end_ms, digest)` | One ordered part with its source boundaries and content identity. |
+| `Attempt(text, samples, language)` | Output from the host's own speech recognizer. Keep private text out of diagnostics. |
+| `Pending` | In-flight work. A short wait ending does not authorize another submission. |
+| `Result` or `Gap` | A successful part or a known missing interval. Keep later text in order and disclose gaps. |
+| `Progress` | Coverage of recognized parts. A gap advances sequence without increasing the success count. |
+| `MeasuredProgress` | Downloaded bytes, prepared parts or recognized parts with their own denominator. No delivery claim. |
+
+Keep account credentials, storage, decoder processes, recognition backends and network calls in host adapters. Reuse the HA provider's job registry. Recheck authorization before every read, report and release. Keep the request language separate from the spoken language and translation target. Translation and the single final reply belong to the responder. Test both adapters against stale leases, late completion, incomplete coverage and receipt uncertainty before deployment.

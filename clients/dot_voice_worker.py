@@ -5,14 +5,19 @@ Deny network egress in the runtime. Never print the returned transcript or pass 
 on a command line. Create one Session per invocation. No messaging or HA calls here.
 """
 from base64 import b64decode
-from dataclasses import dataclass, field
+from voice_pipeline import (Attempt, Failure, Gap, MAX_LEASE_SECONDS, Part, Pending, Result,
+                            TranscriptionPipeline, authorized as _authorized,
+                            require as _require, remaining as _remaining)
+import errno
 from hashlib import sha256
 from importlib.metadata import version
 import multiprocessing
 import os
 from pathlib import Path
 import subprocess
-from threading import Lock
+from threading import Lock, Thread
+from concurrent.futures import Future
+
 
 MODEL_REVISION = '536b0662742c02347bc0e980a01041f333bce120'
 WEIGHTS = '3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671'
@@ -23,25 +28,6 @@ RATE = 16000
 MAX_SECONDS = 2700
 MAX_PART_SECONDS = MAX_SECONDS // 20 + 2
 DECODE_TIMEOUT = 30
-INFERENCE_TIMEOUT = 180
-
-
-class Failure(Exception):
-    """Only a fixed stage label may cross the diagnostic boundary."""
-
-
-@dataclass(frozen=True)
-class Result:
-    part: int
-    parts: int
-    part_sha256: str
-    samples: int
-    text: str = field(repr=False)
-
-
-def _require(condition, stage):
-    if not condition:
-        raise Failure(stage)
 
 
 def _assemble(chunks, index, total):
@@ -55,11 +41,14 @@ def _assemble(chunks, index, total):
             total = total or item['parts']
             size = item['part_bytes']
             digest = item.get('part_sha256')
+            start, end = item.get('part_start_ms'), item.get('part_end_ms')
+            _require(type(start) is int and type(end) is int, 'metadata')
             _require(0 <= index < total <= 20 and 0 < size <= MAX_PART, 'metadata')
         _require(item['part'] == index and item['parts'] == total and
                  item['byte_offset'] == len(data), 'sequence')
         _require(item.get('mime_type') == 'audio/ogg' and item['part_bytes'] == size and
                  item.get('part_sha256') == digest, 'metadata')
+        _require(item.get('part_start_ms') == start and item.get('part_end_ms') == end, 'metadata')
         encoded = item.get('audio_base64')
         _require(isinstance(encoded, str) and len(encoded) <= 4 * MAX_CHUNK // 3, 'chunk')
         try:
@@ -81,10 +70,10 @@ def _assemble(chunks, index, total):
                 _require(key not in item, 'sequence')
     _require(done, 'incomplete')
     _require(sha256(data).hexdigest() == digest, 'integrity')
-    return bytes(data), total, digest
+    return bytes(data), Part(index, total, start, end, digest)
 
 
-def _decode(data):
+def _decode(data, deadline):
     _require(data.startswith(b'OggS') and b'OpusHead' in data[:100], 'decode')
     try:
         pcm = subprocess.check_output([
@@ -92,9 +81,10 @@ def _decode(data):
             '-max_alloc', '67108864', '-threads', '1', '-f', 'ogg', '-i', 'pipe:0',
             '-map', '0:a:0', '-ar', str(RATE), '-ac', '1', '-t', str(MAX_PART_SECONDS + 1),
             '-fs', str((MAX_PART_SECONDS + 1) * RATE * 2), '-f', 's16le', 'pipe:1'],
-            input=data, stderr=subprocess.DEVNULL, timeout=DECODE_TIMEOUT,
+            input=data, stderr=subprocess.DEVNULL, timeout=min(DECODE_TIMEOUT, _remaining(deadline)),
             cwd='/', env={'PATH': os.environ['PATH']})
     except subprocess.TimeoutExpired:
+        _remaining(deadline)
         raise Failure('decode_timeout') from None
     except (OSError, subprocess.SubprocessError):
         raise Failure('decode') from None
@@ -134,9 +124,15 @@ def _child(pipe, pcm, folder, hashes, language):
             stage = 'no_speech'
             raise Failure(stage)
         audio = audio[max(0, active[0]*frame - RATE//2):(active[-1]+1)*frame + RATE//2]
-        segments, _ = model.transcribe(audio, language=language, beam_size=5,
-                                       condition_on_previous_text=False, vad_filter=False)
-        text = ' '.join(segment.text.strip() for segment in segments).strip()
+        try:
+            segments, _ = model.transcribe(audio, language=language, beam_size=5,
+                                           condition_on_previous_text=False, vad_filter=False)
+            text = ' '.join(segment.text.strip() for segment in segments).strip()
+        except OSError as exc:
+            # Only a confirmed local resource error, never an ambiguous pipe failure.
+            if exc.errno == errno.EAGAIN:
+                stage = 'recognition_resource'
+            raise
         pipe.send((None, text) if text else ('no_speech', ''))
     except Exception:
         pipe.send((stage, ''))
@@ -144,60 +140,121 @@ def _child(pipe, pcm, folder, hashes, language):
         pipe.close()
 
 
-def _infer(pcm, folder, hashes, language):
+def _receive(reader, frame):
+    # One blocking reader preserves the entire framed result across controller yields.
+    try:
+        frame.set_result(reader.recv())
+    except (EOFError, OSError, ValueError):
+        frame.set_exception(Failure('incomplete_frame'))
+
+
+def _infer(pcm, folder, hashes, language, deadline):
+    _remaining(deadline)
     ctx = multiprocessing.get_context('spawn')
     reader, writer = ctx.Pipe(duplex=False)
     child = ctx.Process(target=_child, args=(writer, pcm, folder, hashes, language))
+    pump = None
     try:
         child.start()
         writer.close()
-        _require(reader.poll(INFERENCE_TIMEOUT), 'recognition_timeout')
-        error, text = reader.recv()
+        frame = Future()
+        pump = Thread(target=_receive, args=(reader, frame), daemon=True)
+        pump.start()
+        try:
+            error, text = frame.result(timeout=_remaining(deadline))
+        except TimeoutError:
+            raise Failure('lease_deadline') from None
+        _remaining(deadline)
         if error:
             raise Failure(error)
         return text
     finally:
         writer.close()
-        reader.close()
         if child.pid:
             child.join(1)
             if child.is_alive():
-                child.kill()
-                child.join()
+                child.terminate()
+                child.join(1)
+                if child.is_alive():
+                    child.kill()
+                    child.join()
             child.close()
+        if pump and pump.ident is not None:
+            pump.join(1)
+        reader.close()
 
 
 class Session:
-    """After process returns, report recognized once before reading another part."""
+    """Report Result as recognized and Gap as missing before reading another part.
+
+    authorize() must verify the original live invocation and return exactly True.
+    Only confirmed transient local failures can reuse an already verified part.
+    """
     def __init__(self, model_dir, verified_hashes, language=None):
         _require(language in (None, 'he', 'en'), 'language')
         self._config = model_dir, dict(verified_hashes), language
-        self.completed = self.samples = self.total = 0
+        self.pipeline = TranscriptionPipeline()
+        self._decoded_samples = 0
         self.failed = False
         self._lock = Lock()
 
-    def process(self, chunks):
+    @property
+    def completed(self):
+        return self.pipeline.completed
+
+    @property
+    def samples(self):
+        return self.pipeline.samples
+
+    @property
+    def gaps(self):
+        return self.pipeline.gaps
+
+    def submit(self, chunks, *, lease_expires, authorize):
+        deadline = self.pipeline.lease_deadline(lease_expires)
+        _require(callable(authorize), 'authorization')
+        _remaining(deadline)
         _require(self._lock.acquire(False), 'busy')
         try:
-            _require(not self.failed and (not self.total or self.completed < self.total), 'closed')
+            return Pending(lambda: self._process(chunks, deadline, authorize), deadline)
+        except BaseException:
+            self._lock.release()
+            raise
+
+    def process(self, chunks, *, lease_expires, authorize):
+        return self.submit(chunks, lease_expires=lease_expires, authorize=authorize).poll(MAX_LEASE_SECONDS)
+
+    def _process(self, chunks, deadline, authorize):
+        try:
+            index = self.completed + len(self.gaps)
+            _require(not self.failed and not self.pipeline.closed, 'closed')
             self.failed = True
-            stage = 'transfer'
+            _authorized(authorize, deadline)
             try:
-                data, self.total, digest = _assemble(chunks, self.completed, self.total)
-                stage = 'decode'
-                pcm = _decode(data)
-                count = len(pcm) // 2
-                _require(self.samples + count <= RATE * MAX_SECONDS, 'duration')
-                stage = 'recognition'
-                text = _infer(pcm, *self._config)
-                _require(isinstance(text, str) and text.strip(), 'no_speech')
+                data, part = _assemble(chunks, index, self.pipeline.total)
             except Failure:
                 raise
             except Exception:
-                raise Failure(stage) from None
-            result = Result(self.completed, self.total, digest, count, text)
-            self.samples += count
-            self.completed += 1
+                raise Failure('transfer') from None
+            pcm = None
+            def attempt(limit):
+                nonlocal pcm
+                stage = 'decode'
+                try:
+                    if pcm is None:
+                        pcm = _decode(data, limit)
+                        count = len(pcm) // 2
+                        _require(abs(count*1000/RATE-(part.end_ms-part.start_ms)) <= 1, 'duration')
+                        _require(self._decoded_samples + count <= RATE * MAX_SECONDS, 'duration')
+                        self._decoded_samples += count
+                    stage = 'recognition'
+                    return Attempt(_infer(pcm, *self._config, limit), len(pcm)//2)
+                except Failure:
+                    raise
+                except Exception:
+                    raise Failure(stage) from None
+
+            result = self.pipeline.process(part, attempt, authorize=authorize, deadline=deadline, local=True)
             self.failed = False
             return result
         finally:

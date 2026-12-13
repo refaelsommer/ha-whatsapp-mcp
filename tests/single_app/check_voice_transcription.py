@@ -28,6 +28,7 @@ class VoiceNoteDecoderTests(unittest.TestCase):
     def test_decodes_opus_to_whisper_pcm(self):
         for language in ("he", "en"):
             with self.subTest(language=language), patch.object(voice, "recognize") as recognize:
+                recognize.return_value = dict(transcript="fixture", language=language)
                 result = voice.transcribe(self.audio(self.ogg), language)
                 pcm, selected_language = recognize.call_args.args
                 self.assertEqual(selected_language, language)
@@ -79,14 +80,52 @@ class VoiceNoteDecoderTests(unittest.TestCase):
         samples = b"\0" * (45 * voice.PCM_BYTES_PER_SECOND)
         text = dict(transcript="Hello", language="en")
         no_speech = voice.TranscriptionError("NO_SPEECH_RECOGNIZED")
+        coverage = []
         with patch.object(voice, "recognize", side_effect=[text, no_speech, text]):
-            value = voice._recognize(io.BytesIO(samples), len(samples), "en", None)
+            value = voice._recognize(io.BytesIO(samples), len(samples), "en", coverage.append)
             self.assertEqual(value["unrecognized_ranges_seconds"], [[15,30]])
+            self.assertEqual(value["transcript"], "Hello\n\nHello")
+            self.assertEqual(coverage, [33, 33, 66])
         progress = []
-        with patch.object(voice, "recognize", side_effect=[text, voice.TranscriptionError("WHISPER_FAILED")]):
+        with patch.object(voice, "recognize", side_effect=[text, voice.TranscriptionError("WHISPER_FAILED")]) as call:
             with self.assertRaisesRegex(voice.TranscriptionError, "^WHISPER_FAILED$"):
                 voice._recognize(io.BytesIO(samples), len(samples), "en", progress.append)
             self.assertEqual(progress, [33])
+            self.assertEqual(call.call_count, 2)
+
+    def test_no_speech_is_terminal_without_any_recognized_text(self):
+        for seconds, count in ((1, 1), (45, 3)):
+            progress = []
+            samples = bytes(seconds * voice.PCM_BYTES_PER_SECOND)
+            with self.subTest(seconds=seconds), patch.object(
+                voice, "recognize", side_effect=voice.TranscriptionError("NO_SPEECH_RECOGNIZED")
+            ) as call:
+                with self.assertRaisesRegex(voice.TranscriptionError, "^NO_SPEECH_RECOGNIZED$"):
+                    voice._recognize(io.BytesIO(samples), len(samples), "auto", progress.append)
+                self.assertEqual(call.call_count, count)
+                self.assertNotIn(100, progress)
+
+    def test_authorization_rechecked_before_remote_recognition_and_between_parts(self):
+        denied = Mock(side_effect=voice.TranscriptionError("READ_NOT_GRANTED"))
+        with patch.object(voice, "recognize") as call:
+            with self.assertRaisesRegex(voice.TranscriptionError, "^READ_NOT_GRANTED$"):
+                voice.transcribe_stream(self.stream(self.ogg), "example@g.us", "voice-note",
+                                        "en", authorize=denied)
+            call.assert_not_called()
+        samples = bytes(45 * voice.PCM_BYTES_PER_SECOND)
+        progress = []
+
+        def authorize():
+            if progress:
+                raise voice.TranscriptionError("AUDIO_SOURCE_UNAVAILABLE")
+            return True
+
+        with patch.object(voice, "recognize", return_value=dict(transcript="fixture", language="he")) as call:
+            with self.assertRaisesRegex(voice.TranscriptionError, "^AUDIO_SOURCE_UNAVAILABLE$"):
+                voice._recognize(io.BytesIO(samples), len(samples), "auto", progress.append,
+                                 authorize=authorize)
+            self.assertEqual(progress, [33])
+            call.assert_called_once()
 
     def test_forty_five_minute_boundary_and_ordered_progress(self):
         for seconds in (2700, 2701):
@@ -134,6 +173,7 @@ class VoiceNoteDecoderTests(unittest.TestCase):
 
     def test_decoder_errors_release_capacity(self):
         with patch.object(voice, "capacity", voice.BoundedSemaphore(1)), patch.object(voice, "recognize") as recognize:
+            recognize.return_value = dict(transcript="fixture", language="en")
             with self.assertRaisesRegex(voice.TranscriptionError, "^AUDIO_DECODE_FAILED$"):
                 voice.transcribe(self.audio(b"OggSbroken"), "en")
             with patch.object(voice, "MAX_SECONDS", 0), self.assertRaisesRegex(

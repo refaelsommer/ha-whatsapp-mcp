@@ -59,11 +59,14 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
     binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
     job = 'media_' + sha256(binding.encode()).hexdigest()[:32]
 
-    def notify(percent=None, *, stage=None, part=None, total=None):
+    def notify(percent=None, *, stage=None, part=None, total=None, gaps=0):
         if stage is not None:
             if not direct or (stage == 'download' and percent == 0):
                 return
-            return dispatch(*stages.notice(stage, percent, part, total),part=part,total=total)
+            step, key, coverage = stages.notice(stage, percent, part, total, gaps=gaps)
+            if gaps and stage == 'translate':
+                key = 'voice.stage.translate_partial'
+            return dispatch(step, key, coverage, part=part, total=total, gaps=gaps)
         if percent is not None and (type(percent) is not int or not 0 <= percent <= 100):
             return
         step = STOPPED if percent is None else percent - percent % PROGRESS_INCREMENT_PERCENT
@@ -74,14 +77,19 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             key = key.replace('voice.', 'voice.transfer.')
         dispatch(step, key, step)
 
-    def dispatch(step, key, percent, *, part=None, total=None):
+    def dispatch(step, key, percent, *, part=None, total=None, gaps=0):
         outcome = 'reservation_failed'
         try:
             reservation = _reserve(accounts, ref, generation, job, step)
             if not reservation:
                 return
             receipt, = reservation
-            text = translate(key, language, percent=percent, part=part or 1, total=total)
+            completed = (part or 0) - gaps
+            text = translate(key, language, percent=percent, part=part or 1, total=total,
+                             completed=completed, gaps=gaps)
+            if gaps and step == stages.STOP:
+                text = translate('voice.stage.stopped_partial', language, status=text,
+                                 completed=completed-1, gaps=gaps)
             outcome = 'scope_unverified'
             provider.verify_send_scope(chat, source_id)
             if check_access() is not None:

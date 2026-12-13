@@ -151,7 +151,9 @@ class DirectVoiceTests(unittest.TestCase):
                     else:
                         self.assertEqual(chunk['next_byte_offset'], len(assembled))
                 self.assertEqual(sha256(assembled).hexdigest(), chunk['part_sha256'])
+                self.assertEqual(chunk['part_start_ms'],pcm_bytes*1000//voice.PCM_BYTES_PER_SECOND)
                 pcm_bytes += len(self.decode(bytes(assembled)))
+                self.assertEqual(chunk['part_end_ms'],pcm_bytes*1000//voice.PCM_BYTES_PER_SECOND)
         self.assertEqual(pcm_bytes, seconds * voice.PCM_BYTES_PER_SECOND)
 
     def test_over_limit_rejected_before_encoding(self):

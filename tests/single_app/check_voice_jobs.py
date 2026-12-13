@@ -28,9 +28,9 @@ class VoiceJobs(unittest.TestCase):
         self.assertEqual(jobs.current['a']['idle_deadline'],jobs.reports['a','one'].expires)
         last = get('one',1)
         other = get('two')
-        self.assertEqual(report('one',1,last),('recognition',100,2))
-        self.assertEqual(report('two',0,other,'stopped'),('stop',None,2))
-        self.assertEqual(report('one',1,last,'translating'),('translate',None,2))
+        self.assertEqual(report('one',1,last),('recognition',100,2,2,0))
+        self.assertEqual(report('two',0,other,'stopped'),('stop',None,2,0,0))
+        self.assertEqual(report('one',1,last,'translating'),('translate',None,2,2,0))
         self.assertFalse(jobs.current)
 
     def test_same_event_poll_and_paging(self):

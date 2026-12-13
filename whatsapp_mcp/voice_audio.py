@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 import subprocess
 
-from voice_transcription import PCM, TranscriptionError, decoded_stream, pcm_parts, part_count
+from voice_transcription import PCM, PCM_BYTES_PER_SECOND, TranscriptionError, decoded_stream, pcm_parts, part_count
 
 
 CHUNK_BYTES = 96 * 1024
@@ -37,13 +37,22 @@ def _encode(chunk):
     return clip
 
 
+class PreparedClip(bytes):
+    """Keep original sample boundaries even when a client cannot decode this clip."""
+    def __new__(cls, data, start, end):
+        clip = super().__new__(cls, data)
+        clip.start_ms = start * 1000 // PCM_BYTES_PER_SECOND
+        clip.end_ms = end * 1000 // PCM_BYTES_PER_SECOND
+        return clip
+
+
 def prepare(client, jid, mid, *, download_progress=None, encoded=None):
     """Download once and return complete playable clips, in order, without recognition."""
     with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
         total = part_count(size)
         clips = []
-        for _, _, samples in pcm_parts(pcm, size):
-            clips.append(_encode(samples))
+        for start, end, samples in pcm_parts(pcm, size):
+            clips.append(PreparedClip(_encode(samples), start, end))
             if encoded:
                 encoded(len(clips),total)
         return tuple(clips)
@@ -65,6 +74,8 @@ def chunk(clip, offset, limit=CHUNK_BYTES):
                   part_bytes=len(clip), part_sha256=sha256(clip).hexdigest(),
                   chunk_sha256=sha256(data).hexdigest(), part_complete=end == len(clip),
                   audio_base64=b64encode(data).decode('ascii'))
+    if isinstance(clip, PreparedClip):
+        result.update(part_start_ms=clip.start_ms, part_end_ms=clip.end_ms)
     if end < len(clip):
         result['next_byte_offset'] = end
     return result

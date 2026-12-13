@@ -231,6 +231,21 @@ class VoiceNoticeTests(unittest.TestCase):
                 self.assertIn('Transcribing · part 1 of 20 · 5%',texts[5+total])
                 self.assertIn('Translating',texts[-1])
 
+    def test_gap_never_counts_as_recognized(self):
+        for lang, label in [('en','gaps 1'),('he','חסרים 1')]:
+            self.operations.clear()
+            notify = make_voice_progress(self.accounts,self.provider,self.ref,'generation',
+                    self.chat,'source',('e' if lang=='he' else 'f')*32,lang,self.access,direct=True)
+            notify(stage='start')
+            for i in range(1,5):
+                notify(stage='recognition',part=i,total=4,gaps=int(i>=3))
+            texts = [args['text'] for _,args in self.operations]
+            self.assertEqual(len(texts),5)
+            for text,pct in zip(texts[1:],(25,50,50,75)):
+                self.assertIn(str(pct)+'%',text)
+            self.assertIn(label,texts[-1])
+            self.assertNotIn('100%',texts[-1])
+
     def test_stopped_and_late_recognition(self):
         from voice_stages import Recognition
         from whisper_client import TranscriptionError

@@ -5,9 +5,12 @@ import errno
 import os
 import subprocess
 from threading import BoundedSemaphore
+from time import monotonic
 
 from transcript_cache import cached_transcript
-from whisper_client import PCM, PCM_BYTES_PER_SECOND, TranscriptionError, recognize
+from voice_pipeline import Attempt, Failure, Gap, Part, TranscriptionPipeline
+from whisper_client import (CONNECT_TIMEOUT_SECONDS, PCM, PCM_BYTES_PER_SECOND, RESPONSE_TIMEOUT_SECONDS,
+                            TranscriptionError, recognize)
 from worker_download import DownloadError, download, private_file
 
 
@@ -93,27 +96,46 @@ def pcm_parts(pcm, size):
         yield start, end, chunk
 
 
-def _recognize(pcm, size, language, progress):
+def _recognize(pcm, size, language, progress, *, authorize=lambda: True):
+    """Use the shared ordered pipeline. Never retry a Wyoming request after an error."""
+    pipeline = TranscriptionPipeline()
+    total = part_count(size)
     texts = []
     unrecognized = []
     detected = language
-    for start, end, chunk in pcm_parts(pcm, size):
-        try:
-            result = recognize(chunk, language)
-        except TranscriptionError as exc:
-            if str(exc) != 'NO_SPEECH_RECOGNIZED' or (start == 0 and end == size):
+    for index, (start, end, chunk) in enumerate(pcm_parts(pcm, size)):
+        start_ms = start * 1000 // PCM_BYTES_PER_SECOND
+        end_ms = max(start_ms + 1, end * 1000 // PCM_BYTES_PER_SECOND)
+        part = Part(index, total, start_ms, end_ms, '')
+        response = None
+
+        def attempt(deadline):
+            nonlocal response
+            try:
+                response = recognize(chunk, language)
+            except TranscriptionError as exc:
+                if str(exc) == 'NO_SPEECH_RECOGNIZED':
+                    raise Failure('no_speech') from None
                 raise
-            unrecognized.append([round(start / PCM_BYTES_PER_SECOND, 3), round(end / PCM_BYTES_PER_SECOND, 3)])
+            return Attempt(response['transcript'], len(chunk) // PCM['width'], response.get('language') or language)
+
+        try:
+            result = pipeline.process(part, attempt, authorize=authorize, allow_silence=total > 1,
+                                      deadline=monotonic() + CONNECT_TIMEOUT_SECONDS + RESPONSE_TIMEOUT_SECONDS)
+        except Failure as exc:
+            error = {'no_speech':'NO_SPEECH_RECOGNIZED', 'authorization':'READ_NOT_GRANTED',
+                     'lease_deadline':'WHISPER_TIMEOUT'}.get(str(exc), 'WHISPER_FAILED')
+            raise TranscriptionError(error) from None
+        if isinstance(result, Gap):
+            unrecognized.append([start_ms / 1000, end_ms / 1000])
         else:
-            if start == 0 and end == size:
-                if progress:
-                    progress(100)
-                return result
             if not texts:
-                detected = result.get('language') or language
-            texts.append(result['transcript'])
+                detected = result.language or language
+            texts.append(result.text)
         if progress and (end < size or texts):
-            progress(round(100 * end / size))
+            progress(pipeline.progress.percent)
+        if total == 1 and texts:
+            return response
     if not texts:
         raise TranscriptionError('NO_SPEECH_RECOGNIZED')
     result = dict(transcript='\n\n'.join(texts), language=detected)
@@ -143,9 +165,9 @@ def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
         yield pcm, size
 
 
-def transcribe_stream(client, jid, mid, language, progress=None):
+def transcribe_stream(client, jid, mid, language, progress=None, *, authorize=lambda: True):
     with decoded_stream(client, jid, mid) as (pcm, size):
-        return _recognize(pcm, size, language, progress)
+        return _recognize(pcm, size, language, progress, authorize=authorize)
 
 
 def transcribe(content, language, progress=None):

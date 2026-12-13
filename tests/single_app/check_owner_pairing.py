@@ -389,8 +389,9 @@ class PairingTests(TestCase):
                     self.assertEqual([c.args[0] for c in calls[1:4]],[0,53,100])
                     self.assertEqual([(c.kwargs['part'],c.kwargs['total']) for c in calls[-3:]],
                                      [(1,2),(2,2),(0,2)])
-                    ack = staged('recognized',**digest)
-                    self.assertEqual((ack['state'],ack['progress_percent']),('reported',50))
+                    gap = kind=='new'
+                    ack = staged('gap',failure_stage='decode',**digest) if gap else staged('recognized',**digest)
+                    self.assertEqual((ack['state'],ack['progress_percent']),('reported',0 if gap else 50))
                     self.assertNotIn('audio_base64',ack)
                     self.assertEqual(staged('recognized',**digest)['error_code'],'AUDIO_REPORT_INVALID')
                     final = dict(part_sha256=staged(part=1)['part_sha256'])
@@ -399,7 +400,9 @@ class PairingTests(TestCase):
                         self.assertEqual(staged('recognized',1,**final)['error_code'],'AUDIO_REPORT_INVALID')
                         self.assertEqual(calls[-1].kwargs['stage'],'stop_decode')
                     else:
-                        self.assertEqual(staged('recognized',1,**final)['progress_percent'],100)
+                        report = staged('recognized',1,**final)
+                        self.assertEqual(report['progress_percent'],50 if gap else 100)
+                        self.assertEqual((report['completed'],report['gaps']),(1,1) if gap else (2,0))
                         self.assertEqual(staged('translating',1,**final)['stage'],'translate')
                         self.assertEqual(staged('translating',1,**final)['error_code'],'AUDIO_REPORT_INVALID')
                     self.assertEqual(staged()['error_code'],'AUDIO_PART_UNAVAILABLE')

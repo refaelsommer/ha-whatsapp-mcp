@@ -3,7 +3,9 @@
 ## December 13, 2026 · Paired replies
 
 - [x] Reproduced the missing prefix rejection and verified the corrected reaction and quote path through a scoped worker fixture. [Acceptance procedure](owner-phone-pairing.md#replies-on-an-enrolled-phone).
-- [ ] Confirm 0.0.237 deployment, hosted instruction parity and a fresh live receipt.
+- [x] Verified 0.0.237 running after [worker and image checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49126615243). Dot reported a fresh enrolled SELF target, quote, reply receipt and lease release. Confirmed native and MCP responder revision 55. This does not grant managed history.
+- [x] Grok reported hosted discovery, native parity and MCP sync. Independently matched both saved definition digests for responder revision 80 and schedule watcher revision 3. Grok remains on standby. A separate mailbox-only probe received a correlated scheduled pickup receipt.
+- [ ] Verify a fresh Grok hosted reply during its next authorized assignment.
 
 ## December 13, 2026 · Scheduled update reconciliation
 
@@ -15,7 +17,7 @@
 
 - [x] Added [saved lists, removal guards and one successful change per invocation](invocation-triggers.md) in 0.0.236.
 - [x] Verified 0.0.236 started after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49124763602). HA lists all three trigger routes. Dot confirmed native and backup parity at responder revision 54.
-- [ ] Verify a genuine owner removal receipt with the saved lists. Grok coordination deferred.
+- [ ] Verify a genuine owner removal receipt with the saved lists. Grok configuration synced in the 0.0.237 review.
 
 ## December 13, 2026 · Invocation triggers
 
@@ -23,7 +25,7 @@
 - [x] Installed 0.0.235 after [packaged and worker checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49120988303). Verified all three route schemas in fixtures, all three corresponding operations listed by HA and ChatGPT tool refresh. No account or chat grants changed.
 - [x] Dot confirmed discovery for the two native prefixes and enrolled SELF. Verified responder revision 53 with matching native and MCP instructions. The listener, existing grants and pins stayed unchanged.
 - [x] Dot reported live enrolled SELF acceptance on 0.0.235. Separate owner requests added a name and a reaction. Both triggered later replies. HA declined a two-letter name with a Hebrew explanation and verified it was absent. Receipts and lease releases confirmed. Assignment revision 18 acknowledged with unchanged grants and history binding.
-- [ ] Still untested live: Person A changes, removal, and a member proposal with same-chat owner decision. Person B live acceptance waived. Grok synchronization deferred.
+- [ ] Still untested live: Person A changes, removal, and a member proposal with same-chat owner decision. Person B live acceptance waived. Grok configuration synced in the 0.0.237 review.
 
 ## December 13, 2026 · First enrolled SELF invocation
 

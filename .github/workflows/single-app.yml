@@ -47,6 +47,7 @@ jobs:
       - run: python3 tests/single_app/check_attachment_policy.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_schedule_dispatch.py
+      - run: python3 tests/single_app/check_translation.py
       - run: python3 tests/single_app/check_assignments.py
       - run: python3 tests/single_app/check_context_sync.py
       - run: python3 tests/single_app/check_context_v5.py

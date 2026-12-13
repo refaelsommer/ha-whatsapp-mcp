@@ -15,7 +15,7 @@ from runtime_config import SLOTS
 
 PAIRING_PAGE_REFRESH_SECONDS = 5
 SIGNAL_TABS = tuple(account_settings_views.SIGNAL_TITLES.items())
-ACCOUNT_TABS = (('permissions', 'Chat permissions'), ('users', 'Authorized Users'))
+ACCOUNT_TABS = (('permissions', 'dashboard.chat_permissions'), ('users', 'dashboard.authorized_users'))
 
 
 @dataclass(frozen=True)
@@ -45,29 +45,29 @@ class AccountDetail:
             return ''
         if self.state == 'Awaiting QR scan':
             version = escape(urlencode({'generation': self.generation}), quote=True)
-            return (f'<p>{tr("On your phone, open WhatsApp → Linked devices → Link a device.")}</p>'
-                    f'<img class="qr" src="../pair/{self.ref}?{version}" alt="WhatsApp pairing QR code">')
-        text = ('WhatsApp has ended the pairing session.' if self.state == 'Signed out' else
-                'Waiting for WhatsApp. This page checks again automatically.')
+            return (f'<p>{tr("dashboard.pairing.link_steps")}</p>'
+                    f'<img class="qr" src="../pair/{self.ref}?{version}" alt="{escape(tr("dashboard.whatsapp_pairing_qr_code"))}">')
+        text = ('dashboard.whatsapp_has_ended_the_pairing_session' if self.state == 'Signed out' else
+                'dashboard.pairing.waiting')
         return f'<p>{tr(text)}</p>'
 
 
 def _members(server, model, params, tr):
     pending = params.get('view', 'pending') != 'approved'
     nav = segmented_links((f'?list=users&view={view}', tr(title), active)
-                          for view, title, active in [('pending','Pending',pending),('approved','Approved',not pending)])
+                          for view, title, active in [('pending','dashboard.pending',pending),('approved','dashboard.approved',not pending)])
     cards = views.authorized_rows(server, tr, model.ref, pending)
     with closing(server.accounts.connect()) as db:
         owner = assignments.effective_owner(db, assignments.RESPONDER, assignments.default_responder(db))
     status = ''
     if owner not in server.member_wake_bots:
-        notice = tr('Member replies are awaiting a dedicated responder connection.')
+        notice = tr('dashboard.members.connection_required')
         status = f'<p class="note" role="status">{notice} <bdi>{"GrokBot" if owner=="grok" else "Dot"}</bdi></p>'
     elif not server.member_review_configured:
-        status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
+        status = f'<p class="note" role="status">{tr("dashboard.members.review_setup")}</p>'
     picker = member_picker.picker(server, model.ref, model.generation, params, tr)
-    return (f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{picker}<nav class="segments">{nav}</nav>'
-            + (''.join(cards) or f'<p>{tr("No matches.")}</p>') + '</section>')
+    return (f'<section class="panel"><h2>{tr("dashboard.authorized_users")}</h2>{status}{picker}<nav class="segments">{nav}</nav>'
+            + (''.join(cards) or f'<p>{tr("dashboard.no_matches")}</p>') + '</section>')
 
 
 def _settings(server, model, params, tr):
@@ -95,11 +95,11 @@ def page(server, model, params, tr, theme):
     tabs = segmented_links((f'?list={key}', tr(label), key == model.selected) for key, label in model.tabs)
     content = (f'<div class="account-identity"><bdi class="ref">{escape(model.ref)}</bdi>'
                f'{account_status(model.state, tr)}</div>{model.session_info(tr)}'
-               f'<div class="account-workspace"><nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
+               f'<div class="account-workspace"><nav class="segments account-tabs" aria-label="{tr("dashboard.settings")}">{tabs}</nav>'
                f'<div class="account-content">{settings}</div></div>')
     if server.workers.removable(model.ref):
-        content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{model.ref}">{tr("Delete account")}</a>'
-                    f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
+        content += (f'<section class="panel danger"><h2>{tr("dashboard.danger_zone")}</h2><a href="../delete/{model.ref}">{tr("dashboard.delete_account")}</a>'
+                    f'<p>{tr("dashboard.account.remove_confirm")}</p></section>')
     refresh = None if model.state == 'Logged in' else PAIRING_PAGE_REFRESH_SECONDS
     return document(f'{model.name} · WhatsApp accounts', theme, page_heading(model.name) + content,
                     'account-detail', refresh_seconds=refresh)

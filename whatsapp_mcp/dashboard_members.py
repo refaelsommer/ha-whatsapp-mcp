@@ -19,7 +19,7 @@ def update(handler, form, return_to):
     fields = ('account', 'generation', 'default_revision', 'rules') if defaults else (
         'account', 'grant', 'revision', 'rules', 'topics', 'topic_revision')
     if not handler.valid_form(form, *fields):
-        return handler.reply(403, 'Invalid rules request')
+        return handler.reply(403, handler.tr('dashboard.invalid_rules_request'))
     ref = form['account'][0]
     try:
         rules = decode(form)
@@ -29,30 +29,30 @@ def update(handler, form, return_to):
             accounts.save_member_rules(ref, form['grant'][0], int(form['revision'][0]), rules,
                                        (form['topics'][0], int(form['topic_revision'][0])))
     except ValueError:
-        return handler.reply(409, handler.tr('Reload and check the current rules before saving.'))
+        return handler.reply(409, handler.tr('dashboard.members.save_conflict'))
     return handler.redirect(return_to or f'setup/{ref}?list=users&view=approved')
 
 
 def add(handler, form):
     if not handler.valid_form(form, 'ref', 'generation', 'chat', 'person', 'revision', 'topics', 'rules'):
-        return handler.reply(403, 'Invalid approval')
+        return handler.reply(403, handler.tr('dashboard.invalid_approval'))
     ref, generation, chat, person = (form[k][0] for k in ('ref','generation','chat','person'))
     accounts = handler.server.accounts
     if ref not in SLOTS or generation != accounts.generation(ref):
-        return handler.reply(409, 'Account changed')
+        return handler.reply(409, handler.tr('dashboard.account_changed'))
     try:
         label, members = handler.server.member_roster.members(ref, chat, handler.server.catalog)
     except ROSTER_TRANSPORT_ERRORS:
-        return handler.reply(503, handler.tr('Chat or roster unavailable.'))
+        return handler.reply(503, handler.tr('dashboard.chat_or_roster_unavailable'))
     except ValueError:
-        return handler.reply(409, handler.tr('Chat or roster unavailable.'))
+        return handler.reply(409, handler.tr('dashboard.chat_or_roster_unavailable'))
     if person not in members:
-        return handler.reply(409, 'Member unavailable')
+        return handler.reply(409, handler.tr('dashboard.member_unavailable'))
     try:
         accounts.approve_member(ref, generation, chat, person, label, members[person],
                                 form['topics'][0], int(form['revision'][0]), decode(form))
     except ValueError:
-        return handler.reply(409, handler.tr('Check the current member, request and rules before approving.'))
+        return handler.reply(409, handler.tr('dashboard.members.review_required'))
     return handler.redirect(f'setup/{ref}?list=users&view=approved')
 
 
@@ -73,19 +73,19 @@ def decide(handler, form, return_to):
     has_policy = confirm and single_fields(form, 'token', 'grant', 'topics', 'revision', 'rules')
     fields = ('grant', 'topics', 'revision', 'rules') if has_policy else ('grant',)
     if not handler.valid_form(form, *fields):
-        return handler.reply(403, 'Invalid member decision')
+        return handler.reply(403, handler.tr('dashboard.invalid_member_decision'))
     grant = form['grant'][0]
     if confirm:
         try:
             policy = (form['topics'][0], int(form['revision'][0]), decode(form)) if has_policy else None
             confirm_request(handler.server, grant, policy)
         except ROSTER_TRANSPORT_ERRORS:
-            return handler.reply(503, handler.tr('Chat or roster unavailable.'))
+            return handler.reply(503, handler.tr('dashboard.chat_or_roster_unavailable'))
         except ValueError:
-            return handler.reply(409, handler.tr('Check the current member, request and rules before approving.'))
+            return handler.reply(409, handler.tr('dashboard.members.review_required'))
     elif handler.path == '/decline-invoker':
         if not handler.server.accounts.decline_participant_request(grant):
-            return handler.reply(409, handler.tr('This permission request is no longer pending.'))
+            return handler.reply(409, handler.tr('dashboard.permissions.no_longer_pending'))
     elif not handler.server.accounts.revoke_participant(grant):
-        return handler.reply(409, handler.tr('This member grant is no longer active.'))
+        return handler.reply(409, handler.tr('dashboard.this_member_grant_is_no_longer_active'))
     return handler.redirect(return_to)

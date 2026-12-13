@@ -31,6 +31,7 @@ import responder_settings_views
 import backup_dashboard
 import dashboard_confirmations as confirmations
 import dashboard_language
+from translation import translate
 import dashboard_layout
 import dashboard_permissions
 import dashboard_queues
@@ -89,8 +90,8 @@ class Handler(BaseHTTPRequestHandler):
         return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
                 if k in ('q','list','tab','view','add','chat')}
 
-    def tr(self, text):
-        return dashboard_language.HE.get(text, text) if self.language == 'he' else text
+    def tr(self, key, **params):
+        return translate(key, self.language, **params)
 
     def log_message(self, *args):
         pass
@@ -118,14 +119,14 @@ class Handler(BaseHTTPRequestHandler):
     def delete_page(self, ref, name, stage, ticket):
         tr = self.tr
         review = stage == 'review'
-        title = tr('Delete account?' if review else 'Final confirmation')
+        title = tr('dashboard.delete_account_question' if review else 'dashboard.final_confirmation')
         details = [
-            tr('Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.'),
-            tr('Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.'),
+            tr('dashboard.account.delete_warning'),
+            tr('dashboard.account.deletion_preserves'),
         ]
         return self.reply(200, confirmations.page(THEME, title, name, details, f'../setup/{ref}',
-            tr('Cancel and return to account'), f'../delete/{ref}', dict(stage=stage, mode='full', ticket=ticket),
-            tr('Continue to final confirmation' if review else 'Permanently delete account')))
+            tr('dashboard.cancel_and_return_to_account'), f'../delete/{ref}', dict(stage=stage, mode='full', ticket=ticket),
+            tr('dashboard.continue_to_final_confirmation' if review else 'dashboard.permanently_delete_account')))
 
     def do_HEAD(self):
         self.do_GET()
@@ -171,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,chat_permission_views.queue_and_bell(self.server,tr))
         if path == '/approvals':
             body = chat_permission_views.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
-            title = tr("Pending chat approvals")
+            title = tr("dashboard.pending_chat_approvals")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + body, 'chat-permissions'))
         if path in ('/queues','/queue-list'):
             body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
@@ -179,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
             section = f'<section class="queue-list">{body}</section>'
             if path == '/queue-list':
                 return self.reply(200,section)
-            title = tr("Queues")
+            title = tr("dashboard.queues")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
         if path == '/context-self-audit':
             from context_audit import self_audit
@@ -199,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(self.path.partition('?')[2])
             expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
             panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
-            title = tr("Settings")
+            title = tr("dashboard.settings")
             return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
         if path in ('/dot', '/grok'):
             return self.reply(200, dashboard_responder.overview(self.server, path[1:], self.params, tr, THEME))
@@ -207,11 +208,11 @@ class Handler(BaseHTTPRequestHandler):
             pairing = getattr(getattr(self.server.workers,'approvals',None),'pairing',None)
             key = pairing.admin_preview() if pairing and pairing.preview else None
             if key:
-                title = tr('Link your additional phone')
+                title = tr('dashboard.link_your_additional_phone')
                 content = (f'<section class="panel"><h1>{title}</h1>'
-                           f'<p>{tr("Scan only with your own phone. Linking gives this server access to its WhatsApp messages.")}</p>'
-                           f'<img class="qr" src="owner-pair-preview?ref={key}" alt="{tr("WhatsApp pairing QR code")}">'
-                           f'<a class="back-button" href="./?home=1">{tr("All accounts")}</a></section>')
+                           f'<p>{tr("dashboard.pairing.scan_warning")}</p>'
+                           f'<img class="qr" src="owner-pair-preview?ref={key}" alt="{tr("dashboard.whatsapp_pairing_qr_code")}">'
+                           f'<a class="back-button" href="./?home=1">{tr("dashboard.all_accounts")}</a></section>')
                 return self.reply(200,dashboard_layout.document(title,THEME,content,'account-detail'))
         if path == '/':
             overview = account_overview.AccountOverview.load(
@@ -219,12 +220,12 @@ class Handler(BaseHTTPRequestHandler):
             tunnel = self.server.tunnel
             return self.reply(200, account_overview.page(
                 overview, self.params, tr, THEME, self.server.form_token,
-                tunnel.status() if tunnel else 'Disabled', chat_permission_views.queue_and_bell(self.server, tr)))
+                tunnel.status() if tunnel else 'dashboard.disabled', chat_permission_views.queue_and_bell(self.server, tr)))
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             identity = self.server.accounts.dashboard_identity(ref)
             if identity is None or not self.server.workers.removable(ref):
-                return self.reply(404, 'Account unavailable for removal')
+                return self.reply(404, self.tr('dashboard.account_unavailable_for_removal'))
             # QR status can follow a logout while the slot still holds an archive.
             # Both confirmation pages explicitly authorize full local removal.
             name, generation = identity
@@ -236,22 +237,22 @@ class Handler(BaseHTTPRequestHandler):
             model = account_detail.AccountDetail.load(self.server.accounts, self.server.worker_sessions,
                 getattr(self.server, 'signal_lists', None), ref, self.params.get('list'))
             if model is None:
-                return self.reply(404, 'Unknown account')
+                return self.reply(404, self.tr('dashboard.unknown_account'))
             page = account_detail.page(self.server, model, self.params, tr, THEME)
             if page is None or self.server.accounts.dashboard_identity(ref) != (model.name, model.generation):
-                return self.reply(409, 'Account changed')
+                return self.reply(409, self.tr('dashboard.account_changed'))
             return self.reply(200, page)
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
         identity = self.server.accounts.dashboard_identity(ref) if ref in SLOTS else None
         if identity is None:
-            return self.reply(404, 'Unknown account')
+            return self.reply(404, self.tr('dashboard.unknown_account'))
         expected = parse_qs(self.path.partition('?')[2], keep_blank_values=True).get('generation')
         if expected is not None and expected != [identity[1]]:
-            return self.reply(409, 'Account changed')
+            return self.reply(409, self.tr('dashboard.account_changed'))
         result = self.server.worker_sessions.pairing_qr(ref)
         if self.server.accounts.dashboard_identity(ref) != identity:
-            return self.reply(409, 'Account changed')
+            return self.reply(409, self.tr('dashboard.account_changed'))
         return self.reply(result.status, result.body, result.content_type)
 
     def valid_form(self, form, *fields):
@@ -305,11 +306,11 @@ class Handler(BaseHTTPRequestHandler):
         if (self.path not in SIMPLE_ACTIONS and self.path not in dashboard_permissions.DECISION_PATHS
                 and self.path not in dashboard_members.PATHS
                 and not any((permissions, backup, deleting, approving, signals))):
-            return self.reply(404, 'Unknown operation')
+            return self.reply(404, self.tr('dashboard.unknown_operation'))
         try:
             form = read_form(self.path, self.headers, self.rfile)
         except ValueError:
-            return self.reply(400, 'Invalid account form')
+            return self.reply(400, self.tr('dashboard.invalid_account_form'))
         try:
             if self.path in dashboard_queues.PATHS:
                 return dashboard_queues.update(self, form)
@@ -323,30 +324,30 @@ class Handler(BaseHTTPRequestHandler):
                 return dashboard_responder.save_interval(self,form)
             if self.path == '/context-cancel':
                 if not self.valid_form(form,'token','switch_id'):
-                    return self.reply(403,'Invalid form')
+                    return self.reply(403,self.tr('dashboard.invalid_form'))
                 import context_repository
                 try:
                     context_repository.cancel(self.server.accounts,form['switch_id'][0])
                 except ValueError:
-                    return self.reply(409,'Switch changed')
+                    return self.reply(409,self.tr('dashboard.switch_changed'))
                 return self.redirect('settings?responder=open#responder-settings')
             if self.path == '/automation-assignment':
                 if not self.valid_form(form, 'key', 'selection', 'revision'):
-                    return self.reply(403,'Invalid assignment form')
+                    return self.reply(403,self.tr('dashboard.invalid_assignment_form'))
                 try:
                     assignments.select(self.server.accounts,form['key'][0],form['selection'][0],form['revision'][0])
                 except ValueError as error:
-                    return self.reply(409,escape(str(error)))
+                    return self.reply(409,escape(self.tr(str(error))))
                 return self.redirect('settings?assignments=open#assignments')
             if self.path in ('/responder','/responder-revoke'):
                 return dashboard_responder.update(self, form, THEME)
             if self.path in dashboard_permissions.DECISION_PATHS:
                 if not self.valid_form(form, 'grant'):
-                    return self.reply(403, 'Invalid permission request')
+                    return self.reply(403, self.tr('dashboard.invalid_permission_request'))
                 try:
                     dashboard_permissions.apply_decision(self.server, self.path, form['grant'][0])
                 except ValueError:
-                    return self.reply(409, 'Request unavailable')
+                    return self.reply(409, self.tr('dashboard.request_unavailable'))
                 return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if permissions:
                 return dashboard_permissions.update_delegation(self, form, query)
@@ -361,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/accounts':
                 return account_admin.create(self, form)
         except (KeyError, ValueError):
-            return self.reply(400, 'Invalid dashboard operation')
+            return self.reply(400, self.tr('dashboard.invalid_dashboard_operation'))
         except sqlite3.OperationalError:
-            return self.reply(503, self.tr('The dashboard database is unavailable. Check the current state before retrying.'))
-        return self.reply(404, 'Unknown operation')
+            return self.reply(503, self.tr('dashboard.database.unavailable'))
+        return self.reply(404, self.tr('dashboard.unknown_operation'))

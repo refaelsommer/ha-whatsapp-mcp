@@ -14,23 +14,23 @@ import responder
 import responder_settings_views
 
 
-TABS = {'history': 'Action history', 'backups': 'Automation backups',
-        'invokers': 'Authorized Users', 'reads': 'Chat permissions'}
+TABS = {'history': 'dashboard.action_history', 'backups': 'dashboard.automation_backups',
+        'invokers': 'dashboard.authorized_users', 'reads': 'dashboard.chat_permissions'}
 PERMISSION_ACTION = re.compile(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"')
 
 
 def connection_metrics(server, origin):
     with closing(server.accounts.connect()) as db:
         status = responder.ResponderStatus.read(db)
-    metrics = [('Default responder', 'GrokBot' if status.mode == 'grok' else 'Dot')]
+    metrics = [('dashboard.default_responder', 'GrokBot' if status.mode == 'grok' else 'Dot')]
     if origin == 'grok':
-        metrics.extend([('Webhook', 'Configured' if status.configured else 'Not configured'),
-                        ('Hosted responder connector', 'Configured' if getattr(server, 'grok_runtime_configured', False)
-                         else 'Not configured')])
+        metrics.extend([('dashboard.webhook', 'dashboard.configured' if status.configured else 'dashboard.not_configured'),
+                        ('dashboard.hosted_responder_connector', 'dashboard.configured' if getattr(server, 'grok_runtime_configured', False)
+                         else 'dashboard.not_configured')])
     else:
-        metrics.extend([('Shared tunnel', server.tunnel.status() if server.tunnel else 'Disabled'),
-                        ('Shared plugin', 'Configured' if server.catalog else 'Disabled')])
-    metrics.append(('Automation library', 'Configured' if getattr(server, 'library', None) else 'Disabled'))
+        metrics.extend([('dashboard.shared_tunnel', server.tunnel.status() if server.tunnel else 'dashboard.disabled'),
+                        ('dashboard.shared_plugin', 'dashboard.configured' if server.catalog else 'dashboard.disabled')])
+    metrics.append(('dashboard.automation_library', 'dashboard.configured' if getattr(server, 'library', None) else 'dashboard.disabled'))
     return metrics
 
 
@@ -53,7 +53,7 @@ def overview(server, origin, params, tr, theme):
         body = PERMISSION_ACTION.sub(lambda match: f'action="{match[1]}?{suffix}"', body)
     metrics = ''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
                       for label, value in connection_metrics(server, origin))
-    connection = (f'<details class="connection-details"><summary>{tr("Connection details")}</summary>'
+    connection = (f'<details class="connection-details"><summary>{tr("dashboard.connection_details")}</summary>'
                   f'<dl class="metrics responder-metrics">{metrics}</dl></details>')
     content = f'{page_heading(name)}{connection}<nav class="segments">{navigation}</nav>{body}'
     return document(f'{name} · WhatsApp MCP', theme, content, 'dot-dashboard')
@@ -64,9 +64,9 @@ def update(handler, form, theme):
     fields = {'token', 'reviewed', 'confirm'} if revoking else {'token', 'reviewed', 'mode', 'url', 'secret'}
     if (form.keys() - fields or any(len(values) != 1 for values in form.values())
             or not handler.valid_form_token(form.get('token', [''])[0])):
-        return handler.reply(403, 'Invalid settings form')
+        return handler.reply(403, handler.tr('dashboard.invalid_settings_form'))
     if revoking and form.get('confirm') != ['yes']:
-        return handler.reply(403, 'Confirmation required')
+        return handler.reply(403, handler.tr('dashboard.confirmation_required'))
     partial = handler.headers.get('X-Responder-Panel') == '1'
     mode = form.get('mode', [''])[0]
     try:
@@ -85,7 +85,7 @@ def update(handler, form, theme):
             selected=None if stale else mode, responder_only=not stale)
         if partial:
             return handler.reply(code, editor)
-        title = handler.tr('Settings')
+        title = handler.tr('dashboard.settings')
         content = f'<a class="back-button" href="settings">{title}</a>{editor}'
         return handler.reply(code, document(title, theme, content))
     if partial:
@@ -95,24 +95,24 @@ def update(handler, form, theme):
 
 def request_backup(handler,form):
     if not handler.valid_form(form,'token','reviewed'):
-        return handler.reply(403,'Invalid form')
+        return handler.reply(403,handler.tr('dashboard.invalid_form'))
     sync = getattr(handler.server.accounts,'context_sync',None)
     if not sync:
-        return handler.reply(409,'Backup unavailable')
+        return handler.reply(409,handler.tr('dashboard.backup_unavailable'))
     try:
         sync.request_backup(form['reviewed'][0])
     except ValueError:
-        return handler.reply(409,'Backup unavailable or settings changed')
+        return handler.reply(409,handler.tr('dashboard.backup_unavailable_or_settings_changed'))
     return handler.redirect('settings?responder=open#responder-settings',no_store=True)
 
 
 def save_interval(handler,form):
     if not handler.valid_form(form,'token','hours','previous'):
-        return handler.reply(403,'Invalid form')
+        return handler.reply(403,handler.tr('dashboard.invalid_form'))
     if not getattr(handler.server.accounts,'context_sync',None):
-        return handler.reply(409,'Backup unavailable')
+        return handler.reply(409,handler.tr('dashboard.backup_unavailable'))
     try:
         context_repository.save_interval(handler.server.accounts,form['hours'][0],form['previous'][0])
     except ValueError as exc:
-        return handler.reply(409,escape(str(exc)))
+        return handler.reply(409,escape(handler.tr(str(exc))))
     return handler.redirect('settings?responder=open#responder-settings',no_store=True)

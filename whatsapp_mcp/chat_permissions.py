@@ -8,7 +8,7 @@ import legacy_permissions
 import read_requests
 
 OPERATIONS = ('read', 'write', 'send_text')
-LABELS = {'read': 'Read recent messages', 'write': 'Write', 'send_text': 'Send text messages'}
+LABELS = {'read': 'dashboard.read_recent_messages', 'write': 'dashboard.write', 'send_text': 'dashboard.send_text_messages'}
 
 
 def initialize(accounts):

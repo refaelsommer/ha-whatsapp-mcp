@@ -13,13 +13,13 @@ def permissions_panel(ref, name, targets, token, tr, params):
     query = escape(permission_list_query(params.get('view'), params.get('q')), quote=True)
     for target, label, source_key, target_key, role in targets:
         choices = {
-            'none': 'No access',
-            'read_all': 'Read · All chats',
-            'write': 'Write · Approved chats only',
-            'write_all': 'Write · All chats',
+            'none': 'dashboard.no_access',
+            'read_all': 'dashboard.read_all_chats_detail',
+            'write': 'dashboard.write_approved_chats_only',
+            'write_all': 'dashboard.write_all_chats',
         }
         if role == 'read':
-            choices['read'] = 'Read · Approved chats only'
+            choices['read'] = 'dashboard.read_approved_chats_only'
         if role != 'none':
             grants.append(f'<li><bdi>{escape(label)}</bdi><span class="state">{tr(choices[role])}</span></li>')
         options = ''.join(
@@ -29,28 +29,28 @@ def permissions_panel(ref, name, targets, token, tr, params):
         rows.append(f'<form method="post" action="../permissions/{ref}/{target}?{query}" data-restore-list-scroll><fieldset>'
                     f'<legend>{escape(label)}</legend>{options}'
                     f'{hidden_inputs(dict(source=source_key, target=target_key, expected_role=role, token=token))}'
-                    f'{submit_button(tr("Save"))}</fieldset></form>')
+                    f'{submit_button(tr("dashboard.save"))}</fieldset></form>')
     summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
-               f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
-    action = 'Manage permissions' if grants else 'Add permissions'
-    return (f'<section class="panel access-panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
+               f'<p>{tr("dashboard.permissions.no_cross_account")}</p>')
+    action = 'dashboard.manage_permissions' if grants else 'dashboard.add_permissions'
+    return (f'<section class="panel access-panel"><h2>{tr("dashboard.access_to_other_accounts")}</h2>{summary}'
             f'{popover_button("permissions", tr(action))}'
             f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
-            f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
-            f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
-            + (''.join(rows) or tr("No other accounts.")) +
-            f'{dismiss_button("permissions", tr("Close"))}</div></section>')
+            f'<h2 id="permission-title">{escape(name)} · {tr("dashboard.account_permissions")}</h2>'
+            f'<p>{tr("dashboard.permissions.role_help")}</p>'
+            + (''.join(rows) or tr("dashboard.no_other_accounts")) +
+            f'{dismiss_button("permissions", tr("dashboard.close"))}</div></section>')
 
 
 # Tab titles, actions and entry guidance stay together in both navigation and forms.
-SIGNAL_TITLES = {'names': 'Invocation Names', 'reactions': 'Invocation reactions',
-                 'chats': 'Verified WhatsApp chat IDs'}
+SIGNAL_TITLES = {'names': 'dashboard.invocation_names', 'reactions': 'dashboard.invocation_reactions',
+                 'chats': 'dashboard.verified_whatsapp_chat_ids'}
 _SIGNAL_FIELDS = {
-    'names': ('Invocation name', 'Add name', 'Search invocation names', 'Enter one invocation name.'),
-    'reactions': ('Invocation emoji', 'Add emoji', 'Search reactions',
-                  'Separate emoji with commas. 👀, 🤔, ✅ and ❌ are reserved for progress.'),
-    'chats': ('WhatsApp chat ID', 'Add chat ID', 'Search chat IDs or aliases',
-              'Enter the verified WhatsApp chat ID.'),
+    'names': ('dashboard.invocation_name', 'dashboard.add_name', 'dashboard.search_invocation_names', 'dashboard.enter_one_invocation_name'),
+    'reactions': ('dashboard.invocation_emoji', 'dashboard.add_emoji', 'dashboard.search_reactions',
+                  'dashboard.signals.emoji_help'),
+    'chats': ('dashboard.whatsapp_chat_id', 'dashboard.add_chat_id', 'dashboard.search_chat_ids_or_aliases',
+              'dashboard.enter_the_verified_whatsapp_chat_id'),
 }
 
 
@@ -62,20 +62,20 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
         if not views.matches(params.get('q', ''), value, alias):
             continue
         popup = f'del{idx}'
-        delete = (f'{popover_button(popup, tr("Delete"), "remove")}'
+        delete = (f'{popover_button(popup, tr("dashboard.delete"), "remove")}'
                   f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
-                  f'<h2 id="{popup}-title">{tr("Delete")} · {tr(label)}?</h2>'
+                  f'<h2 id="{popup}-title">{tr("dashboard.delete")} · {tr(label)}?</h2>'
                   f'<p><bdi>{escape(value)}</bdi> · <bdi>{escape(name)}</bdi></p>'
                   f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
                   f'{hidden_input("value", value)}<div class="actions">'
-                  f'{dismiss_button(popup, tr("Cancel"))}'
-                  f'{submit_button(tr("Confirm delete"), "remove")}</div></form></div>')
+                  f'{dismiss_button(popup, tr("dashboard.cancel"))}'
+                  f'{submit_button(tr("dashboard.confirm_delete"), "remove")}</div></form></div>')
         details = f'<small><bdi>{escape(alias)}</bdi></small>' if alias else ''
         items.append(list_cell(value, details_html=details, actions_html=delete))
-    timing = ('Changes apply automatically.' if kind in ('names', 'reactions') else
-              'Changes take effect at the next app restart.')
+    timing = ('dashboard.changes_apply_automatically' if kind in ('names', 'reactions') else
+              'dashboard.signals.restart')
     direction = 'ltr' if kind == 'chats' else 'auto'
-    empty = tr('No matches.' if rows else 'No entries yet.')
+    empty = tr('dashboard.no_matches' if rows else 'dashboard.no_entries_yet')
     return (f'<section class="panel signal-panel"><div class="section-heading"><h2>{tr(SIGNAL_TITLES[kind])}</h2>'
             f'{popover_button("add", tr(add_title))}</div>'
             f'<p class="note">{tr(timing)}</p>'
@@ -86,5 +86,5 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
             f'<label>{tr(label)}<input name="value" required maxlength="{MAX_SIGNAL_VALUE_CHARS}" '
             f'autocomplete="off" dir="{direction}" aria-describedby="signal-format"></label>'
             f'<small id="signal-format">{tr(entry_hint)}</small>'
-            f'<div class="actions">{dismiss_button("add", tr("Cancel"))}'
-            f'{submit_button(tr("Add"))}</div></form></div></section>')
+            f'<div class="actions">{dismiss_button("add", tr("dashboard.cancel"))}'
+            f'{submit_button(tr("dashboard.add"))}</div></form></div></section>')

@@ -68,9 +68,9 @@ def panel(server,tr, *, queue_only=False):
         fields = hidden_inputs({'lane': lane, 'action': action, 'stamp': _stamp(row), 'token': server.form_token})
         cards.append(f'<li><div><strong><bdi>{escape(labels.get(lane,chat))}</bdi></strong>{stamp}'
                      f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(responder)}</bdi></p>'
-                     f'<p>{tr("Uncertain" if state=="uncertain" else "Reserved")} · <bdi>{action[:16]}…</bdi></p>'
-                     f'<details class="booking-confirm"><summary>{tr("Clear booking")}</summary>'
-                     f'<p>{tr("Close this booking permanently? Any delivery evidence is kept. The action cannot be retried.")}</p>'
+                     f'<p>{tr("dashboard.uncertain" if state=="uncertain" else "dashboard.reserved")} · <bdi>{action[:16]}…</bdi></p>'
+                     f'<details class="booking-confirm"><summary>{tr("dashboard.clear_booking")}</summary>'
+                     f'<p>{tr("dashboard.booking.close_warning")}</p>'
                      f'<form method="post" action="close-booking">{fields}'
-                     f'{submit_button(tr("Confirm closure"), "danger")}</form></details></div></li>')
-    return (len(rows), '<h2>'+tr('Stale bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '', active_lanes)
+                     f'{submit_button(tr("dashboard.confirm_closure"), "danger")}</form></details></div></li>')
+    return (len(rows), '<h2>'+tr('dashboard.stale_bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '', active_lanes)

@@ -33,14 +33,14 @@ class ActionHistoryViewModel:
     @classmethod
     def load(cls, repository, enabled, query, translate):
         if not enabled:
-            return cls((), 'Library disabled.', False)
+            return cls((), 'dashboard.library_disabled', False)
         try:
             entries = repository.latest_first()
         except sqlite3.Error:
-            return cls((), 'History unavailable.', False)
+            return cls((), 'dashboard.history_unavailable', False)
         term = query.casefold()
         visible = tuple(entry for entry in entries if any(
             term in str(value or '').casefold()
             for value in (entry.stamp, entry.key, entry.state, translate(entry.state), entry.name)
         ))
-        return cls(visible, 'No matches.' if entries else 'No recorded actions yet.')
+        return cls(visible, 'dashboard.no_matches' if entries else 'dashboard.no_recorded_actions_yet')

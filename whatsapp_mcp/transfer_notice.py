@@ -4,6 +4,7 @@ from enum import IntEnum
 import sqlite3
 
 from drive_jobs import PROGRESS_BUCKETS, PROGRESS_INCREMENT_PERCENT, valid_receipt
+from translation import translate
 
 
 class EditWindowClosed(Exception):
@@ -18,14 +19,6 @@ class TransferPhase(IntEnum):
     UNKNOWN = 3
     STOPPED = 4
     DELIVERED = 5
-
-
-TEXT = {
-    'en': ('Uploading to Drive', 'Downloading to Home Assistant', 'Sending to WhatsApp…',
-           'WhatsApp delivery is unconfirmed', 'Transfer stopped before delivery', '✅ Delivered to WhatsApp'),
-    'he': ('מעלה ל-Drive', 'מוריד ל-Home Assistant', 'שולח ל-WhatsApp…',
-           'טרם התקבל אישור מסירה מ-WhatsApp', 'ההעברה נעצרה לפני המסירה', '✅ נמסר ל-WhatsApp'),
-}
 
 
 class TransferNotices:
@@ -43,7 +36,7 @@ class TransferNotices:
                 db.execute('ALTER TABLE transfer_notices ADD COLUMN enabled_at INTEGER NOT NULL DEFAULT 0')
 
     def enable(self, job, language):
-        if language not in TEXT:
+        if language not in ('en', 'he'):
             raise ValueError('Unsupported progress language')
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute('INSERT OR IGNORE INTO transfer_notices(job,language,enabled_at) VALUES(?,?,unixepoch())',(job,language))
@@ -82,16 +75,16 @@ class TransferNotices:
             language, receipt, previous, state = row
             if previous >= step or state not in ('ready','window_closed') or (state=='window_closed' and not terminal):
                 return
+            if (media_state == 'interrupted' and status.get('upload_percent') == 100
+                    and status.get('drive_state') == 'review_required' and not status.get('receipt')):
+                text = translate('transfer.review_required', language)
+            elif progress_field:
+                text = translate(f'transfer.{phase.name.lower()}', language, percent=bucket * PROGRESS_INCREMENT_PERCENT)
+            else:
+                text = translate(f'transfer.{phase.name.lower()}', language)
             # Persist intent before the WhatsApp call. A crash or timeout leaves the
             # row reserved; a second process cannot send a duplicate on restart.
             db.execute("UPDATE transfer_notices SET state='reserved' WHERE job=?",(job,))
-        text = '🤖 ' + TEXT[language][phase]
-        if (media_state == 'interrupted' and status.get('upload_percent') == 100
-                and status.get('drive_state') == 'review_required' and not status.get('receipt')):
-            text = {'en': '🤖 Uploaded to Drive. WhatsApp delivery is unconfirmed.',
-                    'he': '🤖 הקובץ הועלה ל-Drive. טרם התקבל אישור מסירה מ-WhatsApp.'}[language]
-        if progress_field:
-            text += '… ' + str(bucket * PROGRESS_INCREMENT_PERCENT) + '%'
         try:
             if receipt and state!='window_closed':
                 self.provider.edit(job, receipt, text)

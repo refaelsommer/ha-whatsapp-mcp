@@ -40,12 +40,12 @@ def apply_decision(server, path, grant):
 
 
 def update_account_role(handler, form, query):
-    conflict = 'Account or role changed. Reload the dashboard.'
+    conflict = 'dashboard.account.stale_role'
     if handler.valid_form(form, 'ref', 'generation', 'role'):
         # An old dashboard tab has no record of the role reviewed.
         return handler.reply(409, handler.tr(conflict))
     if not handler.valid_form(form, 'ref', 'generation', 'role', 'expected_role'):
-        return handler.reply(403,'Invalid permission change')
+        return handler.reply(403,handler.tr('dashboard.invalid_permission_change'))
     ref = form['ref'][0]
     try:
         chat_permissions.set_account_role(handler.server.accounts, ref, form['generation'][0],
@@ -58,12 +58,12 @@ def update_account_role(handler, form, query):
 def update_delegation(handler, form, query):
     parts = handler.path.split('/')
     if len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS:
-        return handler.reply(403, 'Invalid permission request')
-    conflict = handler.tr('Account or role changed. Reload the dashboard.')
+        return handler.reply(403, handler.tr('dashboard.invalid_permission_request'))
+    conflict = handler.tr('dashboard.account.stale_role')
     if handler.valid_form(form, 'source', 'target', 'role'):
         return handler.reply(409, conflict)
     if not handler.valid_form(form, 'source', 'target', 'role', 'expected_role'):
-        return handler.reply(403, 'Invalid permission request')
+        return handler.reply(403, handler.tr('dashboard.invalid_permission_request'))
     source, target = parts[2:]
     try:
         handler.server.accounts.set_permission(

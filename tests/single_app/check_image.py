@@ -9,6 +9,9 @@ import sys
 import time
 
 sys.path.insert(0, '/app/single')
+from translation import translate
+assert translate('language.native_name') == 'English'
+assert translate('language.native_name', 'he') == 'עברית'
 from accounts import Accounts, SLOTS
 from cloud_catalog import AccountEndpoint
 from named_chats import bind, RESOLVE, STATUS

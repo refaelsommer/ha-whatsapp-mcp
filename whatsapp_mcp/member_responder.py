@@ -13,6 +13,7 @@ import member_history
 import member_contract as contract
 from assignments import RESPONDER, default_responder, effective_owner
 from invocation_provider import InvocationProvider, mark_reply_ready
+from translation import translate
 
 class MemberResponder:
     def __init__(self, accounts, bot, catalog=None, source_reader=None, review_answer=None):
@@ -135,8 +136,7 @@ class MemberResponder:
             raise ValueError('Invalid member response')
         decision = args['decision']
         if decision in ('clarify','decline') and 'text' not in args:
-            text = ('אפשר לחדד איך השאלה קשורה לנושאים שאושרו בצ׳אט הזה?' if decision=='clarify'
-                    else 'אפשר לענות כאן רק על הנושאים שאושרו לצ׳אט הזה.')
+            text = translate(f'member.{decision}', 'he')
         elif decision=='answer' and isinstance(args.get('text'),str) and 0<len(args['text'].strip())<=contract.MAX_ANSWER_CHARS:
             text = args['text'].strip()
         else:

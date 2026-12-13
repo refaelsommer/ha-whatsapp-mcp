@@ -7,6 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+from translation import translate
 from accounts import Accounts
 from assignments import Standby, select
 from automation_library import AutomationLibrary
@@ -133,12 +134,12 @@ class Ownership(unittest.TestCase):
                 save(self.accounts, 'grok', 'https://grok.com/example', 'private-credential')
             return inventory(reader)
         with patch('assignments.inventory', side_effect=switch_while_reading) as read:
-            html = panels(server, str)
+            html = panels(server, translate)
         read.assert_called_once()
         self.assertIn('WhatsApp responder · Dot', html)
         self.assertIn('Follows Default - <bdi>Dot</bdi>', html)
         self.assertNotIn('Follows Default - <bdi>GrokBot</bdi>', html)
-        current = panels(server, str)
+        current = panels(server, translate)
         self.assertIn('WhatsApp responder · GrokBot', current)
         self.assertIn('Follows Default - <bdi>GrokBot</bdi>', current)
         self.assertNotIn('private-credential', current)

@@ -16,6 +16,7 @@ from automation_schema import tool
 from invocation_provider import InvocationProvider
 from member_roster import PERSON, GROUP, ROSTER_TRANSPORT_ERRORS
 from runtime_config import PROCESS_SHUTDOWN_SECONDS, POLICY_REFRESH_SECONDS
+from translation import translate
 from worker_sessions import WorkerSessions
 from workers import Workers
 
@@ -439,11 +440,10 @@ class OwnerPairing:
             authorize()
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
-            provider.send(chat, '🤖 קישור טלפון נוסף לבעל החשבון בלבד. הקוד זמין בממשק הניהול של Home Assistant לזמן קצר.\n' + self.dashboard_url, message_id)
+            provider.send(chat, translate('pairing.admin_link', 'he', url=self.dashboard_url), message_id)
             self.preview = (secrets.token_hex(16),authorize)
         else:
-            caption = ('🤖 קישור הטלפון הנוסף שלך לשרת WhatsApp MCP. הקישור מעניק לשרת גישה לחשבון ולהודעות. '
-                       'אין להעביר את הקוד. בטלפון הנוסף בחר מכשירים מקושרים ← קישור מכשיר וסרוק כעת.')
+            caption = translate('pairing.qr_caption', 'he')
             authorize()
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
@@ -455,7 +455,7 @@ class OwnerPairing:
             if chat != owner:
                 try:
                     authorize()
-                    provider.send(chat,'🤖 שלחתי את קוד הקישור לצ׳אט העצמי של בעל החשבון.',message_id)
+                    provider.send(chat, translate('pairing.sent_self', 'he'), message_id)
                 except Exception:
                     # The QR was accepted. A missing notice must never trigger another QR.
                     return self._waiting(notice='unconfirmed')
@@ -508,11 +508,9 @@ class OwnerPairing:
                 owner_phone_policy.grant_windows(self.live.profiles[ref], active=True)
             except ValueError:
                 return dict(state='linked')
+        invocations = dict(first=DEFAULT_NAMES[0], second=DEFAULT_NAMES[1])
         if not private:
-            return dict(state='ready',introduction='🤖 הטלפון הנוסף מחובר ופועל. בצ׳אט העצמי של החשבון החדש כתבו '
-                        f'{DEFAULT_NAMES[0]} או {DEFAULT_NAMES[1]} ואחר כך את השאלה.')
+            return dict(state='ready', introduction=translate('pairing.welcome', 'he', **invocations))
         suffix = expected.split('@')[0][-4:]
-        return dict(state='ready',account_ref=ref, display_name=label,
-                    introduction=f'🤖 שלום! WhatsApp MCP מחובר ופועל עבור {label} (מספר המסתיים ב־{suffix}). '
-                    f'בצ׳אט העצמי של החשבון החדש כתבו {DEFAULT_NAMES[0]} או {DEFAULT_NAMES[1]} ואחר כך את השאלה. '
-                    f'לדוגמה: {DEFAULT_NAMES[0]} מה שלומך?')
+        return dict(state='ready', account_ref=ref, display_name=label,
+                    introduction=translate('pairing.welcome_private', 'he', label=label, suffix=suffix, **invocations))

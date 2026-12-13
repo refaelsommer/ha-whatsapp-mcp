@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from html import escape
 from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, popover_button, post_button, search, segmented_links, submit_button
 from urllib.parse import urlencode
-from dashboard_language import HE
+from translation import translate
 from action_history import ActionHistoryViewModel
 from member_policy import FLAT
 from runtime_config import CONTEXT_POLL_MS, CONTEXT_POLL_TIMEOUT_MS
@@ -17,19 +17,20 @@ def event_time(value, tr):
             raise ValueError()
         iso = stamp.astimezone(timezone.utc).isoformat(timespec='seconds')
     except (ValueError, AttributeError, OverflowError, OSError, TypeError):
-        return f'<small class="event-time">{tr("Time unavailable")}</small>'
+        return f'<small class="event-time">{tr("dashboard.time_unavailable")}</small>'
     return f'<time class="event-time" datetime="{iso}">{iso}</time>'
 
 
 def controls(path, params, language):
-    tr = lambda s: HE.get(s, s) if language == 'he' else s
+    def tr(key):
+        return translate(key, language)
     route = path.partition('?')[0].strip('/')
     if route != 'settings':
         prefix = '../' * route.count('/')
-        return f'<nav class="dashboard-settings"><a class="open settings-entry" href="{prefix}settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a></nav>'
-    selector = segmented_links([('?' + urlencode(dict(params, lang=code)), label, code == language)
-                      for code, label in [('en','English'), ('he','עברית')]])
-    return f'<nav class="languages segments" aria-label="{tr("Language")}">{selector}</nav>'
+        return f'<nav class="dashboard-settings"><a class="open settings-entry" href="{prefix}settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("dashboard.settings")}</a></nav>'
+    selector = segmented_links([('?' + urlencode(dict(params, lang=code)), translate('language.native_name', code), code == language)
+                      for code in ('en', 'he')])
+    return f'<nav class="languages segments" aria-label="{tr("dashboard.language")}">{selector}</nav>'
 
 
 def matches(query, *values):
@@ -45,15 +46,15 @@ def history(server, params, tr):
                               status_html=f'<span class="state">{escape(tr(entry.state))}</span>',
                               actions_html=f'<time dir="ltr">{escape(str(entry.stamp))}</time>')
                     for entry in model.entries)
-    return (f'<section class="panel"><h2>{tr("Action history")}</h2><p>{tr("Recent changes to automation action state, newest first.")}</p>'
-            + search('Search actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
+    return (f'<section class="panel"><h2>{tr("dashboard.action_history")}</h2><p>{tr("dashboard.actions.description")}</p>'
+            + search('dashboard.search_actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
 
 def invocation_people(server, params, tr):
     query = params.get('q','')
     rows = (authorized_rows(server,tr,root=True,query=query)
             + authorized_rows(server,tr,pending=False,root=True,query=query))
-    empty = 'No matches.' if query else 'No group invocation permissions.'
-    return search('Search people or groups',params,tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')
+    empty = 'dashboard.no_matches' if query else 'dashboard.no_group_invocation_permissions'
+    return search('dashboard.search_people_or_groups',params,tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')
 
 
 def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False, query=''):
@@ -64,8 +65,8 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
             continue
         target = '' if root else '?inbox=1' if inbox else f'?account={row.account}&view={"pending" if pending else "approved"}'
         prefix = '' if inbox or root else '../'
-        choices = [('confirm-invoker','Approve' if row.operation=='grant' else 'Confirm revocation'),
-                   ('decline-invoker','Decline')] if pending else [('revoke-invoker','Revoke access')]
+        choices = [('confirm-invoker','dashboard.approve' if row.operation=='grant' else 'dashboard.confirm_revocation'),
+                   ('decline-invoker','dashboard.decline')] if pending else [('revoke-invoker','dashboard.revoke_access')]
         grant_fields = dict(grant=row.key, token=server.form_token)
         forms = []
         for route, title in choices:
@@ -75,13 +76,13 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
                 fields = dict(grant_fields, revision=row.topic_revision)
                 policy_editor = policy_fields(row.topics, tr)
             forms.append(post_button(prefix + route + target, tr(title), fields, editor_html=policy_editor))
-        context = tr('Group')+f' · <bdi>{escape(row.chat)}</bdi>' if row.jid.endswith('@g.us') else tr('Private chat')
+        context = tr('dashboard.group')+f' · <bdi>{escape(row.chat)}</bdi>' if row.jid.endswith('@g.us') else tr('dashboard.private_chat')
         if pending:
             cards.append(f'<article class="panel"><strong dir="auto">{escape(row.person)}</strong>{event_time(row.created,tr) if inbox else ""}<p>{context} · {escape(row.account_label)}</p>'+''.join(forms)+'</article>')
             continue
-        view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr,secondary=True)
+        view=popup('view-'+row.key,tr('dashboard.view_rules'),f'<h4>{tr("dashboard.default_rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("dashboard.allowed_rules_topics")}</h4>'+cells(row.allowed),tr,secondary=True)
         fields=hidden_inputs(grant_fields)+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
-        edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'{submit_button(tr("Save rules"))}</form>'+''.join(forms),tr)
+        edit=popup('edit-'+row.key,tr('dashboard.edit_rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'{submit_button(tr("dashboard.save_rules"))}</form>'+''.join(forms),tr)
         cards.append(list_cell(row.person, details_html=f'<small>{context} · <bdi>{escape(row.account_label)}</bdi></small>',
                                actions_html=view+edit))
     return cards
@@ -202,14 +203,14 @@ def permission_heading(label, account, permission, action, key, token, tr):
     popup = action + '-' + key
     popup_id = escape(popup, quote=True)
     return (f'<div class="listhead permission-heading"><h2 dir="auto">{escape(label)}</h2>'
-            f'{popover_button(popup, tr("Revoke"), "remove")}</div>'
+            f'{popover_button(popup, tr("dashboard.revoke"), "remove")}</div>'
             f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
-            f'<h2 id="{popup_id}-title">{tr("Revoke this permission?")}</h2>'
+            f'<h2 id="{popup_id}-title">{tr("dashboard.revoke_this_permission")}</h2>'
             f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(label)}</bdi> · <bdi>{escape(permission)}</bdi></p>'
             f'<form method="post" action="{escape(action)}"><input type="hidden" name="grant" value="{escape(key)}">'
             f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'
-            f'{dismiss_button(popup, tr("Cancel"))}'
-            f'{submit_button(tr("Confirm revocation"), "remove")}</div></form></div>')
+            f'{dismiss_button(popup, tr("dashboard.cancel"))}'
+            f'{submit_button(tr("dashboard.confirm_revocation"), "remove")}</div></form></div>')
 
 RESPONDER_FORM = """
 document.addEventListener('input',event=>{
@@ -355,9 +356,9 @@ function formatEventTimes(root) {
     const clock = date.toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'});
     const full = date.toLocaleString(lang,{dateStyle:'full',timeStyle:'short'});
     const day = date.toDateString();
-    if (age >= 0 && age < 60000) el.textContent = lang === 'he' ? 'עכשיו' : 'Now';
+    if (age >= 0 && age < 60000) el.textContent = document.querySelector('main').dataset.now;
     else if (day === now.toDateString()) el.textContent = clock;
-    else if (day === yesterday.toDateString()) el.textContent = (lang === 'he' ? 'אתמול' : 'Yesterday') + ' · ' + clock;
+    else if (day === yesterday.toDateString()) el.textContent = document.querySelector('main').dataset.yesterday + ' · ' + clock;
     else el.textContent = date.toLocaleDateString(lang,{day:'numeric',month:'short',
       year:date.getFullYear()===now.getFullYear()?undefined:'numeric'});
     el.title = full;

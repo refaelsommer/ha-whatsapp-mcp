@@ -30,7 +30,7 @@ def toolbar(route, params, tr):
         refresh_url = './' + route.rsplit('/', 1)[-1]
         if query:
             refresh_url += '?' + query
-        label = tr("Refresh list")
+        label = escape(tr("dashboard.refresh_list"))
         refresh = (f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}" aria-label="{label}" title="{label}">'
                    '<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" '
                    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -38,7 +38,7 @@ def toolbar(route, params, tr):
     back = ''
     if route:
         home = '../' if route.startswith('setup/') else './'
-        back = f'<a class="back-button" href="{home}?home=1">{tr("All accounts")}</a>'
+        back = f'<a class="back-button" href="{home}?home=1">{tr("dashboard.all_accounts")}</a>'
     return f'<div class="page-actions">{back}{refresh}</div>'
 
 
@@ -67,6 +67,8 @@ def render(data, path, params, lang, tr, interactive, script_nonce):
     script_nonce = script_nonce or secrets.token_urlsafe(16)
     scripts = []
     if route != 'settings':
+        labels = f'data-now="{escape(tr("time.now"))}" data-yesterday="{escape(tr("time.yesterday"))}"'
+        data = data.replace('<main', f'<main {labels}', 1)
         scripts.append(views.EVENT_TIMES)
     if route == '':
         scripts.append(views.APPROVAL_REFRESH)

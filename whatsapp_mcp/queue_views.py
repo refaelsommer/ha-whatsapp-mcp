@@ -10,7 +10,7 @@ def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, 
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{heading}">'
             f'<h2 id="{heading}">{label} · <bdi>{escape(chat)}</bdi>?</h2><p>{explanation}</p>'
             f'<form class="actions" action="{action}" method="post">{hidden_inputs(fields)}'
-            f'{dismiss_button(popup, tr("Cancel"))} '
+            f'{dismiss_button(popup, tr("dashboard.cancel"))} '
             f'{submit_button(label, style)}</form></div>')
 
 
@@ -21,18 +21,18 @@ def queue_list(cards, token, tr):
         buttons = []
         if card.resend is not None:
             source, event, version = card.resend
-            buttons.append(_confirmation(f'resend-{seq}', f'resend-title-{seq}', tr('Resend trigger'), card.chat_name,
-                tr('Notify the assigned responder again for the oldest waiting request in this chat?'),
+            buttons.append(_confirmation(f'resend-{seq}', f'resend-title-{seq}', tr('dashboard.resend_trigger'), card.chat_name,
+                tr('dashboard.queue.notify_again'),
                 'resend-trigger', dict(token=token, seq=source, event_ref=event, version=version), tr))
         if card.waiting:
-            buttons.append(_confirmation(f'queue-{seq}', f'confirm-{seq}', tr('Empty queue'), card.chat_name,
-                f'{escape(card.account_name)} · {tr("Waiting")}: {card.waiting}',
+            buttons.append(_confirmation(f'queue-{seq}', f'confirm-{seq}', tr('dashboard.empty_queue'), card.chat_name,
+                f'{escape(card.account_name)} · {tr("dashboard.waiting")}: {card.waiting}',
                 'empty-queue', dict(token=token, through=seq), tr))
-        buttons.append(_confirmation(f'reset-{seq}', f'reset-title-{seq}', tr('Reset queue'), card.chat_name,
-            tr('Discard waiting requests and close outstanding invocations in this chat? This cannot be undone.'),
+        buttons.append(_confirmation(f'reset-{seq}', f'reset-title-{seq}', tr('dashboard.reset_queue'), card.chat_name,
+            tr('dashboard.queue.discard_warning'),
             'reset-queue', dict(token=token, through=seq), tr, danger=True))
         details = (f'<small><bdi>{escape(card.account_name)}</bdi> · <bdi>{escape(card.responder)}</bdi></small>'
-                   f'<dl class="queue-counts"><div><dt>{tr("Waiting")}</dt><dd>{card.waiting}</dd></div>'
-                   f'<div><dt>{tr("Started or awaiting reconciliation")}</dt><dd>{card.total-card.waiting}</dd></div></dl>')
+                   f'<dl class="queue-counts"><div><dt>{tr("dashboard.waiting")}</dt><dd>{card.waiting}</dd></div>'
+                   f'<div><dt>{tr("dashboard.started_or_awaiting_reconciliation")}</dt><dd>{card.total-card.waiting}</dd></div></dl>')
         rows.append(list_cell(card.chat_name, details_html=details, actions_html=''.join(buttons)))
-    return ''.join(rows) if rows else f'<p>{tr("No active queues.")}</p>'
+    return ''.join(rows) if rows else f'<p>{tr("dashboard.no_active_queues")}</p>'

@@ -4,6 +4,8 @@ From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `his
 
 For managed owner history see [timeline diagnostics](../docs/context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
 
+Select English or Hebrew in Settings. During a switch, wait for the incoming responder to confirm activation. Each new switch uses its own current assignment revision and switch ID, including after a cancellation.
+
 ## Accounts and history
 
 - **Add a phone by QR** (הוספת חשבון וואטסאפ). On an opted-in source, explicitly ask to link another WhatsApp account you own. Open the protected HA link in a private conversation or verified two-person group, or check your own SELF chat for the QR. Keep the code private. After a successful scan, wait for the welcome. Test `העוזר האישי שלי` or `Botfather` followed by a question in the new phone’s SELF chat. See [setup, delivery and expiry](../docs/owner-phone-pairing.md).

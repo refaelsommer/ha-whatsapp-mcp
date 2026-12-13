@@ -3,13 +3,14 @@ from contextlib import closing
 import json
 
 from responder_context import caller
+from translation import translate
 
 RESPONDERS = ('dot', 'grok')
 ASSIGNMENT_POLL_SECONDS = 15
 ASSIGNMENT_REMINDER_SECONDS = 5 * 60
 PREFIX = 'grok-routine-'
 RESPONDER = 'personal-whatsapp-assistant'
-RESPONDER_TITLE = 'מענה לפניות ישירות בוואטסאפ'
+RESPONDER_TITLE = translate('assignment.direct_title', 'he')
 # Existing shared execution keys. Additional Grok wrappers are paired by exact key.
 DOT_JOBS = frozenset(('bizu-project-assistant','codex-whatsapp-answer-relay','couple-moment',
     'daily-family-whatsapp-schedule','family-schedule-changes','kim-queen-daily-update',

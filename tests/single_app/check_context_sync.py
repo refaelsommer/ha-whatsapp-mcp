@@ -11,6 +11,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from translation import translate
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
 from accounts import Accounts
 from automation_library import AutomationLibrary
@@ -419,7 +420,7 @@ class Handoff(unittest.TestCase):
         self.sync.tick({})
         self.sync.tick({})
         state = dashboard_state(self.db)
-        panel = card(SyncViewModel(state),None,'fixture',str)
+        panel = card(SyncViewModel(state),None,'fixture',translate)
         self.assertIn('context-cancel',panel)
         self.assertIn('Cancel the switch to GrokBot?',panel)
         self.assertIn('Return to Dot',panel)
@@ -460,6 +461,42 @@ class Handoff(unittest.TestCase):
         self.assertNotIn('context_binding',self.result_snapshot(self.dot))
         self.assertEqual(self.result_snapshot(self.grok)['context_binding']['switch_id'],service.path(self.db,'grok').name)
         self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def test_repeated_managed_switches_after_cancel(self):
+        self._managed_stage()
+        self.sync.tick({})
+        self.acknowledge_activation()
+        source = self.result_snapshot(self.grok)['revision']
+        stale = None
+        for target, incoming in [('dot', self.dot), ('dot', self.dot),
+                                 ('grok', self.grok), ('dot', self.dot)]:
+            self.begin(target)
+            for _ in range(4):
+                self.sync.tick({})
+            snapshot = self.result_snapshot(incoming)
+            job = snapshot['pending_context_activation']
+            self.assertEqual(job['source_revision'], source)
+            self.assertEqual(snapshot['revision'], source + 1)
+            self.assertEqual(snapshot['context_binding']['switch_id'], self.sid)
+            status = self.call(incoming, 'status')
+            self.assertEqual(status['phase'], 'complete')
+            self.assertEqual({key: status[key] for key in job}, job)
+            if stale is None:
+                stale = dict(revision=snapshot['revision'], switch_id=self.sid)
+                cancel(self.accounts, self.sid)
+                source = self.result_snapshot(self.grok)['revision']
+                self.assertGreater(source, stale['revision'])
+                continue
+            if target == 'dot':
+                for revision in (stale['revision'], snapshot['revision']):
+                    with self.assertRaises(ValueError):
+                        self.dot.call_tool('automation_assignment_ack', dict(stale, revision=revision))
+                self.assertEqual(self.result_snapshot(self.dot)['pending_context_activation'], job)
+            self.acknowledge_activation()
+            active = self.result_snapshot(incoming)
+            self.assertEqual(active['context_binding']['state'], 'active')
+            self.assertNotIn('pending_context_activation', active)
+            source = active['revision']
 
     def test_managed_timer_waits_for_ack_and_survives_restart(self):
         from context_repository import save_interval
@@ -1060,7 +1097,7 @@ class Handoff(unittest.TestCase):
         self.readers['dot'].call_tool('context_db_ready',self.probe())
         server = SimpleNamespace(accounts=self.accounts,form_token='test')
         self.assertEqual(dashboard_state(self.db)['phase'],'activating')
-        page = panels(server,str)
+        page = panels(server,translate)
         self.assertIn('Waiting for activation acknowledgment',page)
         self.assertIn('fieldset class="bot-choice" disabled',page)
         self.assertNotIn('Cancel switch',page)
@@ -1078,7 +1115,7 @@ class Handoff(unittest.TestCase):
         self.assertEqual(dashboard_state(self.db)['phase'],'activating')
         self.acknowledge_activation()
         self.assertEqual(dashboard_state(self.db)['phase'],'complete')
-        self.assertIn('Sync complete',panels(server,str))
+        self.assertIn('Sync complete',panels(server,translate))
         self.assertNotIn('pending_context_activation',self.result_snapshot(self.dot))
         with self.assertRaises(ValueError):
             self.dot.call_tool('automation_assignment_ack',dict(revision=revision,switch_id=self.sid))
@@ -1418,14 +1455,14 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
             with self.assertRaises(ValueError):
                 save_interval(self.accounts,invalid,'0')
         save_interval(self.accounts,'24','0')
-        self.assertIn('Setup required',panels(server,str))
+        self.assertIn('Setup required',panels(server,translate))
         with self.assertRaises(ValueError):
             save_interval(self.accounts,'3','0')
         service = self.service(managed=())
         service.backup_hours = 12
         with closing(self.accounts.connect()) as fresh:
             self.assertEqual(backup_hours(fresh,service),24)
-        self.assertIn('Waiting for first backup',panels(server,str))
+        self.assertIn('Waiting for first backup',panels(server,translate))
         save_interval(self.accounts,'0','24')
         self.assertEqual(backup_hours(self.db,service),0)
         self.assertEqual(before,self.result_snapshot(self.grok))
@@ -1436,9 +1473,9 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
         cancel(self.accounts,self.sid)
         server = SimpleNamespace(accounts=self.accounts,form_token='test')
         self.accounts.require_context_sync = True
-        self.assertIn('Configure private context readers',panels(server,str))
+        self.assertIn('Configure private context readers',panels(server,translate))
         self.service(managed=())
-        page = panels(server,str,selected='dot')
+        page = panels(server,translate,selected='dot')
         self.assertIn('fieldset class="bot-choice" disabled',page)
         self.assertIn('value="grok" checked',page)
         self.assertIn('disabled aria-describedby="switch-reason">Switch responder',page)
@@ -1447,7 +1484,7 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
         self.assertIn('action="context-backup"',page)
         self.assertIn('data-locked="0"',page)
         self.service()
-        page = panels(server,str)
+        page = panels(server,translate)
         self.assertIn('data-popup="switch-confirm"',page)
         self.assertIn('data-target="dot"',page)
         self.assertIn('Pinned automations stay',page)
@@ -1464,7 +1501,7 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
         stamp = ResponderStatus.read(self.db).review_stamp
         with self.assertRaises(ValueError):
             self.sync.request_backup(stamp)
-        page = panels(server,str)
+        page = panels(server,translate)
         self.assertNotIn('action="context-backup"',page)
         self.assertIn('disabled aria-describedby="backup-reason">Back up now',page)
         self.assertIn('Connect the GrokBot backup service',page)
@@ -1472,9 +1509,9 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
         model = SyncViewModel(current(self.db))
         self.assertNotEqual(model.dashboard_stamp('first'),model.dashboard_stamp('restart'))
         self.service(managed=())
-        self.assertIn('action="context-backup"',panels(server,str))
+        self.assertIn('action="context-backup"',panels(server,translate))
         self.sid = self.sync.request_backup(stamp)
-        self.assertNotIn('action="context-backup"',panels(server,str))
+        self.assertNotIn('action="context-backup"',panels(server,translate))
         with patch('responder_transport.post_webhook') as wake:
             self.sync.tick({})
             self.sync.tick({})

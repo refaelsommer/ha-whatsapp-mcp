@@ -36,12 +36,12 @@ class SyncViewModel:
 
     def unavailable_reason(self,mode,external):
         if self.locked:
-            return 'Wait for the current operation to finish.'
+            return 'dashboard.wait_for_the_current_operation_to_finish'
         if mode=='dot':
-            return 'Dot saves directly to Home Assistant.'
+            return 'dashboard.dot_saves_directly_to_home_assistant'
         if not external:
-            return 'Connect the GrokBot backup service to enable backups.'
-        return 'Verify the GrokBot webhook to enable backups.'
+            return 'dashboard.backup.connect_service'
+        return 'dashboard.backup.verify_webhook'
 
     @property
     def stamp(self):
@@ -49,14 +49,14 @@ class SyncViewModel:
 
     def schedule_status(self,hours,external,mode,slot):
         if not hours:
-            return 'Off'
+            return 'dashboard.off'
         if not external:
-            return 'Setup required'
+            return 'dashboard.setup_required'
         if mode!='grok':
-            return 'Paused while Dot is active'
+            return 'dashboard.paused_while_dot_is_active'
         if not slot:
-            return 'Waiting for first backup'
-        return 'Scheduled'
+            return 'dashboard.waiting_for_first_backup'
+        return 'dashboard.scheduled'
 
     def selection(self, selected, mode):
         return self.state['target'] if self.locked else selected or mode
@@ -65,7 +65,7 @@ class SyncViewModel:
         maximum = self.state['bytes']
         checking = maximum and self.state['progress']==maximum
         if self.phase=='verify':
-            return 3,'Checking responder access',0
+            return 3,'dashboard.checking_responder_access',0
         if self.phase=='restore':
-            return 2,'Checking restored database' if checking else 'Restoring and verifying',maximum
-        return 1,'Verifying backup' if checking else 'Creating backup',maximum
+            return 2,'dashboard.checking_restored_database' if checking else 'dashboard.restoring_and_verifying',maximum
+        return 1,'dashboard.verifying_backup' if checking else 'dashboard.creating_backup',maximum

@@ -74,3 +74,9 @@ For each released WhatsApp MCP capability or change to responder behavior, send 
 ## Architecture and reuse
 
 Follow the [architecture review](docs/architecture-review.md#design-decisions) for every feature and fix. Reuse existing services through ServicesProvider and inject dependencies at startup. Separate transport, storage, models, presentation state and rendering. Prefer shared dashboard controls and one server-owned policy over duplicated buttons or browser rules. Name tuning values in runtime_config or their owning protocol module. Cache only with a defined scope, lifetime and invalidation rule. Keep permissions, leases and activation checks authoritative. Include new runtime files in the packaged app and test the affected paths.
+
+## Language files and responder changes
+
+Keep fixed dashboard and localized notice text in both `whatsapp_mcp/locales/en.json` and `he.json`. Use stable semantic keys, matching named parameters and the shared translation service. Escape at the output boundary. Run `tests/single_app/check_translation.py`. Never translate wire identifiers or user content.
+
+For repeat switches, derive the incoming revision from the verified pending job and recheck the same switch before acknowledging. Never hardcode a trial revision in a controller. See [repeat activation checks](docs/context-handoff.md#repeat-activations).

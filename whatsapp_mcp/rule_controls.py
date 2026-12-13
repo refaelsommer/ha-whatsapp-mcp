@@ -11,10 +11,10 @@ def cells(items):
 def editor(items,tr):
     def cell(item,existing=True):
         locked = "readonly" if existing else ""
-        return (f'<div class="rule-cell"><textarea {locked} aria-label="{tr("Rule")}" dir="auto" required>{escape(item)}</textarea>'
-                f'<button type="button" data-edit>{tr("Edit")}</button><button type="button" data-remove>{tr("Delete")}</button></div>')
-    return (f'<section data-editor data-confirm="{tr("Delete this rule?")}"><strong>{tr("Allowed rules/topics")}</strong>'
-            f'<button type="button" data-add>{tr("Add rule")}</button><template>{cell("",False)}</template>'
+        return (f'<div class="rule-cell"><textarea {locked} aria-label="{tr("dashboard.rule")}" dir="auto" required>{escape(item)}</textarea>'
+                f'<button type="button" data-edit>{tr("dashboard.edit")}</button><button type="button" data-remove>{tr("dashboard.delete")}</button></div>')
+    return (f'<section data-editor data-confirm="{tr("dashboard.delete_this_rule")}"><strong>{tr("dashboard.allowed_rules_topics")}</strong>'
+            f'<button type="button" data-add>{tr("dashboard.add_rule")}</button><template>{cell("",False)}</template>'
             + hidden('rules',json.dumps(items,ensure_ascii=False))
             + '<div data-items>'+''.join(cell(v) for v in items)+'</div></section>')
 
@@ -27,4 +27,4 @@ def popup(key,title,body,tr, *, secondary=False):
     style = ' class="secondary"' if secondary else ''
     return (f'<button{style} type="button" data-popup="{key}">{escape(title)}</button>'
             f'<dialog class="member-dialog rule-dialog" id="{key}" aria-labelledby="{key}-title">'
-            f'<header><h3 id="{key}-title">{escape(title)}</h3><button type="button" data-dismiss>{tr("Close")}</button></header>{body}</dialog>')
+            f'<header><h3 id="{key}-title">{escape(title)}</h3><button type="button" data-dismiss>{tr("dashboard.close")}</button></header>{body}</dialog>')

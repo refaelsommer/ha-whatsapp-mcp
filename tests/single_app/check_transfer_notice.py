@@ -11,6 +11,22 @@ from transfer_notice import TransferNotices, EditWindowClosed
 
 
 class NoticesTest(unittest.TestCase):
+    def test_notice_locale_persists_and_invalid_request_never_falls_back(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'jobs.sqlite'
+            provider = Mock()
+            provider.send.return_value = 'progress1'
+            tracker = TransferNotices(path, provider)
+            with self.assertRaises(ValueError):
+                tracker.enable('job', 'invalid')
+            tracker.enable('job', 'he')
+            TransferNotices(path, provider).update('job', dict(job='job', ha_fetch_percent=49))
+            provider.send.assert_called_once_with('job', '🤖 מוריד ל-Home Assistant… 45%')
+            tracker.update('job', dict(job='job', media_state='interrupted', upload_percent=100,
+                                       drive_state='review_required'))
+            provider.edit.assert_called_once_with(
+                'job', 'progress1', '🤖 הקובץ הועלה ל-Drive. טרם התקבל אישור מסירה מ-WhatsApp.')
+
     def test_thresholds_and_final_replacement(self):
         with TemporaryDirectory() as folder:
             provider=Mock()

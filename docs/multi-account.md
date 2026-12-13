@@ -2,6 +2,9 @@
 
 ## December 13, 2026 · Repeat handoff and confirmation
 
+- [x] Source only. Moved localized UI and notice text into English and Hebrew catalogs with a shared lookup. Added packaging and regression checks. No HA install for this refactor.
+- [x] Verified repeated managed handoffs in a local fixture after cancelling a pending Dot activation. HA rejected the cancelled switch ID with both the old and new revision.
+
 - [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.
 - [ ] Before repeating, replace the one-test restriction under appropriate authorization with transition checks against the current verified source and pending target. Preserve the same scope, proof, route, pin, native readback and switch-bound acknowledgment requirements.
 - [x] Tested [switch confirmation](context-handoff.md#confirming-a-switch) and rollback confirmation locally in both directions at phone and desktop widths in English and Hebrew. All 16 browser cases verified dismissal without submission and one confirmed request.

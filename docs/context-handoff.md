@@ -2,6 +2,12 @@
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
 
+## Repeat activations
+
+For every new operator-confirmed managed handoff, read a fresh authenticated assignment and the completed status for its pending switch ID. Require the authenticated notice revision and current assignment revision to equal `pending_context_activation.source_revision + 1`. Never hardcode the revision from an earlier trial or increment a cached last successful revision. Cancellation and other assignment changes advance the revision too.
+
+Verify the exact source, destination, effective caller, pending managed binding, digests, approved generations, routes, pins and native readbacks. Recheck the same switch and revision immediately before the incoming controller acknowledges once with `{revision,switch_id}`. A late notice for a cancelled switch must never acknowledge its replacement. A repeated notice after success needs no new acknowledgment. On uncertainty reconcile the same job. A missing or stale binding is never a reason to use a revision-only acknowledgment. Keep the listener enabled while its responder is paused.
+
 ## Confirming a switch
 
 In 0.0.229, choose the other bot in Settings and select **Switch responder**. Review the direction, history verification, potential pause in replies and pinned assignments. Only the destination-specific confirmation submits the reviewed settings. Cancel or Escape sends no request. From 0.0.230, **Cancel switch** opens a second dialog. It names the original responder from the job even when the selector already displays the destination. **Keep switching** or Escape closes the dialog without a request. **Return to GrokBot** or **Return to Dot** cancels only that job and retains the source’s current history. A completed activation cannot be undone with a stale cancellation form. A restored database can still be waiting for the incoming listener. Check the current and source revisions against its approved transition before retrying. Never reuse a one-time approval or acknowledge on behalf of the receiver.

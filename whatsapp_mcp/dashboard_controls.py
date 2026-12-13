@@ -74,6 +74,6 @@ def scope_button(tr, popup, label, account, text, action, fields, *, revoke=Fals
             f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
             f'<h2 id="{popup_id}-title">{escape(label)}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
             f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
-            f'{dismiss_button(popup, tr("Cancel"))}'
-            f'{submit_button(tr("Confirm revocation" if revoke else "Confirm approval"), "remove" if revoke else "")}'
+            f'{dismiss_button(popup, tr("dashboard.cancel"))}'
+            f'{submit_button(tr("dashboard.confirm_revocation" if revoke else "dashboard.confirm_approval"), "remove" if revoke else "")}'
             '</div></form></div>')

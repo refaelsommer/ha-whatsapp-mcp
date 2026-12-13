@@ -144,7 +144,11 @@ flowchart TD
     Named --> Workers
 ```
 
-Dashboard translations and language preferences live in `dashboard_language.py`. Each HTTP request selects its language once. The language cookie uses the current ingress prefix header and falls back to the older header on earlier installations. Using only the current header previously produced a site-wide cookie path. The seven-screen bilingual render comparison remained pixel-identical at both widths. [Home Assistant ingress migration](https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/)
+### Local translations
+
+In the source tree, `whatsapp_mcp/translation.py` loads [English](../whatsapp_mcp/locales/en.json) and [Hebrew](../whatsapp_mcp/locales/he.json) locally. Use `translate(key, locale, **params)` or the request-bound `tr` for fixed UI text and app-owned notices. Preserve named fields across catalogs and escape plain text at the rendering boundary. Legacy worker statuses keep their wire values and resolve to keys at display time. Keep user content, credentials, identifiers and model responses out of the catalogs. The dashboard selector does not change the language of an existing recipient workflow.
+
+Language preferences live in `dashboard_language.py`. Each HTTP request selects its language once. The language cookie uses the current ingress prefix header and falls back to the older header on earlier installations. Using only the current header previously produced a site-wide cookie path. The seven-screen bilingual render comparison remained pixel-identical at both widths. [Home Assistant ingress migration](https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/)
 
 ## Named-chat discovery and message limits
 

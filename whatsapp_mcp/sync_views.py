@@ -12,7 +12,7 @@ def selector(selected, locked, tr):
         f'<label><input type="radio" name="mode" value="{bot}" {"checked" if selected==bot else ""}>'
         f'<span>{LABELS[bot]}</span></label>' for bot in ('grok','dot'))
     return (f'<fieldset class="bot-choice" {"disabled" if locked else ""}>'
-            f'<legend>{tr("Default responder")}</legend>{options}</fieldset>')
+            f'<legend>{tr("dashboard.default_responder")}</legend>{options}</fieldset>')
 
 
 def _confirmation(key, action, heading, badge, paragraphs, dismiss, confirm, *, target=None):
@@ -28,24 +28,24 @@ def _confirmation(key, action, heading, badge, paragraphs, dismiss, confirm, *, 
 
 def switch_confirmation(mode, tr):
     target = 'dot' if mode=='grok' else 'grok'
-    return _confirmation('switch-confirm', tr('Switch responder'), tr('Switch to {bot}?').format(bot=LABELS[target]),
+    return _confirmation('switch-confirm', tr('dashboard.switch_responder'), tr('switch.confirm_title', bot=LABELS[target]),
         f'{LABELS[mode]} → {LABELS[target]}', [
-            tr("Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy."),
-            tr("Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder."),
-            tr("Automations that follow the default will move. Pinned automations stay where they are.")],
-        tr("Cancel"), tr('Switch to {bot}').format(bot=LABELS[target]), target=target)
+            tr("dashboard.switch.copy_history"),
+            tr("dashboard.switch.activation_pause"),
+            tr("dashboard.switch.pin_effect")],
+        tr("dashboard.cancel"), tr('switch.confirm_action', bot=LABELS[target]), target=target)
 
 
 def cancel_confirmation(sync, token, tr):
     fields = dict(token=token,switch_id=sync['sid'])
     source, target = (LABELS[sync[k]] for k in ('source','target'))
     if source==target:
-        return post_button('context-cancel',tr('Cancel backup'),fields,css_class='remove')
-    action = _confirmation('cancel-confirm', tr('Cancel switch'), tr('Cancel the switch to {bot}?').format(bot=target),
+        return post_button('context-cancel',tr('dashboard.cancel_backup'),fields,css_class='remove')
+    action = _confirmation('cancel-confirm', tr('dashboard.cancel_switch'), tr('switch.cancel_title', bot=target),
         f'{target} → {source}', [
-            tr('Home Assistant will stop the switch and return to {bot} with its current conversation history.').format(bot=source),
-            tr('Pinned automations will stay where they are. If activation has already finished, this cancellation will have no effect.')],
-        tr('Keep switching'), tr('Return to {bot}').format(bot=source))
+            tr('dashboard.switch.rollback', bot=source),
+            tr('dashboard.switch.cancel_limits')],
+        tr('dashboard.keep_switching'), tr('switch.cancel_action', bot=source))
     return f'<form action="context-cancel" method="post">{hidden_inputs(fields)}{action}</form>'
 
 
@@ -58,15 +58,15 @@ def schedule(model, slot, token, tr, hours, external, mode):
     state = model.schedule_status(hours,external,mode,slot)
     return (f'<form class="backup-schedule" method="post" action="context-interval">'
             f'{hidden_inputs(dict(token=token,previous=hours))}'
-            f'<fieldset {"disabled" if model.locked else ""}><legend>{tr("GrokBot backup schedule")}</legend>'
-            f'<div class="backup-row"><label for="backup-hours">{tr("Every")}</label>'
+            f'<fieldset {"disabled" if model.locked else ""}><legend>{tr("dashboard.grokbot_backup_schedule")}</legend>'
+            f'<div class="backup-row"><label for="backup-hours">{tr("dashboard.every")}</label>'
             f'<div class="backup-value"><input id="backup-hours" name="hours" type="number" inputmode="numeric" '
-            f'aria-label="{tr("Backup interval in hours")}" aria-describedby="backup-help" dir="ltr" '
+            f'aria-label="{tr("dashboard.backup_interval_in_hours")}" aria-describedby="backup-help" dir="ltr" '
             f'required min="0" max="{MAX_BACKUP_HOURS}" step="1" value="{hours}">'
-            f'<span>{tr("hours")}</span></div>{submit_button(tr("Save"))}</div></fieldset>'
-            f'<div class="backup-caption"><small id="backup-help">{tr("Set to 0 to turn off.")}</small>'
-            f'<span class="schedule-state" data-running="{int(state=="Scheduled")}" role="status">{tr(state)}</span></div>'
-            f'<small role="status" class="save-feedback" data-saved="{tr("Interval saved")}" data-failed="{tr("Reload to check the saved interval.")}"></small></form>')
+            f'<span>{tr("dashboard.hours")}</span></div>{submit_button(tr("dashboard.save"))}</div></fieldset>'
+            f'<div class="backup-caption"><small id="backup-help">{tr("dashboard.set_to_0_to_turn_off")}</small>'
+            f'<span class="schedule-state" data-running="{int(state=="dashboard.scheduled")}" role="status">{tr(state)}</span></div>'
+            f'<small role="status" class="save-feedback" data-saved="{tr("dashboard.interval_saved")}" data-failed="{tr("dashboard.reload_to_check_the_saved_interval")}"></small></form>')
 
 
 def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=None):
@@ -75,22 +75,22 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
         source, size, stamp, *version = slot
         unit = size_label(size)
         summary = (f'<span><bdi>{LABELS[source]} · {unit}</bdi></span>'
-                   f'<span>{tr("Last updated")} · {timestamp(stamp)}</span>')
+                   f'<span>{tr("dashboard.last_updated")} · {timestamp(stamp)}</span>')
     else:
-        summary = f'<span>{tr("No verified backup yet")}</span>'
+        summary = f'<span>{tr("dashboard.no_verified_backup_yet")}</span>'
     if slot and version and version[0]:
-        summary += f'<span>{tr("Snapshot format")} · SQLite v{int(version[0])}</span>'
+        summary += f'<span>{tr("dashboard.snapshot_format")} · SQLite v{int(version[0])}</span>'
     icon = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" '
             'stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/>'
             '<path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>')
     if backup:
-        action = post_button('context-backup',tr('Back up now'),dict(token=token,reviewed=backup),
+        action = post_button('context-backup',tr('dashboard.back_up_now'),dict(token=token,reviewed=backup),
                              css_class='open')
     else:
         reason = tr(model.unavailable_reason(mode,external))
-        action = (submit_button(tr('Back up now'),'open backup-unavailable',disabled_reason_id='backup-reason')
+        action = (submit_button(tr('dashboard.back_up_now'),'open backup-unavailable',disabled_reason_id='backup-reason')
                   + f'<small id="backup-reason">{escape(reason)}</small>')
-    body = (f'<section class="db-slot"><strong>{icon}{tr("SQLite context backup")}</strong>{summary}{action}'
+    body = (f'<section class="db-slot"><strong>{icon}{tr("dashboard.sqlite_context_backup")}</strong>{summary}{action}'
             f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
     if not phase:
         return body
@@ -101,11 +101,11 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
         if phase=='backed_up':
             return body
         if active:
-            label = tr('Creating backup')
+            label = tr('dashboard.creating_backup')
             return body + (f'<div class="sync-progress"><strong>{source} · {label}</strong>'
                            f'<progress aria-label="{label}"></progress></div>'
                            + cancel)
-        reason = tr("Backup cancelled") if phase=="cancelled" else tr("Backup stopped")+" · "+escape(tr(sync["reason"]))
+        reason = tr("dashboard.backup_cancelled") if phase=="cancelled" else tr("dashboard.backup_stopped")+" · "+escape(tr(sync["reason"]))
         return body + f'<p class="sync-outcome" role="status">{reason}{timestamp(sync["updated"])}</p>'
     if active:
         step, message, maximum = model.progress()
@@ -113,14 +113,14 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
         progress = (f' max="{maximum}" value="{sync["progress"]}"' if maximum else '')
         body += (f'<div class="sync-progress"><strong><bdi dir="ltr">{source} → {target}</bdi></strong>'
                  f'<span>{step}/3 · {label}</span><progress aria-label="{label}"{progress}></progress>'
-                 f'<small>{source} · {tr("Active until verification succeeds")}</small></div>'
+                 f'<small>{source} · {tr("dashboard.active_until_verification_succeeds")}</small></div>'
                  + cancel)
     elif phase=='activating':
         body += (f'<div class="sync-progress" role="status"><strong>{target}</strong>'
-                 f'<span>{tr("Context restored. Waiting for activation acknowledgment.")}</span>'
-                 f'<progress aria-label="{tr("Waiting for activation")}"></progress></div>' + cancel)
+                 f'<span>{tr("dashboard.switch.awaiting_ack")}</span>'
+                 f'<progress aria-label="{tr("dashboard.waiting_for_activation")}"></progress></div>' + cancel)
     elif phase=='complete':
-        body += f'<p class="sync-done">{tr("Sync complete")} · {target}</p>'
+        body += f'<p class="sync-done">{tr("dashboard.sync_complete")} · {target}</p>'
     else:
-        body += f'<p role="status">{escape(tr(sync["reason"]))} · {source} {tr("remains active")}</p>'
-    return body + f'<small class="sync-updated">{tr("Switch update")} · {timestamp(sync["updated"])}</small>'
+        body += f'<p role="status">{escape(tr(sync["reason"]))} · {source} {tr("dashboard.remains_active")}</p>'
+    return body + f'<small class="sync-updated">{tr("dashboard.switch_update")} · {timestamp(sync["updated"])}</small>'

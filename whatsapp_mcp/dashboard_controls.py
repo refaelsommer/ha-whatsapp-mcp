@@ -45,9 +45,9 @@ def dismiss_button(popup, label):
     return popover_button(popup, label, 'open', dismiss=True)
 
 
-def post_button(action, label, fields, *, editor_html=''):
+def post_button(action, label, fields, *, editor_html='', css_class=''):
     return (f'<form method="post" action="{escape(action, quote=True)}">{hidden_inputs(fields)}{editor_html}'
-            f'{submit_button(label)}</form>')
+            f'{submit_button(label, css_class)}</form>')
 
 
 def search(label, params, tr):

@@ -19,6 +19,30 @@ from services_provider import ServicesProvider
 
 
 class RuntimeTests(TestCase):
+    def test_one_shared_context_coordinator_with_isolated_readers(self):
+        import json
+        from account_inventory import stamp
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            services = ServicesProvider.create(root,root/'workers',{})
+            ref = services.accounts.add('Fixture','generation')
+            from automation_library import AutomationLibrary
+            catalog = SimpleNamespace(library=AutomationLibrary(services.accounts,[ref]))
+            services.bind_context_sync(catalog)
+            self.assertIs(catalog.context_sync,services.accounts.context_sync)
+            dot,grok = (SimpleNamespace(principals={},extra_principal=None) for _ in range(2))
+            config = dict(managed=['dot'],reader_tokens=dict(dot='d'*48,grok='g'*48),
+                          scopes=[dict(account=ref,generation_stamp=stamp(ref,'generation'),
+                                       chat='123@s.whatsapp.net',scope='owner-self')])
+            services.bind_context_readers(dict(context_service=json.dumps(config)),catalog,dot,grok)
+            for bot,listener in [('dot',dot),('grok',grok)]:
+                reader, = listener.principals.values()
+                self.assertEqual(reader.bot,bot)
+                self.assertIs(reader.service,catalog.context_sync.service)
+                self.assertIs(reader.service.catalog,catalog)
+                self.assertEqual({t['name'] for t in reader.list_tools()},
+                                 {'context_db_preflight','context_db_ready','context_db_recall'})
+
     def run_fixture(self, options, *, failure=None, hosted=False):
         with ExitStack() as stack:
             root = Path(stack.enter_context(TemporaryDirectory()))

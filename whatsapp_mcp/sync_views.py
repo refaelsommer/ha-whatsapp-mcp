@@ -2,13 +2,8 @@
 from datetime import datetime, timezone
 from html import escape
 
-from dashboard_controls import hidden_inputs
-
-LABELS = {'dot':'Dot', 'grok':'GrokBot'}
-
-
-def stamp(sync):
-    return '.'.join(str(sync.get(k,'')) for k in ('sid','phase','updated','progress','bytes'))
+from dashboard_controls import post_button
+from sync_view_model import LABELS, size_label
 
 
 def selector(selected, locked, tr):
@@ -24,11 +19,11 @@ def timestamp(seconds):
     return f'<time dir="ltr" datetime="{date}">{date[:10]} {date[11:19]}&nbsp;UTC</time>'
 
 
-def card(sync, slot, token, tr):
-    phase = sync.get('phase')
+def card(model, slot, token, tr):
+    sync, phase = model.state, model.phase
     if slot:
         source, size, stamp, *version = slot
-        unit = f'{size / 1048576:.1f} MiB' if size>=1048576 else f'{size / 1024:.1f} KiB'
+        unit = size_label(size)
         summary = (f'<span><bdi>{LABELS[source]} · {unit}</bdi></span>'
                    f'<span>{tr("Last updated")} · {timestamp(stamp)}</span>')
     else:
@@ -38,7 +33,9 @@ def card(sync, slot, token, tr):
     body = f'<section class="db-slot"><strong>{tr("SQLite context backup")}</strong>{summary}</section>'
     if not phase:
         return body
-    active = phase in ('backup','restore','verify')
+    active = model.transferring
+    cancel = post_button('context-cancel',tr('Cancel backup' if sync['source']==sync['target'] else 'Cancel switch'),
+                         dict(token=token,switch_id=sync['sid']),css_class='remove') if active else ''
     source, target = (LABELS[sync[k]] for k in ('source','target'))
     if source==target:
         if phase=='backed_up':
@@ -47,27 +44,16 @@ def card(sync, slot, token, tr):
             label = tr('Creating backup')
             return body + (f'<div class="sync-progress"><strong>{source} · {label}</strong>'
                            f'<progress aria-label="{label}"></progress></div>'
-                           f'<form action="context-cancel" method="post">'
-                           f'{hidden_inputs(dict(token=token,switch_id=sync["sid"]))}'
-                           f'<button class="remove">{tr("Cancel backup")}</button></form>')
+                           + cancel)
         return body + f'<p role="status">{tr("Backup stopped")} · {escape(tr(sync["reason"]))} · {timestamp(sync["updated"])}</p>'
     if active:
-        step = 1 if phase=='backup' else 2
-        label = tr('Creating backup' if step==1 else 'Restoring and verifying')
-        maximum = sync['bytes']
-        if maximum and sync['progress']==maximum:
-            label = tr('Verifying backup' if step==1 else 'Checking restored database')
-        if phase=='verify':
-            step = 3
-            label = tr('Checking responder access')
-            maximum = 0
+        step, message, maximum = model.progress()
+        label = tr(message)
         progress = (f' max="{maximum}" value="{sync["progress"]}"' if maximum else '')
         body += (f'<div class="sync-progress"><strong><bdi dir="ltr">{source} → {target}</bdi></strong>'
                  f'<span>{step}/3 · {label}</span><progress aria-label="{label}"{progress}></progress>'
                  f'<small>{source} · {tr("Active until verification succeeds")}</small></div>'
-                 f'<form action="context-cancel" method="post">'
-                 f'{hidden_inputs(dict(token=token,switch_id=sync["sid"]))}'
-                 f'<button class="remove">{tr("Cancel switch")}</button></form>')
+                 + cancel)
     elif phase=='activating':
         body += (f'<div class="sync-progress" role="status"><strong>{target}</strong>'
                  f'<span>{tr("Context restored. Waiting for activation acknowledgment.")}</span>'

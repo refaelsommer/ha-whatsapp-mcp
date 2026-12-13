@@ -10,8 +10,8 @@ def install(db):
 
     db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
     install_assignments(db)
-    import context_sync
-    context_sync.install(db)
+    import context_repository
+    context_repository.install(db)
     if 'accepted_id' not in {r[1] for r in db.execute('PRAGMA table_info(responder)')}:
         db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
 

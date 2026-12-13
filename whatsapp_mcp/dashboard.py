@@ -182,10 +182,10 @@ class Handler(BaseHTTPRequestHandler):
             title = tr("Queues")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
         if path == '/context-status':
-            import context_sync
-            import sync_views
+            import context_repository
+            from sync_view_model import SyncViewModel
             with closing(self.server.accounts.connect()) as db:
-                if self.headers.get('X-Sync-Stamp')==sync_views.stamp(context_sync.dashboard_state(db)):
+                if self.headers.get('X-Sync-Stamp')==SyncViewModel(context_repository.dashboard_state(db)).stamp:
                     return self.reply(204,'')
             return self.reply(200,responder_settings_views.panels(self.server,tr,responder_only=True))
         if path == '/settings':
@@ -313,9 +313,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/context-cancel':
                 if not self.valid_form(form,'token','switch_id'):
                     return self.reply(403,'Invalid form')
-                import context_sync
+                import context_repository
                 try:
-                    context_sync.cancel(self.server.accounts,form['switch_id'][0])
+                    context_repository.cancel(self.server.accounts,form['switch_id'][0])
                 except ValueError:
                     return self.reply(409,'Switch changed')
                 return self.redirect('settings?responder=open#responder-settings')

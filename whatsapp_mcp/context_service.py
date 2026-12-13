@@ -19,7 +19,8 @@ from assignments import default_responder, effective_owner, RESPONDER
 from automation_schema import tool, validate
 from context_handoff import check_file, online_backup
 from context_merge import merge_v5, scope_validator, TEXT_LIMIT, TURN_LIMIT, DAYS
-from context_sync import ID, current
+from context_sync import ID
+from context_repository import current, stop
 from member_roster import PERSON, GROUP
 
 PROBE = tool('context_db_preflight','Trusted standby responder only. Verify the current staged read path without WhatsApp traffic.',dict(switch_id=ID))
@@ -108,7 +109,8 @@ def accepted_event(db, ref, generation, chat, args):
 
 
 class ContextService:
-    def __init__(self, sync, config):
+    def __init__(self, sync, config, *, catalog):
+        self.catalog = catalog
         self.sync = sync
         self.accounts = sync.accounts
         self.root = self.accounts.root/'responder-context'
@@ -296,7 +298,6 @@ class ContextService:
             if bot not in self.managed or (ref,chat) not in self.scopes:
                 return
             path = self.selected(registry,bot,ref,chat)
-            from context_sync import stop
             state = current(registry)
             if state.get('source')!=state.get('target'):
                 stop(registry,'Activity changed')

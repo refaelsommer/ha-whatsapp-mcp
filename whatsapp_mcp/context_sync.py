@@ -1,8 +1,6 @@
 """Durable, single-flight context handoff. Only a responder receipt changes ownership."""
 from contextlib import closing
-import hashlib
 import time
-import os
 import secrets
 import re
 import sqlite3
@@ -10,13 +8,10 @@ import sqlite3
 
 from automation_schema import tool, validate
 from responder_context import caller
-from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version
+from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version, LIMIT
+from context_repository import busy, current, stop
+from runtime_config import CONTEXT_PHASE_SECONDS, CONTEXT_BACKUP_POLL_SECONDS, CONTEXT_REQUEST_RETENTION_SECONDS
 
-LIMIT = 200 * 1024 * 1024
-BLOCK = 256 * 1024
-TTL = 300
-BACKUP_POLL_SECONDS = 60
-ACTIVE = ('backup','restore','verify')
 ID = dict(type='string', pattern='^[0-9a-f]{64}$')
 PROOF = dict(switch_id=ID, sha256=ID, bytes=dict(type='integer', minimum=1, maximum=LIMIT),
              schema_version=dict(type='integer', enum=list(READABLE_SCHEMAS)))
@@ -36,88 +31,6 @@ TOOLS = [
     FAILED,
 ]
 SCHEMAS = {t['name']:t['inputSchema'] for t in TOOLS}
-
-
-def install(db):
-    db.execute("""CREATE TABLE IF NOT EXISTS context_switch(
-        id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, target TEXT, phase TEXT,
-        updated INTEGER, deadline INTEGER, notified INTEGER, ticket TEXT, transferred INTEGER,
-        bytes INTEGER, digest TEXT, revision INTEGER, reason TEXT, progress INTEGER)""")
-    db.execute("""CREATE TABLE IF NOT EXISTS context_backup_clock(
-        id INTEGER PRIMARY KEY CHECK(id=1), last_attempt INTEGER)""")
-    db.execute("""CREATE TABLE IF NOT EXISTS context_backup_requests(
-        request_id TEXT PRIMARY KEY, sid TEXT UNIQUE, created INTEGER)""")
-    db.execute("""CREATE TABLE IF NOT EXISTS context_slot(
-        id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, bytes INTEGER, digest TEXT, updated INTEGER)""")
-
-
-    db.execute("""CREATE TABLE IF NOT EXISTS context_evidence(
-        sid TEXT PRIMARY KEY, version INTEGER, canary_digest TEXT, staged_digest TEXT)""")
-    db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
-
-
-def current(db):
-    row = db.execute('SELECT sid,source,target,phase,updated,deadline,bytes,digest,reason,progress FROM context_switch').fetchone()
-    if not row:
-        return {}
-    version = db.execute('SELECT version FROM context_evidence WHERE sid=?',(row[0],)).fetchone()
-    return dict(zip('sid source target phase updated deadline bytes digest reason progress'.split(),row),
-                schema_version=version[0] if version else None)
-
-
-def busy(db):
-    return current(db).get('phase') in ACTIVE
-
-
-def awaiting_activation(db):
-    """Preserve the handoff until the target acknowledges its new assignment."""
-    return db.execute("""SELECT 1 FROM context_switch c
-        LEFT JOIN assignment_sync a ON a.bot=c.target
-        WHERE c.phase='complete' AND coalesce(a.ack_revision,-1)<=c.revision""").fetchone() is not None
-
-
-def controls_locked(db):
-    return busy(db) or awaiting_activation(db)
-
-
-def dashboard_state(db):
-    state = current(db)
-    if state.get('phase')=='complete' and awaiting_activation(db):
-        state['phase'] = 'activating'
-    return state
-
-
-def stop(db, reason, phase='failed'):
-    db.execute("UPDATE context_switch SET phase=?,reason=?,updated=unixepoch(),ticket=NULL WHERE phase IN ('backup','restore','verify')",
-               (phase,reason))
-
-
-def cancel(accounts,sid):
-    with closing(accounts.connect()) as db, db:
-        db.execute('BEGIN IMMEDIATE')
-        if not busy(db) or current(db)['sid'] != sid:
-            raise ValueError('Switch changed')
-        stop(db,'Cancelled','cancelled')
-
-
-def start(db,source,target,revision):
-    if controls_locked(db):
-        raise ValueError('Switch already in progress')
-    from assignments import RESPONDER, effective_owner
-    if effective_owner(db,RESPONDER,source)!=source or effective_owner(db,RESPONDER,target)!=target:
-        from responder import FormError
-        raise FormError('Direct responder is pinned. No assignments changed.')
-    if db.execute("""SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON d.automation=r.key
-                     WHERE r.epoch=d.epoch AND r.expires>unixepoch()
-                     UNION ALL SELECT 1 FROM deleting
-                     UNION ALL SELECT 1 FROM invocation_queue WHERE deadline>unixepoch()
-                     UNION ALL SELECT 1 FROM member_invocations WHERE expires>unixepoch()
-                     AND state IN ('pending','preparing','dispatching') LIMIT 1""").fetchone():
-        from responder import FormError
-        raise FormError('Wait for active requests to finish.')
-    db.execute("""INSERT OR REPLACE INTO context_switch VALUES
-        (1,?,?,?,'backup',unixepoch(),unixepoch()+?,0,NULL,0,0,'',?,'',0)""",
-        (secrets.token_hex(32),source,target,TTL,revision))
 
 
 def verify_snapshot(path):
@@ -141,7 +54,9 @@ def verify_snapshot(path):
 
 class Sync:
     def __init__(self,accounts):
+        from context_transport import ContextTransport
         self.accounts = accounts
+        self.transport = ContextTransport(self,verify_snapshot,ID['pattern'],SCOPE_REVIEW)
         self.service = None
         self.cleanup_needed = False
         self.root = accounts.root / 'context-snapshots'
@@ -200,7 +115,7 @@ class Sync:
         # Equal endpoints are snapshot-only. Only HA-initiated jobs need a wake.
         db.execute("""INSERT OR REPLACE INTO context_switch VALUES
             (1,?,?,?,'backup',unixepoch(),unixepoch()+?,?,NULL,0,0,'',
-             (SELECT max(revision) FROM assignment_wakes),'',0)""",(sid,bot,bot,TTL,int(not notify)))
+             (SELECT max(revision) FROM assignment_wakes),'',0)""",(sid,bot,bot,CONTEXT_PHASE_SECONDS,int(not notify)))
         db.execute('INSERT OR REPLACE INTO context_backup_clock VALUES(1,unixepoch())')
         return sid
 
@@ -236,7 +151,7 @@ class Sync:
                     raise ValueError('Backup already superseded')
                 return dict(switch_id=prior[0],phase=current(db)['phase'])
             sid = self._backup_job(db,'grok',notify=False)
-            db.execute('DELETE FROM context_backup_requests WHERE created<unixepoch()-30*86400')
+            db.execute('DELETE FROM context_backup_requests WHERE created<unixepoch()-?',(CONTEXT_REQUEST_RETENTION_SECONDS,))
             db.execute('INSERT INTO context_backup_requests VALUES(?,?,unixepoch())',(args['request_id'],sid))
             return dict(switch_id=sid,phase='backup')
 
@@ -298,7 +213,7 @@ class Sync:
                 return
         next_phase = 'restore' if phase=='backup' else 'verify'
         db.execute("""UPDATE context_switch SET phase=?,updated=unixepoch(),deadline=unixepoch()+?,
-                      notified=0,progress=0,transferred=0,ticket=NULL""",(next_phase,TTL))
+                      notified=0,progress=0,transferred=0,ticket=NULL""",(next_phase,CONTEXT_PHASE_SECONDS))
 
     def ready(self,db,s):
         from assignments import changed
@@ -310,93 +225,7 @@ class Sync:
         changed(db)
 
     def stream(self,h):
-        """No network IO under the registry lock. Cancel invalidates the next block."""
-        auth = h.headers.get('Authorization','')
-        if not auth.startswith('Bearer ') or h.headers.get('Origin') or h.headers.get('Transfer-Encoding'):
-            raise ValueError('Denied')
-        if not re.fullmatch(ID['pattern'],auth[7:]):
-            raise ValueError('Denied')
-        upload = h.command=='PUT'
-        with closing(self.accounts.connect()) as db:
-            with db:
-                db.execute('BEGIN IMMEDIATE')
-                row = db.execute('SELECT sid,phase,ticket FROM context_switch WHERE ticket IS NOT NULL').fetchone()
-                if not row:
-                    raise ValueError('Denied')
-                sid,phase,ticket = row
-                proof = hashlib.sha256(f'{sid}:{phase}:{auth[7:]}'.encode()).hexdigest()
-                if not secrets.compare_digest(proof,ticket):
-                    raise ValueError('Denied')
-                s = self.check(db,sid)
-                if upload != (s['phase']=='backup'):
-                    raise ValueError('Wrong direction')
-                db.execute("UPDATE context_switch SET ticket=NULL,transferred=-1 WHERE sid=?",(sid,))
-            try:
-                self._copy(h,db,s,upload)
-            except (KeyError,TypeError,ValueError,OSError,sqlite3.Error) as exc:
-                with db:
-                    db.execute('BEGIN IMMEDIATE')
-                    if current(db).get('sid')==sid:
-                        stop(db,SCOPE_REVIEW if isinstance(exc,HistoryScopeError) else 'Transfer failed')
-                self.cleanup_needed = True
-                raise ValueError('Transfer failed') from None
-
-    def _copy(self,h,db,s,upload):
-        sid = s['sid']
-        path = self.root / sid
-        size = int(h.headers['Content-Length'] or '0') if upload else s['bytes']
-        if not 0 < size <= LIMIT:
-            raise ValueError('Invalid size')
-        h.connection.settimeout(15)
-        sha = hashlib.sha256()
-        with path.open('xb' if upload else 'rb') as file:
-            if not upload:
-                h.stream_started = True
-                h.send_response(200)
-                h.send_header('Cache-Control','no-store')
-                h.send_header('Content-Type','application/octet-stream')
-                h.send_header('Content-Length',str(size))
-                h.end_headers()
-            remaining = size
-            while remaining:
-                self.check(db,sid)
-                data = (h.rfile if upload else file).read(min(remaining,BLOCK))
-                if not data:
-                    raise ValueError('Short transfer')
-                if upload and remaining==size and not data.startswith(b'SQLite format 3\0'):
-                    raise ValueError('Invalid SQLite')
-                sha.update(data)
-                (file if upload else h.wfile).write(data)
-                remaining -= len(data)
-                if not remaining or (size-remaining) % (4*BLOCK)==0:
-                    with db:
-                        if not db.execute("""UPDATE context_switch SET bytes=?,progress=?,updated=unixepoch()
-                            WHERE sid=? AND transferred=-1 AND phase=?""",(size,size-remaining,sid,s['phase'])).rowcount:
-                            raise ValueError('Stopped')
-            if upload:
-                file.flush()
-                os.fsync(file.fileno())
-        if upload:
-            version = verify_snapshot(path)
-            if self.service:
-                self.service.validate(path)
-            directory = os.open(self.root,os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-        with db:
-            db.execute('BEGIN IMMEDIATE')
-            self.check(db,sid)
-            if not upload and sha.hexdigest()!=s['digest']:
-                stop(db,'Checksum mismatch')
-                return
-            if upload:
-                db.execute('INSERT INTO context_evidence(sid,version) VALUES(?,?)',(sid,version))
-            db.execute('UPDATE context_switch SET transferred=1,bytes=?,digest=?,updated=unixepoch()',
-                       (size,sha.hexdigest()))
-        if upload:
-            h.respond(200,dict(bytes=size,sha256=sha.hexdigest()))
+        self.transport.stream(h)
 
     def tick(self,profiles):
         with closing(self.accounts.connect()) as db, db:
@@ -444,7 +273,7 @@ class Sync:
         next_check = 0
         while not event.wait(1):
             if time.monotonic()>=next_check:
-                next_check = time.monotonic()+BACKUP_POLL_SECONDS
+                next_check = time.monotonic()+CONTEXT_BACKUP_POLL_SECONDS
                 try:
                     self.schedule_backup()
                 except (ValueError,OSError,sqlite3.Error):

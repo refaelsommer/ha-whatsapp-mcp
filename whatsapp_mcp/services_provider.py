@@ -34,3 +34,33 @@ class ServicesProvider:
             json.loads(options.get('invocation_approval_records', '{}')))
         workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists)
         return cls(accounts, profiles, lists, workers, WorkerSessions(workers), MemberRoster(storage))
+
+    def create_owner_pairing(self, options, routes, library):
+        """Prepare optional owner routes before constructing the shared catalog."""
+        if not options.get('owner_phone_pairing'):
+            return None
+        from owner_pairing import OwnerPairing
+        pairing = OwnerPairing(self, json.loads(options['owner_phone_pairing']), routes, library)
+        self.workers.approvals.pairing = pairing
+        return pairing
+
+    def bind_context_sync(self, catalog):
+        """The listener, monitor and dashboard share a single handoff coordinator."""
+        from context_sync import Sync
+        self.accounts.context_sync = catalog.context_sync = Sync(self.accounts)
+
+    def bind_context_readers(self, options, catalog, cloud, discovery):
+        """Bind scoped readers after all listener principals are known."""
+        from context_service import ContextService
+        config = json.loads(options['context_service'])
+        if not cloud or not discovery or not catalog.library or not getattr(self.accounts,'context_sync',None):
+            raise ValueError('Both responder listeners are required')
+        service = ContextService(self.accounts.context_sync,config,catalog=catalog)
+        if not service.managed:  # Scope validation only for standalone backups.
+            return
+        for bot,listener in [('grok',discovery),('dot',cloud)]:
+            token = config['reader_tokens'][bot]
+            if (any(('Bearer '+token).encode() in node.principals for node in (cloud,discovery))
+                    or token==options.get('codex_cloud_token') or any(token==p.get('token') for p in self.profiles.values())):
+                raise ValueError('Separate responder credential required')
+            service.bind(bot,listener,token)

@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from dashboard_language import HE
 from action_history import ActionHistoryViewModel
 from member_policy import FLAT
+from runtime_config import CONTEXT_POLL_MS, CONTEXT_POLL_TIMEOUT_MS
 from rule_controls import cells, editor, popup
 
 def event_time(value, tr):
@@ -214,7 +215,7 @@ RESPONDER_FORM = """
 function renderSync() {
   const panel=document.querySelector('#responder-settings');
   if (!panel?.dataset.sync) return;
-  const locked=['backup','restore','verify','activating'].includes(panel.dataset.phase);
+  const locked=panel.dataset.locked==='1';
   document.querySelectorAll('#assignments form :is(select,button)').forEach(el=>el.disabled=locked);
   panel.querySelectorAll('time[datetime]').forEach(el=>{
     el.textContent=new Intl.DateTimeFormat(document.documentElement.lang || undefined,
@@ -227,7 +228,7 @@ async function pollSync(){
   try {
     if (document.hidden || panel.hasAttribute('aria-busy')) return;
     const res=await fetch('context-status',{cache:'no-store',headers:{'X-Sync-Stamp':panel.dataset.sync},
-      signal:AbortSignal.timeout(5000)});
+      signal:AbortSignal.timeout(__TIMEOUT__)});
     if (res.status===204) return;
     if (!res.ok) return;
     const next=new DOMParser().parseFromString(await res.text(),'text/html').querySelector('#responder-settings');
@@ -243,10 +244,10 @@ async function pollSync(){
       panel.replaceWith(next);
       renderSync();
     }
-  } catch {} finally { setTimeout(pollSync,1000); }
+  } catch {} finally { setTimeout(pollSync,__POLL__); }
 }
 renderSync();
-setTimeout(pollSync,1000);
+setTimeout(pollSync,__POLL__);
 
 document.addEventListener('submit', async event => {
   const form = event.target;
@@ -278,7 +279,7 @@ document.addEventListener('submit', async event => {
     panel.removeAttribute('aria-busy');
   }
 });
-"""
+""".replace("__POLL__",str(CONTEXT_POLL_MS)).replace("__TIMEOUT__",str(CONTEXT_POLL_TIMEOUT_MS))
 
 # Refresh the global badge while the dashboard is visible and the list on open.
 MEMBER_DIALOG = """

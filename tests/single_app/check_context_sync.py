@@ -16,7 +16,8 @@ from accounts import Accounts
 from automation_library import AutomationLibrary
 from cloud_catalog import CloudCatalog
 from cloud_listener import CloudServer
-from context_sync import Sync, current, cancel
+from context_sync import Sync
+from context_repository import current, cancel
 from grok_runtime import GrokRuntime
 from responder import save, settings, revoke
 
@@ -102,8 +103,7 @@ class Handoff(unittest.TestCase):
         from context_service import ContextService, Reader
         from account_inventory import stamp
         service = ContextService(self.sync,dict(managed=managed,scopes=[dict(
-            account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]))
-        service.catalog = self.dot
+            account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]),catalog=self.dot)
         service.deployments = dict(dot='test-dot',grok='test-grok')
         self.readers = {bot:Reader(service,bot) for bot in ('dot','grok')}
         return service
@@ -324,7 +324,7 @@ class Handoff(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT max(revision) FROM assignment_wakes').fetchone(),(2,))
 
     def test_pending_activation_preserves_handoff(self):
-        from context_sync import dashboard_state
+        from context_repository import dashboard_state
         from responder_settings_views import panels
         from types import SimpleNamespace
         self.stage_dot()

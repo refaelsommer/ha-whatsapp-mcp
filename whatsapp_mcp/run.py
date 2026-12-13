@@ -149,18 +149,14 @@ def run_services(root, storage, options, services, lifecycle):
                 library = AutomationLibrary(accounts, [route['ref'] for route in routes],
                     calendar_policy=json.loads(options.get('scheduled_calendar_actions', '{}')),
                     post_policy=json.loads(options.get('scheduled_post_changes', '{}')))
-            pairing = None
-            if options.get('owner_phone_pairing'):
-                from owner_pairing import OwnerPairing
-                pairing = OwnerPairing(services, json.loads(options['owner_phone_pairing']), routes, library)
-                workers.approvals.pairing = pairing
+            pairing = services.create_owner_pairing(options, routes, library)
+            if pairing:
                 lifecycle.callback(pairing.close)
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             if pairing and pairing.automatic:
                 catalog.paired_phones = pairing.managed
             if library:
-                from context_sync import Sync
-                accounts.context_sync = catalog.context_sync = Sync(accounts)
+                services.bind_context_sync(catalog)
             workers.member_providers = catalog.invocation_providers
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
@@ -223,20 +219,7 @@ def run_services(root, storage, options, services, lifecycle):
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         discovery.principals.update(members.discovery_principals)
     if options.get('context_service'):
-        from context_service import ContextService
-        config = json.loads(options['context_service'])
-        if not cloud or not discovery or not library or not getattr(accounts,'context_sync',None):
-            raise ValueError('Both responder listeners are required')
-        service = ContextService(accounts.context_sync,config)
-        service.catalog = catalog
-        for bot,listener in [('grok',discovery),('dot',cloud)]:
-            if not service.managed:  # Scope validation only for standalone backups.
-                break
-            token = config['reader_tokens'][bot]
-            if (any(('Bearer '+token).encode() in node.principals for node in (cloud,discovery))
-                    or token==options.get('codex_cloud_token') or any(token==p.get('token') for p in profiles.values())):
-                raise ValueError('Separate responder credential required')
-            service.bind(bot,listener,token)
+        services.bind_context_readers(options, catalog, cloud, discovery)
     # All listeners are bound and all optional configuration has been validated.
     # Only now may a consumer retire old events or notify an external responder.
     if stop.is_set():

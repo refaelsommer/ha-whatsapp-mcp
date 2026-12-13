@@ -58,3 +58,7 @@ Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordin
 ## Dot and Grok capability updates
 
 For each released WhatsApp MCP capability or change to responder behavior, send the same verified contract to Dot and Grok using their private coordination routes. Include release, schema or output fields, relevant scope and failure handling. Ask each to check hosted discovery, update its native instructions and MCP backup where applicable, and report readback revision/digest. Track delivery, configuration and live acceptance separately. Preserve pinned assignments and paused routines. Record platform differences explicitly and relay later support when available.
+
+## Architecture and reuse
+
+Follow the [architecture review](docs/architecture-review.md#design-decisions) for every feature and fix. Reuse existing services through ServicesProvider and inject dependencies at startup. Separate transport, storage, models, presentation state and rendering. Prefer shared dashboard controls and one server-owned policy over duplicated buttons or browser rules. Name tuning values in runtime_config or their owning protocol module. Cache only with a defined scope, lifetime and invalidation rule. Keep permissions, leases and activation checks authoritative. Include new runtime files in the packaged app and test the affected paths.

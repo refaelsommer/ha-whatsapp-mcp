@@ -3,7 +3,8 @@ from contextlib import closing
 from html import escape
 
 import assignments
-import context_sync
+import context_repository
+import sync_view_model
 import sync_views
 from dashboard_controls import dismiss_button, hidden_inputs, popover_button, submit_button
 from responder import ResponderStatus
@@ -14,8 +15,8 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         db.execute('BEGIN')
         status = ResponderStatus.read(db)
         enabled = bool(getattr(server.accounts,'context_sync',None))
-        sync = context_sync.dashboard_state(db) if enabled else {}
-        slot = db.execute('SELECT source,bytes,updated,version FROM context_slot LEFT JOIN context_evidence USING(sid)').fetchone() if enabled else None
+        sync = context_repository.dashboard_state(db) if enabled else {}
+        slot = context_repository.backup_slot(db) if enabled else None
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
     responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot)
     if responder_only or state is None:
@@ -25,12 +26,12 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
 
 def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None):
     mode, configured, accepted = status.mode, status.configured, status.accepted
-    sync = sync or {}
-    locked = sync.get('phase') in (*context_sync.ACTIVE,'activating')
-    choices = sync_views.selector(sync['target'] if locked else selected or mode,locked,tr)
-    stamp = sync_views.stamp(sync) if enabled else ''
-    card = sync_views.card(sync,slot,form_token,tr) if enabled else ''
-    active = 'GrokBot' if mode == 'grok' else 'Dot'
+    model = sync_view_model.SyncViewModel(sync or {})
+    locked = model.locked
+    choices = sync_views.selector(model.selection(selected,mode),locked,tr)
+    stamp = model.stamp if enabled else ''
+    card = sync_views.card(model,slot,form_token,tr) if enabled else ''
+    active = sync_view_model.LABELS[mode]
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)
     opened = " open" if error or expanded else ""
@@ -60,7 +61,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded, en
     button = tr('Switch responder') if enabled else tr('Save')
     controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{submit_button(button)}'
     return (f'<details id="responder-settings" class="panel responder-settings" data-sync="{stamp}" '
-            f'data-phase="{sync.get("phase","")}"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
+            f'data-phase="{model.phase}" data-locked="{int(locked)}"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
             f'<div class="sync-layout"><form action="responder" method="post" class="responder-form">'
             f'{reviewed}{alert}{choices}{impact}{controls}</form>'
             f'<div class="sync-details" aria-live="polite">{card}</div></div>{revoke_control}</details>')

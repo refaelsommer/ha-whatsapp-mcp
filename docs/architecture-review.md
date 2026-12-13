@@ -46,6 +46,15 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── run.py                    Startup and shutdown
 │   ├── services_provider.py      Shared service construction
 │   ├── runtime_config.py         Runtime policy and timings
+│   ├── owner_pairing.py          Owner enrollment lifecycle
+│   ├── owner_phone_policy.py     Generated SELF-only worker policy
+│   ├── account_inventory.py      Generation-bound routing directory
+│   ├── context_sync.py           Handoff coordinator and MCP operations
+│   ├── context_repository.py     Registry schema, state and switch guards
+│   ├── context_transport.py      Private HTTP snapshot transfer
+│   ├── context_service.py        Managed history and scoped readers
+│   ├── sync_view_model.py        Lock, progress, polling and selection state
+│   ├── sync_views.py             Handoff card and responder selector
 │   ├── dashboard.py              Ingress request routing
 │   ├── dashboard_layout.py       Shared document shell and page direction
 │   ├── account_overview.py       Account list view model
@@ -104,6 +113,12 @@ Plain form submissions share one escaped button control across account setup, as
 Acceptance uses disposable data: the seven main views at 320 and 1280 CSS pixels in English and Hebrew, including mixed-direction names, queue counters, the member rule viewer, assignment selector and reset confirmation. The design reviewer inspected the first render. At 320 px, the account badge fragmented and the assignment selector clipped its selected label. Stacking the account actions and assignment rows corrected both issues in the second render. The full seven-view matrix passed again. Cross-account access is now in the Chat permissions tab. Production installation and physical-device acceptance are separate from these browser checks.
 
 The account detail view has a navigation rail at desktop widths and a two-column selector on phones. All five tabs are visible on a signal-enabled account. Identity and connection state appear together. Names, reactions and verified chat IDs use the common list cell, account badge and a shared editor layout. Each list names its Add action, shows its activation timing, and places format guidance inside the entry dialog. The design reviewer inspected English and Hebrew renders of the names list at 320 and 1280 px. Browser checks also opened and dismissed the Add and Delete dialogs on each signal tab at both sizes and in both languages.
+
+## Pairing and context maintenance
+
+In the 0.0.202 candidate, `ServicesProvider` prepares pairing before catalog creation and binds one context coordinator to the account registry and catalog. It injects the same catalog into the managed history service after listener setup. Both private reader principals use that service. Credentials stay outside the view model. Never cache assignment, grant, activation or journal decisions.
+
+Use `context_repository` for the switch and backup summary read inside the caller’s transaction. The view model translates that snapshot into display state. The browser reads the server-rendered lock and uses the polling interval from `runtime_config`. Both cancellation forms use the shared POST control. The transport checks cancellation between blocks and keeps network I/O outside registry write transactions.
 
 ## Design decisions
 

@@ -189,6 +189,70 @@ class Handoff(unittest.TestCase):
         with closing(sqlite3.connect(original)) as db:
             self.assertEqual(db.execute("SELECT status FROM turns WHERE event_ref='event'").fetchone(),('ok',))
 
+    def test_tls_receivers(self):
+        from context_worker import Controller, slack_wake
+        from http.client import HTTPSConnection
+        import json, ssl, subprocess, os, secrets
+        root=self.accounts.root
+        cert=root/'cert.pem'
+        key=root/'fixture.key'
+        config=root/'fixture.cnf'
+        config.write_text('[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:true\n')
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost',
+                        '-config',str(config),'-keyout',str(key),'-out',str(cert)],check=True,stderr=subprocess.DEVNULL)
+        tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(cert,key)
+        tokens={bot:secrets.token_hex(32) for bot in ('grok','dot')}
+        server=CloudServer(0,tokens['dot'],self.dot)
+        server.extra_principal=(sha256(('Bearer '+tokens['grok']).encode()).hexdigest(),self.grok)
+        server.socket=tls.wrap_socket(server.socket,server_side=True)
+        Thread(target=server.serve_forever,args=(.02,),daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port=server.server_address[1]
+        def rpc(bot):
+            def call(tool,args):
+                request=dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(name=tool,arguments=args))
+                with closing(HTTPSConnection('127.0.0.1',port,timeout=5)) as conn:
+                    conn.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+tokens[bot],
+                        'Content-Type':'application/json'})
+                    return json.load(conn.getresponse())['result']
+            return call
+        with closing(sqlite3.connect(root/'synthetic.db')) as db,db:
+            db.execute("UPDATE turns SET israel_date=date('now')")
+        receivers={}
+        for bot in tokens:
+            directory=root/bot
+            directory.mkdir(mode=0o700)
+            receivers[bot]=Controller(bot,directory,f'https://127.0.0.1:{port}',rpc(bot),
+                {('person-a','fixture'):'owner-self'},lambda path:True,root/'synthetic.db' if bot=='grok' else None)
+        with patch.dict(os.environ,SSL_CERT_FILE=str(cert)):
+            for source,target in [('grok','dot'),('dot','grok')]:
+                if target=='grok':
+                    self.begin(target)
+                for bot,phase in [(source,'backup'),(target,'restore')]:
+                    payload=(dict(kind=f'context_db_{phase}_request',switch_id=self.sid) if bot=='grok'
+                             else f'DOT-HA-CONTEXT\nphase={phase}\nswitch_id={self.sid}')
+                    with self.assertRaises(ValueError):
+                        receivers[bot].handle(payload,verified=False)
+                    if bot=='dot':
+                        event=dict(type='message',bot_id='dummy-bot',channel='fixture',text=payload)
+                        def deliver(message):
+                            return slack_wake(receivers[bot],dict(type='event_callback',team_id='test',event=message),
+                                subscription_verified=True,publisher=('test','fixture','dummy-bot'))
+                        for invalid in [dict(event,thread_ts='1'),dict(event,bot_id='wrong'),dict(event,text=payload+'\nextra')]:
+                            with self.assertRaises(ValueError):
+                                deliver(invalid)
+                        result=deliver(event)
+                    else:
+                        result=receivers[bot].handle(payload,verified=True)
+                    self.assertEqual(result['phase'],'restore' if bot==source else 'complete')
+                    self.assertEqual(settings(self.accounts)[0],bot)
+                    with self.assertRaises(ValueError):
+                        receivers[bot].handle(payload,verified=True)
+                with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
+                    self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
+
     def test_standby_controllers(self):
         from context_handoff import run_controller
         from context_merge import merge_v4,scope_validator

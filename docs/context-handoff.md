@@ -1,6 +1,6 @@
 # SQLite context handoff
 
-**0.0.201 candidate · December 13, 2026.** Local synthetic acceptance only. Both hosted workers, private transport and production cutover still require verification. Keep the current installation active until the prerequisites below pass. This replaces the previous immediate default switch in the candidate.
+**HA 0.0.201 installed · December 13, 2026.** The server is running. Only local synthetic handoffs have passed. Both hosted workers, private transport and production cutover still require verification. Keep the current installation active until the prerequisites below pass. This replaces the previous immediate default switch in the candidate.
 
 ## Settings
 
@@ -43,10 +43,14 @@ The adapter generates a random 32-byte secret locally and registers SHA-256 of t
 
 Bind `run_controller` to a verified private control receiver. Supply an authenticated tool adapter returning decoded results (some responses use JSON in content rather than structuredContent), a fresh assignment reader using unfiltered automation_list, a provisioned HTTPS origin and local paths. Use `scope_validator` with the allowed (account, chat ID) to scope map and additional deployment-specific generation, permission, redaction and retention checks. Never take those callbacks or paths from a wake. Configure `merge_v4` with the local standby file or an explicitly verified first install. Stop on ambiguity.
 
-Pass the worker's exchange receipt through stage on the target. Before native workers start, recheck context status and authenticated assignment revision and use activate to atomically select the staged file under the worker's private root. Close old SQLite connections first. Reopen and verify the selected database before enabling and acknowledging. If activation fails, keep that worker paused and report the failure. Preserve the previous file for rollback. Clean obsolete local staging directories after reconciliation. HA retains one verified backup slot and removes abandoned transfers.
+Pass the worker's exchange receipt through stage on the target. The [receiver adapter](../clients/context_worker.py) validates notice syntax and requires verified host metadata. Never pass a self-asserted verification flag from a message. Before native workers start, recheck context status and authenticated assignment revision and use activate to atomically select the staged file under the worker's private root. Close old SQLite connections first. Reopen and verify the selected database before enabling and acknowledging. If activation fails, keep that worker paused and report the failure. Preserve the previous file for rollback. Clean obsolete local staging directories after reconciliation. HA retains one verified backup slot and removes abandoned transfers.
 
 ## Recovery
 
 A conflicting switch, stale form, pending invocation, new invocation during transfer, account change, checksum error, restart, timeout or failed notification cannot promote a partial database. Review the displayed phase and active bot before starting again. Never retry a lost completion blindly. Re-read the same switch and assignment. The server keeps only the current switch record. A missing or superseded ID cannot be used to activate a bot. Do not replay WhatsApp traffic.
 
 The v8 DDL and import semantics were reported by Grok. The synthetic round trip uses that DDL. It does not establish equivalence with every production migration or privacy filter. Local tests run with `python3 tests/single_app/check_context_sync.py`. No production installation, responder upgrade, proxy acceptance or private history transfer is implied.
+
+### Isolated controller test
+
+From a clean checkout with Python 3.11+, OpenSSL and SQLite FTS5 trigram, run `python3 -I tests/single_app/check_context_sync.py`. The TLS case uses a fresh temporary certificate, two synthetic principals and loopback only. It uses real HTTPS for the control RPCs and binary transfer in both directions, verifies a synthetic publisher, rejects untrusted or repeated events and checks the active database. Native Slack and webhook authentication, hosted cold starts and private proxy behavior require separate evidence. Closing the temporary test server and removing the checkout leaves no deployed worker or assignment.

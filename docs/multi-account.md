@@ -479,3 +479,5 @@ On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed l
 ### December 13 · 0.0.201 candidate
 
 [SQLite handoff](context-handoff.md) now gates a default responder change in the local candidate. The synthetic server and worker tests verified switching in both directions, failed transfers and cancellation. Live Grok and Dot acceptance remains pending. No live cutover or scope change.
+
+December 13 · Supervisor installed 0.0.201 after [worker and packaged CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49048680868). Supervisor readback reported started. The shared catalog exposed all five control tools, Settings retained Grok and an empty slot, and unauthenticated HTTPS access to the binary route was refused. No production switch or data transfer. Hosted controller acceptance is pending.

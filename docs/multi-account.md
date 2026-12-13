@@ -3,12 +3,14 @@
 ## December 13, 2026 · Scheduled update reconciliation
 
 - [x] Verified the portable watcher instructions separate scan position from item completion, normalize source timestamps and handle future and recurring items independently of today's agenda. Schedule and route settings were preserved. See [schedule watcher checkpoints](dot-automation-library.md#schedule-watcher-checkpoints).
-- [ ] Verify automatic reconciliation on a normal scheduled wake, including calendar readback, any required outgoing receipt and duplicate suppression on the following scan.
+- [x] Dot confirmed native and backup parity. A scheduled wake recovered an unresolved recurring item, verified both calendar copies after a propagation delay and recorded a single same-chat receipt. No forced replay.
+- [ ] Check duplicate suppression on a later normal scan.
 
 ## December 13, 2026 · Trigger decisions
 
-- [x] Added [saved lists, removal guards and one successful change per invocation](invocation-triggers.md) to the 0.0.236 candidate.
-- [ ] Verify deployment, hosted responder parity and a genuine owner removal receipt. Grok coordination deferred.
+- [x] Added [saved lists, removal guards and one successful change per invocation](invocation-triggers.md) in 0.0.236.
+- [x] Verified 0.0.236 started after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49124763602). HA lists all three trigger routes. Dot confirmed native and backup parity at responder revision 54.
+- [ ] Verify a genuine owner removal receipt with the saved lists. Grok coordination deferred.
 
 ## December 13, 2026 · Invocation triggers
 

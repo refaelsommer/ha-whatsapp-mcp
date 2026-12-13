@@ -2,7 +2,7 @@
 
 ## December 13, 2026 · Pairing and restored selection checks
 
-Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. The external worker needs its own deployment. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.
+Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. [Worker and package CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49076932502) passed. Supervisor reported 0.0.207 started after an empty queue check. Both accounts returned to logged in with a running tunnel. Authenticated assignment readback confirmed Grok default and direct at revision 6 with all three pins. The separately installed external worker remains unverified. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.
 
 ## December 13, 2026 · External database selection
 

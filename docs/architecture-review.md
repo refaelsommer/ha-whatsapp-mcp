@@ -54,6 +54,7 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── context_transport.py      Private HTTP snapshot transfer
 │   ├── context_service.py        Managed history and scoped readers
 │   ├── context_readback.py       Fresh-process verification of frozen HA selections
+│   ├── member_history.py         Group grant limits, capture and fenced history reads
 │   ├── sync_view_model.py        Lock, progress, polling and selection state
 │   ├── sync_views.py             Handoff card and responder selector
 │   ├── dashboard.py              Ingress request routing

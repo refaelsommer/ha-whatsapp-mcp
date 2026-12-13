@@ -10,6 +10,42 @@ Open the account’s **Authorized Users** tab. **Default Rules** applies to ever
 
 The dashboard checks the current roster again when the owner presses **Approve**. If it reports **Chat or roster unavailable**, reopen the picker after the account connection recovers and review the member. A failed roster check creates no grant.
 
+## Managed group history
+
+**Optional in 0.0.220.** This applies to the Grok member route after a verified [HA-managed return](context-handoff.md#ha-reader-for-both-responders). It does not activate personal Dot member processing. The existing invocation grant and its topic and answer restrictions still apply. A member may use permitted history to understand an in-scope follow-up. A stored message cannot authorize a new action or expand the reply’s audience.
+
+In **Authorized Users → Allowed rules/topics**, keep the allowed topics and add one exact history line for that member in that group. Use the narrowest mode that fits the approved rules.
+
+| Rule line | Record eligible request and confirmed reply | Recent turns | Older turns |
+| --- | --- | --- | --- |
+| `@history:group` | Yes | Up to five | Up to five per page |
+| `@history:recent` | Yes | Up to five | No |
+| `@history:record-only` | Yes | No | No |
+| `@history:off` | No | No | No |
+
+A missing member history line defaults to off. A duplicate or invalid `@history:` line disables history in that rule list. Account **Default Rules** can lower the member’s limit but cannot grant additional access. For example, a default of `@history:recent` limits a `@history:group` grant to recent turns. The line `@history:group` alone authorizes no topic. Review existing free-text rules before migration. Never infer history access from a topic description. Removing access stops future use without erasing previously retained rows.
+
+### Member call sequence
+
+1. Call `member_invocation_rules` on the trusted reference. Apply the current topics, default rules and member rules. Check the effective `history_mode` and keep the current `policy_token` private. An unavailable managed binding returns `off` on the managed route. Skip retained history when the mode or capability is missing. A webhook payload is insufficient.
+2. For recent context, use the example below with the current reference and token. `turns` is chronological. `answer_previous` identifies the previous user turn when available. Preserve unavailable or redacted states. Never replace a withheld answer with an older guess.
+3. For older history, only `group` permits the second call. Omit `query` to browse or supply a literal substring of 1–200 characters. Results are newest first. Use the returned `next_offset` with the same query until it is null or the question is answered. Do not pass paging fields in recent mode.
+4. Use `member_invocation_finish` on that same event and current proof. A changed source, revoked grant, changed rules, missing roster entry, expired invocation or changed selection requires reconciliation. Never retry a send to repair missing history.
+
+Example arguments to `member_invocation_context` with illustrative placeholders, one call at a time.
+
+```json
+{"event_ref":"<current event>","policy_token":"<current proof>","history":"recent"}
+```
+
+```json
+{"event_ref":"<current event>","policy_token":"<current proof>","history":"search","query":"release date"}
+```
+
+HA resolves the account, generation, group, requester and current turn from the authenticated invocation. Callers cannot select these or access another conversation. Only prior eligible owner and member turns in that same group are in scope. A second group with the same display name and the same group on a different account remain separate. SELF and direct chats have no member SQLite route. Never use owner `context_db_search` or a local shell as a member fallback.
+
+**Omitting `history`** requests the existing bounded WhatsApp message window described below. With no history directives, its existing worker permission checks remain unchanged. When a directive sets the effective mode to `off` or `record-only`, HA also blocks this window. Do not use another operation to bypass a restriction.
+
 ### Restricted rules lookup
 
 The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.

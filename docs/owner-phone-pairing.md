@@ -14,6 +14,13 @@ A fresh verified owner text request reserves a clean internal slot. No target ph
 
 HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. The 0.0.204 server supports authenticated HA app links. A live scan and new-account SELF reply have yet to be verified. The older fixed policy below remains available for installations that require an exact number allowlist.
 
+### From a request to a working phone
+
+1. Recognize “add my WhatsApp account”, “link my number” and “send me the QR to add my phone” as the same intent in automatic mode. The owner does not need to say “second phone”. A capability question alone requires an explanation, without starting a session.
+2. For a fresh explicit request, follow the [invocation procedure](#grok-and-dot-procedure) and [delivery rules](#where-the-qr-is-shown). Keep the original invocation open. An unscanned QR must never create a dashboard entry.
+3. After a verified login, HA installs `העוזר האישי שלי` and `Botfather`. Wait for `ready` before finishing once with the server’s introduction. Only SELF gets the display label and masked number. Verify the outgoing receipt.
+4. Confirm that the active responder refreshed the [account directory](#account-directory-refresh). On the next switch, check the incoming responder’s directory separately. Verify [registration](#check-registration-without-sending) before the owner tries a fresh message such as `Botfather hello` in the **new phone’s SELF chat**. Keep the greeting receipt and first new-route reply as separate evidence. A new route never adds the phone to an existing pinned managed-history policy.
+
 ### Diagnose missing pairing tools before requesting a QR
 
 From authenticated HA app ingress, read `GET /cloud-tools`. Compare its `tools` array with discovery in the actual responder. For an enabled automatic Person A source, look for `person_a__pair_owner_phone`, `paired_phone__route_check` and the three stable `paired_phone__` operations `invocation_start`, `invocation_finish` and `invocation_finish_status`. No enrollment is needed to advertise these names.

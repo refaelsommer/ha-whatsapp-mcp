@@ -1,6 +1,6 @@
 # Private responder adapters
 
-**Offline candidate.** The [HA reader for both responders](../docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Keep production settings unchanged until the migration and rollback procedure are approved.
+**Optional in 0.0.220.** With the [HA reader for both responders](../docs/context-handoff.md#ha-reader-for-both-responders), the external worker handles the initial approved Grok export. After the first managed return, disable all local history reads and writes, including member helper calls. HA validates and serves the selected file and creates subsequent Grok snapshots. Never select a stale local database after a missing binding or failed acknowledgment. The external procedures below apply only to installations retaining external storage.
 
 For [Grok MCP readback](../docs/context-handoff.md#grok-mcp-readback), explicitly supply `ResponderVerifier(origin,None,readback)` only on the opted-in host. The callback must launch a fresh real responder read and return the digest of the opened file. Pin the switch and staged digest independently before reporting readiness. Use `confirm_selection` after activation and before acknowledging. Never interpret a failed private credential as permission to change modes.
 

@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**Current setup.** In backup-only mode keep the existing assignment. Check [account enrollment and routing](owner-phone-pairing.md#diagnose-missing-pairing-tools-before-requesting-a-qr) and [backup status](context-handoff.md#scheduled-grok-backup) before a handoff. For 0.0.220 managed deployments also verify the [HA-managed selection](context-handoff.md#ha-reader-for-both-responders) and, only on the approved Grok member route, [history mode and tool schema](authorized-users.md#managed-group-history). Check discovery again after a refresh in the actual hosted task. An advertised schema alone cannot establish successful access.
+
 **0.0.204.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing with protected HA app links, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
 
 For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.

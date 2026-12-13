@@ -1,32 +1,19 @@
 # WhatsApp MCP for Home Assistant OS
 
-**Offline candidate.** The [HA reader for both responders](docs/context-handoff.md#candidate-ha-reader-for-both-responders) verifies the selected SQLite file on HA. It would replace Grok-local history access after the first managed return. Check the active assignment’s `context_binding` after a restart or backup. A missing binding never authorizes a return to an old local copy. Keep production settings unchanged until the migration and rollback procedure are approved.
+One Home Assistant app manages up to ten WhatsApp accounts. Start with the [new responder checklist](docs/agent-discovery.md#new-responder-setup) for Dot or Grok. Check both the installed HA version and the tools visible to the hosted responder.
 
-**Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
+| Task | Where to start |
+| --- | --- |
+| Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers private delivery, the protected admin link, the two invocation names and the new SELF route. |
+| Update the active or incoming bot | [Account directory refresh](docs/owner-phone-pairing.md#account-directory-refresh) explains how to replace stale routes without changing pins. |
+| Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context backup**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |
+| Choose a backup scope | Compare [exact chats](docs/context-handoff.md#exact-standalone-backup-scope), [selected phones](docs/context-handoff.md#back-up-selected-phones) and [all linked phones](docs/context-handoff.md#dynamic-standalone-backups). |
+| Replace a hosted bot | [Restore instructions, runtime and data](docs/context-handoff.md#restore-on-a-fresh-bot) separately. Verify the actual route and receipt before retiring the previous installation. |
+| Check an approved group member’s context | [Authorized Users](docs/authorized-users.md#managed-group-history) separates recent WhatsApp messages from retained invocation history and describes the grant controls. |
 
-**Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In [automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment), this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
+**Backup-only mode** (0.0.219 and later) keeps the switch disabled. A successful backup does not authorize migration. A job reporting `scope_review` needs a [scope check](docs/context-handoff.md#when-a-backup-needs-scope-review) before another attempt. HA owns reactions, with 400 ms between an enabled ✅ and text dispatch. Confirm delivery by receipt.
 
-The [private Grok readiness client](clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. Default verification uses a separate host credential. With explicit opt-in, [Grok MCP readback](docs/context-handoff.md#grok-mcp-readback) uses the existing Grok connection for a reported restore check. Only Grok includes `selected_sha256` when acknowledging that return. Dot keeps its managed verification and switch-bound acknowledgment.
-
-[Dynamic standalone backups](docs/context-handoff.md#dynamic-standalone-backups) require matching HA and worker policies and keep managed history access off.
-
-[Selected-phone backups](docs/context-handoff.md#back-up-selected-phones) allow new chats on approved account generations while keeping new phones and Dot access out of scope. [Managed Dot on selected phones](docs/context-handoff.md#managed-dot-on-selected-phones) requires separate setup and approval. During a switch, [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment) releases still-fresh queued requests for either bot.
-
-[Scheduled backups](docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. The owner selects **Back up now** for the first snapshot. The disabled button explains what is missing during setup. Leave duplicate bot timers disabled. Edit the interval in **Settings → WhatsApp responder → SQLite context backup**. Enter whole hours or zero to turn it off.
-
-[0.0.208 managed history](docs/context-handoff.md#whole-database-transfer-and-owner-search) preserves the full retained history on switch. Use recent owner turns first and search older turns only in the exact authorized account and chat. Managed Dot uses `context_db_search` when exposed. External Grok uses its own SQLite reader. Pairing destinations and member permissions are unchanged.
-
-[Owner pairing](docs/owner-phone-pairing.md) rechecks expiry before dispatch and enrollment. From 0.0.215, reopening the admin preview reads the current code within the same pending session. Do not repeat the pairing request. Stop on `expired` or `identity_mismatch`. Only a fresh owner request can start a new attempt. Only `ready` permits the welcome.
-
-[0.0.206 managed Dot owner context](docs/context-handoff.md#managed-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Only the managed Dot target uses HA restore verification followed by native activation, switch-bound acknowledgment and first-use confirmation. Grok still needs private readiness and selected database readback.
-
-**0.0.205.** A successful upload still requires verified backup completion. Check status on uncertainty. HA spaces enabled ✅ reactions and text replies by 400 ms. See [SQLite backups and switching](docs/context-handoff.md) for daily backups, responder access and [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment). See [owner phone enrollment](docs/owner-phone-pairing.md) for QR routing with protected HA app links, the account directory and [checking registration without sending](docs/owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
-
-For a replacement deployment, follow the [fresh bot restore checklist](docs/context-handoff.md#restore-on-a-fresh-bot) before activation.
-
-On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. When the snapshot includes `pending_context_activation`, verify the restored database and pass its `switch_id` alongside the current revision. Do not enable the destination from an upload receipt or use an old phone's permissions.
-
-**Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
+**Optional in 0.0.220.** The [HA reader for both responders](docs/context-handoff.md#ha-reader-for-both-responders) takes over history reads and writes after the first managed return to Grok. HA verifies the selected database before [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment). Check the [deployment evidence](docs/multi-account.md) before attempting a switch. For installations that keep Grok-local history, see [external worker verification](clients/README.md#private-grok-readiness-client).
 
 For a Hebrew or English voice note, use the account-qualified [transcription API](docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
 
@@ -34,7 +21,7 @@ WhatsApp reactions on existing messages are available on standing chat reads. As
 
 <img src="whatsapp_mcp/icon.png" width="96" height="96" alt="Codex connected to WhatsApp through MCP">
 
-One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
+The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
 Open **WhatsApp MCP → Open Web UI** to see your accounts and default responder. Select **Dot** or **GrokBot** for connection details, action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
 

@@ -1,12 +1,15 @@
 # Goal and implementation plan — Person A and Person B
 
-## December 13, 2026 · Independent HA readback candidate
+## December 13, 2026 · HA readback and 0.0.220 readiness
 
-- [x] Verified production 0.0.219 backup-only settings, both phone sessions, retained backup, interval and unchanged responder assignments. Switching remains disabled.
+- [x] Installed 0.0.220 at `4071f14` after the worker and both image checks passed. Verified the running version, both logged-in sessions, tunnel, unchanged v5 slot and 24-hour schedule, Grok selection, three pins, pairing tool and four stable paired routes. Production remains backup-only with switching disabled.
 - [x] In synthetic fixtures only, verified HA-owned restore in both directions, selected-file recheck after restart, cancellation during verification, tamper rejection, accepted Grok owner recall, older search, isolation, local backup and a subsequent switch.
 - [x] Verified the candidate’s pre-ack cancellation, missing-target recovery, retained previous slot and restart-safe assignment binding in synthetic fixtures. The packaged reader passed both image checks.
-- [ ] Preserve existing group continuity before cutover. The Grok member loader supports the previous five same-group turns under current rules, including a record-only opt-out. The HA candidate currently captures and discloses owner turns only. Retaining other rows in SQLite does not maintain that behavior. Require a verified member path, active grant and rule checks, and negative isolation tests. Hosted Dot member execution remains disabled.
-- [ ] Deployment, native adoption, real QR flow, scheduled backup and full live round trip remain open. No managed activation or history transfer occurred in production.
+- [x] Independent design review covered HA readback and rollback. Dot reported matching, inactive instructions in responder revision 43 and assignment listener revision 5. The responder stayed paused, listener enabled, Grok active and three pins unchanged.
+- [ ] Activating 0.0.220 managed group history needs [grant-by-grant group policy review](authorized-users.md#managed-group-history). Verify recent turns, older pages, opt-out, changed permissions, roster removal and separation of accounts and chats. Personal hosted Dot member execution stays disabled.
+- [x] The manual backup reached a verified slot. The dashboard shows a 24-hour interval. HA advertises the pairing and stable route operations. Version and tool checks alone do not prove a completed enrollment.
+- [ ] Verify the scheduled backup separately. On an owner-authorized pairing check QR destination, successful-only promotion, both default names, welcome receipt, refreshed directory and a fresh new-phone SELF reply. Person B live acceptance is waived.
+- [ ] Before any switch verify managed configuration, scoped generations, the approved member path, sole HA writer and hosted adoption. Check activation, the accepted owner start, search and receipt in each direction, plus restart and recovery. No managed activation or history transfer occurred in production.
 
 ## December 13, 2026 · Backup-only operation restored
 

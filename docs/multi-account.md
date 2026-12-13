@@ -3,6 +3,7 @@
 ## December 13, 2026 · Pairing preview freshness
 
 - [x] The 0.0.215 preview checks current worker data, authorization and expiry. Fixtures cover code rotation, unavailable images, stale links and revocation during a read without repeat dispatch.
+- [x] [0.0.215](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49083819358) passed workers and package checks and started in HA. Readback verified both logins, unchanged default and pins, retained verified v5 slot, backup schedule, five HA pairing/route names and active grant windows. The stored Grok loader includes the pairing branch. This does not establish live responder execution.
 - [ ] Confirm an actual owner scan, successful-only enrollment, introduction receipt and new SELF reply in a separately initiated live request.
 
 ## December 13, 2026 · Selected-phone backup rollout

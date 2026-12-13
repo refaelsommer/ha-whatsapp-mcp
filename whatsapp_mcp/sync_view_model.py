@@ -32,6 +32,17 @@ class SyncViewModel:
     def stamp(self):
         return '.'.join(str(self.state.get(k,'')) for k in ('sid','phase','updated','progress','bytes'))
 
+    def schedule_status(self,hours,external,mode,slot):
+        if not hours:
+            return 'Off'
+        if not external:
+            return 'Setup required'
+        if mode!='grok':
+            return 'Paused while Dot is active'
+        if not slot:
+            return 'Waiting for first backup'
+        return 'Scheduled'
+
     def selection(self, selected, mode):
         return self.state['target'] if self.locked else selected or mode
 

@@ -38,7 +38,7 @@ import dashboard_responder
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | {
-    '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
+    '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -310,6 +310,8 @@ class Handler(BaseHTTPRequestHandler):
                 return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
             if self.path == '/account-chat-access':
                 return dashboard_permissions.update_account_role(self, form, query)
+            if self.path == '/context-interval':
+                return dashboard_responder.save_interval(self,form)
             if self.path == '/context-cancel':
                 if not self.valid_form(form,'token','switch_id'):
                     return self.reply(403,'Invalid form')

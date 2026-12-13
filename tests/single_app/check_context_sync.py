@@ -790,12 +790,38 @@ class Handoff(unittest.TestCase):
             with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
                 self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
 
+    def test_dashboard_backup_interval(self):
+        from context_repository import backup_hours, save_interval
+        from responder_settings_views import panels
+        from types import SimpleNamespace
+        server = SimpleNamespace(accounts=self.accounts,form_token='test')
+        with self.assertRaises(ValueError):
+            save_interval(self.accounts,'24','0')
+        cancel(self.accounts,self.sid)
+        before = self.result_snapshot(self.grok)
+        for invalid in ('-1','8761','1.5','1e3','', ' 1'):
+            with self.assertRaises(ValueError):
+                save_interval(self.accounts,invalid,'0')
+        save_interval(self.accounts,'24','0')
+        self.assertIn('Setup required',panels(server,str))
+        with self.assertRaises(ValueError):
+            save_interval(self.accounts,'3','0')
+        service = self.service(managed=())
+        service.backup_hours = 12
+        with closing(self.accounts.connect()) as fresh:
+            self.assertEqual(backup_hours(fresh,service),24)
+        self.assertIn('Waiting for first backup',panels(server,str))
+        save_interval(self.accounts,'0','24')
+        self.assertEqual(backup_hours(self.db,service),0)
+        self.assertEqual(before,self.result_snapshot(self.grok))
+
     def test_scheduled_grok_backup_once(self):
         cancel(self.accounts,self.sid)
         service = self.service(managed=())
         self.sync.schedule_backup()
         self.assertIsNone(self.db.execute('SELECT 1 FROM context_backup_clock').fetchone())
-        service.backup_hours = 24
+        from context_repository import save_interval
+        save_interval(self.accounts,'24','0')
         self.sync.schedule_backup()
         self.assertEqual(current(self.db)['phase'],'cancelled')
         self.assertIsNone(self.db.execute('SELECT 1 FROM context_backup_clock').fetchone())

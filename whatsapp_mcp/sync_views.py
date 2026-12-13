@@ -2,7 +2,8 @@
 from datetime import datetime, timezone
 from html import escape
 
-from dashboard_controls import post_button
+from dashboard_controls import post_button, hidden_inputs, submit_button
+from runtime_config import MAX_BACKUP_HOURS
 from sync_view_model import LABELS, size_label
 
 
@@ -19,7 +20,22 @@ def timestamp(seconds):
     return f'<time dir="ltr" datetime="{date}">{date[:10]} {date[11:19]}&nbsp;UTC</time>'
 
 
-def card(model, slot, token, tr):
+def schedule(model, slot, token, tr, hours, external, mode):
+    state = model.schedule_status(hours,external,mode,slot)
+    return (f'<form class="backup-schedule" method="post" action="context-interval">'
+            f'{hidden_inputs(dict(token=token,previous=hours))}'
+            f'<fieldset {"disabled" if model.locked else ""}><legend>{tr("GrokBot backup schedule")}</legend>'
+            f'<div class="backup-row"><label for="backup-hours">{tr("Every")}</label>'
+            f'<div class="backup-value"><input id="backup-hours" name="hours" type="number" inputmode="numeric" '
+            f'aria-label="{tr("Backup interval in hours")}" aria-describedby="backup-help" dir="ltr" '
+            f'required min="0" max="{MAX_BACKUP_HOURS}" step="1" value="{hours}">'
+            f'<span>{tr("hours")}</span></div>{submit_button(tr("Save"))}</div></fieldset>'
+            f'<div class="backup-caption"><small id="backup-help">{tr("Set to 0 to turn off.")}</small>'
+            f'<span class="schedule-state" data-running="{int(state=="Scheduled")}" role="status">{tr(state)}</span></div>'
+            f'<small role="status" class="save-feedback" data-saved="{tr("Interval saved")}" data-failed="{tr("Reload to check the saved interval.")}"></small></form>')
+
+
+def card(model, slot, token, tr, hours=0, external=False, mode='grok'):
     sync, phase = model.state, model.phase
     if slot:
         source, size, stamp, *version = slot
@@ -30,7 +46,11 @@ def card(model, slot, token, tr):
         summary = f'<span>{tr("No verified backup yet")}</span>'
     if slot and version and version[0]:
         summary += f'<span>{tr("Snapshot format")} · SQLite v{int(version[0])}</span>'
-    body = f'<section class="db-slot"><strong>{tr("SQLite context backup")}</strong>{summary}</section>'
+    icon = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" '
+            'stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/>'
+            '<path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>')
+    body = (f'<section class="db-slot"><strong>{icon}{tr("SQLite context backup")}</strong>{summary}'
+            f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
     if not phase:
         return body
     active = model.transferring

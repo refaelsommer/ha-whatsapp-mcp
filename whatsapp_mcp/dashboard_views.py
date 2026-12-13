@@ -212,6 +212,9 @@ def permission_heading(label, account, permission, action, key, token, tr):
             f'{submit_button(tr("Confirm revocation"), "remove")}</div></form></div>')
 
 RESPONDER_FORM = """
+document.addEventListener('input',event=>{
+  if(event.target.id==='backup-hours') event.target.form.querySelector('.save-feedback').textContent='';
+});
 function renderSync() {
   const panel=document.querySelector('#responder-settings');
   if (!panel?.dataset.sync) return;
@@ -260,6 +263,15 @@ document.addEventListener('submit', async event => {
     const body = new URLSearchParams(new FormData(form,event.submitter));
     const response = await fetch(form.action,{method:'POST',body,headers:{'X-Responder-Panel':'1'}});
     const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    if (form.matches('.backup-schedule')) {
+      const fresh = doc.querySelector('.backup-schedule');
+      if (!response.ok || !fresh || fresh.elements.hours.value !== String(Number(body.get('hours')))) throw new Error();
+      form.replaceWith(fresh);
+      const note = fresh.querySelector('.save-feedback');
+      note.textContent = note.dataset.saved;
+      fresh.querySelector('button').focus({preventScroll:true});
+      return;
+    }
     const next = doc.querySelector('#responder-settings');
     if (!next) throw new Error();
     next.open = true;
@@ -274,7 +286,9 @@ document.addEventListener('submit', async event => {
     if (response.ok && document.querySelector('#assignments')) { location.assign('settings?responder=open#responder-settings'); return; }
     next.querySelector('summary').focus({preventScroll:true});
   } catch {
-    location.reload();
+    const note = form.querySelector('.save-feedback');
+    if (note) note.textContent = note.dataset.failed;
+    else location.reload();
   } finally {
     panel.removeAttribute('aria-busy');
   }

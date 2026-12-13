@@ -17,20 +17,23 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         enabled = bool(getattr(server.accounts,'context_sync',None))
         sync = context_repository.dashboard_state(db) if enabled else {}
         slot = context_repository.backup_slot(db) if enabled else None
+        service = getattr(getattr(server.accounts,'context_sync',None),'service',None)
+        hours = context_repository.backup_hours(db,service) if enabled else 0
+        external = bool(service and 'grok' not in service.managed)
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
-    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot)
+    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot, hours, external)
     if responder_only or state is None:
         return responder
     return responder + assignment_panel(state, server.form_token, tr, 'assignments' in expanded)
 
 
-def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None):
+def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None, hours=0, external=False):
     mode, configured, accepted = status.mode, status.configured, status.accepted
     model = sync_view_model.SyncViewModel(sync or {})
     locked = model.locked
     choices = sync_views.selector(model.selection(selected,mode),locked,tr)
     stamp = model.stamp if enabled else ''
-    card = sync_views.card(model,slot,form_token,tr) if enabled else ''
+    card = sync_views.card(model,slot,form_token,tr,hours,external,mode) if enabled else ''
     active = sync_view_model.LABELS[mode]
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)

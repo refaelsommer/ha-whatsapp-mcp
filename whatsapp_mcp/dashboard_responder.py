@@ -4,6 +4,7 @@ from html import escape
 import re
 from urllib.parse import urlencode
 
+import context_repository
 import backup_dashboard
 import chat_permission_views
 from dashboard_controls import page_heading, segmented_links
@@ -90,3 +91,15 @@ def update(handler, form, theme):
     if partial:
         return handler.reply(200, responder_settings_views.panels(handler.server, handler.tr, responder_only=True))
     return handler.redirect('settings?responder=open#responder-settings')
+
+
+def save_interval(handler,form):
+    if not handler.valid_form(form,'token','hours','previous'):
+        return handler.reply(403,'Invalid form')
+    if not getattr(handler.server.accounts,'context_sync',None):
+        return handler.reply(409,'Backup unavailable')
+    try:
+        context_repository.save_interval(handler.server.accounts,form['hours'][0],form['previous'][0])
+    except ValueError as exc:
+        return handler.reply(409,escape(str(exc)))
+    return handler.redirect('settings?responder=open#responder-settings',no_store=True)

@@ -2,7 +2,7 @@
 from contextlib import closing
 import secrets
 
-from runtime_config import CONTEXT_PHASE_SECONDS
+from runtime_config import CONTEXT_PHASE_SECONDS, MAX_BACKUP_HOURS
 
 ACTIVE = ('backup','restore','verify')
 
@@ -12,6 +12,8 @@ def install(db):
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, target TEXT, phase TEXT,
         updated INTEGER, deadline INTEGER, notified INTEGER, ticket TEXT, transferred INTEGER,
         bytes INTEGER, digest TEXT, revision INTEGER, reason TEXT, progress INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_schedule(
+        id INTEGER PRIMARY KEY CHECK(id=1), hours INTEGER NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_backup_clock(
         id INTEGER PRIMARY KEY CHECK(id=1), last_attempt INTEGER)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_backup_requests(
@@ -78,6 +80,22 @@ def is_locked(phase):
 
 def controls_locked(db):
     return is_locked(dashboard_state(db).get('phase'))
+
+
+def backup_hours(db,service):
+    row = db.execute('SELECT hours FROM context_schedule WHERE id=1').fetchone()
+    return row[0] if row else getattr(service,'backup_hours',0)
+
+
+def save_interval(accounts,hours,previous):
+    if not hours.isascii() or not hours.isdecimal() or not 0 <= int(hours) <= MAX_BACKUP_HOURS:
+        raise ValueError('Invalid backup interval')
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        service = getattr(accounts.context_sync,'service',None)
+        if str(backup_hours(db,service))!=previous or controls_locked(db):
+            raise ValueError('Backup settings changed')
+        db.execute('INSERT OR REPLACE INTO context_schedule VALUES(1,?)',(int(hours),))
 
 
 def backup_slot(db):

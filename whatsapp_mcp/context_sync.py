@@ -9,7 +9,7 @@ import sqlite3
 from automation_schema import tool, validate
 from responder_context import caller
 from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version, LIMIT
-from context_repository import busy, current, stop, verification_evidence
+from context_repository import backup_hours, busy, current, stop, verification_evidence
 from runtime_config import CONTEXT_PHASE_SECONDS, CONTEXT_BACKUP_POLL_SECONDS, CONTEXT_REQUEST_RETENTION_SECONDS
 
 ID = dict(type='string', pattern='^[0-9a-f]{64}$')
@@ -121,11 +121,13 @@ class Sync:
 
     def schedule_backup(self):
         from assignments import default_responder
-        hours = getattr(self.service,'backup_hours',0)
-        if not hours:
+        if not self.service:
             return
         with closing(self.accounts.connect()) as db,db:
             db.execute('BEGIN IMMEDIATE')
+            hours = backup_hours(db,self.service)
+            if not hours:
+                return
             # Only a completed, verified export creates a slot. A failed first
             # attempt or simply saving a schedule must never bootstrap uploads.
             if busy(db) or not db.execute("""SELECT 1 FROM context_slot s

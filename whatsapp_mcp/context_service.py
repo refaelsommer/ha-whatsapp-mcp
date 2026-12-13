@@ -14,6 +14,7 @@ import sqlite3
 from zoneinfo import ZoneInfo
 
 from accounts import account_is_current
+from runtime_config import MAX_BACKUP_HOURS
 from account_inventory import stamp
 from assignments import default_responder, effective_owner, RESPONDER
 from automation_schema import tool, validate
@@ -150,7 +151,7 @@ class ContextService:
         if self.root.is_symlink() or self.root.stat().st_mode & 0o077:
             raise ValueError('Private storage required')
         self.backup_hours = config.get('backup_interval_hours',0)
-        if type(self.backup_hours) is not int or not 0 <= self.backup_hours <= 24*365:
+        if type(self.backup_hours) is not int or not 0 <= self.backup_hours <= MAX_BACKUP_HOURS:
             raise ValueError('Invalid backup interval')
         self.managed = set(config['managed'])
         if not self.managed <= {'dot','grok'}:

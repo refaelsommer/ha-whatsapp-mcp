@@ -6,6 +6,18 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'GrokBot backup schedule':'תזמון גיבויי GrokBot',
+    'Every':'כל',
+    'hours':'שעות',
+    'Backup interval in hours':'מרווח בין גיבויים בשעות',
+    'Set to 0 to turn off.':'להשבתת הגיבוי יש להזין 0.',
+    'Setup required':'נדרשת הגדרה',
+    'Off':'כבוי',
+    'Paused while Dot is active':'מושהה בזמן ש־Dot פעיל',
+    'Waiting for first backup':'בהמתנה לגיבוי הראשון',
+    'Scheduled':'מתוזמן',
+    'Interval saved':'התזמון נשמר',
+    'Reload to check the saved interval.':'יש לרענן כדי לבדוק את התזמון שנשמר.',
     'Configure private context readers before switching.':'יש להגדיר גישה פרטית להקשר השיחה לפני המעבר.',
     'Checking responder access':'בדיקת גישה של העוזר',
     'Snapshot format':'פורמט הגיבוי',

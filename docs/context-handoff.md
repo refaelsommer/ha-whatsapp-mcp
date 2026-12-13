@@ -114,6 +114,8 @@ The visible page polls once a second, including after reload. Progress measures 
 
 ### Activation acknowledgment
 
+Before acknowledging an external Grok restore, require the [private responder restart check](../clients/README.md#private-grok-readiness-client) against the original locally verified candidate digest. Reopen with WhatsApp fenced and retain the last good selection on failure. An acknowledgment still requires the actual native-state and routing checks.
+
 For managed Dot also match the verification mode and staged digest described above. External workers must reopen and verify their selected file before native enablement. The adapter rejects an existing regular file at the pointer location and restores the previous symlink if selection readback fails.
 
 The incoming caller alone receives `pending_context_activation` in the authenticated assignment snapshot. Compare `switch_id`, `source`, `target`, `source_revision`, `sha256` and `bytes` with the same completed `context_db_status`. Verify deployment readback, routes and current assignment independently. Pass `automation_assignment_ack({revision, switch_id})` only after verified activation. The reference disappears after acknowledgment. If the result is uncertain, reconcile the current snapshot before proceeding. Missing, mismatched and replayed switch IDs are rejected. Ordinary notices and the outgoing caller continue to use revision alone.

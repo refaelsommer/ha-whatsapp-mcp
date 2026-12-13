@@ -7,6 +7,7 @@
 - [x] Person A first owner-operated **Back up now** succeeded. HA published a verified SQLite v5 slot and showed the 24-hour schedule active. Grok remained selected and all pins stayed unchanged. Do not repeat the manual acceptance.
 - [x] External worker reported matching selected-phone validation and assignment checks in its loader. Verify the first scheduled run when due.
 - [x] 0.0.214 candidate verifies selected-account restore, activation acknowledgment, recent context and older search in synthetic tests. Mixed-account snapshots outside the selection fail validation.
+- [x] Synthetic TLS return exercised a fresh Python process reading the selected file before acknowledgment. Wrong pins, changed assignment, stray WAL and post-ack reuse fail closed.
 - [ ] Verify private external reader, shared connector authorization, deployed managed policy and actual hosted access before claiming round-trip readiness. No second-account expansion, paired-phone acceptance or bidirectional restore is implied by this backup.
 
 ## December 13, 2026 · Backup availability

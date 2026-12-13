@@ -9,12 +9,21 @@ from secrets import token_hex
 from typing import Callable
 from urllib.parse import urlsplit
 
-from context_handoff import check_file
+from context_handoff import check_file, verify_stage
 
 MAX_RESPONSE_BYTES = 16 * 1024
 TIMEOUT_SECONDS = 15
 TOKEN = re.compile('[A-Za-z0-9_-]{43,128}')
 DIGEST = re.compile('[a-f0-9]{64}')
+
+
+def frozen_digest(path):
+    # SQLite immutable reads ignore the WAL. The paused candidate must be standalone.
+    for suffix in ('-wal', '-journal'):
+        sidecar = path.with_name(path.name + suffix)
+        if sidecar.is_symlink() or (sidecar.exists() and sidecar.stat().st_size):
+            raise ValueError('Mutable selection')
+    return check_file(path)['sha256']
 
 
 @dataclass(frozen=True)
@@ -59,8 +68,8 @@ class ResponderVerifier:
         if worker.bot!='grok' or worker.origin!=self.origin:
             raise ValueError('Incorrect responder')
         status, candidate = worker.verified_stage(sid)
-        digest = check_file(candidate)['sha256']
-        if self.readback(candidate)!=digest:
+        digest = frozen_digest(candidate)
+        if self.readback(candidate)!=digest or frozen_digest(candidate)!=digest:
             raise ValueError('Responder opened a different database')
         token = self.credential()
         if not TOKEN.fullmatch(token):
@@ -72,3 +81,41 @@ class ResponderVerifier:
                 or not DIGEST.fullmatch(proof['canary'])):
             raise ValueError('Mismatched proof')
         return worker.preflight(sid,proof['canary'],responder_call=exchange,expected_digest=digest)
+
+    def confirm_selection(self, worker, sid, expected_digest):
+        """Cold responder check before native enablement. Never acknowledge here."""
+        try:
+            return self._confirm_selection(worker, sid, expected_digest)
+        except Exception:
+            raise ValueError('Responder selection not confirmed; keep traffic fenced') from None
+
+    def _confirm_selection(self, worker, sid, expected_digest):
+        if (worker.bot != 'grok' or worker.origin != self.origin or not DIGEST.fullmatch(sid)
+                or not DIGEST.fullmatch(expected_digest) or worker.expected_switch is None):
+            raise ValueError('Untrusted responder binding')
+        worker._check_root()
+
+        def current_selection():
+            status = worker._call('context_db_status', dict(switch_id=sid))
+            live = worker._assignment()
+            pending = live['pending_context_activation']
+            fields = ('switch_id','source','target','source_revision','sha256','bytes')
+            if (status['phase'] != 'complete' or status['switch_id'] != sid
+                    or status['source'] != 'dot' or status['target'] != 'grok'
+                    or any(live[key] != 'grok' for key in ('caller','default','direct_responder'))
+                    or live['revision'] != status['source_revision'] + 1
+                    or any(pending[key] != status[key] for key in fields)
+                    or worker.expected_switch() != sid):
+                raise ValueError('Inactive selection')
+            path = worker.database_path()
+            candidate = verify_stage(worker.root, sid, status, validate_scope=worker._scope)
+            if path.resolve(strict=True) != candidate.resolve(strict=True):
+                raise ValueError('Different selection')
+            if frozen_digest(path) != expected_digest:
+                raise ValueError('Selection changed')
+            return path, live, tuple(status[key] for key in fields)
+
+        before = current_selection()
+        if self.readback(before[0]) != expected_digest or current_selection() != before:
+            raise ValueError('Cold readback changed')
+        return dict(switch_id=sid, revision=before[1]['revision'], readback_verified=True)

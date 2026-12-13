@@ -780,6 +780,7 @@ class Handoff(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reader.verify(worker,self.sid)
                 self.assertEqual(calls.call_count,1)
+        staged_digest = readback(worker.verified_stage(self.sid)[1])
         result = reader.verify(worker,self.sid)
         self.assertEqual(set(result),{'switch_id','phase','bytes','sha256'})
         self.assertEqual(result['phase'],'complete')
@@ -790,7 +791,41 @@ class Handoff(unittest.TestCase):
         worker = replace(worker,expected_switch=lambda:committed)
         selected = worker.database_path()
         self.assertNotEqual(selected,worker.database)
+        # A fresh process must independently reopen the same selected file before ack.
+        import subprocess
+        def cold(path):
+            return subprocess.check_output([sys.executable,'-c','''from pathlib import Path
+from hashlib import sha256
+import sqlite3, sys
+with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
+    assert db.execute("SELECT count(*) FROM turns").fetchone()==(3,)
+    opened = Path(db.execute("PRAGMA database_list").fetchone()[2])
+    print(sha256(opened.read_bytes()).hexdigest())
+''',str(path)],text=True).strip()
+        restarted = replace(reader,readback=cold)
+        for invalid,digest in ((replace(worker,expected_switch=None),staged_digest),
+                               (replace(worker,expected_switch=lambda:'f'*64),staged_digest),
+                               (worker,'0'*64)):
+            with self.assertRaisesRegex(ValueError,'keep traffic fenced'):
+                restarted.confirm_selection(invalid,committed,digest)
+        with self.assertRaises(ValueError):
+            replace(reader,readback=lambda path:'f'*64).confirm_selection(worker,committed,staged_digest)
+        snapshot = worker._assignment()
+        with patch.object(type(worker),'_assignment',side_effect=[snapshot,dict(snapshot,direct_responder='dot')]):
+            with self.assertRaises(ValueError):
+                restarted.confirm_selection(worker,committed,staged_digest)
+        wal = selected.with_name(selected.name+'-wal')
+        wal.write_bytes(b'uncommitted-sidecar')
+        try:
+            with self.assertRaises(ValueError):
+                restarted.confirm_selection(worker,committed,staged_digest)
+        finally:
+            wal.unlink()
+        receipt = restarted.confirm_selection(worker,committed,staged_digest)
+        self.assertEqual(receipt,dict(switch_id=committed,revision=snapshot['revision'],readback_verified=True))
         self.acknowledge_activation()
+        with self.assertRaises(ValueError):
+            restarted.confirm_selection(worker,committed,staged_digest)
         backup = worker.backup('9'*64)
         self.assertEqual(backup['phase'],'backed_up')
         self.assertEqual(settings(self.accounts)[0],'grok')

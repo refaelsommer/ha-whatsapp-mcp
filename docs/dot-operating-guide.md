@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+If discovery fails on startup, check the protected HA catalog diagnostic and wait for the account workers to be available before refreshing hosted tools. See [catalog troubleshooting](invocation-triggers.md#discovery-troubleshooting).
+
 From 0.0.234 use the [invocation trigger contract](invocation-triggers.md) on verified owner text. Discover the exact account or paired SELF prefix, require an accepted lease and report the decision and reason. Members propose through HA. Only the owner can approve in the original chat. Verify hosted support per connector.
 
 **Start here** — [New Dot setup, portable tasks and feature checks](fresh-dot.md). For a new server, [install and configure HA](fresh-install.md) first. Use the current templates for event-reference handling and managed activation. Dated pilots, marker-only lookup and sample grants describe prior deployments.

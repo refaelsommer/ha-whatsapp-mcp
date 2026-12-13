@@ -3,7 +3,9 @@
 ## December 13, 2026 · Return recall investigation
 
 - [x] Synthetic direct and queued replies survived managed return and were visible in owner start and search.
-- [ ] Check live SELF storage metadata and distinguish previous redactions from incomplete hosted paging. The activation receipt alone cannot establish reply recall.
+- [x] Installed 0.0.222 directly from 0.0.220 after both packaged builds and worker tests passed. Verified both sessions and tunnel, Grok revision 8, three pins, last-good v5 backup and schedule.
+- [x] An administrator reviewed only Person A SELF row metadata in the selected managed database. Dot assistant rows survived the return but legacy redactions left their text unavailable. Updated eligibility applies to future turns. No restoration of prior redactions.
+- [ ] Confirm hosted paging and recall of fresh longer turns and assistant replies. Keep the active assignment unchanged during diagnosis.
 
 ## December 13, 2026 · HA readback and 0.0.220 readiness
 

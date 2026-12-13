@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Enrolled voice notes
+
+- [x] Checked the [transcription contract](message-fidelity.md#transcribe-a-voice-note) and reproduced the decoder boundary offline. Synthetic English Ogg/Opus at 24 kb/s reached a mocked recognizer at 300 seconds and failed before recognition at 315 seconds. At 48 kb/s the 315-second encoded response also exceeded the worker ceiling. No private audio was processed.
+- [ ] Proposed only. Bind transcription to the accepted owner’s exact quoted audio, verify independent media access, visibility, generation and live lease before retrieval and disclosure, and return text only. Validate bounded streaming, longer audio, asynchronous completion within the lease, recognition and translation separately before claiming support.
+
 ## December 13, 2026 · Enrolled owner replies
 
 - [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.

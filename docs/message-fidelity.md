@@ -59,6 +59,8 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 ## Transcribe a voice note
 
+**Check the route first.** In 0.0.241 the automatically enrolled `paired_phone__` route supports [approved text replies](owner-phone-pairing.md#replies-on-an-enrolled-phone). It has no audio download or transcription operation. A quote marked available with media type audio establishes only the reference. Explain this limitation without claiming the download or speech recognition failed. Never substitute another account. The delegated tools below apply only to independently configured delegations.
+
 With the official HA Whisper app running, call the source account’s `transcribe_message` under its existing standing chat Read or Write permission. Grok and Dot receive text directly. Use the verified JID returned by start or the resolved chat alias. For a quoted recording, use the quoted message’s ID from the lookup above. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.
 
 ```json
@@ -67,7 +69,7 @@ With the official HA Whisper app running, call the source account’s `transcrib
 
 Use `en` for English or omit language for automatic detection. The result includes `transcript`, `language` and `message_id`. For an authorized delegated account discover its paired tool, keep the source fence and put these arguments in `target_arguments`. Summarize the returned transcript and preserve uncertainty about unclear words. Report the actual error if transcription fails.
 
-Install the official **Whisper** app on HA OS, select a multilingual model (the reference configuration uses `small-int8`, faster-whisper and automatic language), start it and enable automatic boot. WhatsApp MCP 0.0.131 connects to the internal Wyoming service at `core-whisper:10300`; no host port or Mac is required. The worker retrieves Ogg/Opus voice notes under its inline encoded response ceiling of 2 MiB, and HA decodes up to five minutes. The Grok base64 fallback limit does not apply. Audio is processed in memory. Use the same message ID to identify the source of a private test summary; sharing that summary is a separate action.
+Install the official **Whisper** app on HA OS, select a multilingual model (the reference configuration uses `small-int8`, faster-whisper and automatic language), start it and enable automatic boot. WhatsApp MCP 0.0.131 connects to the internal Wyoming service at `core-whisper:10300`; no host port or Mac is required. The worker retrieves Ogg/Opus voice notes under its inline encoded response ceiling of 2 MiB, and HA decodes up to five minutes. The 2 MiB limit includes base64 and response framing. Worker requests use a 30-second socket timeout. Decode has a separate 30-second timeout and rejects anything over 300 seconds before recognition. Whisper uses a 5-second connection timeout and 600-second socket timeout. This is a synchronous operation without a polling job. The Grok base64 fallback limit does not apply. Audio is processed in memory. Use the same message ID to identify the source of a private test summary; sharing that summary is a separate action.
 
 ## Dashboard reaction reads
 

@@ -21,7 +21,7 @@ def selector(selected, locked, tr):
 
 def timestamp(seconds):
     date = datetime.fromtimestamp(seconds,timezone.utc).isoformat()
-    return f'<time datetime="{date}">{date[:19]} UTC</time>'
+    return f'<time dir="ltr" datetime="{date}">{date[:10]} {date[11:19]}&nbsp;UTC</time>'
 
 
 def card(sync, slot, token, tr):

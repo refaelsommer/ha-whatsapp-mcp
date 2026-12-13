@@ -5,7 +5,7 @@ from pathlib import Path
 import sqlite3
 from zoneinfo import ZoneInfo
 
-from context_handoff import SCHEMA_VERSION, online_backup, check_file, snapshot_version, verify_reply_targets
+from context_handoff import HistoryScopeError, SCHEMA_VERSION, online_backup, check_file, snapshot_version, verify_reply_targets
 
 SCHEMA = Path(__file__).with_name('context_v5.sql').read_text()
 TURN_LIMIT = 100_000
@@ -23,7 +23,7 @@ def scope_validator(allowed):
             snapshot_version(db)
             for account, chat, scope in db.execute('SELECT account, chat_id, chat_scope FROM chats'):
                 if not account or not chat or scope not in ('owner-self','dm','group','member') or policy.get((account,chat))!=scope:
-                    raise ValueError('Unapproved history scope')
+                    raise HistoryScopeError('Unapproved history scope')
             for table in TABLES[1:]:
                 if db.execute(f"""SELECT 1 FROM {table} t LEFT JOIN chats c USING(account,chat_id)
                                   WHERE c.account IS NULL LIMIT 1""").fetchone():

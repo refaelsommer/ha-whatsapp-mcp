@@ -28,6 +28,7 @@ HE = {
     'Sync complete': 'הסנכרון הושלם',
     'remains active': 'נשאר פעיל',
     'Switch to Dot before revoking the webhook.': 'יש לעבור אל Dot לפני ביטול החיבור.',
+    'Review approved history scope': 'יש לבדוק את הרשאות הגיבוי של היסטוריית השיחות',
     'Export failed': 'הייצוא נכשל',
     'Import failed': 'הייבוא נכשל',
     'Activity changed': 'זוהתה פעילות חדשה',

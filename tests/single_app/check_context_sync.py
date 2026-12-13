@@ -583,6 +583,30 @@ class Handoff(unittest.TestCase):
                 self.assertEqual((self.sync.root/saved[1]).read_bytes(),self.data)
                 self.assertFalse((self.sync.root/self.sid).exists())
 
+    def test_scope_refusal_before_upload_preserves_last_good(self):
+        from context_handoff import HistoryScopeError
+        from context_worker import Controller
+        self.service()
+        self.upload()
+        cancel(self.accounts,self.sid)
+        saved = self.db.execute('SELECT * FROM context_slot').fetchone()
+        root = self.accounts.root/'private'
+        root.mkdir(mode=0o700)
+        worker = Controller('grok',root,'https://fixture.invalid',self.grok.call_tool,
+                            {},lambda p:True,self.accounts.root/'synthetic.db')
+        with patch('context_handoff.HTTPSConnection') as transport:
+            with self.assertRaises(HistoryScopeError):
+                worker.backup('f'*64)
+            transport.assert_not_called()
+        self.sid = current(self.db)['sid']
+        result = self.call(self.grok,'status')
+        self.assertEqual((result['phase'],result['reason']),('failed','scope_review'))
+        self.sync.tick({})
+        self.assertEqual(self.db.execute('SELECT * FROM context_slot').fetchone(),saved)
+        self.assertEqual((self.sync.root/saved[1]).read_bytes(),self.data)
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertEqual(list(root.iterdir()),[])
+
     def test_inactive_and_out_of_scope_backup(self):
         cancel(self.accounts,self.sid)
         self.service()
@@ -594,11 +618,14 @@ class Handoff(unittest.TestCase):
         with self.db:
             self.db.execute("UPDATE responder SET mode='grok'")
         self.sid = self.grok.call_tool(name,dict(request_id='c'*64))['structuredContent']['switch_id']
+        with self.assertRaises(ValueError):
+            self.call(self.grok,'failed',switch_id=self.sid,reason='not-a-public-category')
         path = self.accounts.root/'synthetic.db'
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("UPDATE chats SET chat_id='456@s.whatsapp.net'")
         self.request(self.call(self.grok,'transfer'),path.read_bytes(),403)
         self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
+        self.assertEqual(self.call(self.grok,'status')['reason'],'scope_review')
 
     def test_standby_controllers(self):
         from context_handoff import run_controller

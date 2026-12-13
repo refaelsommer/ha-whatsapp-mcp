@@ -17,6 +17,10 @@ SCHEMA_VERSION = 5
 READABLE_SCHEMAS = (4, SCHEMA_VERSION)
 
 
+class HistoryScopeError(ValueError):
+    """A known policy refusal. Keep all account and chat data private."""
+
+
 @lru_cache(maxsize=1)
 def _snapshot_layout():
     """Derive importer requirements from trusted local DDL, never from an upload."""
@@ -280,13 +284,25 @@ def run_controller(*, bot, sid, phase, root, origin, call, assignment, validate_
             time.sleep(.05)
         if not latest['transferred'] or any(latest[k]!=proof[k] for k in ('sha256','bytes')):
             raise ValueError('Transfer not confirmed')
+    except HistoryScopeError:
+        # A local scope check failed before completion. Never transmit identifiers.
+        try:
+            call('context_db_failed',dict(reference,reason='scope_review'))
+        except Exception:
+            pass
+        result = status()
+        if result.get('phase')=='failed' and result.get('reason')=='scope_review':
+            raise HistoryScopeError('Review backup scope') from None
+        raise ValueError('Reconcile job status') from None
     except Exception:
         # The server may have committed the last block before a connection
         # dropped. Reconcile without issuing a second transfer or abort.
         try:
-            status()
+            result = status()
         except Exception:
-            pass
+            result = {}
+        if result.get('phase')=='failed' and result.get('reason')=='scope_review':
+            raise HistoryScopeError('Review backup scope') from None
         raise ValueError('Transfer uncertain. Reconcile job status.') from None
     # Never repeat an ambiguous completion. Resolve the authoritative phase instead.
     try:

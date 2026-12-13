@@ -10,7 +10,7 @@ import sqlite3
 
 from automation_schema import tool, validate
 from responder_context import caller
-from context_handoff import SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version
+from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version
 
 LIMIT = 200 * 1024 * 1024
 BLOCK = 256 * 1024
@@ -25,12 +25,15 @@ STATUS['annotations'] = {'readOnlyHint':True}
 BACKUP_START = tool('context_db_backup_start',
     'Active Grok private scheduler only. Start a standalone backup without switching. Reuse the same 64-hex request_id per scheduled occurrence.',
     dict(request_id=ID))
+SCOPE_REVIEW = 'Review approved history scope'
+FAILED = tool('context_db_failed','Abort the current phase without changing ownership. Use scope_review only for rejected history scope.',dict(switch_id=ID))
+FAILED['inputSchema']['properties']['reason'] = dict(type='string',enum=['scope_review'])
 TOOLS = [
     STATUS,
     tool('context_db_transfer','Private control worker only. Exchange current trusted notice for one scoped binary transfer using the private helper challenge.',dict(switch_id=ID,challenge=ID)),
     tool('context_db_backup_complete','Confirm a consistent SQLite v5 export (v4 legacy input) after upload.',PROOF),
     tool('context_db_restore_complete','Confirm verified staged merge and integrity before activation.',dict(PROOF,integrity_ok=dict(type='boolean',enum=[True]))),
-    tool('context_db_failed','Abort the current phase without changing ownership.',dict(switch_id=ID)),
+    FAILED,
 ]
 SCHEMAS = {t['name']:t['inputSchema'] for t in TOOLS}
 
@@ -224,7 +227,8 @@ class Sync:
                 if not s or s['sid']!=args['switch_id'] or caller.get() not in (s['source'],s['target']):
                     raise ValueError('Unknown handoff')
                 transferred,revision = db.execute('SELECT transferred,revision FROM context_switch').fetchone()
-                return dict(switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
+                return dict(**({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
+                            switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
                             schema_version=s['schema_version'],source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -233,7 +237,12 @@ class Sync:
             if name!='context_db_failed' and (phase=='verify' or self.service and caller.get() in self.service.managed):
                 raise ValueError('Private responder operation required')
             if name=='context_db_failed':
-                stop(db,'Export failed' if phase=='backup' else 'Import failed')
+                if args.get('reason')=='scope_review':
+                    if phase=='verify':
+                        raise ValueError('Wrong context phase')
+                    stop(db,SCOPE_REVIEW)
+                else:
+                    stop(db,'Export failed' if phase=='backup' else 'Import failed')
             elif name=='context_db_transfer':
                 challenge = args['challenge']
                 if not re.fullmatch(ID['pattern'],challenge):
@@ -302,11 +311,11 @@ class Sync:
                 db.execute("UPDATE context_switch SET ticket=NULL,transferred=-1 WHERE sid=?",(sid,))
             try:
                 self._copy(h,db,s,upload)
-            except (KeyError,TypeError,ValueError,OSError,sqlite3.Error):
+            except (KeyError,TypeError,ValueError,OSError,sqlite3.Error) as exc:
                 with db:
                     db.execute('BEGIN IMMEDIATE')
                     if current(db).get('sid')==sid:
-                        stop(db,'Transfer failed')
+                        stop(db,SCOPE_REVIEW if isinstance(exc,HistoryScopeError) else 'Transfer failed')
                 self.cleanup_needed = True
                 raise ValueError('Transfer failed') from None
 
@@ -402,12 +411,12 @@ class Sync:
                 signal = next(p['signal'] for p in profiles.values() if p.get('signal',{}).get('webhook') or p.get('signal',{}).get('bot_token'))
                 post_signal(signal.get('webhook',''),'DOT-HA-CONTEXT',signal.get('bot_token',''),
                             signal.get('channel',''),context_notice=(s['phase'],s['sid']))
-        except Exception:
+        except Exception as exc:
             with closing(self.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 now = current(db)
                 if (now.get('sid'),now.get('phase'))==(s['sid'],s['phase']):
-                    stop(db,'Notification failed')
+                    stop(db,SCOPE_REVIEW if isinstance(exc,HistoryScopeError) else 'Notification failed')
 
     def monitor(self,profiles,event):
         next_check = 0

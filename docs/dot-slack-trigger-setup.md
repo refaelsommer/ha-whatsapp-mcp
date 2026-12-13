@@ -1,5 +1,7 @@
 # Connect a new Dot to WhatsApp with Slack triggers
 
+Use the [two current Dot task templates](fresh-dot.md). First prove transport with the diagnostic below. A wake test does not authorize the owner handler or an assignment acknowledgment.
+
 The installation has two connections. **Slack wakes Dot** when the Raspberry Pi publishes a marker. **The shared WhatsApp MCP gives Dot scoped access** to the source chat. A working MCP catalog proves tool discovery; the transport test below proves that a Slack message actually wakes the new Dot. The Mac can be off for both.
 
 ## 1. Connect the shared WhatsApp plugin
@@ -65,10 +67,12 @@ Use the installation’s timezone. In the handler, verify the workspace, channel
 | Fresh top-level Slack message | Receiver action |
 | --- | --- |
 | `DOT-HA-TEST` | Record transport success. No WhatsApp read or send. |
-| `DOT-WA-INVOKE PERSONAL_A AUTO_0123456789ABCDEF01234567` | Resolve the exact account label and case-sensitive alias. One marker can contain comma-separated tags. Verify the actual owner-authored WhatsApp message or edit in the minimum authorized same-chat window. |
+| `DOT-HA-ASSIGNMENTS` then `revision=<integer>` on the next line | Independent assignment listener only. Fetch fresh authenticated HA state and apply [repeat activation checks](context-handoff.md#repeat-activations). |
+| `DOT-WA-INVOKE PERSONAL_A AUTO_0123456789ABCDEF01234567` then `event_ref=<32 lowercase hex characters>` | Active owner task only. Validate the exact binding and call the qualified start on this reference. No Slack search or marker-only fallback. |
+| `DOT-WA-MEMBER` | Ignore in the personal owner task. Only a separately provisioned restricted handler can process member requests. |
 | `DOT-WA-ACTIVITY EXAMPLE_CHAT` | Route each tag using the verified account-local map. Activity carries no account label. Skip an unknown or ambiguous route. Run only the existing task authorized for that chat. |
 
-Use the discovered account-qualified operation such as `person_b__list_messages`. For an eligible reply, check the exact recipient, relevant group membership and task grant, use the real same-chat source ID and follow the account’s signature rules. An invocation in an unknown chat follows the [one-time approval workflow](auto-chat-aliases.md). Slack receives marker text and route tags; Dot retrieves the actual WhatsApp content through MCP.
+For authorized activity tasks use the discovered account-qualified operation such as `person_b__list_messages`. For owner invocations follow the [start-first procedure](fresh-dot.md) before any optional archive read. For an eligible reply, check the exact recipient, relevant group membership and task grant, use the real same-chat source ID and follow the account’s signature rules. An invocation in an unknown chat follows the [one-time approval workflow](auto-chat-aliases.md). Slack receives marker text and route tags; Dot retrieves the actual WhatsApp content through MCP.
 
 An eligible WhatsApp edit produces a **new Slack post**. Deduplicate Slack deliveries by event ID and WhatsApp actions by account, chat, source message ID and meaningful message version. Assign invocation replies to one handler. An overlapping activity or scheduled handler should recognize work already handled. Reconcile an uncertain send before attempting another.
 
@@ -89,6 +93,6 @@ An eligible WhatsApp edit produces a **new Slack post**. Deduplicate Slack deliv
 Set up the receiving side of the WhatsApp MCP Slack trigger runbook. Discover the shared plugin and map the owner-approved accounts. Verify my Slack workspace, private channel and publisher identities. Recreate the native Slack message subscription using the live schema. First run a transport-only DOT-HA-TEST check. Report what was actually verified and any missing binding, without secrets or chat contents. Keep operational handlers disabled until the old executor is stopped and its pending actions are reconciled.
 ```
 
-For a single verified invocation, version 0.0.79 publishes one Slack message. Match the original marker on the first line. The optional second line is exactly `event_ref=<32 lowercase hex characters>`. The context block carries the same reference. Validate publisher, channel and account before passing it to invocation_start. Keep the marker-only fallback for older publishers and ambiguous batches. Whole-message equality filters must match the first line instead.
+Current owner events carry the reference on a second line and may repeat the same value in a context block. A host that flattens the line break to a space must still preserve the complete marker and exact reference. Reject conflicting values, partial batches and missing fields. Legacy marker-only flows must not be used to recover a failed or ambiguous start.
 
 On the maintenance branch, an activity delivery failure throttles that activity retry while HA continues listening for invocations. A complete Slack acknowledgement is required to confirm publication. Queue polling continues after a malformed webhook status response.

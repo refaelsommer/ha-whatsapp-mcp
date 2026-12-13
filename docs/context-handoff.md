@@ -1,5 +1,7 @@
 # SQLite context handoff
 
+Check the [fresh-install prerequisites](fresh-install.md#check-history-readiness) first. For recurring HA-managed handoffs use the instructions below. External worker and legacy verification sections apply only to their specified storage modes.
+
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
 
 ## Repeat activations
@@ -182,7 +184,7 @@ Before acknowledging an external Grok restore, require the [private responder re
 
 For managed Dot also match the verification mode and staged digest described above. External workers must reopen and verify their selected file before native enablement. The adapter rejects an existing regular file at the pointer location and restores the previous symlink if selection readback fails.
 
-The incoming caller alone receives `pending_context_activation` in the authenticated assignment snapshot. Compare `switch_id`, `source`, `target`, `source_revision`, `sha256` and `bytes` with the same completed `context_db_status`. Verify deployment readback, routes and current assignment independently. Pass `automation_assignment_ack({revision, switch_id})` only after verified activation. The reference disappears after acknowledgment. If the result is uncertain, reconcile the current snapshot before proceeding. Missing, mismatched and replayed switch IDs are rejected. Ordinary notices and the outgoing caller continue to use revision alone.
+The incoming caller alone receives `pending_context_activation` in the authenticated assignment snapshot. Compare `switch_id`, `source`, `target`, `source_revision`, `sha256` and `bytes` with the same completed `context_db_status`. Verify deployment readback, routes and current assignment independently. Pass `automation_assignment_ack({revision, switch_id})` only after verified activation. The reference disappears after acknowledgment. If the result is uncertain, reconcile the current snapshot before proceeding. Missing, mismatched and replayed switch IDs are rejected. Reserve revision-only acknowledgment for independently verified ordinary assignments. Standby cannot see the opposing pending binding. Its absence never authorizes a managed acknowledgment, including on return or rollback.
 
 After commit, `context_db_status` returns `complete` for the verified transfer. The dashboard continues to display **Context restored. Waiting for activation acknowledgment.** until the incoming responder acknowledges the new assignment. This is a dashboard state, not a new API phase. Re-read the authoritative snapshot, verify the deployed database and routing, apply and check native state, then use `automation_assignment_ack` for the current revision. The outgoing bot cannot unlock this step. If acknowledgment stalls, check the incoming listener and its current assignment before retrying the acknowledgment. Do not replay a transfer or manufacture a receipt. A second switch cannot replace the handoff record while acknowledgment is pending.
 

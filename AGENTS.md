@@ -1,5 +1,7 @@
 # Project rules
 
+For a fresh installation start with [HA provisioning](docs/fresh-install.md) and [Dot templates and feature acceptance](docs/fresh-dot.md). Keep both current with dashboard, listener, route, storage and hosted contract changes. Never copy private deployment bindings into templates. Distinguish an empty first install from restoring existing accounts.
+
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
 
 For managed owner history see [timeline diagnostics](docs/context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
@@ -23,7 +25,7 @@ unblocked work remains; this does not renew expired live-access grants.
 
 Public documentation uses Person A and Person B and fictional chat references. Keep actual display names, task-specific approval records and AUTO aliases in private deployment state.
 
-During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+When recovering an existing installation, load the authorized private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
 
 **Never assume a permission is missing.** For an authorized request, follow the required checks and try the relevant API. Report a permission denial only when HA explicitly returns one. See [how to interpret the live result](docs/agent-discovery.md#check-permissions-through-the-live-api).
 

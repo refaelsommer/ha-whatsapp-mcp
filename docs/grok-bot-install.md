@@ -1,5 +1,9 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**New server?** Start with [HA provisioning](fresh-install.md#provision-the-private-connection) and [check the source database](fresh-install.md#check-history-readiness). The instructions below cover an existing installation as well. Treat trial credentials, reported tool counts and migration keys as historical examples.
+
+**Recurring HA-managed switches.** Apply the [same incoming verification rules](context-handoff.md#repeat-activations) in the reverse direction. Keep the authenticated assignment webhook reachable on standby. For a return, require source Dot, target Grok and the current notice revision equal to the verified pending source revision plus one. Compare both digests separately. Internal staging can finish with `transferred=false`. Recheck the same pending switch and native state before one incoming `{revision,switch_id}` acknowledgment. If a parent session owns activation, verify that the webhook wakes it without operator intervention (for example via `WakeParent` on hosts that support it). Only the designated activation session may acknowledge. Never substitute a backup receipt or a revision-only acknowledgment. After managed return, consult HA binding before any legacy local path and use only HA history. On a lost binding, reconcile without reviving the old writer.
+
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
 
 From 0.0.227 the hosted Grok owner start uses the shared quote reader for an exact same-chat target. Treat an unavailable quote as missing evidence. Never replay a start or send to compensate for a gateway error without reconciling the original invocation. No tool or permission change.
@@ -139,7 +143,7 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 
 ## 3. Connect the HA queue to the routine
 
-For the 0.0.202, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
+For managed switching, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
 
 ### Earlier releases through 0.0.200
 

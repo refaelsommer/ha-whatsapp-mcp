@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Installation guides
+
+- [x] Linked [new and replacement installs](fresh-install.md), [Dot templates](fresh-dot.md) and [Grok setup](grok-bot-install.md). Dot checked the operational requirements against listener r8 and responder r47. These are reference revisions, never installation requirements.
+- [x] Checked synthetic SELF configuration against the packaged policy, route and managed service parsers. No new hosted installation, Grok contact or live acceptance in this documentation pass.
+- [ ] Provide a supported initial managed database for an empty Dot installation. A missing active source currently blocks the first backup for switching.
+
 ## December 13, 2026 · Repeat handoff and confirmation
 
 - [x] Source only. Moved localized UI and notice text into English and Hebrew catalogs with a shared lookup. All three CI jobs passed, including both packaged architectures. No HA install for this refactor.
@@ -8,7 +14,7 @@
 - [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.
 - [x] Verified native and backup parity for listener revision 7 and responder revision 47. Both remove the one-test restriction. The incoming notice must match the authenticated assignment and the pending source revision plus one. Scope, proof, routes, pins and switch-bound acknowledgment remain required. Grok stayed selected at revision 10 with no pending activation.
 - [x] Revision 11 passed the revision check and completed managed staging. Dot withheld acknowledgment because the listener incorrectly required external HTTP transport. Cancellation restored Grok at revision 12. Listener revision 8 removed that requirement for HA-managed staging. Native parity confirmed by Dot. The repeat-switch regression now checks completed managed status with the external transport flag false.
-- [ ] Verify the next operator-initiated Dot activation through the real assignment notice without manual intervention. Check the active binding after acknowledgment and check hosted recall separately.
+- [x] Dot reported live revision 13 passed on the genuine HA notice without a manual trigger. All 11 mapped native tasks were enabled and verified, HA accepted one incoming switch-bound acknowledgment and Dot verified the active selection. A separate SELF invocation retrieved Grok-era turns across six unfiltered pages, disclosed hidden rows and confirmed receipt and lease release. This does not establish recovery of every earlier reply.
 - [x] Tested [switch confirmation](context-handoff.md#confirming-a-switch) and rollback confirmation locally in both directions at phone and desktop widths in English and Hebrew. All 16 browser cases verified dismissal without submission and one confirmed request.
 - [x] Installed 0.0.230 after all three CI jobs passed. Read back the Dot destination dialog and submission guard on the live settings page. Verified both sessions, tunnel, unchanged Grok revision 10 and three pins. No switch or manual wake. Cancellation dialog tested locally only because no switch was pending.
 

@@ -1,12 +1,18 @@
 # WhatsApp MCP for Home Assistant OS
 
-See [local translations](docs/architecture-review.md#local-translations) for the English and Hebrew catalogs and [repeat activation checks](docs/context-handoff.md#repeat-activations) for responder switches.
+Link up to ten phones in one Home Assistant app. Start with one phone and one self-chat. Add automated replies, extra accounts and shared history only when you need them.
 
-From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
+| I want to… | Start here |
+| --- | --- |
+| Install on a new HA system | [Install the app, pair a phone and configure the private connection](docs/fresh-install.md) |
+| Set up a fresh Dot | [Copy the setup prompt and two task templates](docs/fresh-dot.md) · [Verify features](docs/fresh-dot.md#feature-acceptance) |
+| Set up Grok | [Connect the webhook and runtime](docs/grok-bot-install.md#start-here-on-a-new-grok-account) |
+| Replace an existing bot | [Recover the saved installation](docs/fresh-install.md#replace-a-hosted-account) |
+| Fix a stalled switch or missing replies | [Diagnose by stage](docs/fresh-install.md#diagnose-the-last-successful-step) |
 
-For managed owner history see [timeline diagnostics](docs/context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
+**Before switching** check [history readiness](docs/fresh-install.md#check-history-readiness). Installing the app does not create hosted tasks or seed a blank managed history database. The first managed import and a repeat activation have different requirements.
 
-One Home Assistant app manages up to ten WhatsApp accounts. Start with the [new responder checklist](docs/agent-discovery.md#new-responder-setup) for Dot or Grok. Check both the installed HA version and the tools visible to the hosted responder.
+## Feature guides
 
 | Task | Where to start |
 | --- | --- |
@@ -35,7 +41,7 @@ Fresh Grok install or migration: [setup sequence, live findings and backup verif
 
 **Before Dot or Grok takes over WhatsApp replies**, complete the [capability review and responder readiness check](docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup. [Individual hosted API and permission checks](docs/hosted-permission-checks.md)
 
-During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+On an existing installation, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
 
 **Never assume a permission is missing.** For an authorized request, follow the required checks and try the relevant API. Report a permission denial only when HA explicitly returns one. See [how to interpret the live result](docs/agent-discovery.md#check-permissions-through-the-live-api).
 
@@ -46,6 +52,8 @@ See [switch and rollback confirmations](docs/context-handoff.md#confirming-a-swi
 For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.
 
 ### 1. Recover a new Dot or AI agent on an existing HA system
+
+Use the [Dot task templates and acceptance table](docs/fresh-dot.md) to check the recovered tasks without overwriting local approvals.
 
 For a rehearsal, leave the original Dot running and stop after step 3. Keep the target’s operational schedules and handlers disabled. If the target cannot access the existing private plugin without replacing the production tunnel, stop and report the setup dependency. [Different-account and workspace setup](docs/cloud-account-migration.md#connect-a-target-workspace)
 
@@ -63,7 +71,7 @@ For a new Dot or Codex account, follow [shared chat permissions](docs/dot-operat
 
 ```text
 Set me up on the existing Home Assistant WhatsApp MCP system.
-Read the recovery checklist at https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/README.md and follow its linked operating, Slack and backup guides.
+Read https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/fresh-dot.md and follow its existing-installation path and feature acceptance table.
 
 1. In my authorized ChatGPT workspace, discover the private plugin named WhatsApp MCP Connectivity. If it is missing, tell me which workspace or connector authorization the owner must complete. For a different workspace, use the workspace setup runbook. Keep the existing HA installation and WhatsApp pairings.
 2. Discover the actual runtime tool names. Use list_accounts to match each saved account reference to its tool prefix. Verify the read/write capabilities needed by each automation separately. Keep the accounts and approved chat scopes separate.
@@ -73,6 +81,8 @@ Read the recovery checklist at https://github.com/refaelsommer/ha-whatsapp-mcp/b
 ```
 
 ### 2. Full starter installation on a new HA system
+
+Use the [installation guide](docs/fresh-install.md) and [Dot task templates and acceptance table](docs/fresh-dot.md). The steps below summarize the order.
 
 1. In Home Assistant, open **Settings → Apps → App store → Repositories**, add this repository, install **WhatsApp MCP**, start the app and select **Open Web UI**. [HA app guide](whatsapp_mcp/DOCS.md)
 2. Add each account in the dashboard and scan its QR code from WhatsApp’s **Linked devices** screen. Verify the account identity, then configure its invocation names, approved chats and intended operations. [Account dashboard](docs/multi-account.md) · [Invocation aliases and approval](docs/auto-chat-aliases.md)
@@ -88,7 +98,9 @@ For day-to-day use, consult the [operating guide](docs/dot-operating-guide.md), 
 
 ### Deployment and acceptance
 
-The shared HA app was verified installed at **0.0.36** on December 6. Dot verified a 100 MB document send through private Drive on each account and a 2,000,000,000-byte send on Person A. For the 2 GB transfer, WhatsApp returned a receipt and the MCP reported Drive deletion. An independent December 5 check found all six staged Drive objects absent and both HA worker scratch directories empty. The December 6 interrupted 5 MiB transfer still requires separate reconciliation. [Independent cleanup evidence](docs/2gb-file-send.md#independent-cleanup-check-december-5) Each installation’s runtime catalog and owner grants determine which operations an agent can use. [Transfer evidence](docs/2gb-file-send.md) · [Deployment record and pending tests](docs/ha-cloud-implementation-plan.md)
+For dated rollout evidence see [migration status](docs/multi-account.md). For development see [local translations](docs/architecture-review.md#local-translations).
+
+Historical checkpoint. The shared HA app was verified installed at **0.0.36** on December 6. Dot verified a 100 MB document send through private Drive on each account and a 2,000,000,000-byte send on Person A. For the 2 GB transfer, WhatsApp returned a receipt and the MCP reported Drive deletion. An independent December 5 check found all six staged Drive objects absent and both HA worker scratch directories empty. The December 6 interrupted 5 MiB transfer still requires separate reconciliation. [Independent cleanup evidence](docs/2gb-file-send.md#independent-cleanup-check-december-5) Each installation’s runtime catalog and owner grants determine which operations an agent can use. [Transfer evidence](docs/2gb-file-send.md) · [Deployment record and pending tests](docs/ha-cloud-implementation-plan.md)
 
 ### Earlier deployment and operator references
 

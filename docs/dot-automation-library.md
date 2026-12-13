@@ -1,5 +1,7 @@
 # Back up and restore automations on the shared MCP
 
+See the [new Dot checklist](fresh-dot.md) before creating or restoring a task. On a verified empty library use revision zero to create a definition. A missing private memory or alias record is normal on a new server. Never treat an access error as empty state.
+
 Open **Dot** in the HA dashboard. The shared tunnel, plugin and library status appear above the tabs on every Dot screen. Select **Automation backups** to browse saved definitions. **WhatsApp MCP** lists definitions with a WhatsApp account binding or a declared `whatsapp` or `whatsapp.*` capability (required or optional). **Other Automations** lists the remaining definitions. The number on each tab counts all backups in that category. Search matches the name, description and stable automation key in the selected category. Switching categories keeps the search term. Both tabs use the same backup records and deletion confirmation.
 
 ### Back up an automation that uses other connectors
@@ -22,7 +24,7 @@ Discover the executing agent’s live API before deployment. Apply only the inte
 | `checkpoint_get`, `checkpoint_save` | Read progress or save it with its own revision and executor lease. Record unknown cursors explicitly. |
 | `automation_backup` | Read one consistent SQLite snapshot containing the definition, checkpoint, actions, revisions and SHA-256 digests. |
 | `automation_restore` | Supply the key, both snapshot digests and independently discovered capabilities. Returns a disabled-restore validation report including missing dependencies, connector setup and unresolved actions. The agent creates and verifies its own disabled scheduler entries. |
-| `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. A live lease lasts 30 minutes. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
+| `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. The general automation lease is distinct from an owner invocation. For an accepted chat use its returned `lease_expires` (UTC seconds), epoch and lane checkpoint. Renewal cannot extend source freshness. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
 | `automation_action` | Under the current lease, reserve a deterministic action key before dispatch. Only a new reservation returns `may_execute:true`. Repeated keys remain suppressed after restart. Record completion evidence or uncertainty. A pending reservation blocks another reservation for that automation until reconciled. |
 
 On the maintenance branch, invalid journal argument types and out-of-range epoch or revision numbers return an invalid-arguments response before HA opens the journal transaction. Correct the indicated field and use the existing lease for subsequent authorized work.

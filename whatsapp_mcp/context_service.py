@@ -77,25 +77,28 @@ def search_schema():
     return schema
 
 
-def read_rows(db, account, chat, event, names=(), *, full=False, search=None):
+def read_rows(db, account, chat, event, names=(), *, full=False, search=None, caller_kind="owner", group_history=False):
     """Bound recall to the accepted turn, even after delayed or concurrent activity."""
     scope = (account,chat)
     if event is None:  # Storage preflight only, before any invocation exists.
         boundary = (float('inf'),0,'')
     else:
         boundary = db.execute("""SELECT ts_epoch,accepted_at_ms,event_ref FROM turns
-            WHERE account=? AND chat_id=? AND event_ref=? AND caller_kind='owner'
-            AND role='user'""",(*scope,event)).fetchone()
+            WHERE account=? AND chat_id=? AND event_ref=? AND caller_kind=?
+            AND role='user'""",(*scope,event,caller_kind)).fetchone()
         if not boundary:
             raise ValueError('Current turn unavailable')
+    if caller_kind=='member' and (not group_history or not GROUP.fullmatch(chat)):
+        raise ValueError('Member group required')
+    include_members = group_history and bool(GROUP.fullmatch(chat))
     needle, skip = search or ('',0)
     limit = RECALL_TEXT_LIMIT if search is None else TEXT_LIMIT
     rows = db.execute("""SELECT role,text,requester_name,status,truncated,ts_utc FROM turns
-        WHERE account=? AND chat_id=? AND caller_kind='owner' AND israel_date>=?
+        WHERE account=? AND chat_id=? AND (caller_kind='owner' OR (? AND caller_kind='member')) AND israel_date>=?
         AND (ts_epoch,accepted_at_ms,event_ref)<(?,?,?)
         AND (?='' OR instr(lower(text),lower(?))>0)
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC LIMIT ?""",
-        (*scope,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT if search is None else -1))
+        (*scope,include_members,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT if search is None else -1))
     turns = []
     previous = None
     for role,text,name,state,truncated,ts in rows:
@@ -522,38 +525,42 @@ class ContextService:
             if (not self.handles_phase(registry,bot,'backup') or (ref,chat) not in self.scopes
                     or (self.managed_return and awaiting_activation(registry))):
                 return
-            path = self.selected(registry,bot,ref,chat)
-            state = current(registry)
-            if state.get('source')!=state.get('target'):
-                stop(registry,'Activity changed')
-            now = datetime.now(timezone.utc)
-            local = observed.astimezone(LOCAL)
-            ts = now.isoformat()
-            role = 'assistant' if receipt else 'user'
-            key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
-            hidden = sensitive(text,() if receipt else self.invocation_names(registry,ref))
-            with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True)) as db,db:
-                db.execute('PRAGMA secure_delete=ON')
-                if receipt and not db.execute("SELECT 1 FROM turns WHERE account=? AND chat_id=? AND event_ref=? AND role='user' AND caller_kind='owner'",
-                        (ref,chat,event)).fetchone():
-                    return
-                if not db.execute('INSERT OR IGNORE INTO dedupe_refs VALUES(?,?,?,?)',(ref,chat,key,ts)).rowcount:
-                    return
-                db.execute("""INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc)
-                    VALUES(?,?,?,?,?) ON CONFLICT(account,chat_id) DO UPDATE SET updated_at_utc=excluded.updated_at_utc,revision=revision+1""",
-                    (ref,chat,self.scopes[ref,chat],ts,ts))
-                db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,local_time,
-                    caller_kind,requester_name,text,status,truncated,updated_at_utc,source_bot,role,reply_to_event_ref)
-                    VALUES(?,?,?,?,?,?,?,?,'owner',?,?,?,?,?,?,?,?)""",
-                    (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),sender,
-                     None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
-                if self.full_history:
-                    return
-                db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN
-                    (SELECT id FROM turns WHERE account=? AND chat_id=? ORDER BY ts_epoch DESC,id DESC LIMIT -1 OFFSET ?)""",
-                    (cutoff(),ref,chat,TURN_LIMIT))
-                db.execute("""DELETE FROM dedupe_refs WHERE rowid IN (SELECT rowid FROM dedupe_refs
-                    WHERE account=? AND chat_id=? ORDER BY seen_at_utc DESC LIMIT -1 OFFSET ?)""",(ref,chat,2*TURN_LIMIT))
+            self.write_turn(registry,bot,ref,chat,mid,event,text,receipt,observed,sender,'owner')
+
+    def write_turn(self,registry,bot,ref,chat,mid,event,text,receipt,observed,sender,kind):
+        """Shared storage after the owner or member adapter verifies the live event."""
+        path = self.selected(registry,bot,ref,chat)
+        state = current(registry)
+        if state.get('source')!=state.get('target'):
+            stop(registry,'Activity changed')
+        now = datetime.now(timezone.utc)
+        local = observed.astimezone(LOCAL)
+        ts = now.isoformat()
+        role = 'assistant' if receipt else 'user'
+        key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
+        hidden = sensitive(text,() if receipt else self.invocation_names(registry,ref))
+        with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True)) as db,db:
+            db.execute('PRAGMA secure_delete=ON')
+            if receipt and not db.execute("SELECT 1 FROM turns WHERE account=? AND chat_id=? AND event_ref=? AND role='user' AND caller_kind=?",
+                    (ref,chat,event,kind)).fetchone():
+                return
+            if not db.execute('INSERT OR IGNORE INTO dedupe_refs VALUES(?,?,?,?)',(ref,chat,key,ts)).rowcount:
+                return
+            db.execute("""INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc)
+                VALUES(?,?,?,?,?) ON CONFLICT(account,chat_id) DO UPDATE SET updated_at_utc=excluded.updated_at_utc,revision=revision+1""",
+                (ref,chat,self.scopes[ref,chat],ts,ts))
+            db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,local_time,
+                caller_kind,requester_name,text,status,truncated,updated_at_utc,source_bot,role,reply_to_event_ref)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),kind,sender,
+                 None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
+            if self.full_history:
+                return
+            db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN
+                (SELECT id FROM turns WHERE account=? AND chat_id=? ORDER BY ts_epoch DESC,id DESC LIMIT -1 OFFSET ?)""",
+                (cutoff(),ref,chat,TURN_LIMIT))
+            db.execute("""DELETE FROM dedupe_refs WHERE rowid IN (SELECT rowid FROM dedupe_refs
+                WHERE account=? AND chat_id=? ORDER BY seen_at_utc DESC LIMIT -1 OFFSET ?)""",(ref,chat,2*TURN_LIMIT))
 
 
 class Reader:
@@ -609,7 +616,7 @@ class Reader:
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
                 result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref),
-                                   full=service.full_history,search=search)
+                                   full=service.full_history,search=search,group_history=service.managed_return)
         authorize()
         with closing(service.accounts.connect()) as guard:
             guard.execute('BEGIN')

@@ -294,6 +294,119 @@ class Handoff(unittest.TestCase):
         self.assertEqual(current(self.db)['phase'],'failed')
         self.assertEqual(settings(self.accounts)[0],'dot')
 
+    def _member_history(self,mode='group'):
+        from member_responder import MemberResponder
+        from unittest.mock import Mock
+        service,_ = self._managed_stage()
+        self.sync.tick({})
+        self.acknowledge_activation()
+        chat,person,event = '123@g.us','555@lid','b'*32
+        for i in range(7):
+            service.record(self.ref,'example-generation',chat,str(i),str(i)*32,'topic '+str(i))
+        service.record(self.ref,'example-generation','234@g.us','other','9'*32,'topic private')
+        grant = self.accounts.approve_member(self.ref,'example-generation',chat,person,'Group','Member',
+                                             'Release dates',0,['@history:'+mode])
+        with self.db:
+            self.db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,topic_revision,
+                rule_revision,message,kind,source_time,expires) VALUES(?,?,?,?,?,1,1,'m','new',datetime('now'),unixepoch()+60)""",
+                (event,'example-generation',chat,person,grant))
+        endpoint = Mock(allowed_tools={'group_info','message_context','send_message'})
+        roster = [dict(jid=person)]
+        def transport(op,args):
+            if op=='group_info':
+                return dict(structuredContent=dict(group=dict(jid=chat,members=roster)))
+            if op=='message_context':
+                return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[dict(chat_jid=chat,id='m')]))
+            if op=='check_text_send':
+                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='m',allow_send=True,recipient_allowed=True))
+            if op=='send_message':
+                return dict(structuredContent=dict(id='receipt',chat_jid=chat,from_me=True))
+            raise AssertionError(op)
+        endpoint.call_tool.side_effect = transport
+        self.dot.endpoints[self.ref] = endpoint
+        responder = MemberResponder(self.accounts,'grok',self.dot,lambda *a,**kw:'When is release?')
+        self.grok.member = responder
+        rules = self.grok.call_tool('member_invocation_rules',dict(event_ref=event))['structuredContent']
+        self.assertEqual(rules['history_mode'],mode)
+        return dict(event_ref=event,policy_token=rules['policy_token']),roster,grant,service
+
+    def test_managed_member_history_scope(self):
+        args,roster,grant,service = self._member_history()
+        def read(**kw):
+            return self.grok.call_tool('member_invocation_context',dict(args,**kw))['structuredContent']
+        recent = read(history='recent')
+        self.assertEqual(recent['answer_previous']['text'],'topic 6')
+        self.assertEqual(len(recent['turns']),5)
+        first = read(history='search',query='topic')
+        second = read(history='search',query='topic',offset=first['next_offset'])
+        self.assertEqual([r['text'] for r in first['turns']+second['turns']],['topic '+str(i) for i in reversed(range(7))])
+        for override in (dict(chat_id='234@g.us'),dict(account_ref='person-b'),dict(policy_token='f'*64),
+                         dict(offset=-1),dict(offset=True),dict(query=''),dict(query='x'*10000)):
+            with self.assertRaises(ValueError):
+                read(history='search',**override)
+        member = roster.pop()
+        with self.assertRaises(ValueError):
+            read(history='recent')
+        roster.append(member)
+        self.accounts.save_member_rules(self.ref,grant,1,['@history:off'])
+        with self.assertRaises(ValueError):
+            read(history='search',offset=5)
+
+    def test_managed_member_revoked_during_search(self):
+        args,_,grant,_ = self._member_history()
+        import member_history
+        original = member_history.read_rows
+        def revoke(*a,**kw):
+            result = original(*a,**kw)
+            with self.db:
+                self.db.execute('DELETE FROM invocation_participants WHERE id=?',(grant,))
+            return result
+        with patch('member_history.read_rows',side_effect=revoke),self.assertRaises(ValueError):
+            self.grok.call_tool('member_invocation_context',dict(args,history='search'))
+
+    def test_managed_member_policy_defaults_and_conflicts(self):
+        from member_history import access
+        def mode(*rules,defaults=()):
+            return access(dict(member_rules=list(rules),default_rules=list(defaults)))
+        self.assertEqual(mode(defaults=['@history:group']),'off')
+        self.assertEqual(mode('@history:group','@history:recent'),'off')
+        self.assertEqual(mode('@history:group',defaults=['@history:recent']),'recent')
+        self.assertEqual(mode('@history:unknown'),'off')
+        self.assertEqual(mode('Discuss releases only'),'off')
+
+    def test_managed_member_revoked_during_send(self):
+        args,_,grant,service = self._member_history()
+        def send(*args):
+            self.accounts.save_member_rules(self.ref,grant,1,['@history:off'])
+            return 'receipt'
+        with patch('member_responder.InvocationProvider.send',side_effect=send):
+            result = self.grok.call_tool('member_invocation_finish',dict(args,decision='decline'))
+        self.assertEqual(result['structuredContent']['receipt'],'receipt')
+        with closing(sqlite3.connect(service.path(self.db,'grok'))) as db:
+            self.assertFalse(db.execute("SELECT 1 FROM turns WHERE message_id='receipt'").fetchone())
+
+    def test_managed_member_recent_and_receipt(self):
+        args,_,_,service = self._member_history('recent')
+        with self.assertRaises(ValueError):
+            self.grok.call_tool('member_invocation_context',dict(args,history='search'))
+        self.grok.call_tool('member_invocation_context',dict(args,history='recent'))
+        self.grok.call_tool('member_invocation_finish',dict(args,decision='decline'))
+        with self.assertRaises(ValueError):
+            self.grok.call_tool('member_invocation_context',dict(args,history='recent'))
+        with closing(sqlite3.connect(service.path(self.db,'grok'))) as db:
+            rows = db.execute("SELECT role,message_id,requester_id FROM turns WHERE caller_kind='member' ORDER BY id").fetchall()
+            self.assertEqual(rows,[('user','m',None),('assistant','receipt',None)])
+
+    def test_managed_member_record_only(self):
+        args,_,_,service = self._member_history('record-only')
+        with self.assertRaises(ValueError):
+            self.grok.call_tool('member_invocation_context',args)
+        for mode in ('recent','search'):
+            with self.assertRaises(ValueError):
+                self.grok.call_tool('member_invocation_context',dict(args,history=mode))
+        with closing(sqlite3.connect(service.path(self.db,'grok'))) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE caller_kind='member'").fetchone(),(1,))
+
     def test_managed_return_lost_candidate_recovery(self):
         from context_repository import dashboard_state
         from sync_views import card

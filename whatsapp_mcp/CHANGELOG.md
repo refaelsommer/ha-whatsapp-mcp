@@ -1,6 +1,6 @@
 ## 0.0.209
 
-HA starts periodic backups only after a verified snapshot exists. Seed a new installation with an approved standalone backup before relying on the timer. No automatic first upload or additional bot schedules.
+HA starts periodic backups only for active external Grok after a verified snapshot exists. Seed a new installation with an approved standalone backup before relying on the timer. No automatic first upload or additional bot schedules.
 
 ## 0.0.208
 

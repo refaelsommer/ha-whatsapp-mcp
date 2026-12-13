@@ -136,7 +136,10 @@ class Sync:
                     (hours*3600,)).fetchone():
                 return
             bot = default_responder(db)
-            self._backup_job(db,bot,notify=True)
+            # Managed history is already written in HA. Keep the last verified
+            # slot intact until an explicit handoff takes its fresh snapshot.
+            if bot=='grok' and bot not in self.service.managed:
+                self._backup_job(db,bot,notify=True)
 
     def backup_start(self,args):
         validate(args,BACKUP_START['inputSchema'],'context_db_backup_start')

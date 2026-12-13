@@ -614,8 +614,8 @@ class Handoff(unittest.TestCase):
         with closing(sqlite3.connect(original)) as db:
             self.assertEqual(db.execute("SELECT status FROM turns WHERE event_ref='event'").fetchone(),('ok',))
 
-    def test_tls_receivers(self):
-        from context_worker import Controller, slack_wake
+    def tls_receivers(self):
+        from context_worker import Controller
         from http.client import HTTPSConnection
         import json, ssl, subprocess, os, secrets
         root=self.accounts.root
@@ -651,35 +651,93 @@ class Handoff(unittest.TestCase):
             directory.mkdir(mode=0o700)
             receivers[bot]=Controller(bot,directory,f'https://127.0.0.1:{port}',rpc(bot),
                 {('person-a','123@s.whatsapp.net'):'owner-self'},lambda path:True,root/'synthetic.db' if bot=='grok' else None)
-        with patch.dict(os.environ,SSL_CERT_FILE=str(cert)):
-            for source,target in [('grok','dot'),('dot','grok')]:
-                if target=='grok':
-                    self.acknowledge_activation()
-                    self.begin(target)
-                for bot,phase in [(source,'backup'),(target,'restore')]:
-                    payload=(dict(kind=f'context_db_{phase}_request',switch_id=self.sid) if bot=='grok'
-                             else f'DOT-HA-CONTEXT\nphase={phase}\nswitch_id={self.sid}')
-                    with self.assertRaises(ValueError):
-                        receivers[bot].handle(payload,verified=False)
-                    if bot=='dot':
-                        event=dict(type='message',bot_id='dummy-bot',channel='fixture',text=payload)
-                        def deliver(message):
-                            return slack_wake(receivers[bot],dict(type='event_callback',team_id='test',event=message),
-                                subscription_verified=True,publisher=('test','fixture','dummy-bot'))
-                        for invalid in [dict(event,thread_ts='1'),dict(event,bot_id='wrong'),dict(event,text=payload+'\nextra')]:
-                            with self.assertRaises(ValueError):
-                                deliver(invalid)
-                        result=deliver(event)
-                    else:
-                        result=receivers[bot].handle(payload,verified=True)
-                    self.assertEqual(result['phase'],'restore' if bot==source else 'verify')
-                    if phase=='restore':
-                        self.ready(bot,receivers[bot])
-                    self.assertEqual(settings(self.accounts)[0],bot)
-                    with self.assertRaises(ValueError):
-                        receivers[bot].handle(payload,verified=True)
-                with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
-                    self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
+        trust = patch.dict(os.environ,SSL_CERT_FILE=str(cert))
+        trust.start()
+        self.addCleanup(trust.stop)
+        return receivers,server,tokens,rpc
+
+    def test_managed_dot_external_grok_tls(self):
+        from dataclasses import replace
+        import secrets
+        receivers,server,tokens,rpc = self.tls_receivers()
+        worker = receivers['grok']
+        service = self.service()
+        service.dot_start_context = True
+        service.deployments.clear()
+        tokens['reader'] = secrets.token_hex(32)
+        service.bind('grok',server,tokens['reader'])
+        def deliver(phase):
+            return worker.handle(dict(kind=f'context_db_{phase}_request',switch_id=self.sid),verified=True)
+        self.assertEqual(deliver('backup')['phase'],'restore')
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'verify')
+        self.sync.tick({})
+        self.assertEqual(self.call(self.dot,'status')['verification'],'ha_managed')
+        self.acknowledge_activation()
+        chat = '123@s.whatsapp.net'
+        source = (self.ref,'example-generation',chat,'fresh','2'*32)
+        service.record(*source,'question on Dot')
+        service.record(*source,'reply from Dot','confirmed')
+        self.begin('grok')
+        self.sync.tick({})
+        self.assertEqual(deliver('restore')['phase'],'verify')
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        reader = rpc('reader')
+        proof = reader('context_db_preflight',dict(switch_id=self.sid))['structuredContent']
+        worker.preflight(self.sid,proof['canary'],responder_call=reader)
+        worker.activate(self.sid)
+        committed = self.sid
+        worker = replace(worker,expected_switch=lambda:committed)
+        selected = worker.database_path()
+        self.assertNotEqual(selected,worker.database)
+        self.acknowledge_activation()
+        backup = worker.backup('9'*64)
+        self.assertEqual(backup['phase'],'backed_up')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        for path in (selected,self.sync.root/backup['switch_id']):
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
+                self.assertEqual(db.execute('SELECT role,text FROM turns ORDER BY ts_epoch,id').fetchall(),
+                    [('user','בדיקה Test'),('user','question on Dot'),('assistant','reply from Dot')])
+
+        # A cold host with an empty worker volume must never reuse the original.
+        worker.root.rename(worker.root.with_name('offline-worker'))
+        worker.root.mkdir(mode=0o700)
+        with self.assertRaisesRegex(ValueError,'selection mismatch'):
+            worker.backup('8'*64)
+        self.assertEqual(current(self.db)['sid'],backup['switch_id'])
+
+    def test_tls_receivers(self):
+        from context_worker import slack_wake
+        receivers,_,_,_ = self.tls_receivers()
+        root = self.accounts.root
+        for source,target in [('grok','dot'),('dot','grok')]:
+            if target=='grok':
+                self.acknowledge_activation()
+                self.begin(target)
+            for bot,phase in [(source,'backup'),(target,'restore')]:
+                payload=(dict(kind=f'context_db_{phase}_request',switch_id=self.sid) if bot=='grok'
+                         else f'DOT-HA-CONTEXT\nphase={phase}\nswitch_id={self.sid}')
+                with self.assertRaises(ValueError):
+                    receivers[bot].handle(payload,verified=False)
+                if bot=='dot':
+                    event=dict(type='message',bot_id='dummy-bot',channel='fixture',text=payload)
+                    def deliver(message):
+                        return slack_wake(receivers[bot],dict(type='event_callback',team_id='test',event=message),
+                            subscription_verified=True,publisher=('test','fixture','dummy-bot'))
+                    for invalid in [dict(event,thread_ts='1'),dict(event,bot_id='wrong'),dict(event,text=payload+'\nextra')]:
+                        with self.assertRaises(ValueError):
+                            deliver(invalid)
+                    result=deliver(event)
+                else:
+                    result=receivers[bot].handle(payload,verified=True)
+                self.assertEqual(result['phase'],'restore' if bot==source else 'verify')
+                if phase=='restore':
+                    self.ready(bot,receivers[bot])
+                self.assertEqual(settings(self.accounts)[0],bot)
+                with self.assertRaises(ValueError):
+                    receivers[bot].handle(payload,verified=True)
+            with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
+                self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
 
     def test_scheduled_grok_backup_once(self):
         cancel(self.accounts,self.sid)

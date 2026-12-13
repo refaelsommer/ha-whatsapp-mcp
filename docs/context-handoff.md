@@ -135,6 +135,8 @@ Synthetic checks cover legacy v4 and the role-aware v5 format. It does not estab
 From a clean checkout with Python 3.11+, OpenSSL and SQLite FTS5 trigram, run `python3 -I tests/single_app/check_context_sync.py`. The TLS case uses a fresh temporary certificate, two synthetic principals and loopback only. It uses real HTTPS for the control RPCs and binary transfer in both directions, verifies a synthetic publisher, rejects untrusted or repeated events and checks the active database. Native Slack and webhook authentication, hosted cold starts and private proxy behavior require separate evidence. Closing the temporary test server and removing the checkout leaves no deployed worker or assignment.
 
 
+The synthetic `test_managed_dot_external_grok_tls` uses a temporary loopback TLS certificate and separate Grok control and readiness connections. It transfers a fixture to managed Dot, adds a question and a confirmed response, switches back to the external worker and reopens both the selected database and the following standalone backup. Replacing the worker directory must block a subsequent backup before creating another job. This does not exercise either hosted bot.
+
 ### 2026-12-13 · Hosted readiness
 
 Both responders reported discovery of the five context tools. Grok reported its live control branch and two successful synthetic 12-test runs. Neither report establishes a live transfer. The private controller, history scope checks, authenticated binary round trip and cold event-driven readback before activation remain open. The managed Dot design still needs an independently authenticated responder connection and verified cold wake. Leave the current responder selected.

@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Mixed storage round trip
+
+- [x] Synthetic local TLS test of external Grok → HA-managed Dot → external Grok and a subsequent standalone backup. Preserve the prior message and the new question and receipt-confirmed reply. Reject an empty replacement volume when the external host supplies the committed selection.
+- [x] Hosted Dot reported exact responder revision 40 and assignment listener revision 3 after 0.0.207. Pairing and managed history guidance remain inactive.
+- [ ] Verify hosted worker adoption, independently stored selection and real approved backup. No live history access is implied by these checks.
+
 ## December 13, 2026 · Pairing and restored selection checks
 
 Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. [Worker and package CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49076932502) passed. Supervisor reported 0.0.207 started after an empty queue check. Both accounts returned to logged in with a running tunnel. Authenticated assignment readback confirmed Grok default and direct at revision 6 with all three pins. The separately installed external worker remains unverified. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.

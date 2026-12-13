@@ -38,6 +38,11 @@ class Controller:
     authorize_history: Callable = field(repr=False)
     database: Path | None = field(repr=False)
     responder_call: Callable | None = field(default=None,repr=False)
+    expected_switch: Callable[[], str | None] | None = field(default=None,repr=False)
+
+    def database_path(self):
+        expected = self.expected_switch() if self.expected_switch is not None else None
+        return selected_database(self.root,self.database,expected_switch=expected)
 
     def _call(self, name, args):
         result = self.call_tool(name,args)
@@ -108,7 +113,7 @@ class Controller:
         live = self._assignment()
         if live['caller']!='grok' or live['default']!='grok':
             raise ValueError('Inactive backup source')
-        source = selected_database(self.root,self.database)
+        source = self.database_path()
         if source is None:
             raise ValueError('Backup source unavailable')
         job = self._call('context_db_backup_start',dict(request_id=request_id))
@@ -138,7 +143,7 @@ class Controller:
             # target responder must recheck the actual path before promotion.
             result = self._verify_ready(sid)
             return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
-        previous = selected_database(self.root,self.database)
+        previous = self.database_path()
         if previous is None and phase=='backup':
             raise ValueError('Missing source')
         result = run_controller(bot=self.bot,sid=sid,phase=phase,root=self.root,origin=self.origin,

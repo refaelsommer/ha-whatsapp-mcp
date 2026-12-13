@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · 0.0.227 quote pickup
+
+- [x] Reproduced the Grok owner pickup crash after the quote reader moved to the shared context module. Verified exact same-chat quote retrieval in the managed-return RPC test. Worker checks and both packaged architectures passed.
+- [x] Installed 0.0.227. Both sessions and tunnel recovered, Grok revision 8 and three pins unchanged. One waiting request cleared automatically. Observed accepted Person A start, finish and status plus a confirmed SELF assistant row. No manual replay. No claim of a separate hosted paging instruction update.
+
 ## December 13, 2026 · Return recall investigation
 
 - [x] Synthetic direct and queued replies survived managed return and were visible in owner start and search.

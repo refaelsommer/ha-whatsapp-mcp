@@ -1,4 +1,6 @@
 """Synthetic voice blocks must remain playable independently without any recognizer."""
+from base64 import b64decode
+from hashlib import sha256
 from http.client import HTTPResponse
 import io
 from pathlib import Path
@@ -11,6 +13,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "whatsapp_mcp"))
 import voice_audio
 import voice_transcription as voice
+from worker_download import READ_BYTES
 
 
 def worker(seconds):
@@ -111,6 +114,45 @@ class DirectVoiceTests(unittest.TestCase):
                     total += len(pcm)
                     self.assertAlmostEqual(len(pcm) / voice.PCM_BYTES_PER_SECOND, seconds / count, delta=2)
                 self.assertEqual(total, seconds * voice.PCM_BYTES_PER_SECOND)
+
+    def test_long_recording_progress_and_verified_chunk_reassembly(self):
+        seconds = 1176
+        client = worker(seconds)
+        size = client.connection.return_value.getresponse.return_value.length
+        steps = []
+        with patch.object(voice, 'recognize') as recognize:
+            clips = voice_audio.prepare(
+                client, 'example@g.us', 'voice',
+                download_progress=lambda n, total: steps.append(('download', n, total)),
+                encoded=lambda n, total: steps.append(('split', n, total)))
+            recognize.assert_not_called()
+        self.assertEqual(len(clips), 20)
+        self.assertEqual(steps, [('download', n, size) for n in range(0, size, READ_BYTES)]
+                         + [('download', size, size)]
+                         + [('split', n, 20) for n in range(1, 21)])
+        pcm_bytes = 0
+        for index, clip in enumerate(clips):
+            with self.subTest(part=index):
+                self.assertGreater(len(clip), voice_audio.CHUNK_BYTES)
+                assembled = bytearray()
+                while len(assembled) < len(clip):
+                    chunk = voice_audio.chunk(clip, len(assembled))
+                    data = b64decode(chunk['audio_base64'], validate=True)
+                    self.assertEqual(chunk['byte_offset'], len(assembled))
+                    self.assertEqual(chunk['byte_count'], len(data))
+                    self.assertGreater(len(data), 0)
+                    self.assertEqual(chunk['chunk_sha256'], sha256(data).hexdigest())
+                    self.assertEqual(chunk['part_bytes'], len(clip))
+                    self.assertEqual(chunk['part_sha256'], sha256(clip).hexdigest())
+                    assembled.extend(data)
+                    self.assertEqual(chunk['part_complete'], len(assembled) == len(clip))
+                    if chunk['part_complete']:
+                        self.assertNotIn('next_byte_offset', chunk)
+                    else:
+                        self.assertEqual(chunk['next_byte_offset'], len(assembled))
+                self.assertEqual(sha256(assembled).hexdigest(), chunk['part_sha256'])
+                pcm_bytes += len(self.decode(bytes(assembled)))
+        self.assertEqual(pcm_bytes, seconds * voice.PCM_BYTES_PER_SECOND)
 
     def test_over_limit_rejected_before_encoding(self):
         with patch.object(voice_audio, '_encode') as encode:

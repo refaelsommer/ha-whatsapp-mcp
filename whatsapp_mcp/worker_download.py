@@ -24,7 +24,7 @@ class DownloadError(Exception):
         self.details = details
 
 
-def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None):
+def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, progress=None):
     """Reject short, oversized and mismatched bodies before any decoder sees bytes."""
     deadline = time.monotonic() + STREAM_SECONDS
     try:
@@ -48,6 +48,8 @@ def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None):
                 size = int(length)
                 if size > MAX_BYTES:
                     raise DownloadError(kind+'_TOO_LARGE',bytes=size,limit_bytes=MAX_BYTES)
+                if progress:
+                    progress(0, size)
                 digest = hashlib.sha256()
                 while file.tell() < size:
                     remaining = deadline - time.monotonic()
@@ -61,6 +63,8 @@ def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None):
                     if file.write(chunk) != len(chunk):
                         raise DownloadError(kind+'_INCOMPLETE')
                     digest.update(chunk)
+                    if progress:
+                        progress(file.tell(), size)
                 file.seek(0)
                 return size, digest.hexdigest()
     except TimeoutError:

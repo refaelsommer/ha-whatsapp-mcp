@@ -77,9 +77,13 @@ def _boundary(pcm, end):
     return end
 
 
+def part_count(size):
+    return max(1, min(PROGRESS_PARTS, size // (MIN_PART_SECONDS * PCM_BYTES_PER_SECOND)))
+
+
 def pcm_parts(pcm, size):
     """Divide a bounded PCM file at sample boundaries near regular pauses."""
-    parts = max(1, min(PROGRESS_PARTS, size // (MIN_PART_SECONDS * PCM_BYTES_PER_SECOND)))
+    parts = part_count(size)
     for index in range(1, parts + 1):
         start = pcm.tell()
         end = size if index == parts else _boundary(pcm, (size // PCM['width'] * index // parts) * PCM['width'])
@@ -119,7 +123,7 @@ def _recognize(pcm, size, language, progress):
 
 
 @contextmanager
-def decoded_stream(client, jid, mid, *, direct=False):
+def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
     """Read exactly one attachment through the worker, without an inline JSON size cap."""
     with _slot(), private_file() as pcm:
         with private_file() as source:
@@ -127,7 +131,7 @@ def decoded_stream(client, jid, mid, *, direct=False):
                 from voice_format import MIMES, trace
                 metadata = {}
                 types = MIMES if direct else {'audio/ogg', 'audio/opus', 'application/ogg'}
-                download(client, jid, mid, source, 'AUDIO', types, metadata=metadata)
+                download(client, jid, mid, source, 'AUDIO', types, metadata=metadata, progress=download_progress)
             except DownloadError as exc:
                 code = str(exc)
                 if direct and code == 'AUDIO_FORMAT_UNSUPPORTED':

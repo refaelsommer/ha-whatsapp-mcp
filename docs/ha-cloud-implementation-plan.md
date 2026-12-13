@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Staged voice progress candidate
+
+- [x] Identified an expired test profile suppressing native notices. Added an explicit signed voice-only option preserving Drive restrictions. [Controller and rollout](voice-progress.md).
+- [x] Offline 19-minute 36-second synthetic transfer, reassembly, exact decoded duration, staged percentages, localized edits and part-three failure checks. Local helper tests simulate inference.
+- [ ] Verify sustained recognition in the actual private runtime, packaged rollout, signed notice visibility and final receipt. The earlier enrolled success does not establish native long-recording reliability.
+
 ## December 13, 2026 · Direct Dot audio
 
 - [x] The .242 hosted owner attempt ended with a generic tool error before any confirmed transcript. The underlying reason was unavailable.

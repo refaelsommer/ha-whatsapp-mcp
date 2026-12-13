@@ -12,6 +12,27 @@ import voice_window as window
 
 
 class VoiceJobs(unittest.TestCase):
+    def test_staged_reports_keep_separate_sources_after_final_read(self):
+        jobs = service.VoiceJobs()
+        worker = object()
+        def get(source,part=0,offset=0):
+            return jobs.read('a',worker,source,lambda _: (b'a'*99000,b'b'),
+                             part=part,byte_offset=offset,staged=True)
+        def report(source,part,value,action='recognized'):
+            return jobs.report('a',worker,source,part,value['part_sha256'],action)
+        first = get('one')
+        with self.assertRaisesRegex(Exception,'REPORT_INVALID'):
+            report('one',0,first)
+        end = get('one',offset=first['next_byte_offset'])
+        report('one',0,end)
+        self.assertEqual(jobs.current['a']['idle_deadline'],jobs.reports['a','one'].expires)
+        last = get('one',1)
+        other = get('two')
+        self.assertEqual(report('one',1,last),('recognition',100,2))
+        self.assertEqual(report('two',0,other,'stopped'),('stop',None,2))
+        self.assertEqual(report('one',1,last,'translating'),('translate',None,2))
+        self.assertFalse(jobs.current)
+
     def test_same_event_poll_and_paging(self):
         jobs = service.VoiceJobs()
         worker = object()

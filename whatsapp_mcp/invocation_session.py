@@ -82,6 +82,8 @@ class InvocationSession:
             with self.reaction_order.for_key(chat):
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
+                if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):
+                    language = verified['voice_locale']
                 if not db.execute("UPDATE invocation_delivery SET state='preparing',language=?,audio_binding=? WHERE action=? AND state='starting'", (language,verified.get('audio_binding'),action)).rowcount:
                     raise ValueError("Invocation was closed during start")
             source = {field:verified[field] for field in ('owner_name','source_text','source_group_name','trigger_kind','target_message','reply_to',

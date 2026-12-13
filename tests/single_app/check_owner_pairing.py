@@ -248,6 +248,9 @@ class PairingTests(TestCase):
             now = datetime.now(timezone.utc).replace(microsecond=0)
             mid = 'msg'+str(index)
             text = ('Botfather תמחק שם רובי ' if kind=='edit' else 'Botfather תוסיף שם רובי ') + mid
+            if chat != self.phone and kind != 'reaction':
+                text = ('Botfather transcribe the Hebrew recording' if kind=='edit'
+                        else 'Botfather תמלל את ההקלטה באנגלית')
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0,?)',
@@ -258,7 +261,7 @@ class PairingTests(TestCase):
             batch = [('INVOKE:'+chat).encode()]
             event = receiver.reference_for(batch)
             receiver.delivery_result(batch,False)
-            args = dict(binding,event_ref=event,epoch=0,language='he')
+            args = dict(binding,event_ref=event,epoch=0,language='en' if kind=='new' else 'he')
             if chat != self.phone:
                 if index == 0:
                     # First encounter creates an exact alias and waits for the policy reload.
@@ -352,6 +355,55 @@ class PairingTests(TestCase):
                     self.assertEqual([c.args[0] for c in progress.return_value.call_args_list],[50,100])
                     prepare.assert_called_once()
                     self.assertEqual(prepare.call_args.args[1:],(chat,expected))
+                    decode.assert_called_once()
+                def staged(action='read', part=0, **extra):
+                    return listen(progress_action=action,part=part,**extra)['structuredContent']
+
+                def prepare_parts(client,jid,message_id,*,download_progress,encoded):
+                    download_progress(0,1000)
+                    download_progress(530,1000)
+                    download_progress(1000,1000)
+                    encoded(1,2)
+                    encoded(2,2)
+                    return b'first', b'last'
+
+                with patch('voice_audio.prepare',side_effect=prepare_parts) as prepare, \
+                     patch('voice_progress.make_voice_progress') as progress:
+                    bad = dict(part_sha256='0'*64)
+                    self.assertEqual(staged('recognized',**bad)['error_code'],'AUDIO_REPORT_INVALID')
+                    prepare.assert_not_called()
+                    first = staged()
+                    expected_ui = 'en' if chat != self.phone and kind=='edit' else 'he'
+                    self.assertEqual(progress.call_args.args[7],expected_ui)
+                    digest = dict(part_sha256=first['part_sha256'])
+                    self.assertEqual(first['next_part'],1)
+                    self.assertEqual(staged(part=1)['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual(staged('recognized',**bad)['error_code'],'AUDIO_REPORT_INVALID')
+                    self.assertEqual(staged('recognized',1,**digest)['error_code'],'AUDIO_REPORT_INVALID')
+                    self.assertEqual(staged('recognized',executor_token='x'*48,**digest)['error_code'],
+                                     'AUDIO_SOURCE_UNAVAILABLE')
+                    self.assertEqual(staged('translating',**digest)['error_code'],'AUDIO_REPORT_INVALID')
+                    calls = progress.return_value.call_args_list
+                    self.assertEqual([c.kwargs['stage'] for c in calls],
+                                     ['start','download','download','download','prepare','split','split','recognition'])
+                    self.assertEqual([c.args[0] for c in calls[1:4]],[0,53,100])
+                    self.assertEqual([(c.kwargs['part'],c.kwargs['total']) for c in calls[-3:]],
+                                     [(1,2),(2,2),(0,2)])
+                    ack = staged('recognized',**digest)
+                    self.assertEqual((ack['state'],ack['progress_percent']),('reported',50))
+                    self.assertNotIn('audio_base64',ack)
+                    self.assertEqual(staged('recognized',**digest)['error_code'],'AUDIO_REPORT_INVALID')
+                    final = dict(part_sha256=staged(part=1)['part_sha256'])
+                    if kind=='edit':
+                        self.assertEqual(staged('stopped',1,failure_stage='decode',**final)['stage'],'stop_decode')
+                        self.assertEqual(staged('recognized',1,**final)['error_code'],'AUDIO_REPORT_INVALID')
+                        self.assertEqual(calls[-1].kwargs['stage'],'stop_decode')
+                    else:
+                        self.assertEqual(staged('recognized',1,**final)['progress_percent'],100)
+                        self.assertEqual(staged('translating',1,**final)['stage'],'translate')
+                        self.assertEqual(staged('translating',1,**final)['error_code'],'AUDIO_REPORT_INVALID')
+                    self.assertEqual(staged()['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    prepare.assert_called_once()
                     decode.assert_called_once()
                 import voice_window
                 with closing(self.accounts.connect()) as db:

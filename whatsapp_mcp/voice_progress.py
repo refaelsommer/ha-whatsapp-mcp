@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import re
 
+import voice_stages as stages
 from accounts import account_is_current
 from drive_jobs import PROGRESS_INCREMENT_PERCENT, valid_receipt
 from scoped_progress import edit_notice
@@ -13,6 +14,11 @@ from translation import translate
 # Outlives the entire invocation, including any late progress callbacks.
 NOTICE_RETENTION_SECONDS = 24 * 60 * 60
 STOPPED = 101
+
+
+def trace_notice(outcome):
+    # Only fixed categories, never response text, identities, event references or receipts.
+    print(json.dumps(dict(event='voice_notice', outcome=outcome)), flush=True)
 
 
 def _reserve(accounts, ref, generation, job, step):
@@ -28,13 +34,14 @@ def _reserve(accounts, ref, generation, job, step):
         row = db.execute('SELECT step,receipt,reserved FROM voice_notices WHERE job=? AND generation=?',
                          (job,generation)).fetchone()
         if row is None:
-            if step >= 100:
+            if step >= 100 and step != stages.START:
                 # Short clips or early failures only need the final invocation reply.
                 return
             db.execute('INSERT INTO voice_notices VALUES (?,?,NULL,?,1,unixepoch())', (job,generation,step))
             return (None,)
         previous, receipt, reserved = row
-        if reserved or previous >= step or previous >= 100 or not valid_receipt(receipt):
+        if (reserved or previous >= step or not valid_receipt(receipt)
+                or (previous < stages.START and (previous >= 100 or step >= stages.START))):
             return
         db.execute('UPDATE voice_notices SET reserved=1,step=?,updated=unixepoch() WHERE job=?', (step,job))
         return (receipt,)
@@ -47,38 +54,54 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             or language not in ('en','he') or provider.endpoint.ref != ref
             or 'send_message' not in provider.endpoint.allowed_tools
             or not isinstance(provider.reaction_key,str) or not re.fullmatch('[0-9a-f]{64}',provider.reaction_key)):
+        trace_notice('ineligible')
         return None
     binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
     job = 'media_' + sha256(binding.encode()).hexdigest()[:32]
 
-    def notify(percent):
+    def notify(percent=None, *, stage=None, part=None, total=None):
+        if stage is not None:
+            if not direct or (stage == 'download' and percent == 0):
+                return
+            return dispatch(*stages.notice(stage, percent, part, total),part=part,total=total)
         if percent is not None and (type(percent) is not int or not 0 <= percent <= 100):
             return
         step = STOPPED if percent is None else percent - percent % PROGRESS_INCREMENT_PERCENT
         if step == 0:
             return
+        key = 'voice.stopped' if step == STOPPED else 'voice.complete' if step == 100 else 'voice.progress'
+        if direct:
+            key = key.replace('voice.', 'voice.transfer.')
+        dispatch(step, key, step)
+
+    def dispatch(step, key, percent, *, part=None, total=None):
+        outcome = 'reservation_failed'
         try:
             reservation = _reserve(accounts, ref, generation, job, step)
             if not reservation:
                 return
             receipt, = reservation
-            key = 'voice.stopped' if step == STOPPED else 'voice.complete' if step == 100 else 'voice.progress'
-            if direct:
-                key = key.replace('voice.', 'voice.transfer.')
-            text = translate(key, language, percent=step)
+            text = translate(key, language, percent=percent, part=part or 1, total=total)
+            outcome = 'scope_unverified'
             provider.verify_send_scope(chat, source_id)
             if check_access() is not None:
+                trace_notice('access_lost')
                 return
+            outcome = 'edit_unconfirmed' if receipt else 'send_unconfirmed'
             if receipt:
                 edit_notice(provider.endpoint, provider.reaction_key, job, chat, source_id, receipt, text)
             else:
                 receipt = provider.send(chat, text, source_id)
                 if not valid_receipt(receipt):
+                    trace_notice(outcome)
                     return
+                trace_notice('initial_receipt')
+            outcome = 'journal_unconfirmed'
             with closing(accounts.connect()) as db, db:
                 db.execute('UPDATE voice_notices SET receipt=?,reserved=0 WHERE job=? AND generation=? AND step=?',
                            (receipt,job,generation,step))
         except Exception:
+            trace_notice(outcome)
             # Never resend a notice or fail a transcript because the notice was uncertain.
             return
     return notify

@@ -1,5 +1,7 @@
 # Project rules
 
+For [staged voice progress](docs/voice-progress.md) verify the request locale, signed notice, same-event part digests and Dot-local completion separately. Never count a transferred part as recognized. Keep expired Drive fixtures restricted.
+
 From 0.0.242 follow the [owner transcription contract](docs/message-fidelity.md#transcribe-a-voice-note). Use the accepted source ID and owner lease for native `transcribe_invocation_audio` or `paired_phone__transcribe_message`. Enrolled phones also need the current account and generation. Preserve independent media access, exact quote or direct reaction, visibility and scope rechecks. Only poll the same pending read and use returned offsets. Keep archive reads separate. Test revoked permissions, changed quotes, expired leases, 45-minute and 800 MiB limits, progress receipts and pagination. Verify recognition separately from translation and final delivery.
 
 From 0.0.241 follow the [MCP owner reply decision](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). With `owner_reply_policy=self_or_verified_write`, a verified paired owner start can return `owner_reply_scope=approved_chat` for one same-chat reply. Match the generation and event. Base SELF registration still governs pairing and does not grant history elsewhere.

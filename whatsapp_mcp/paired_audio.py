@@ -23,10 +23,16 @@ def direct_schema(common):
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
         'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
         'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
-        'Each part can update one audio transfer notice in chat. '
+        'For staged notices use progress_action=read on every read. After locally recognizing each verified '
+        'part report recognized with its part and part_sha256 before the next read. Report stopped on local '
+        'failure or translating after final recognition when translation actually starts. Reports return no audio. '
         'On state=processing wait retry_after_seconds and repeat this part. On failed or missing audio stop. '
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
+    entry['inputSchema']['properties'].update(
+        progress_action=dict(type='string',enum=['read','recognized','translating','stopped']),
+        failure_stage=dict(type="string",enum=["transfer","decode","recognition"]),
+        part_sha256=dict(type='string',pattern='^[0-9a-f]{64}$'))
     entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
     entry['inputSchema']['properties']['byte_offset'] = dict(type='integer',minimum=0,default=0)
     entry['inputSchema']['properties']['part'] = dict(type='integer',minimum=0,maximum=19,default=0)
@@ -73,9 +79,18 @@ def audio_source(verified, event_ref, kind):
 
 def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token, *, direct=False):
     from voice_service import transcribe_authorized
-    from voice_progress import make_voice_progress
+    from voice_progress import make_voice_progress, trace_notice
     entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
+    progress_action = args.get('progress_action')
+    if 'failure_stage' in args and progress_action != 'stopped':
+        raise ValueError('Unexpected failure stage')
+    if progress_action in ('recognized','translating','stopped'):
+        if ('part' not in args or not re.fullmatch('[0-9a-f]{64}',args.get('part_sha256',''))
+                or 'byte_offset' in args or 'byte_limit' in args):
+            raise ValueError('Invalid audio report')
+    elif 'part_sha256' in args:
+        raise ValueError('Unexpected audio digest')
     chat, source, event_ref = args['chat_jid'], args['message_id'], args['event_ref']
     if (chat not in scope or not MESSAGE_ID.fullmatch(source) or not re.fullmatch('[0-9a-f]{32}',event_ref)
             or not 0 < args['epoch'] <= MAX_STORED_COUNTER or len(args['executor_token']) < 32
@@ -132,8 +147,15 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         return renew(accounts, ref, generation, scope[chat]['automation'], args)
 
     mid, language = selected
-    notify = None if "notice_fixture" in workers.profiles.get(ref,{}) else make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
+    from worker_policy import voice_notices_enabled
+    if not voice_notices_enabled(workers.profiles.get(ref,{})):
+        trace_notice('fixture_restricted')
+        notify = None
+    else:
+        notify = make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
                                  alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,
-                                 byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES))
+                                 byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
+                                 progress_action=progress_action, part_digest=args.get("part_sha256"),
+                                 failure_stage=args.get("failure_stage"))

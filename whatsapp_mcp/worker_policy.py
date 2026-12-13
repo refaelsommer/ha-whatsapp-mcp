@@ -1,5 +1,5 @@
 """Provision the native worker's account-bound MCP policy from private HA options."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -12,6 +12,25 @@ from worker_signals import validate_signal
 
 
 MAX_FIXTURE_WINDOW = timedelta(hours=1)
+
+
+def voice_notices_enabled(profile):
+    """Keep historical fixtures restrictive until a separately reviewed opt-in."""
+    if 'notice_fixture' not in profile:
+        return profile.get('invocation_voice_notices', True) is True
+    if profile.get('invocation_voice_notices') is not True:
+        return False
+    key = profile.get('notice_edit_key')
+    routes = profile.get('invocation_routes')
+    fixture = profile['notice_fixture']
+    if (not isinstance(key, str) or not re.fullmatch('[0-9a-f]{64}', key)
+            or not isinstance(routes, dict) or not routes or not isinstance(fixture, dict)
+            or profile.get('cloud_write_preflight') is not True):
+        return False
+    try:
+        return aware_timestamp(fixture.get('expires_at')) <= datetime.now(timezone.utc)
+    except ValueError:
+        return False
 
 
 def _require_fixture_window(fixture, error, parent=None):
@@ -35,6 +54,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
+                                     'invocation_voice_notices',
                                      'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads', 'send_fixtures', 'delete_fixture', 'invocation_source_events', 'invocation_routes', 'invocation_reactions'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
@@ -52,7 +72,8 @@ def parse_profiles(raw):
                         r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
                                for chat in chats)):
                 raise ValueError('Exact account-local chat IDs required for ' + field)
-        for flag in ('cloud_read_identity', 'cloud_write_preflight', 'invocation_source_events', 'invocation_reactions'):
+        for flag in ('cloud_read_identity', 'cloud_write_preflight', 'invocation_source_events',
+                     'invocation_reactions', 'invocation_voice_notices'):
             if flag in profile and type(profile[flag]) is not bool:
                 raise ValueError('Invalid native cloud check setting')
         if 'media' in profile:
@@ -292,7 +313,7 @@ def native_policy(profile):
                            arguments={'chat_ref': sorted(routes), 'canonical_jid': sorted(routes)}))
         # Signed, receipt-bound voice progress edits inherit the exact send
         # window and invocation chats. Never expand a restricted notice fixture.
-        if (profile.get('notice_edit_key') and 'notice_fixture' not in profile
+        if (profile.get('notice_edit_key') and 'notice_fixture' not in profile and voice_notices_enabled(profile)
                 and not any(g['tool'] == 'edit_transfer_notice' for g in grants)):
             grants.append(dict(sends[0], tool='edit_transfer_notice',
                                arguments={'chat_jid': sorted(routes)}))
@@ -322,9 +343,17 @@ def native_policy(profile):
             or any(g['tool']=='edit_transfer_notice' for g in manifest['grants'])):
         raise ValueError('Notice fixture requires an existing exact send grant')
     _require_fixture_window(fixture, 'Notice test exceeds authorized window', send[0])
-    manifest['grants'].append(dict(tool='edit_transfer_notice',argument_scope='constrained',
-                                   starts_at=fixture['starts_at'],expires_at=fixture['expires_at'],
-                                   arguments=dict(chat_jid=[fixture['chat_jid']],reply_to=[fixture['reply_to']])))
+    if profile.get('invocation_voice_notices') is True:
+        if not voice_notices_enabled(profile):
+            raise ValueError('Voice notice opt-in requires an expired fixture, signing key and invocation routes')
+        # The fixture stays in the profile for Drive's own request and expiry checks.
+        # The account worker independently requires a signed exact receipt for edits.
+        grant = dict(send[0], tool='edit_transfer_notice', arguments={'chat_jid': sorted(routes)})
+    else:
+        grant = dict(tool='edit_transfer_notice',argument_scope='constrained',
+                     starts_at=fixture['starts_at'],expires_at=fixture['expires_at'],
+                     arguments=dict(chat_jid=[fixture['chat_jid']],reply_to=[fixture['reply_to']]))
+    manifest['grants'].append(grant)
     manifest['catalog_sha256']=fixture['catalog_sha256']
     return json.dumps(manifest,separators=(',',':'))
 

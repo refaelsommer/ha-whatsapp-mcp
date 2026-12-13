@@ -208,6 +208,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         rows[0].get('id')==mid and rows[0].get('chat_jid')==chat and not rows[0].get('deleted')
                         and not rows[0].get('revoked')):
                     from cloud_catalog import compact_message
+                    if (paired_request or audio_request) and event[0] in ('new','edit'):
+                        # Use the already verified source only. Never infer UI language from the audio or quote.
+                        from owner_phone_policy import request_language
+                        text = verified.get('source_text') or rows[0].get('text')
+                        if isinstance(text, str):
+                            verified['voice_locale'] = request_language(text, names, None)
                     if event[0]=='reaction':
                         verified['target_message'] = compact_message(rows[0])
                     if include_quote and rows[0].get('reply_to'):

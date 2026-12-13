@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 import subprocess
 
-from voice_transcription import PCM, TranscriptionError, decoded_stream, pcm_parts
+from voice_transcription import PCM, TranscriptionError, decoded_stream, pcm_parts, part_count
 
 
 CHUNK_BYTES = 96 * 1024
@@ -37,10 +37,16 @@ def _encode(chunk):
     return clip
 
 
-def prepare(client, jid, mid):
+def prepare(client, jid, mid, *, download_progress=None, encoded=None):
     """Download once and return complete playable clips, in order, without recognition."""
-    with decoded_stream(client, jid, mid, direct=True) as (pcm, size):
-        return tuple(_encode(chunk) for _, _, chunk in pcm_parts(pcm, size))
+    with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
+        total = part_count(size)
+        clips = []
+        for _, _, samples in pcm_parts(pcm, size):
+            clips.append(_encode(samples))
+            if encoded:
+                encoded(len(clips),total)
+        return tuple(clips)
 
 
 CHECK = dict(name='check_audio_playback',

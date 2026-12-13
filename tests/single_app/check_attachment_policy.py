@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from worker_entry import verify_self_fixture
-from worker_policy import attachment_policy, native_policy, packaged_policy
+from worker_policy import attachment_policy, native_policy, packaged_policy, parse_profiles, voice_notices_enabled
 
 
 class AttachmentPolicy(unittest.TestCase):
@@ -259,6 +259,50 @@ class AttachmentPolicy(unittest.TestCase):
         for changes in [dict(chat_jid='other'),dict(expires_at='2026-12-06T02:01:00Z')]:
             with self.assertRaises(ValueError):
                 native_policy(dict(profile,notice_fixture=dict(fixture,**changes)))
+
+    def test_voice_notice_fixture_requires_separate_explicit_opt_in(self):
+        from scoped_progress import active_fixture
+        drive, voice = '123@g.us', '456@g.us'
+        send = dict(tool='send_message', argument_scope='constrained', arguments=dict(recipient=[drive, voice]),
+                    starts_at='2000-01-01T00:00:00Z', expires_at='2101-01-01T00:00:00Z')
+        fixture = dict(chat_jid=drive, reply_to='source', request_key='one', catalog_sha256='a'*64,
+                       starts_at='2001-01-01T01:00:00Z', expires_at='2001-01-01T02:00:00Z')
+        base = dict(token='b'*48, policy=json.dumps(dict(account='person-a', grants=[send])),
+                    notice_fixture=fixture.copy(), notice_edit_key='c'*64, send_recipients=[drive, voice],
+                    cloud_write_preflight=True, invocation_source_events=True,
+                    invocation_routes={voice:dict(automation='owner', editable=False, quote_required=True)})
+
+        def parsed(**changes):
+            return parse_profiles(json.dumps({'person-a':dict(base, **changes)}))['person-a']
+
+        for profile in (parsed(), parsed(invocation_voice_notices=False)):
+            self.assertFalse(voice_notices_enabled(profile))
+            grant = json.loads(native_policy(profile))['grants'][-1]
+            self.assertEqual(grant['expires_at'], fixture['expires_at'])
+            self.assertEqual(grant['arguments'], dict(chat_jid=[drive], reply_to=['source']))
+        profile = parsed(invocation_voice_notices=True)
+        self.assertTrue(voice_notices_enabled(profile))
+        manifest = json.loads(native_policy(profile))
+        self.assertEqual(manifest['catalog_sha256'], fixture['catalog_sha256'])
+        self.assertEqual(profile['notice_fixture'], fixture)
+        self.assertFalse(active_fixture(profile['notice_fixture']))
+        self.assertEqual([g for g in manifest['grants'] if g['tool'].startswith('edit')],
+                         [dict(send, tool='edit_transfer_notice', arguments={'chat_jid':[voice]})])
+        self.assertEqual(manifest['grants'][0], send)
+        for bad in (dict(notice_fixture=dict(fixture, starts_at='2100-01-01T00:00:00Z',
+                                              expires_at='2100-01-01T01:00:00Z')),
+                    dict(notice_edit_key='bad'), dict(invocation_routes={}),
+                    dict(invocation_routes={'777@g.us':dict(automation='owner')}),
+                    dict(cloud_write_preflight=False), dict(invocation_voice_notices='true'),
+                    dict(policy=json.dumps(dict(account='person-a', grants=[send,dict(send,tool='edit_transfer_notice')])))):
+            with self.subTest(bad=list(bad)), self.assertRaises(ValueError):
+                parsed(**dict({'invocation_voice_notices':True}, **bad))
+        for field in ('invocation_routes','notice_edit_key'):
+            missing = profile.copy()
+            del missing[field]
+            self.assertFalse(voice_notices_enabled(missing))
+            with self.assertRaises(ValueError):
+                native_policy(missing)
 
     def test_packaged_rebind_preserves_stored_approval_fingerprint(self):
         old, new = 'a'*40, 'b'*40

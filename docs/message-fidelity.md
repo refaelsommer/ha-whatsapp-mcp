@@ -59,6 +59,8 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 ## Transcribe a voice note
 
+For the unreleased Dot controller see [recording progress](voice-progress.md).
+
 **Owner workflow · 0.0.245.** Reply directly to the recording in WhatsApp. Start with the configured invocation name, then say what you want. For example, “Assistant, translate this English voice note into Hebrew in clear paragraphs.” Ask for a transcript if you want the original words, a translation for another language, or a summary for the main points.
 
 | Question | [Dot](#direct-listening-on-dot) | [Grok](#grok-speech-recognition-in-home-assistant) |

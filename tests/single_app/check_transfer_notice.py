@@ -191,6 +191,64 @@ class VoiceNoticeTests(unittest.TestCase):
         return make_voice_progress(self.accounts,self.provider,self.ref,'generation',
                                    self.chat,'source',event,language,self.access)
 
+    def test_stages_use_request_locale_and_one_signed_receipt(self):
+        from owner_phone_policy import request_language
+        for request, fallback, total, expected in [
+                ('Helper תמלל את ההקלטה באנגלית', 'en', 15, 'he'),
+                ('עוזר Please transcribe this Hebrew recording', 'he', 20, 'en')]:
+            self.operations.clear()
+            language = request_language(request, ['Helper','עוזר'], fallback)
+            self.assertEqual(language, expected)
+            notify = make_voice_progress(self.accounts,self.provider,self.ref,'generation',
+                    self.chat,'source',('e' if total==15 else 'f')*32,language,self.access,direct=True)
+            notify(stage='start')
+            notify(stage='download',percent=53)
+            notify(stage='download',percent=35)
+            notify(stage='download',percent=100)
+            notify(stage='prepare')
+            for i in range(1,total+1):
+                notify(stage='split',part=i,total=total)
+            for i in range(total+1):
+                notify(stage='recognition',part=i,total=total)
+            notify(stage='translate')
+            notify(stage='recognition',part=total,total=total)
+            texts = [args['text'] for _,args in self.operations]
+            self.assertEqual(len(texts),6+2*total)
+            self.assertEqual(self.operations[0][0],'send_message')
+            for op,args in self.operations[1:]:
+                self.assertEqual((op,args['message_id']),('edit_transfer_notice','receipt'))
+            self.assertFalse('%' in texts[0])
+            self.assertIn('53%',texts[1])
+            self.assertIn('100%',texts[3+total])
+            self.assertTrue(texts[4+total].endswith('0%'))
+            self.assertTrue(texts[-2].endswith('100%'))
+            if expected=='he':
+                self.assertTrue(all(any('א'<=ch<='ת' for ch in s) for s in texts))
+                self.assertIn('מתמלל · חלק 2 מתוך 15 · 13%',texts[6+total])
+                self.assertIn('מתרגם',texts[-1])
+            else:
+                self.assertTrue(all(not any('א'<=ch<='ת' for ch in s) for s in texts))
+                self.assertIn('Transcribing · part 1 of 20 · 5%',texts[5+total])
+                self.assertIn('Translating',texts[-1])
+
+    def test_stopped_and_late_recognition(self):
+        from voice_stages import Recognition
+        from whisper_client import TranscriptionError
+        worker = object()
+        state = Recognition(worker, ('source',), 20)
+        for i in range(3):
+            digest = str(i)*64
+            state.released(i,digest)
+            stage, percent = state.report(worker, ('source',), i, digest, 'recognized' if i<2 else 'stopped')
+        self.assertEqual((stage,percent,state.completed),('stop',None,2))
+        with self.assertRaises(TranscriptionError):
+            state.report(worker, ('source',),2,digest,'recognized')
+        state = Recognition(worker, ('source',), 20)
+        state.released(0,digest)
+        with patch('voice_stages.monotonic',return_value=state.expires):
+            with self.assertRaises(TranscriptionError):
+                state.report(worker, ('source',),0,digest,'recognized')
+
     def test_signed_same_chat_edits_only_at_reached_steps(self):
         notify = self.callback()
         for value in (5, 6, 5, True, 4, -1, 101, 11):

@@ -171,8 +171,10 @@ class HostedCatalog(unittest.TestCase):
                 self.assertIn(op, NATIVE | {'edit_message','delete_message','react'})
                 value = dict(chat_jid=jid,id='receipt',from_me=True)
                 if op=='message_context':
+                    source, = self.archives[ref].execute(
+                        "SELECT text FROM messages WHERE message_id='source'").fetchone()
                     value = dict(chat_jid=jid,target_index=0,messages=[dict(chat_jid=jid,id='source',
-                                 from_me=True,text='Assistant fixture')])
+                                 from_me=True,text=source)])
                 if op=='group_info':
                     value = dict(group=dict(jid=jid,name='Fixture',members=[dict(jid='333@lid',name='Member')]))
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
@@ -227,19 +229,45 @@ class HostedCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.runtime.call_tool(name,dict(fields,operation='status'))
 
-    def start_fixture_reply(self):
+    def test_dot_pairing_uses_only_invoking_owner_and_request_language(self):
+        routes, profiles, approvals, library = self.policy_fixture
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE responder SET mode='dot' WHERE id=1")
+        pairing = approvals.pairing = SimpleNamespace(automatic=True, sources=tuple(CHAT), target='person-c',
+                                                     run=Mock(return_value={'state':'waiting'}))
+        self.runtime = configured_catalog(routes,profiles,approvals,library,workers=self.workers)
+        self.runtime.library = library
+        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+        for prefix in ('person_a', 'person_b'):
+            tool = self.schema[prefix + '__pair_owner_phone']
+            self.assertIn('verified self-chat of the invoking account',tool['description'])
+            self.assertNotIn('recipient',tool['inputSchema']['properties'])
+        self.archives['person-b'].execute("UPDATE messages SET text='Assistant שלח לי QR להוספת החשבון שלי'")
+        start = self.start_fixture_reply('person-b')
+        fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool('person_a__pair_owner_phone',dict(fields,operation='begin'))
+        pairing.run.assert_not_called()
+        self.invoke('person_b__pair_owner_phone',operation='begin',**fields)
+        pairing.run.assert_called_once()
+        endpoint, generation, chat = pairing.run.call_args.args[:3]
+        self.assertEqual((endpoint.ref,generation,chat),('person-b','person-b',CHAT['person-b']))
+        self.assertEqual(pairing.run.call_args.kwargs['language'],'he')
+        self.invoke('person_b__invocation_finish',**start,cancel=True)
+
+    def start_fixture_reply(self, ref='person-a'):
         call = self.invoke
-        ref = 'person-a'
+        prefix = ref.replace('-', '_') + '__'
         doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
                    accounts=[ref],dependencies=[],routes=[],extensions={},triggers=[])
         call('automation_save',key='fixture',revision=0,definition=doc)
-        call('person_a__approve_invoked_chat',alias=AUTO,approval_ref=self.approvals[ref])
-        alias = call('person_a__resolve_chat_by_name',name='Fixture')['alias']
-        call('person_a__request_chat_permissions',alias=alias,operations=['write'])
+        call(prefix + 'approve_invoked_chat',alias=AUTO,approval_ref=self.approvals[ref])
+        alias = call(prefix + 'resolve_chat_by_name',name='Fixture')['alias']
+        call(prefix + 'request_chat_permissions',alias=alias,operations=['write'])
         with closing(self.accounts.connect()) as db:
             perm, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=?',(ref,)).fetchone()
         chat_permissions.decide(self.accounts,perm,'approve')
-        start = call('person_a__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+        start = call(prefix + 'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
         return fields
 

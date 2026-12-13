@@ -12,7 +12,8 @@
 - [x] A one-time scheduled Dot wake on the private host independently verified the full synthetic audio and recognized the sentence offline in a fresh process. The active responder and its backup agree on the local-only workflow. The first real run must also pass the synthetic test in its own execution context before reading private media.
 - [x] The first genuine owner request passed the responder’s offline synthetic preflight. The .244 worker MIME check returned `AUDIO_FORMAT_UNSUPPORTED` before body processing. The limitation reply had a receipt. No original format could be determined from those logs.
 - [x] .245 offline tests cover supported audio including generic and missing MIME, a trailing MP4 index, rejected video and incomplete media.
-- [ ] Verify .245 packaging and deployment, then a fresh approved recording, transfer edits, requested translation and final receipt.
+- [x] All four [0.0.245 release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49157516097) passed including packaged audio fixtures on both architectures. Supervisor reported 0.0.245 started after the install requested with backup.
+- [ ] Verify a fresh approved recording, transfer edits, requested translation and final receipt.
 
 ## December 13, 2026 · Scoped voice transcription
 

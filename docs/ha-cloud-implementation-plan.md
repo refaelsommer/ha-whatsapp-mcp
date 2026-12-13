@@ -4,6 +4,7 @@
 
 - [x] [0.0.246 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49170745126) passed on main. HA started with the voice-only notice setting on Person A. Verified the existing Drive restrictions, active assignment, absence of a pending switch and three server audio routes. Refreshed hosted tools.
 - [x] Private Dot preflight used the packaged-source worker and pipeline with the pinned four-file model. A single synthetic response arrived intact after 61 seconds. A transient failure succeeded on attempt three. Exhausted retries preserved later content and a gap. Revocation and hash mismatch stopped processing.
+- [x] Dot verified all three hosted schemas, active controller and matching MCP backup. The private offline worker transcribed the hosted synthetic fixture exactly. The 1,176-second [offline regression](voice-progress.md#reproduce-the-offline-progress-check) used simulated inference and receipts, verified all 20 parts, recovered the third part on attempt three and reset recognition to zero after splitting.
 - [ ] Confirm visible [phase changes](voice-progress.md), one edited WhatsApp notice and one final reply receipt on a fresh authorized Person A request. No replay. Check Grok's separate HA recognition configuration independently.
 
 ## December 13, 2026 · Staged voice progress candidate

@@ -3,6 +3,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from http.client import HTTPSConnection
 import json
+import sqlite3
 from pathlib import Path
 import re
 from secrets import token_hex
@@ -30,7 +31,7 @@ def frozen_digest(path):
 class ResponderVerifier:
     """Supply all bindings from the trusted host, never from a wake or tool arguments."""
     origin: str = field(repr=False)
-    credential: Callable[[], str] = field(repr=False)
+    credential: Callable[[], str] | None = field(repr=False)
     readback: Callable[[Path], str] = field(repr=False)
 
     def _exchange(self, token, method, args):
@@ -71,6 +72,23 @@ class ResponderVerifier:
         digest = frozen_digest(candidate)
         if self.readback(candidate)!=digest or frozen_digest(candidate)!=digest:
             raise ValueError('Responder opened a different database')
+        if self.credential is None:
+            if (status.get('verification')!='grok_mcp' or status['staged_sha256']!=digest
+                    or worker._assignment()['direct_responder']!='dot'):
+                raise ValueError('Unverified restore mode')
+            with closing(sqlite3.connect(candidate.as_uri()+'?mode=ro',uri=True)) as db:
+                db.execute('PRAGMA trusted_schema=OFF')
+                if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:
+                    raise ValueError('Invalid staged copy')
+            if frozen_digest(candidate)!=digest:
+                raise ValueError('Stage changed')
+            args = {k:status[k] for k in ('switch_id','source_revision','sha256','staged_sha256')}
+            try:
+                worker._call('context_db_grok_ready',dict(args,reopened=True,integrity_ok=True))
+            except Exception:
+                # A lost response can mean the assignment already committed.
+                pass
+            return worker.reconcile_ready(sid,status)
         token = self.credential()
         if not TOKEN.fullmatch(token):
             raise ValueError('Private credential required')
@@ -100,6 +118,10 @@ class ResponderVerifier:
             live = worker._assignment()
             pending = live['pending_context_activation']
             fields = ('switch_id','source','target','source_revision','sha256','bytes')
+            if self.credential is None:
+                if status.get('verification')!='grok_mcp' or status['staged_sha256']!=expected_digest:
+                    raise ValueError('Wrong return receipt')
+                fields += ('verification','staged_sha256')
             if (status['phase'] != 'complete' or status['switch_id'] != sid
                     or status['source'] != 'dot' or status['target'] != 'grok'
                     or any(live[key] != 'grok' for key in ('caller','default','direct_responder'))

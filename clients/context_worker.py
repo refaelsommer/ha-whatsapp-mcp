@@ -94,9 +94,12 @@ class Controller:
         except Exception:
             # Never resubmit a one-time proof after a lost response.
             pass
+        return self.reconcile_ready(sid,status)
+
+    def reconcile_ready(self,sid,status):
         result = self._call('context_db_status',dict(switch_id=sid))
-        if (result['phase']!='complete' or any(result[k]!=status[k] for k in
-                ('switch_id','target','source','sha256','bytes','source_revision'))):
+        if (result['phase']!='complete' or any(result.get(k)!=status.get(k) for k in
+                ('switch_id','target','source','sha256','bytes','source_revision','verification','staged_sha256'))):
             raise ValueError('Readiness not confirmed')
         return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
 

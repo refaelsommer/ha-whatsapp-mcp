@@ -103,10 +103,10 @@ class Handoff(unittest.TestCase):
         self.request(ticket,self.data,403)
         self.assertEqual(self.call(source,'backup_complete',**self.proof)['phase'],'restore')
 
-    def service(self,managed=('dot',)):
+    def service(self,managed=('dot',),**options):
         from context_service import ContextService, Reader
         from account_inventory import stamp
-        service = ContextService(self.sync,dict(managed=managed,scopes=[dict(
+        service = ContextService(self.sync,dict(managed=managed,**options,scopes=[dict(
             account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]),catalog=self.dot,
             resolve_self=lambda ref:'123@s.whatsapp.net')
         service.deployments = dict(dot='test-dot',grok='test-grok')
@@ -773,15 +773,29 @@ class Handoff(unittest.TestCase):
         return receivers,server,tokens,rpc
 
     def test_managed_dot_external_grok_tls(self):
+        self.return_tls(False)
+
+    def test_grok_mcp_disabled(self):
+        self.service()
+        self.assertNotIn('context_db_grok_ready',{t['name'] for t in self.grok.list_tools()})
+        with self.assertRaises(ValueError):
+            self.call(self.grok,'grok_ready')
+        with self.assertRaises(ValueError):
+            self.service(grok_mcp_readback=True)
+
+    def test_grok_mcp_tls(self):
+        self.return_tls(True)
+
+    def return_tls(self,mcp):
         from dataclasses import replace
         import secrets
         receivers,server,tokens,rpc = self.tls_receivers()
         worker = receivers['grok']
-        service = self.service()
-        service.dot_start_context = True
+        service = self.service(dot_start_context=True,grok_mcp_readback=mcp)
         service.deployments.clear()
-        tokens['reader'] = secrets.token_hex(32)
-        service.bind('grok',server,tokens['reader'])
+        if not mcp:
+            tokens['reader'] = secrets.token_hex(32)
+            service.bind('grok',server,tokens['reader'])
         def deliver(phase):
             return worker.handle(dict(kind=f'context_db_{phase}_request',switch_id=self.sid),verified=True)
         self.assertEqual(deliver('backup')['phase'],'restore')
@@ -803,23 +817,62 @@ class Handoff(unittest.TestCase):
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM turns").fetchone(),(3,))
             return sha256(path.read_bytes()).hexdigest()
-        reader = ResponderVerifier(worker.origin,lambda:tokens['reader'],readback)
-        for invalid in (replace(reader,origin='https://unexpected.invalid'),
-                        replace(reader,credential=lambda:tokens['grok']),
-                        replace(reader,readback=lambda path:'0'*64)):
-            with self.assertRaisesRegex(ValueError,'readiness not confirmed') as caught:
-                invalid.verify(worker,self.sid)
-            self.assertNotIn(tokens['reader'],str(caught.exception))
-            self.assertEqual(settings(self.accounts)[0],'dot')
-        for key in ('sha256','switch_id','source_revision'):
-            fake = dict(self.call(self.grok,'status'),canary='a'*64)
-            fake[key] = 'f'*64
-            with patch.object(ResponderVerifier,'_exchange',return_value=fake) as calls:
+        import subprocess
+        def cold(path):
+            return subprocess.check_output([sys.executable,'-c','''from pathlib import Path
+from hashlib import sha256
+import sqlite3, sys
+with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
+    assert db.execute("SELECT count(*) FROM turns").fetchone()==(3,)
+    assert db.execute("PRAGMA integrity_check").fetchall()==[("ok",)]
+    opened = Path(db.execute("PRAGMA database_list").fetchone()[2])
+    print(sha256(opened.read_bytes()).hexdigest())
+''',str(path)],text=True).strip()
+        if mcp:
+            reader = ResponderVerifier(worker.origin,None,cold)
+            status = self.call(self.grok,'status')
+            self.assertEqual(status['verification'],'grok_mcp')
+            self.assertIn('accounts',worker._assignment())
+            proof = {k:status[k] for k in ('switch_id','source_revision','sha256','staged_sha256')}
+            proof.update(reopened=True,integrity_ok=True)
+            for key,value in dict(sha256='f'*64,staged_sha256='e'*64,source_revision=-1,
+                                  switch_id='d'*64,reopened=False,integrity_ok=False).items():
                 with self.assertRaises(ValueError):
-                    reader.verify(worker,self.sid)
-                self.assertEqual(calls.call_count,1)
+                    self.call(self.grok,'grok_ready',**dict(proof,**{key:value}))
+            with self.assertRaises(ValueError):
+                replace(reader,readback=lambda path:'0'*64).verify(worker,self.sid)
+            self.assertEqual(settings(self.accounts)[0],'dot')
+        else:
+            reader = ResponderVerifier(worker.origin,lambda:tokens['reader'],readback)
+            for invalid in (replace(reader,origin='https://unexpected.invalid'),
+                            replace(reader,credential=lambda:tokens['grok']),
+                            replace(reader,readback=lambda path:'0'*64)):
+                with self.assertRaisesRegex(ValueError,'readiness not confirmed') as caught:
+                    invalid.verify(worker,self.sid)
+                self.assertNotIn(tokens['reader'],str(caught.exception))
+                self.assertEqual(settings(self.accounts)[0],'dot')
+            for key in ('sha256','switch_id','source_revision'):
+                fake = dict(self.call(self.grok,'status'),canary='a'*64)
+                fake[key] = 'f'*64
+                with patch.object(ResponderVerifier,'_exchange',return_value=fake) as calls:
+                    with self.assertRaises(ValueError):
+                        reader.verify(worker,self.sid)
+                    self.assertEqual(calls.call_count,1)
         staged_digest = readback(worker.verified_stage(self.sid)[1])
-        result = reader.verify(worker,self.sid)
+        if mcp:
+            submit = worker._call
+            submitted = []
+            def lost_reply(instance,name,args):
+                result = submit(name,args)
+                if name=='context_db_grok_ready':
+                    submitted.append(name)
+                    raise TimeoutError
+                return result
+            with patch.object(type(worker),'_call',lost_reply):
+                result = reader.verify(worker,self.sid)
+            self.assertEqual(submitted,['context_db_grok_ready'])
+        else:
+            result = reader.verify(worker,self.sid)
         self.assertEqual(set(result),{'switch_id','phase','bytes','sha256'})
         self.assertEqual(result['phase'],'complete')
         with self.assertRaises(ValueError):
@@ -830,16 +883,6 @@ class Handoff(unittest.TestCase):
         selected = worker.database_path()
         self.assertNotEqual(selected,worker.database)
         # A fresh process must independently reopen the same selected file before ack.
-        import subprocess
-        def cold(path):
-            return subprocess.check_output([sys.executable,'-c','''from pathlib import Path
-from hashlib import sha256
-import sqlite3, sys
-with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
-    assert db.execute("SELECT count(*) FROM turns").fetchone()==(3,)
-    opened = Path(db.execute("PRAGMA database_list").fetchone()[2])
-    print(sha256(opened.read_bytes()).hexdigest())
-''',str(path)],text=True).strip()
         restarted = replace(reader,readback=cold)
         for invalid,digest in ((replace(worker,expected_switch=None),staged_digest),
                                (replace(worker,expected_switch=lambda:'f'*64),staged_digest),
@@ -861,7 +904,14 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
             wal.unlink()
         receipt = restarted.confirm_selection(worker,committed,staged_digest)
         self.assertEqual(receipt,dict(switch_id=committed,revision=snapshot['revision'],readback_verified=True))
-        self.acknowledge_activation()
+        if mcp:
+            args = dict(revision=snapshot['revision'],switch_id=self.sid)
+            for extra in ({},dict(selected_sha256='f'*64)):
+                with self.assertRaises(ValueError):
+                    self.grok.call_tool('automation_assignment_ack',dict(args,**extra))
+            self.grok.call_tool('automation_assignment_ack',dict(args,selected_sha256=staged_digest))
+        else:
+            self.acknowledge_activation()
         with self.assertRaises(ValueError):
             restarted.confirm_selection(worker,committed,staged_digest)
         backup = worker.backup('9'*64)

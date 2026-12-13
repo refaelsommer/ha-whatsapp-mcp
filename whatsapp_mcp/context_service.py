@@ -159,6 +159,10 @@ class ContextService:
         self.dot_start_context = config.get('dot_start_context',False)
         if type(self.dot_start_context) is not bool or (self.dot_start_context and self.managed!={'dot'}):
             raise ValueError('Managed Dot required for owner start context')
+        self.grok_mcp_readback = config.get('grok_mcp_readback',False)
+        if type(self.grok_mcp_readback) is not bool or (self.grok_mcp_readback and
+                (not self.dot_start_context or 'reader_tokens' in config)):
+            raise ValueError('Grok MCP readback requires managed Dot and no private reader tokens')
         self.all_linked = config.get('all_linked_chats',False)
         if type(self.all_linked) is not bool:
             raise ValueError('Invalid history mode')
@@ -302,19 +306,28 @@ class ContextService:
                 db.execute('UPDATE context_switch SET digest=?,bytes=?',(proof['sha256'],proof['bytes']))
             else:
                 db.execute('UPDATE context_evidence SET staged_digest=? WHERE sid=?',(proof['sha256'],sid))
+            if self.grok_mcp_readback and s['phase']=='backup' and s['target']=='grok':
+                db.execute('INSERT OR REPLACE INTO context_grok_readback VALUES(1,?)',(sid,))
             self.sync.advance(db,s['phase'])
 
     def preflight(self,bot,args,commit):
+        if bot=='grok' and self.grok_mcp_readback:
+            raise ValueError('Grok MCP readback only')
         if bot=='dot' and self.dot_start_context:
             raise ValueError('Managed verification only')
         return self._verify(bot,args,commit,internal=False)
+
+    def verify_grok_report(self,args):
+        if not self.grok_mcp_readback or caller.get()!='grok':
+            raise ValueError('Grok MCP readback disabled')
+        return self._verify('grok',args,True,internal=False,grok_report=True)
 
     def verify_managed_dot(self,sid):
         if not self.dot_start_context or self.managed!={'dot'}:
             raise ValueError('Managed verification disabled')
         return self._verify('dot',dict(switch_id=sid),True,internal=True)
 
-    def _verify(self,bot,args,commit,*,internal):
+    def _verify(self,bot,args,commit,*,internal,grok_report=False):
         sid = args['switch_id']
         with closing(self.accounts.connect()) as db, db:
             # Hash outside the registry lock so cancellation never waits on I/O.
@@ -349,7 +362,15 @@ class ContextService:
                 FROM context_switch JOIN context_evidence USING(sid) WHERE sid=?""",(sid,)).fetchone()
             if stamps()!=before or s['phase']!='verify' or proof['sha256']!=(expected if managed else s['digest']):
                 raise ValueError('Preflight mismatch')
-            if internal:
+            if grok_report:
+                if (not db.execute('SELECT 1 FROM context_grok_readback WHERE sid=?',(sid,)).fetchone()
+                        or s['source']!='dot' or s['target']!='grok' or default_responder(db)!='dot'
+                        or effective_owner(db,RESPONDER,'dot')!='dot'
+                        or rev!=args['source_revision'] or expected!=args['staged_sha256']
+                        or proof['sha256']!=args['sha256'] or proof['bytes']!=s['bytes']
+                        or proof['schema_version']!=s['schema_version']):
+                    raise ValueError('Grok readback mismatch')
+            elif internal:
                 db.execute('INSERT OR REPLACE INTO context_managed_verification VALUES(1,?,?)',
                            (sid,proof['sha256']))
             else:

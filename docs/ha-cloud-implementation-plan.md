@@ -1,9 +1,14 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Grok return verification
+
+- [x] External worker reported generation checks and whole-file validation. Local TLS fixtures covered opted-in MCP restore, bad proofs, lost readiness response, cold selection and digest-bound acknowledgment.
+- [ ] Verify deployed mode, both hosted consumers, live two-way handoff and scheduled backup separately. Keep the current selection and pins until owner testing.
+
 ## December 13, 2026 · Dynamic standalone coverage
 
 - [x] Verified HA standalone all-linked mode after restart, including retained backup slot, interval, both logins and unchanged default and pins. Managed access remains disabled.
-- [ ] Verify the external worker can resolve new phones dynamically and reject stale generations. Confirm scheduled completion when due. No live additional-phone backup or managed switch inferred.
+- [ ] Confirm scheduled completion when due. No live additional-phone backup or managed switch inferred.
 
 ## December 13, 2026 · Incoming responder activation
 

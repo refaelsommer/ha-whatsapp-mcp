@@ -21,6 +21,10 @@ class GrokRuntime:
         if sync and sync.service and 'grok' not in sync.service.managed:
             from context_sync import BACKUP_START
             entries.append(deepcopy(BACKUP_START))
+            if getattr(sync.service,'grok_mcp_readback',False):
+                from context_sync import GROK_RESTORE, GROK_READY
+                entries = [entry for entry in entries if entry['name']!=GROK_RESTORE['name']]
+                entries.extend(deepcopy([GROK_RESTORE,GROK_READY]))
         for entry in entries:
             if entry['name'].endswith('__invocation_start'):
                 entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
@@ -33,6 +37,12 @@ class GrokRuntime:
             return self.member.call_tool(name,args)
         is_start = name.endswith('__invocation_start')
         with grok_request(source=is_start):
+            if name=='context_db_grok_ready':
+                sync = getattr(self.catalog,'context_sync',None)
+                if not getattr(getattr(sync,'service',None),'grok_mcp_readback',False):
+                    raise ValueError('Grok MCP readback disabled')
+                value = sync.call(name,args)
+                return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if name=='context_db_backup_start':
                 sync = getattr(self.catalog,'context_sync',None)
                 if not sync:

@@ -89,6 +89,12 @@ def snapshot(db, routes):
     owner = effective_owner(db,RESPONDER,state['default'])
     if bot == owner or bot == state['default']:
         state.update(account_inventory.read(db,routes))
+    elif bot=='grok' and db.execute("""SELECT 1 FROM context_grok_readback JOIN context_switch USING(sid)
+            WHERE source='dot' AND target='grok' AND phase IN ('restore','verify')
+            AND deadline>unixepoch() AND revision=?""",(state['revision'],)).fetchone():
+        # Supply only the generation map needed to validate the private job.
+        state['accounts'] = [{k:entry[k] for k in ('account_ref','generation_stamp','scope')}
+                             for entry in account_inventory.read(db,routes)['accounts']]
     from context_repository import activation_reference
     activation = activation_reference(db,bot)
     if activation:
@@ -97,7 +103,7 @@ def snapshot(db, routes):
     return state
 
 
-def acknowledge(db,revision,switch_id=None):
+def acknowledge(db,revision,switch_id=None,selected_sha256=None):
     bot = caller.get()
     row = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',(bot,)).fetchone()
     if type(revision) is not int or not row or revision != row[0]:
@@ -106,6 +112,13 @@ def acknowledge(db,revision,switch_id=None):
     pending = activation_reference(db,bot)
     if switch_id != (pending['switch_id'] if pending else None):
         raise ValueError('Read the current assignment and verify context activation.')
+    if pending and pending.get('verification')=='grok_mcp':
+        if (bot!='grok' or selected_sha256!=pending['staged_sha256']
+                or revision!=pending['source_revision']+1 or default_responder(db)!=bot
+                or effective_owner(db,RESPONDER,bot)!=bot):
+            raise ValueError('Grok selected database readback required')
+    elif selected_sha256 is not None:
+        raise ValueError('Unexpected selection digest')
     db.execute('UPDATE assignment_sync SET ack_revision=? WHERE bot=?',(revision,bot))
     return dict(caller=bot,revision=revision,acknowledged=True)
 

@@ -26,6 +26,8 @@ def install(db):
         sid TEXT PRIMARY KEY, version INTEGER, canary_digest TEXT, staged_digest TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_managed_verification(
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT NOT NULL, staged_digest TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_grok_readback(
+        id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
 
 
@@ -53,7 +55,14 @@ def verification_evidence(db, sid):
     row = db.execute("""SELECT v.staged_digest FROM context_managed_verification v
         JOIN context_switch c USING(sid) WHERE c.sid=? AND c.phase='complete' AND c.target='dot'""",
         (sid,)).fetchone()
-    return dict(verification='ha_managed', staged_sha256=row[0]) if row else {}
+    if row:
+        return dict(verification='ha_managed', staged_sha256=row[0])
+    # Only an opted-in Grok restore writes a Grok staged digest. Keep this
+    # evidence across restart so pending activation cannot downgrade its ack.
+    row = db.execute('''SELECT staged_digest FROM context_evidence JOIN context_switch USING(sid) JOIN context_grok_readback USING(sid)
+        WHERE sid=? AND source='dot' AND target='grok' AND phase IN ('verify','complete')
+        AND staged_digest IS NOT NULL''',(sid,)).fetchone()
+    return dict(verification='grok_mcp', staged_sha256=row[0]) if row else {}
 
 
 def activation_reference(db, bot):

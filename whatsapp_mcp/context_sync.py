@@ -31,6 +31,13 @@ TOOLS = [
     FAILED,
 ]
 SCHEMAS = {t['name']:t['inputSchema'] for t in TOOLS}
+GROK_RESTORE = tool('context_db_restore_complete',
+    'Confirm the downloaded manifest and separately pin the verified merged file digest.',
+    dict(PROOF,integrity_ok=dict(type='boolean',enum=[True]),staged_sha256=ID))
+GROK_READY = tool('context_db_grok_ready',
+    'Grok only. Commit after a fresh responder process reopens the pinned stage and passes SQLite integrity_check.',
+    dict(switch_id=ID,source_revision=dict(type='integer',minimum=0),sha256=ID,
+         staged_sha256=ID,integrity_ok=dict(type='boolean',enum=[True]),reopened=dict(type='boolean',enum=[True])))
 
 
 def verify_snapshot(path):
@@ -177,7 +184,14 @@ class Sync:
             return dict(switch_id=sid,phase='backup')
 
     def call(self,name,args):
-        validate(args,SCHEMAS[name],name)
+        report = caller.get()=='grok' and getattr(self.service,'grok_mcp_readback',False)
+        if name==GROK_READY['name']:
+            if not report:
+                raise ValueError('Grok MCP readback disabled')
+            validate(args,GROK_READY['inputSchema'],name)
+            return self.service.verify_grok_report(args)
+        grok_restore = report and name==GROK_RESTORE['name']
+        validate(args,GROK_RESTORE['inputSchema'] if grok_restore else SCHEMAS[name],name)
         if name=='context_db_status':
             with closing(self.accounts.connect()) as db:
                 db.execute('BEGIN')
@@ -185,7 +199,11 @@ class Sync:
                 if not s or s['sid']!=args['switch_id'] or caller.get() not in (s['source'],s['target']):
                     raise ValueError('Unknown handoff')
                 transferred,revision = db.execute('SELECT transferred,revision FROM context_switch').fetchone()
-                return dict(**verification_evidence(db,s['sid']), **({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
+                evidence = verification_evidence(db,s['sid'])
+                if (report and s['phase']=='restore' and s['target']=='grok'
+                        and db.execute('SELECT 1 FROM context_grok_readback WHERE sid=?',(s['sid'],)).fetchone()):
+                    evidence['verification'] = 'grok_mcp'
+                return dict(**evidence, **({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
                             switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
                             schema_version=s['schema_version'],source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
         if name=='context_db_backup_complete':
@@ -232,6 +250,12 @@ class Sync:
             else:
                 if self.service:
                     self.service.check(db)
+                if grok_restore:
+                    if (not re.fullmatch(ID['pattern'],args['staged_sha256'])
+                            or not db.execute('SELECT 1 FROM context_grok_readback WHERE sid=?',(sid,)).fetchone()):
+                        raise ValueError('Invalid Grok restore binding')
+                    db.execute('UPDATE context_evidence SET staged_digest=? WHERE sid=?',
+                               (args['staged_sha256'],sid))
                 self.advance(db,phase)
             return dict(phase=current(db)['phase'])
 

@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. It requires separate host credentials and a real responder readback. Managed Dot does not use it.
+The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. Default verification uses a separate host credential. With explicit opt-in, [Grok MCP readback](../docs/context-handoff.md#grok-mcp-readback) uses the existing Grok connection for a reported restore check. Only Grok includes `selected_sha256` when acknowledging that return. Dot keeps its managed verification and switch-bound acknowledgment.
 
 [Dynamic standalone backups](../docs/context-handoff.md#dynamic-standalone-backups) require matching HA and worker policies and keep managed history access off.
 

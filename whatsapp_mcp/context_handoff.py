@@ -214,7 +214,9 @@ def verify_stage(root, sid, status, *, validate_scope):
     if any(path.is_symlink() for path in (folder,candidate,snapshot,digest)):
         raise ValueError('Invalid stage location')
     manifest = check_file(snapshot)
-    if (check_file(candidate)['sha256'] != digest.read_text()
+    actual = check_file(candidate)['sha256']
+    if (actual != digest.read_text()
+            or (status.get('verification')=='grok_mcp' and actual!=status.get('staged_sha256'))
             or manifest['sha256'] != status['sha256'] or manifest['bytes'] != status['bytes']
             or manifest['schema_version'] != status.get('schema_version',manifest['schema_version'])):
         raise ValueError('Staged file changed')
@@ -350,6 +352,8 @@ def run_controller(*, bot, sid, phase, root, origin, call, assignment, validate_
         proof = worker.exchange(grant,source=source,validate_scope=validate_scope)
         if phase=='restore':
             proof = worker.stage(proof,merge=merge,validate_scope=validate_scope)
+            if bot=='grok' and initial.get('verification')=='grok_mcp':
+                proof['staged_sha256'] = check_file(worker.folder/'ready.sqlite')['sha256']
         # A GET can reach the client just before the server commits its last block.
         for _ in range(10):
             latest = status()
@@ -393,6 +397,11 @@ def run_controller(*, bot, sid, phase, root, origin, call, assignment, validate_
             or any(result[k]!=proof[k] for k in ('sha256','bytes'))
             or result.get('schema_version',proof['schema_version']) != proof['schema_version']):
         raise ValueError('Handoff not confirmed')
+    if phase=='restore' and initial.get('verification')=='grok_mcp':
+        if result.get('verification')!='grok_mcp' or result.get('staged_sha256')!=proof['staged_sha256']:
+            raise ValueError('Unconfirmed restore digest')
+        # Selection belongs to the assignment handler after independent pinning.
+        return result
     if phase=='restore' and result['phase']=='complete':
         activate(root,sid,bot,result,assignment(),validate_scope=validate_scope)
     return result

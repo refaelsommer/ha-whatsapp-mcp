@@ -1,3 +1,7 @@
+## 0.0.217
+
+Opt-in Grok return verification can use the existing authenticated MCP connection. HA checks the transfer, pins the reported merged digest and waits for the matching selected-file acknowledgment before releasing owner traffic. Separate-reader mode remains the default.
+
 ## 0.0.216
 
 During a handoff, HA waits for the incoming responder’s switch acknowledgment before waking queued owner requests or granting their leases. This also covers the return to Grok. Original request deadlines still apply.

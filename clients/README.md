@@ -1,5 +1,7 @@
 # Private responder adapters
 
+For [Grok MCP readback](../docs/context-handoff.md#grok-mcp-readback), explicitly supply `ResponderVerifier(origin,None,readback)` only on the opted-in host. The callback must launch a fresh real responder read and return the digest of the opened file. Pin the switch and staged digest independently before reporting readiness. Use `confirm_selection` after activation and before acknowledging. Never interpret a failed private credential as permission to change modes.
+
 [Selected-phone backups](../docs/context-handoff.md#back-up-selected-phones) allow new chats on approved account generations while keeping new phones and Dot access out of scope. [Managed Dot on selected phones](../docs/context-handoff.md#managed-dot-on-selected-phones) requires separate setup and approval. During a switch, [activation acknowledgment](../docs/context-handoff.md#activation-acknowledgment) releases still-fresh queued requests for either bot.
 
 [Scheduled backups](../docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](../docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. Use **Back up now** for the first HA-triggered snapshot after provisioning. Leave duplicate bot timers disabled.

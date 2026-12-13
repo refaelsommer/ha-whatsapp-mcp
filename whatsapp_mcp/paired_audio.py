@@ -23,7 +23,9 @@ def direct_schema(common):
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
         'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
         'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
-        'For staged notices use progress_action=read on every read. After locally recognizing each verified '
+        'For staged notices use progress_action=read on every read. For the fully released part use verify '
+        'with part and part_sha256 to check current access without consuming bytes, renewing or advancing. '
+        'Require state=authorized. After locally recognizing each verified '
         'part report recognized with its part and part_sha256 before the next read. For an isolated failure '
         'on a fully verified part report gap with that same part and digest and failure_stage decode or '
         'recognition. Continue only after state=reported, label gaps in the final reply. Report stopped '
@@ -33,7 +35,7 @@ def direct_schema(common):
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
     entry['inputSchema']['properties'].update(
-        progress_action=dict(type='string',enum=['read','recognized','gap','translating','stopped']),
+        progress_action=dict(type='string',enum=['read','verify','recognized','gap','translating','stopped']),
         failure_stage=dict(type="string",enum=["transfer","decode","recognition"]),
         part_sha256=dict(type='string',pattern='^[0-9a-f]{64}$'))
     entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
@@ -90,7 +92,7 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         raise ValueError('Invalid audio gap')
     if 'failure_stage' in args and progress_action not in ('stopped','gap'):
         raise ValueError('Unexpected failure stage')
-    if progress_action in ('recognized','gap','translating','stopped'):
+    if progress_action in ('verify','recognized','gap','translating','stopped'):
         if ('part' not in args or not re.fullmatch('[0-9a-f]{64}',args.get('part_sha256',''))
                 or 'byte_offset' in args or 'byte_limit' in args):
             raise ValueError('Invalid audio report')

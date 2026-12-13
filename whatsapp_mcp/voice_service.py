@@ -36,6 +36,13 @@ class VoiceJobs:
             del self.reports[key]
         return self.reports.get((slot, source))
 
+    def verify_part(self, slot, worker, source, part, digest):
+        with self.lock:
+            tracker = self._tracker(slot, source)
+            if (not tracker or tracker.worker is not worker or tracker.terminal
+                    or not tracker.waiting or tracker.processed != part or tracker.digest != digest):
+                raise voice.TranscriptionError('AUDIO_REPORT_INVALID')
+
     def report(self, slot, worker, source, part, digest, action, *, failure_stage=None):
         with self.lock:
             tracker = self._tracker(slot, source)
@@ -257,6 +264,9 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
     def read():
         verify()
         source = (*key, event_ref)
+        if progress_action == 'verify':
+            workers.voice_jobs.verify_part(ref, worker, source, part, part_digest)
+            return dict(state='authorized', part=part, part_sha256=part_digest)
         if staged and progress_action != 'read':
             stage, percent, total, completed, gaps = workers.voice_jobs.report(
                 ref,worker,source,part,part_digest,progress_action,failure_stage=failure_stage)
@@ -279,6 +289,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         value = (read() if event_ref else
                  voice.cached_transcript(accounts, key, read, authorize=verify))
         verify()
+        if progress_action == 'verify':
+            return value
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value
         if part is not None:

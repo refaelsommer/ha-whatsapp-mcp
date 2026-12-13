@@ -377,6 +377,9 @@ class PairingTests(TestCase):
                     self.assertEqual(progress.call_args.args[7],expected_ui)
                     digest = dict(part_sha256=first['part_sha256'])
                     self.assertEqual(first['next_part'],1)
+                    self.assertEqual(staged('verify',**bad)['error_code'],'AUDIO_REPORT_INVALID')
+                    self.assertEqual(staged('verify',**digest),dict(state='authorized',part=0,**digest))
+                    self.assertEqual(staged('verify',epoch=request['epoch']+1,**digest)['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
                     self.assertEqual(staged(part=1)['error_code'],'AUDIO_PART_UNAVAILABLE')
                     self.assertEqual(staged('recognized',**bad)['error_code'],'AUDIO_REPORT_INVALID')
                     self.assertEqual(staged('recognized',1,**digest)['error_code'],'AUDIO_REPORT_INVALID')
@@ -393,6 +396,7 @@ class PairingTests(TestCase):
                     ack = staged('gap',failure_stage='decode',**digest) if gap else staged('recognized',**digest)
                     self.assertEqual((ack['state'],ack['progress_percent']),('reported',0 if gap else 50))
                     self.assertNotIn('audio_base64',ack)
+                    self.assertEqual(staged('verify',**digest)['error_code'],'AUDIO_REPORT_INVALID')
                     self.assertEqual(staged('recognized',**digest)['error_code'],'AUDIO_REPORT_INVALID')
                     final = dict(part_sha256=staged(part=1)['part_sha256'])
                     if kind=='edit':

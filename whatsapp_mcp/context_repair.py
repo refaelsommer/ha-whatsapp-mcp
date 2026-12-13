@@ -22,14 +22,16 @@ def candidates(db, ref, chat, plan):
         if len(rows)!=1:
             continue
         event,mid,parent,status,empty,unmarked,stamp = rows[0]
-        if status!='redacted' or not empty or not unmarked or not mid or stamp==epoch:
+        if status!='redacted' or not empty or not unmarked or not mid:
             continue
         if role=='assistant' and (not parent or event!=digest(f'reply:{bot}:{parent}:0')[:32]):
             continue
         if db.execute('SELECT count(*) FROM turns WHERE account=? AND chat_id=? AND message_id=?',
                       (ref,chat,mid)).fetchone()[0]!=1:
             continue
-        result.append((event,mid,epoch))
+        # Reaction targets use the archive timestamp at whole-second precision.
+        # Unlike a later invocation observation, require that second exactly.
+        result.append((event,mid,epoch,stamp==epoch))
     return result
 
 
@@ -53,7 +55,7 @@ def repair(accounts,storage,ref,manifest):
     if not original:
         return dict(restored=0,skipped=len(plan))
     texts = archive_client.query(storage,ref,dict(operation='self_repair',jid=chat,
-                                items=[[mid,ts] for _,mid,ts in original]))
+                                items=[[mid,ts,exact] for _,mid,ts,exact in original]))
     if not isinstance(texts,list) or len(texts)!=len(original):
         raise ValueError('Incomplete archive result')
     count = 0
@@ -65,7 +67,7 @@ def repair(accounts,storage,ref,manifest):
             db.execute('BEGIN IMMEDIATE')
             if candidates(db,ref,chat,plan)!=original:
                 raise ValueError('Rows changed')
-            for (event,mid,_),text in zip(original,texts):
+            for (event,mid,_,_),text in zip(original,texts):
                 if not isinstance(text,str) or not text.strip():
                     continue
                 changed = db.execute("""UPDATE turns SET text=?,status='ok',truncated=?,updated_at_utc=?

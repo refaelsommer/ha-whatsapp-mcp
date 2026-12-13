@@ -807,8 +807,12 @@ class Handoff(unittest.TestCase):
                     with closing(sqlite3.connect(':memory:')) as archive:
                         archive.execute('CREATE TABLE messages(chat_jid,message_id,text,from_me,forwarded,deleted,edited_at,expires_at,media_type,timestamp)')
                         archive.execute("INSERT INTO messages VALUES(?,?,?,1,0,0,0,0,'',?)",(chat,'dot-receipt',answer,target))
+                        exact = dict(operation='self_repair',jid=chat,items=[['dot-receipt',target,True]])
+                        self.assertEqual(named_archive.query(archive,exact),[answer])
+                        exact['items'][0][1] += 1
+                        self.assertEqual(named_archive.query(archive,exact),[None])
                         def lookup(storage,ref,args):
-                            self.assertEqual(args['items'],[['dot-receipt',target]])
+                            self.assertEqual(args['items'],[['dot-receipt',target,False]])
                             return named_archive.query(archive,args)
                         with patch('archive_client.paired_identity',return_value=chat),patch('archive_client.query',side_effect=lookup):
                             for field in ('deleted','edited_at','expires_at','forwarded'):

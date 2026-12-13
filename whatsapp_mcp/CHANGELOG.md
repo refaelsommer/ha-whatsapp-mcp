@@ -1,3 +1,7 @@
+## 0.0.225
+
+- Match previously approved whole-second SELF targets by exact message ID and exact archive timestamp. Keep deleted, edited, expired and ambiguous entries out of recovery.
+
 ## 0.0.224
 
 - Rebuild the derived full-text index inside the SELF repair transaction before comparing it with the content table. Roll back on failure.

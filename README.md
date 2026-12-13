@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+[0.0.208 managed history](docs/context-handoff.md#whole-database-transfer-and-owner-search) preserves the full retained history on switch. Use recent owner turns first and search older turns only in the exact authorized account and chat. Managed Dot uses `context_db_search` when exposed. External Grok uses its own SQLite reader. Pairing destinations and member permissions are unchanged.
+
 [0.0.207 owner pairing](docs/owner-phone-pairing.md) rechecks expiry before dispatch and enrollment. Stop on `expired` or `identity_mismatch`. Only a fresh owner request can start a new attempt. Only `ready` permits the welcome.
 
 [0.0.206 managed Dot owner context](docs/context-handoff.md#managed-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Only the managed Dot target uses HA restore verification followed by native activation, switch-bound acknowledgment and first-use confirmation. Grok still needs private readiness and selected database readback.

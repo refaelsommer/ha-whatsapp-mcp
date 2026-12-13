@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Managed history scope
+
+The 0.0.208 candidate preserves retained history at merge and adds all-linked scope, verified SELF identity and paged search. Synthetic checks recovered old entries and rejected another account, another chat, a different event and a released lease. Member access is unchanged. Synthetic tests cover incorrect identifiers and stale generations. A separate synthetic browser check exercised live progress, backup timestamp refresh, cancellation, selection and acknowledgment locking at 390 and 1280 px in English and Hebrew. No live history or bot changes were used.
+
 ## December 13, 2026 · Pairing and restored selection checks
 
 Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. [Worker and package CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49076932502) passed. Supervisor reported 0.0.207 started after an empty queue check. Both accounts returned to logged in with a running tunnel. Authenticated assignment readback confirmed Grok default and direct at revision 6 with all three pins. The separately installed external worker remains unverified. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.

@@ -19,7 +19,8 @@ from services_provider import ServicesProvider
 
 
 class RuntimeTests(TestCase):
-    def test_one_shared_context_coordinator_with_isolated_readers(self):
+    @patch('archive_client.paired_identity',return_value='123@s.whatsapp.net')
+    def test_one_shared_context_coordinator_with_isolated_readers(self,identity):
         import json
         from account_inventory import stamp
         with TemporaryDirectory() as tmp:
@@ -34,7 +35,21 @@ class RuntimeTests(TestCase):
             config = dict(managed=['dot'],reader_tokens=dict(dot='d'*48,grok='g'*48),
                           scopes=[dict(account=ref,generation_stamp=stamp(ref,'generation'),
                                        chat='123@s.whatsapp.net',scope='owner-self')])
-            services.bind_context_readers(dict(context_service=json.dumps(config)),catalog,dot,grok)
+            def bind():
+                services.bind_context_readers(dict(context_service=json.dumps(config)),catalog,dot,grok)
+            scope = config['scopes'][0]
+            with patch.dict(scope,generation_stamp='stale'), self.assertRaisesRegex(ValueError,'generation'):
+                bind()
+            identity.assert_not_called()
+            with patch.dict(scope,chat='456@s.whatsapp.net'), self.assertRaisesRegex(ValueError,'SELF'):
+                bind()
+            identity.return_value = None
+            with self.assertRaisesRegex(ValueError,'SELF'):
+                bind()
+            self.assertFalse(dot.principals or grok.principals)
+            identity.return_value = '123@s.whatsapp.net'
+            bind()
+            policy = catalog.context_sync.service.policy
             for bot,listener in [('dot',dot),('grok',grok)]:
                 reader, = listener.principals.values()
                 self.assertEqual(reader.bot,bot)
@@ -43,11 +58,14 @@ class RuntimeTests(TestCase):
                 self.assertEqual({t['name'] for t in reader.list_tools()},
                                  {'context_db_preflight','context_db_ready','context_db_recall'})
 
+            del scope['chat']
             config.update(dot_start_context=True,reader_tokens=dict(grok='g'*48))
             dot.principals.clear()
             grok.principals.clear()
             services.bind_context_readers(dict(context_service=json.dumps(config)),catalog,dot,grok)
             self.assertFalse(dot.principals)
+            self.assertEqual(catalog.context_sync.service.policy,policy)
+            self.assertEqual(catalog.context_sync.service.scopes,{(ref,'123@s.whatsapp.net'):'owner-self'})
             self.assertEqual(set(catalog.context_sync.service.deployments),{'grok'})
 
     def run_fixture(self, options, *, failure=None, hosted=False):

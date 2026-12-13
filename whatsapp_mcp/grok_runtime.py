@@ -16,7 +16,7 @@ class GrokRuntime:
         self.member = member
 
     def list_tools(self):
-        entries = deepcopy(self.catalog.list_tools())
+        entries = [deepcopy(t) for t in self.catalog.list_tools() if t['name']!='context_db_search']
         sync = getattr(self.catalog,'context_sync',None)
         if sync and sync.service and 'grok' not in sync.service.managed:
             from context_sync import BACKUP_START

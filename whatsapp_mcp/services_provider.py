@@ -52,10 +52,12 @@ class ServicesProvider:
     def bind_context_readers(self, options, catalog, cloud, discovery):
         """Bind scoped readers after all listener principals are known."""
         from context_service import ContextService
+        from archive_client import paired_identity
         config = json.loads(options['context_service'])
         if not cloud or not discovery or not catalog.library or not getattr(self.accounts,'context_sync',None):
             raise ValueError('Both responder listeners are required')
-        service = ContextService(self.accounts.context_sync,config,catalog=catalog)
+        service = ContextService(self.accounts.context_sync,config,catalog=catalog,
+                                 resolve_self=lambda ref: paired_identity(self.workers.storage,ref))
         if not service.managed:  # Scope validation only for standalone backups.
             return
         for bot,listener in [('grok',discovery),('dot',cloud)]:

@@ -1,3 +1,7 @@
+## 0.0.208
+
+Verify owner-self history against the linked phone. Pairing behavior is unchanged.
+
 ## 0.0.207
 
 Recheck pairing deadlines at QR dispatch, preview and enrollment. Verify the final phone identity after the staging worker exits. The optional external worker adapter now checks its committed switch record before opening a selected database. Update the separately installed worker files together.

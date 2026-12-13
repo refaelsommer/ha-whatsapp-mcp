@@ -1,9 +1,8 @@
 """Merge v4/v5 inputs into a scoped v5 database without confusing replies with requests."""
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
-from zoneinfo import ZoneInfo
 
 from context_handoff import HistoryScopeError, SCHEMA_VERSION, online_backup, check_file, snapshot_version, verify_reply_targets
 
@@ -17,13 +16,17 @@ TABLES = ('chats','turns','dedupe_refs','dropped_counts')
 
 def scope_validator(allowed):
     """Require an explicit local policy for every account/chat, including tombstones."""
-    policy = dict(allowed)
+    if callable(allowed):
+        accepts = allowed
+    else:
+        policy = dict(allowed)
+        accepts = lambda account,chat,scope: policy.get((account,chat))==scope
     def validate(path):
         with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
             db.execute('PRAGMA trusted_schema=OFF')
             snapshot_version(db)
             for account, chat, scope in db.execute('SELECT account, chat_id, chat_scope FROM chats'):
-                if not account or not chat or scope not in CHAT_SCOPES or policy.get((account,chat))!=scope:
+                if not account or not chat or scope not in CHAT_SCOPES or accepts(account,chat,scope) is not True:
                     raise HistoryScopeError('Unapproved history scope')
             for table in TABLES[1:]:
                 if db.execute(f"""SELECT 1 FROM {table} t LEFT JOIN chats c USING(account,chat_id)
@@ -88,7 +91,6 @@ def merge_v5(previous, bot, validate_scope):
                      OR t.caller_kind IS NOT NEW.caller_kind))
                 BEGIN SELECT RAISE(ABORT, 'Conflicting context identity'); END""")
             now = datetime.now(timezone.utc)
-            cutoff = (now.astimezone(ZoneInfo('Asia/Jerusalem')).date()-timedelta(days=DAYS-1)).isoformat()
             db.executemany('INSERT INTO schema_meta VALUES (?,?)',[
                 ('schema_version',str(SCHEMA_VERSION)),('source_bot',bot),('created_at_utc',now.isoformat()),
                 ('last_import_at_utc',now.isoformat())])
@@ -106,13 +108,7 @@ def merge_v5(previous, bot, validate_scope):
             verify_reply_targets(db)  # A parent and reply can originate in different snapshots.
             db.execute("""INSERT OR IGNORE INTO dedupe_refs
                 SELECT account,chat_id,event_ref,updated_at_utc FROM turns""")
-            db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN (
-                SELECT id FROM (SELECT id,row_number() OVER (PARTITION BY account,chat_id
-                ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC) AS n FROM turns) WHERE n>?)""",
-                (cutoff,TURN_LIMIT))
-            db.execute("""DELETE FROM dedupe_refs WHERE rowid IN (
-                SELECT rid FROM (SELECT rowid AS rid,row_number() OVER (PARTITION BY account,chat_id
-                ORDER BY seen_at_utc DESC,event_ref DESC) AS n FROM dedupe_refs) WHERE n>?)""",(2*TURN_LIMIT,))
+            # Transfer preserves all saved rows. Never prune just because the bot changed.
             db.execute('UPDATE chats SET revision=revision+1')
             db.execute("INSERT INTO turns_fts(turns_fts) VALUES ('rebuild')")
             db.execute("INSERT INTO turns_fts(turns_fts,rank) VALUES ('integrity-check',1)")

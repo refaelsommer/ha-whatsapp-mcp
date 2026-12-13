@@ -107,7 +107,8 @@ class Handoff(unittest.TestCase):
         from context_service import ContextService, Reader
         from account_inventory import stamp
         service = ContextService(self.sync,dict(managed=managed,scopes=[dict(
-            account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]),catalog=self.dot)
+            account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]),catalog=self.dot,
+            resolve_self=lambda ref:'123@s.whatsapp.net')
         service.deployments = dict(dot='test-dot',grok='test-grok')
         self.readers = {bot:Reader(service,bot) for bot in ('dot','grok')}
         return service
@@ -215,6 +216,24 @@ class Handoff(unittest.TestCase):
         self.assertEqual(service.path(self.db,'dot'),path)
         self.assertTrue(path.exists())
 
+    def test_linked_account_generations(self):
+        from context_accounts import LinkedChats
+        linked = LinkedChats(self.accounts)
+        linked.register(self.ref,'example-generation','123@s.whatsapp.net')
+        self.assertTrue(linked.permits(self.ref,'123@s.whatsapp.net','owner-self'))
+        self.assertFalse(linked.permits(self.ref,'456@s.whatsapp.net','owner-self'))
+        self.assertTrue(linked.permits(self.ref,'456@s.whatsapp.net','dm'))
+        self.assertTrue(linked.permits(self.ref,'123-456@g.us','group'))
+        self.assertFalse(linked.permits('person-b','123-456@g.us','group'))
+        other = self.accounts.add('Other','paired')
+        linked.register(other,'paired','789@s.whatsapp.net',self_only=True)
+        self.assertTrue(linked.permits(other,'789@s.whatsapp.net','owner-self'))
+        self.assertFalse(linked.permits(other,'123-456@g.us','group'))
+        with self.assertRaises(ValueError):
+            LinkedChats(self.accounts).register(self.ref,'example-generation','789@s.whatsapp.net')
+        with self.assertRaises(ValueError):
+            LinkedChats(self.accounts).register(self.ref,'wrong','123@s.whatsapp.net')
+
     def test_managed_dot_invalid_stage_keeps_source(self):
         service = self.stage_dot()
         service.dot_start_context = True
@@ -244,6 +263,12 @@ class Handoff(unittest.TestCase):
         initialize(self.accounts)
         chat = '123@s.whatsapp.net'
         generation = 'example-generation'
+        from context_service import ContextService
+        second = self.accounts.add('Other','other-generation')
+        self.begin()
+        self.dot.local_generations.update({self.ref:generation,second:'other-generation'})
+        service = ContextService(self.sync,dict(managed=['dot'],dot_start_context=True,all_linked_chats=True),
+            catalog=self.dot,resolve_self=lambda ref:chat if ref==self.ref else '999@s.whatsapp.net')
         source = self.accounts.root/'grok-source.db'
         with closing(sqlite3.connect(source)) as db, db:
             db.executescript((Path(__file__).resolve().parents[2]/'clients'/'context_v5.sql').read_text())
@@ -256,13 +281,21 @@ class Handoff(unittest.TestCase):
                     VALUES (?,?,?,?,datetime('now','-1 minute'),unixepoch()-60,date('now'),
                     time('now'),?,?,'ok',datetime('now'),'grok')""",
                     (self.ref,chat,sha256(kind.encode()).hexdigest()[:32],kind,kind,phrase))
+            for account,jid,scope in [(self.ref,'123@g.us','group'),(second,chat,'dm')]:
+                db.execute("""INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc)
+                              VALUES (?,?,?,datetime('now'),datetime('now'))""",(account,jid,scope))
+            for i,(account,jid) in enumerate([(self.ref,chat)]*7+[(self.ref,'123@g.us'),(second,chat)]):
+                db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,
+                    israel_date,local_time,caller_kind,text,status,updated_at_utc,source_bot)
+                    VALUES (?,?,?,?,'2010-01-01',?,'2010-01-01','00:00','owner',?,'ok','2010-01-01','grok')""",
+                    (account,jid,str(i),str(i),i,'older message '+str(i)))
         self.data = source.read_bytes()
         self.proof.update(bytes=len(self.data),sha256=sha256(self.data).hexdigest(),schema_version=5)
-        service = self.stage_dot()
-        service.dot_start_context = True
-        del service.deployments['dot']
+        self.upload()
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'verify')
         with self.assertRaises(ValueError):
-            self.probe()
+            service.preflight('dot',dict(switch_id=self.sid),False)
         with patch('slack_transport.post_signal') as post:
             self.sync.tick({})
             post.assert_not_called()
@@ -308,7 +341,7 @@ class Handoff(unittest.TestCase):
         event = receiver.reference_for([('INVOKE:'+chat).encode()])
         def rpc(operation,args):
             request = dict(jsonrpc='2.0',id=1,method='tools/call',
-                           params=dict(name=self.dot.name(self.ref,operation),arguments=args))
+                           params=dict(name=operation if operation=='context_db_search' else self.dot.name(self.ref,operation),arguments=args))
             with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
                 conn.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+'a'*32,
                              'Content-Type':'application/json'})
@@ -322,9 +355,26 @@ class Handoff(unittest.TestCase):
             self.assertEqual(start['owner_context']['answer_previous']['text'],'purple cloud')
             self.assertNotIn('private member turn',json.dumps(start))
             fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}
+            search = dict(fence,account_ref=self.ref,event_ref=event,query='older message')
+            self.assertIn('context_db_search',[t['name'] for t in self.dot.list_tools()])
+            self.assertNotIn('context_db_search',[t['name'] for t in self.grok.list_tools()])
+            page = rpc('context_db_search',search)
+            self.assertEqual(page['next_offset'],5)
+            tail = rpc('context_db_search',dict(search,offset=page['next_offset']))
+            self.assertIsNone(tail['next_offset'])
+            self.assertEqual([r['text'] for r in page['turns']+tail['turns']],
+                             ['older message '+str(i) for i in reversed(range(7))])
+            self.assertFalse(rpc('context_db_search',dict(search,query='member'))['turns'])
+            for wrong in [dict(account_ref=second),dict(chat_jid='123@g.us'),dict(event_ref='0'*32)]:
+                with self.assertRaises(ValueError):
+                    self.dot.call_tool('context_db_search',dict(search,**wrong))
+            with self.assertRaises(ValueError):
+                self.grok.call_tool('context_db_search',search)
             self.assertNotIn('owner_context',rpc('invocation_start',dict(fence,language='en')))
             rpc('invocation_finish',dict(fence,cancel=True,release_lease=True,
                                         checkpoint_revision=0,checkpoint={}))
+            with self.assertRaises(ValueError):
+                self.dot.call_tool('context_db_search',search)
 
     def test_dot_start_context_in_authenticated_response(self):
         import json

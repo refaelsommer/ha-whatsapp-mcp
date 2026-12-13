@@ -34,7 +34,7 @@ class Controller:
     root: Path
     origin: str = field(repr=False)
     call_tool: Callable = field(repr=False)
-    allowed: dict = field(repr=False)
+    allowed: dict | Callable[[str,str,str],bool] = field(repr=False)
     authorize_history: Callable = field(repr=False)
     database: Path | None = field(repr=False)
     responder_call: Callable | None = field(default=None,repr=False)

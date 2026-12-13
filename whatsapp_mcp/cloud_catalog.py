@@ -297,6 +297,10 @@ class CloudCatalog:
             if hasattr(self,'context_sync'):
                 from context_sync import TOOLS
                 result.extend(deepcopy(TOOLS))
+                history = getattr(self.context_sync,'service',None)
+                if history and history.dot_start_context and history.catalog is self:
+                    from context_service import search_schema
+                    result.append(search_schema())
             if self.library.post_policy:
                 from schedule_dispatch import SCHEMA
                 result.append(deepcopy(SCHEMA))
@@ -308,6 +312,9 @@ class CloudCatalog:
             return dispatch_paired(self,name,arguments)
         if isinstance(name,str) and hasattr(self,'context_sync') and name.startswith('context_db_'):
             from context_sync import SCHEMAS
+            if name=='context_db_search' and self.context_sync.service:
+                value = self.context_sync.service.search(self,arguments)
+                return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if name in SCHEMAS:
                 value = self.context_sync.call(name,arguments)
                 return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])

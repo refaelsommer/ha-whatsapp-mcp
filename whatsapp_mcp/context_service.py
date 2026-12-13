@@ -24,6 +24,7 @@ from context_transport import file_stamp
 from context_repository import awaiting_activation, current, stop
 from invocation_identity import requester_identity
 from member_roster import PERSON, GROUP
+from responder_context import caller
 
 PROBE = tool('context_db_preflight','Trusted standby responder only. Verify the current staged read path without WhatsApp traffic.',dict(switch_id=ID))
 READY = tool('context_db_ready','Commit only after successful responder preflight on this exact deployment.',
@@ -58,7 +59,24 @@ def cutoff():
     return (datetime.now(LOCAL).date()-timedelta(days=DAYS-1)).isoformat()
 
 
-def read_rows(db, account, chat, event, names=()):
+SEARCH_NAME = 'context_db_search'
+MAX_QUERY_CHARS = 200
+MAX_OFFSET = 2**31-1
+
+
+def search_schema():
+    from scoped_invocation import COMMON
+    schema = tool(SEARCH_NAME, 'Search earlier owner turns for the currently accepted invocation. '
+                  'Copy its exact references, token and epoch. Optional literal query and next_offset for paging.',
+                  dict(COMMON,account_ref=dict(type='string',pattern='^person-[a-j]$'),
+                       event_ref=dict(type='string',pattern='^[0-9a-f]{32}$')))
+    schema['inputSchema']['properties'].update(query=dict(type='string',minLength=1,maxLength=MAX_QUERY_CHARS),
+                                              offset=dict(type='integer',minimum=0,maximum=MAX_OFFSET))
+    schema['annotations'] = {'readOnlyHint':True}
+    return schema
+
+
+def read_rows(db, account, chat, event, names=(), *, full=False, search=None):
     """Bound recall to the accepted turn, even after delayed or concurrent activity."""
     scope = (account,chat)
     if event is None:  # Storage preflight only, before any invocation exists.
@@ -69,30 +87,42 @@ def read_rows(db, account, chat, event, names=()):
             AND role='user'""",(*scope,event)).fetchone()
         if not boundary:
             raise ValueError('Current turn unavailable')
-    rows = db.execute("""SELECT role,text,requester_name,status,truncated FROM turns
+    needle, skip = search or ('',0)
+    limit = RECALL_TEXT_LIMIT if search is None else TEXT_LIMIT
+    rows = db.execute("""SELECT role,text,requester_name,status,truncated,ts_utc FROM turns
         WHERE account=? AND chat_id=? AND caller_kind='owner' AND israel_date>=?
         AND (ts_epoch,accepted_at_ms,event_ref)<(?,?,?)
+        AND (?='' OR instr(lower(text),lower(?))>0)
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC LIMIT ?""",
-        (*scope,cutoff(),*boundary,RECALL_LIMIT))
+        (*scope,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT if search is None else -1))
     turns = []
     previous = None
-    for role,text,name,state,truncated in rows:
+    for role,text,name,state,truncated,ts in rows:
         if state=='ok':
             if not text:
                 state = 'missing_text'
             elif sensitive(text,names if role=='user' else ()):
                 state = 'redacted'
-            elif truncated or len(text)>RECALL_TEXT_LIMIT:
+            elif truncated or len(text)>limit:
                 state = 'truncated'
         item = dict(role=role,state=state)
         if state in ('ok','truncated') and text:
-            item['text'] = text[:RECALL_TEXT_LIMIT]
+            if search is not None:
+                if skip:
+                    skip -= 1
+                    continue
+                if len(turns)==RECALL_LIMIT:
+                    return dict(turns=turns,next_offset=search[1]+RECALL_LIMIT)
+                item['ts_utc'] = ts
+            item['text'] = text[:limit]
             if name and not sensitive(name,()):
                 item['sender_name'] = name[:128]
             turns.append(item)
         if role=='user' and previous is None:
             # Never substitute an older visible answer for a withheld previous turn.
             previous = item
+    if search is not None:
+        return dict(turns=turns,next_offset=None)
     return dict(turns=turns[::-1],answer_previous=previous)
 
 
@@ -111,7 +141,7 @@ def accepted_event(db, ref, generation, chat, args):
 
 
 class ContextService:
-    def __init__(self, sync, config, *, catalog):
+    def __init__(self, sync, config, *, catalog, resolve_self):
         self.catalog = catalog
         self.sync = sync
         self.accounts = sync.accounts
@@ -128,25 +158,52 @@ class ContextService:
         self.dot_start_context = config.get('dot_start_context',False)
         if type(self.dot_start_context) is not bool or (self.dot_start_context and self.managed!={'dot'}):
             raise ValueError('Managed Dot required for owner start context')
-        self.policy = digest(json.dumps(config['scopes'],sort_keys=True))
+        self.all_linked = config.get('all_linked_chats',False)
+        if type(self.all_linked) is not bool:
+            raise ValueError('Invalid history mode')
+        if self.all_linked:
+            from context_accounts import LinkedChats
+            if 'scopes' in config or not catalog.local_generations:
+                raise ValueError('Choose one history policy for linked accounts')
+            self.scopes = LinkedChats(self.accounts)
+            self.generations = self.scopes.generations
+            for ref,gen in catalog.local_generations.items():
+                self.scopes.register(ref,gen,resolve_self(ref),self_only=ref in getattr(catalog,'paired_phones',{}))
+            self.policy = digest('verified-linked-chats-v1')
+            self.validate = scope_validator(self.scopes.permits)
+        else:
+            self._fixed_scopes(config,resolve_self)
+        self.deployments = {}
+        sync.service = self
+
+    def _fixed_scopes(self,config,resolve_self):
         self.scopes = {}
         self.generations = {}
+        resolved = []
         for entry in config['scopes']:
-            ref,chat,scope = (entry[k] for k in ('account','chat','scope'))
+            ref,scope = entry['account'],entry['scope']
             gen = self.accounts.generation(ref)
-            if (not gen or stamp(ref,gen)!=entry.get('generation_stamp') or
-                    (ref,chat) in self.scopes or scope not in ('owner-self','dm','group')
-                    or not (GROUP if scope=='group' else PERSON).fullmatch(chat)):
+            if not gen or stamp(ref,gen)!=entry.get('generation_stamp'):
+                raise ValueError('Unverified account generation')
+            chat = entry.get('chat')
+            if scope=='owner-self':
+                linked = resolve_self(ref)
+                if not linked or ('chat' in entry and chat!=linked):
+                    raise ValueError('Unverified SELF identity')
+                chat = linked
+            if ((ref,chat) in self.scopes or scope not in ('owner-self','dm','group')
+                    or not isinstance(chat,str) or not (GROUP if scope=='group' else PERSON).fullmatch(chat)):
                 raise ValueError('Unverified account scope')
             self.generations[ref] = gen
             self.scopes[ref,chat] = scope
+            resolved.append(dict(entry,chat=chat))
+        # A replacement phone must not inherit the previous database selection.
+        self.policy = digest(json.dumps(resolved,sort_keys=True))
         if len(self.scopes)!=len(config['scopes']):
             raise ValueError('Ambiguous scope')
         if not self.scopes:
             raise ValueError('Empty history scope')
         self.validate = scope_validator(self.scopes)
-        self.deployments = {}
-        sync.service = self
 
     def bind(self, bot, listener, token):
         if not isinstance(token,str) or not re.fullmatch('[A-Za-z0-9_-]{43,128}',token):
@@ -160,7 +217,7 @@ class ContextService:
         listener.principals[key] = Reader(self,bot)
 
     def check(self,db):
-        if any(not account_is_current(db,ref,gen) for ref,gen in self.generations.items()):
+        if any(not account_is_current(db,ref,gen) for ref,gen in tuple(self.generations.items())):
             raise ValueError('Context scope changed')
 
     def path(self,db,bot):
@@ -255,7 +312,7 @@ class ContextService:
             if managed:
                 with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                     reader.execute('PRAGMA trusted_schema=OFF')
-                    for ref,chat in self.scopes:
+                    for ref,chat in reader.execute('SELECT account,chat_id FROM chats'):
                         read_rows(reader,ref,chat,None)
             db.execute('BEGIN IMMEDIATE')
             s = self.sync.check(db,sid,bot)
@@ -283,6 +340,18 @@ class ContextService:
             self.sync.ready(db,s)
             return dict(phase='complete',switch_id=sid)
 
+    def search(self,catalog,arguments):
+        if not self.dot_start_context or catalog is not self.catalog or caller.get()!='dot':
+            raise ValueError('Managed owner search unavailable')
+        validate(arguments,search_schema()['inputSchema'],SEARCH_NAME)
+        args = dict(arguments)
+        event = args.pop('event_ref')
+        offset = args.pop('offset',0)
+        needle = args.pop('query','')
+        if not 0<=offset<=MAX_OFFSET or args['account_ref'] not in self.generations:
+            raise ValueError('Invalid search scope')
+        return Reader(self,'dot').recall(args,expected_event=event,search=(needle,offset))
+
     def attach_owner_context(self, catalog, operation, accepted):
         """Only enrich a fresh, server-issued Dot owner reservation. Never accept scope from tool inputs."""
         if not self.dot_start_context or catalog is not self.catalog:
@@ -293,7 +362,8 @@ class ContextService:
             event = accepted['event_ref']
             if (accepted['caller_kind']!='owner' or accepted['state']!='preparing'
                     or accepted['chat_id']!=chat or not event or (ref,chat) not in self.scopes
-                    or operation!=catalog.name(ref,'invocation_start')):
+                    or (operation!=catalog.name(ref,'invocation_start') and
+                        not (operation=='paired_phone__invocation_start' and ref in getattr(catalog,'paired_phones',{})))):
                 return
             identity = requester_identity(ref,self.generations[ref],chat,'owner',None,None,event)
             if accepted.get('requester_id')!=identity['requester_id']:
@@ -338,7 +408,7 @@ class ContextService:
                 try:
                     when = (datetime.fromtimestamp(target_time,timezone.utc)
                             if type(target_time) in (int,float) else datetime.fromisoformat(target_time))
-                    if when.tzinfo is None or when>observed or when.astimezone(LOCAL).date().isoformat()<cutoff():
+                    if when.tzinfo is None or when>observed or (not self.all_linked and when.astimezone(LOCAL).date().isoformat()<cutoff()):
                         return
                     observed = when.astimezone(timezone.utc)
                 except (ValueError,TypeError,OverflowError,OSError):
@@ -375,6 +445,8 @@ class ContextService:
                     VALUES(?,?,?,?,?,?,?,?,'owner',?,?,?,?,?,?,?,?)""",
                     (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),sender,
                      None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
+                if self.all_linked:
+                    return
                 db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN
                     (SELECT id FROM turns WHERE account=? AND chat_id=? ORDER BY ts_epoch DESC,id DESC LIMIT -1 OFFSET ?)""",
                     (cutoff(),ref,chat,TURN_LIMIT))
@@ -403,7 +475,7 @@ class Reader:
             result = self.service.preflight(self.bot,args,name=='context_db_ready')
         return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
 
-    def recall(self,args,*,expected_event=None):
+    def recall(self,args,*,expected_event=None,search=None):
         ref = args['account_ref']
         service = self.service
         chat = args['chat_jid']
@@ -411,7 +483,7 @@ class Reader:
         generation = service.generations[ref]
         fence = {k:v for k,v in args.items() if k!='account_ref'}
         def authorize():
-            if catalog.local_generations.get(ref)!=generation:
+            if catalog.local_generations.get(ref)!=generation or ref not in catalog.endpoints:
                 raise ValueError('Source changed')
             result = catalog.endpoints[ref].call_tool('account_permissions',fence)
             if result.get('structuredContent',{}).get('requesting_account')!=ref:
@@ -423,6 +495,8 @@ class Reader:
             if expected_event is not None and awaiting_activation(guard):
                 raise ValueError('Pending activation')
             service.selected(guard,self.bot,ref,chat)
+            if search is not None and accepted_event(guard,ref,generation,chat,args)!=expected_event:
+                raise ValueError('Invocation changed')
         authorize()
         with closing(service.accounts.connect()) as db,db:
             db.execute('BEGIN')
@@ -432,7 +506,8 @@ class Reader:
                 raise ValueError('Invocation changed')
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
-                result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref))
+                result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref),
+                                   full=service.all_linked,search=search)
         authorize()
         with closing(service.accounts.connect()) as guard:
             guard.execute('BEGIN')

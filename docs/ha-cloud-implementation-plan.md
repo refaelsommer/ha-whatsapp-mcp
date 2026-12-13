@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Managed history scope
+
+The 0.0.208 candidate preserves retained history at merge and adds all-linked scope, verified SELF identity and paged search. Synthetic checks recovered old entries and rejected another account, another chat, a different event and a released lease. Member access is unchanged. Synthetic tests cover incorrect identifiers and stale generations. A separate synthetic browser check exercised live progress, backup timestamp refresh, cancellation, selection and acknowledgment locking at 390 and 1280 px in English and Hebrew. No live history or bot changes were used.
+
 ## December 13, 2026 · Mixed storage round trip
 
 - [x] Synthetic local TLS test of external Grok → HA-managed Dot → external Grok and a subsequent standalone backup. Preserve the prior message and the new question and receipt-confirmed reply. Reject an empty replacement volume when the external host supplies the committed selection.

@@ -108,6 +108,18 @@ class ContextV5(unittest.TestCase):
                              [('user','redacted',None),('assistant','deleted',None)])
             self.assertEqual(db.execute("SELECT count(*) FROM turns_fts WHERE turns_fts MATCH 'answer'").fetchone(),(0,))
 
+    def test_old_tombstones_and_dedupe_survive_both_directions(self):
+        with closing(sqlite3.connect(self.v5)) as db, db:
+            db.execute("UPDATE turns SET israel_date='2001-01-01',status='deleted',text=NULL")
+            db.execute("INSERT INTO dedupe_refs VALUES ('person-a','fixture','retired','2001-01-01')")
+        first,second = self.root/'dot',self.root/'back'
+        merge_v5(None,'dot',self.validate)(self.v5,first)
+        merge_v5(self.v4,'grok',self.validate)(first,second)
+        with closing(sqlite3.connect(second)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE text IS NULL AND status='deleted'").fetchone(),(2,))
+            self.assertEqual(db.execute("SELECT count(*) FROM dedupe_refs WHERE event_ref='retired'").fetchone(),(1,))
+            self.assertEqual(db.execute("SELECT count(*) FROM turns_fts WHERE turns_fts MATCH 'answer'").fetchone(),(0,))
+
     def test_invalid_link_or_role(self):
         for sql in ("UPDATE turns SET caller_kind='member' WHERE role='assistant'",
                     "UPDATE turns SET role='system'",
@@ -124,6 +136,16 @@ class ContextV5(unittest.TestCase):
                     check_file(self.v5)
                 self.v5.unlink()
                 fixture(self.v5)
+
+    def test_external_scope_callback(self):
+        seen = []
+        def check(account,chat,scope):
+            seen.append((account,chat,scope))
+            return account=='person-a' and scope=='owner-self'
+        scope_validator(check)(self.v5)
+        self.assertEqual(seen,[('person-a','fixture','owner-self')])
+        with self.assertRaises(ValueError):
+            scope_validator(lambda *k:'unverified')(self.v5)
 
     def test_untrusted_scope(self):
         for sql in ("UPDATE turns SET requester_id='test'",

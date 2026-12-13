@@ -14,7 +14,7 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         db.execute('BEGIN')
         status = ResponderStatus.read(db)
         enabled = bool(getattr(server.accounts,'context_sync',None))
-        sync = context_sync.current(db) if enabled else {}
+        sync = context_sync.dashboard_state(db) if enabled else {}
         slot = db.execute('SELECT source,bytes,updated,version FROM context_slot LEFT JOIN context_evidence USING(sid)').fetchone() if enabled else None
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
     responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot)
@@ -26,7 +26,7 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
 def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None):
     mode, configured, accepted = status.mode, status.configured, status.accepted
     sync = sync or {}
-    locked = sync.get('phase') in context_sync.ACTIVE
+    locked = sync.get('phase') in (*context_sync.ACTIVE,'activating')
     choices = sync_views.selector(sync['target'] if locked else selected or mode,locked,tr)
     stamp = sync_views.stamp(sync) if enabled else ''
     card = sync_views.card(sync,slot,form_token,tr) if enabled else ''

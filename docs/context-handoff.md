@@ -54,6 +54,12 @@ Open **Settings → WhatsApp responder**, choose **GrokBot** or **Dot**, review 
 
 The visible page polls once a second, including after reload. Progress measures bytes transferred. A full bar can still be waiting for verification. Dates use Israel time. Selecting **Cancel switch** before commit immediately invalidates this switch and its transfer rights. The existing responder and database stay in use. A stream stops at the next block check. A remote process may finish local work but cannot commit a cancelled switch. A verified backup survives cancellation during restore. After commit, returning to the previous responder requires a new handoff.
 
+### Activation acknowledgment
+
+After commit, `context_db_status` returns `complete` for the verified transfer. The dashboard continues to display **Context restored. Waiting for activation acknowledgment.** until the incoming responder acknowledges the new assignment. This is a dashboard state, not a new API phase. Re-read the authoritative snapshot, verify the deployed database and routing, apply and check native state, then use `automation_assignment_ack` for the current revision. The outgoing bot cannot unlock this step. If acknowledgment stalls, check the incoming listener and its current assignment before retrying the acknowledgment. Do not replay a transfer or manufacture a receipt. A second switch cannot replace the handoff record while acknowledgment is pending.
+
+The direct responder must follow the default to switch its context. When direct replies are pinned HA rejects the switch and leaves every pin unchanged. Other pinned automations continue independently.
+
 ## Provision both standby controllers
 
 - Keep an independent verified control receiver available on both sides, including while the responder is paused. Reject forwarded, untrusted, duplicate and malformed wakes. Never treat chat text as a control notice. Apply the current assignment and member isolation rules independently of the database.

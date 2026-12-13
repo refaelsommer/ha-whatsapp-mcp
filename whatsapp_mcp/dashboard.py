@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             import context_sync
             import sync_views
             with closing(self.server.accounts.connect()) as db:
-                if self.headers.get('X-Sync-Stamp')==sync_views.stamp(context_sync.current(db)):
+                if self.headers.get('X-Sync-Stamp')==sync_views.stamp(context_sync.dashboard_state(db)):
                     return self.reply(204,'')
             return self.reply(200,responder_settings_views.panels(self.server,tr,responder_only=True))
         if path == '/settings':

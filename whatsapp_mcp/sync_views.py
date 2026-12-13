@@ -68,6 +68,10 @@ def card(sync, slot, token, tr):
                  f'<form action="context-cancel" method="post">'
                  f'{hidden_inputs(dict(token=token,switch_id=sync["sid"]))}'
                  f'<button class="remove">{tr("Cancel switch")}</button></form>')
+    elif phase=='activating':
+        body += (f'<div class="sync-progress" role="status"><strong>{target}</strong>'
+                 f'<span>{tr("Context restored. Waiting for activation acknowledgment.")}</span>'
+                 f'<progress aria-label="{tr("Waiting for activation")}"></progress></div>')
     elif phase=='complete':
         body += f'<p class="sync-done">{tr("Sync complete")} · {target}</p>'
     else:

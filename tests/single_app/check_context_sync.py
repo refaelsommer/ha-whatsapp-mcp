@@ -60,6 +60,13 @@ class Handoff(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.begin()
 
+    def acknowledge_activation(self):
+        import json
+        mode = settings(self.accounts)[0]
+        bot = self.dot if mode=='dot' else self.grok
+        reply = bot.call_tool('automation_assignment_ack',dict(revision=self.result_snapshot(bot)['revision']))
+        self.assertTrue(json.loads(reply['content'][0]['text'])['acknowledged'])
+
     def begin(self,target='dot'):
         save(self.accounts,target,'','')
         self.sid = current(self.db)['sid']
@@ -192,6 +199,7 @@ class Handoff(unittest.TestCase):
         endpoint.call_tool.side_effect=ValueError('revoked')
         with self.assertRaises(ValueError):
             reader.call_tool('context_db_recall',fence)
+        self.acknowledge_activation()
         self.begin('grok')
         self.sync.tick({})
         self.assertEqual(current(self.db)['phase'],'restore')
@@ -248,6 +256,7 @@ class Handoff(unittest.TestCase):
         self.assertEqual(call('dot','ready',proof)['phase'],'complete')
         service.record(self.ref,'example-generation','123@s.whatsapp.net','msg','1'*32,'test question')
         service.record(self.ref,'example-generation','123@s.whatsapp.net','msg','1'*32,'test answer','signed-receipt')
+        self.acknowledge_activation()
         self.begin('grok')
         self.sync.tick({})
         self.assertEqual(current(self.db)['phase'],'restore')
@@ -294,6 +303,7 @@ class Handoff(unittest.TestCase):
     def test_switch_both_ways(self):
         for source,target,name in [(self.grok,self.dot,'dot'),(self.dot,self.grok,'grok')]:
             if name=='grok':
+                self.acknowledge_activation()
                 self.begin(name)
             self.assertIn('context_db_transfer',[t['name'] for t in source.list_tools()])
             with self.assertRaises(ValueError):
@@ -312,6 +322,41 @@ class Handoff(unittest.TestCase):
                 self.call(target,'restore_complete',integrity_ok=True,**self.proof)
         self.assertEqual(self.db.execute('SELECT selection FROM automation_assignments WHERE key="example"').fetchone(),('dot',))
         self.assertEqual(self.db.execute('SELECT max(revision) FROM assignment_wakes').fetchone(),(2,))
+
+    def test_pending_activation_preserves_handoff(self):
+        from context_sync import dashboard_state
+        from responder_settings_views import panels
+        from types import SimpleNamespace
+        self.stage_dot()
+        self.readers['dot'].call_tool('context_db_ready',self.probe())
+        server = SimpleNamespace(accounts=self.accounts,form_token='test')
+        self.assertEqual(dashboard_state(self.db)['phase'],'activating')
+        page = panels(server,str)
+        self.assertIn('Waiting for activation acknowledgment',page)
+        self.assertIn('fieldset class="bot-choice" disabled',page)
+        self.assertNotIn('Cancel switch',page)
+        with self.assertRaises(ValueError):
+            save(self.accounts,'grok','','')
+        with self.assertRaises(ValueError):
+            cancel(self.accounts,self.sid)
+        self.assertEqual(current(self.db)['sid'],self.sid)
+        self.grok.call_tool('automation_assignment_ack',dict(revision=self.result_snapshot(self.grok)['revision']))
+        self.assertEqual(dashboard_state(self.db)['phase'],'activating')
+        self.acknowledge_activation()
+        self.assertEqual(dashboard_state(self.db)['phase'],'complete')
+        self.assertIn('Sync complete',panels(server,str))
+        self.begin('grok')
+
+    def test_pinned_direct_responder_does_not_move_context(self):
+        from assignments import RESPONDER
+        cancel(self.accounts,self.sid)
+        for bot in ('grok','dot'):
+            with self.db:
+                self.db.execute('INSERT OR REPLACE INTO automation_assignments VALUES(?,?)',(RESPONDER,bot))
+            with self.assertRaisesRegex(ValueError,'pinned'):
+                self.begin()
+            self.assertEqual(current(self.db)['phase'],'cancelled')
+            self.assertEqual(settings(self.accounts)[0],'grok')
 
     def test_cancel_and_conflicts(self):
         with self.assertRaises(ValueError):
@@ -431,6 +476,7 @@ class Handoff(unittest.TestCase):
         with patch.dict(os.environ,SSL_CERT_FILE=str(cert)):
             for source,target in [('grok','dot'),('dot','grok')]:
                 if target=='grok':
+                    self.acknowledge_activation()
                     self.begin(target)
                 for bot,phase in [(source,'backup'),(target,'restore')]:
                     payload=(dict(kind=f'context_db_{phase}_request',switch_id=self.sid) if bot=='grok'

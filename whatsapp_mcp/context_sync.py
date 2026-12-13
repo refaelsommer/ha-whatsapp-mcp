@@ -69,6 +69,24 @@ def busy(db):
     return current(db).get('phase') in ACTIVE
 
 
+def awaiting_activation(db):
+    """Preserve the handoff until the target acknowledges its new assignment."""
+    return db.execute("""SELECT 1 FROM context_switch c
+        LEFT JOIN assignment_sync a ON a.bot=c.target
+        WHERE c.phase='complete' AND coalesce(a.ack_revision,-1)<=c.revision""").fetchone() is not None
+
+
+def controls_locked(db):
+    return busy(db) or awaiting_activation(db)
+
+
+def dashboard_state(db):
+    state = current(db)
+    if state.get('phase')=='complete' and awaiting_activation(db):
+        state['phase'] = 'activating'
+    return state
+
+
 def stop(db, reason, phase='failed'):
     db.execute("UPDATE context_switch SET phase=?,reason=?,updated=unixepoch(),ticket=NULL WHERE phase IN ('backup','restore','verify')",
                (phase,reason))
@@ -83,8 +101,12 @@ def cancel(accounts,sid):
 
 
 def start(db,source,target,revision):
-    if busy(db):
+    if controls_locked(db):
         raise ValueError('Switch already in progress')
+    from assignments import RESPONDER, effective_owner
+    if effective_owner(db,RESPONDER,source)!=source or effective_owner(db,RESPONDER,target)!=target:
+        from responder import FormError
+        raise FormError('Direct responder is pinned. No assignments changed.')
     if db.execute("""SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON d.automation=r.key
                      WHERE r.epoch=d.epoch AND r.expires>unixepoch()
                      UNION ALL SELECT 1 FROM deleting

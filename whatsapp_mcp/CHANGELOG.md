@@ -1,5 +1,6 @@
 ## 0.0.202 · candidate
 
+- Prevent a second switch until the incoming responder acknowledges activation. Refuse handoffs when the direct responder is pinned. Preserve unrelated pins.
 - Local and server history scope refusals surface as `scope_review`. Synthetic checks confirmed the last verified backup survives and a local refusal sends no database.
 - Added read-only `paired_phone__route_check` for the active responder. Reject standby history recall before calling the account handler.
 Bound recent owner recall to turns before the exact leased event, including edits. Distinguish the preceding user input from a bot reply. Record the verified reaction target for managed owner continuity. Allow normal turns to continue during scheduled online backups.

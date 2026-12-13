@@ -85,7 +85,7 @@ def save(accounts, mode, url, secret, *, expected=None):
         status = ResponderStatus.read(db)
         status.check_review(expected)
         import context_sync
-        if context_sync.busy(db):
+        if context_sync.controls_locked(db):
             raise SettingsChanged()
         current,stored_url,stored_key,accepted = db.execute(
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
@@ -114,7 +114,7 @@ def save(accounts, mode, url, secret, *, expected=None):
                 db.execute('BEGIN IMMEDIATE')
                 ResponderStatus.read(db).check_review(status.review_stamp)
         if current!=mode and getattr(accounts,'context_sync',None):
-            if context_sync.busy(db):
+            if context_sync.controls_locked(db):
                 raise SettingsChanged()
             context_sync.start(db,current,mode,status.assignment_revision)
             if stored_url and status.accepted:
@@ -133,7 +133,7 @@ def revoke(accounts, *, expected=None):
         db.execute('BEGIN IMMEDIATE')
         ResponderStatus.read(db).check_review(expected)
         import context_sync
-        if context_sync.busy(db) or ((getattr(accounts,'require_context_sync',False) or getattr(accounts,'context_sync',None)) and ResponderStatus.read(db).mode=='grok'):
+        if context_sync.controls_locked(db) or ((getattr(accounts,'require_context_sync',False) or getattr(accounts,'context_sync',None)) and ResponderStatus.read(db).mode=='grok'):
             raise FormError('Switch to Dot before revoking the webhook.')
         removed = db.execute("DELETE FROM automation_assignments WHERE key=? AND selection='grok'",(RESPONDER,)).rowcount
         if removed or db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():

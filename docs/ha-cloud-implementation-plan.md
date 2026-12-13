@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · External database selection
+
+- [x] Share selection for the external backup and restore paths. Verify fresh-process SQLite reopening, reject missing and redirected pointers, and check rollback with synthetic data.
+- [ ] Verify that the hosted runtime adopts the selector for every open, including after restart. The fixed source path reported by the hosted responder cannot establish restored access. Keep live transfer disabled pending authorized scope, worker readiness and actual deployment readback.
+
 ## December 13, 2026 · 0.0.206 managed Dot verification
 
 HA verifies the staged owner database before committing the assignment. Managed Dot then verifies routes and native activation and acknowledges the same switch. The first accepted owner start confirms actual access. Synthetic tests cover cancellation, damaged staging, matched evidence, bounded owner recall and external pointer rollback. Hosted discovery now includes paired routing, switch-aware acknowledgment and schema v5 completion. Live history scope, external worker provisioning, controller adoption, backup timing and a real two-way trial remain pending. [CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49075527933) passed on the worker and both package architectures. Supervisor reported 0.0.206 started. Dashboard readback showed two logged-in accounts and the tunnel running. The authenticated assignment still selected Grok at revision 6 with three pins. Context service remains unconfigured. No live activation, data transfer or QR trial was performed.

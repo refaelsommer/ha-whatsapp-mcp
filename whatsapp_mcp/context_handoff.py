@@ -222,6 +222,66 @@ def verify_stage(root, sid, status, *, validate_scope):
     return candidate
 
 
+def private_root(root):
+    root = Path(root)
+    if not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o077:
+        raise ValueError('Private worker root required')
+    return root.resolve(strict=True)
+
+
+def selected_database(root, original=None):
+    """Resolve on every open, including after restart. Never create a missing DB."""
+    root = private_root(root)
+    active = root/'active.sqlite'
+    marker = root/'active.switch'
+    if marker.is_symlink():
+        raise ValueError('Invalid selection record')
+    if marker.exists():
+        sid = marker.read_text()
+        if not re.fullmatch('[0-9a-f]{64}',sid):
+            raise ValueError('Invalid selection record')
+        folder = root/sid
+        path = folder/'ready.sqlite'
+        if folder.is_symlink() or not active.is_symlink() or os.readlink(active)!=str(path.absolute()):
+            raise ValueError('Selection mismatch')
+    elif active.is_symlink() or active.exists():
+        raise ValueError('Unverified selection')
+    elif original is None:
+        return None  # A first restore may have no prior database.
+    else:
+        path = Path(original)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('Database unavailable')
+    return path.resolve(strict=True)
+
+
+def _select(root, target, sid):
+    """Writers must be quiesced. Interrupted updates leave mismatched selections unusable."""
+    pointer = root/('.next-'+secrets.token_hex(8))
+    marker = root/('.switch-'+secrets.token_hex(8))
+    directory = os.open(root,os.O_RDONLY)
+    try:
+        if target is None:
+            (root/'active.sqlite').unlink(missing_ok=True)
+        else:
+            pointer.symlink_to(target)
+            os.replace(pointer,root/'active.sqlite')
+        os.fsync(directory)
+        if sid is None:
+            (root/'active.switch').unlink(missing_ok=True)
+        else:
+            with marker.open('x') as out:
+                out.write(sid)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(marker,root/'active.switch')
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+        pointer.unlink(missing_ok=True)
+        marker.unlink(missing_ok=True)
+
+
 def activate(root, sid, bot, status, assignment, *, validate_scope):
     """Resolve only authenticated current HA readbacks before the native activation."""
     if (not re.fullmatch('[0-9a-f]{64}',sid) or bot not in ('grok','dot')
@@ -229,36 +289,29 @@ def activate(root, sid, bot, status, assignment, *, validate_scope):
             or assignment['default']!=bot or assignment['caller']!=bot
             or assignment['revision']!=status['source_revision']+1):
         raise ValueError('Stale assignment')
-    root = Path(root)
+    root = private_root(root)
     candidate = verify_stage(root, sid, status, validate_scope=validate_scope)
     active = root/'active.sqlite'
     if active.exists() and not active.is_symlink():
         raise ValueError('Active database must be a pointer')
     previous = os.readlink(active) if active.is_symlink() else None
-    if previous is not None and active.resolve()==candidate.resolve():
-        return  # verify_stage already checked the selected file above.
-    pointer = root/('.next-'+secrets.token_hex(8))
-    directory = os.open(root,os.O_RDONLY)
+    marker = root/'active.switch'
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise ValueError('Invalid selection record')
+    prior_sid = marker.read_text() if marker.exists() else None
+    if prior_sid is not None:
+        selected_database(root)
+    if prior_sid==sid:
+        return  # The stage and selection were both reverified.
     try:
-        pointer.symlink_to(candidate.resolve())
-        os.replace(pointer,active)
-        try:
-            os.fsync(directory)
-            selected = active.resolve(strict=True)
-            if selected!=candidate.resolve() or check_file(selected)['sha256']!=(candidate.parent/'ready.sha256').read_text():
-                raise ValueError('Selected database changed')
-            validate_scope(selected)
-        except Exception:
-            if previous is None:
-                active.unlink()
-            else:
-                pointer.symlink_to(previous)
-                os.replace(pointer,active)
-            os.fsync(directory)
-            raise
-    finally:
-        os.close(directory)
-        pointer.unlink(missing_ok=True)
+        _select(root,candidate.absolute(),sid)
+        selected = selected_database(root)
+        if selected!=candidate.resolve() or check_file(selected)['sha256']!=(candidate.parent/'ready.sha256').read_text():
+            raise ValueError('Selected database changed')
+        validate_scope(selected)
+    except Exception:
+        _select(root,previous,prior_sid)
+        raise
 
 
 def run_controller(*, bot, sid, phase, root, origin, call, assignment, validate_scope,

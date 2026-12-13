@@ -906,7 +906,7 @@ class Handoff(unittest.TestCase):
             def assignment():
                 return self.result_snapshot(bot)
             working=root/name
-            working.mkdir()
+            working.mkdir(mode=0o700)
             return run_controller(bot=name,sid=self.sid,phase=stage,root=working,
                 origin='https://fixture.invalid',call=call,assignment=assignment,
                 validate_scope=scope,source=root/'synthetic.db',
@@ -926,7 +926,7 @@ class Handoff(unittest.TestCase):
         source = root/'synthetic.db'
         stage = root/'target'
         backup = root/'source'
-        stage.mkdir()
+        stage.mkdir(mode=0o700)
         backup.mkdir()
 
         def scope(path):

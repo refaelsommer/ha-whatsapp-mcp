@@ -7,7 +7,7 @@ import time
 from tempfile import TemporaryDirectory
 from typing import Callable
 
-from context_handoff import activate, run_controller, verify_stage
+from context_handoff import activate, private_root, run_controller, selected_database, verify_stage
 from context_merge import merge_v5, scope_validator
 
 MARKER = re.compile(r'DOT-HA-CONTEXT\nphase=(backup|restore|verify)\nswitch_id=([0-9a-f]{64})')
@@ -56,8 +56,7 @@ class Controller:
             raise ValueError('History policy unavailable')
 
     def _check_root(self):
-        if not self.root.is_dir() or self.root.is_symlink() or self.root.stat().st_mode & 0o077:
-            raise ValueError('Private worker root required')
+        private_root(self.root)
 
     def _assignment(self):
         return self._call('automation_list',{})['assignment_snapshot']
@@ -109,9 +108,8 @@ class Controller:
         live = self._assignment()
         if live['caller']!='grok' or live['default']!='grok':
             raise ValueError('Inactive backup source')
-        pointer = self.root/'active.sqlite'
-        source = pointer.resolve(strict=True) if pointer.is_symlink() else self.database
-        if source is None or not source.is_file() or (pointer.exists() and not pointer.is_symlink()):
+        source = selected_database(self.root,self.database)
+        if source is None:
             raise ValueError('Backup source unavailable')
         job = self._call('context_db_backup_start',dict(request_id=request_id))
         sid = job['switch_id']
@@ -140,12 +138,9 @@ class Controller:
             # target responder must recheck the actual path before promotion.
             result = self._verify_ready(sid)
             return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
-        pointer = self.root/'active.sqlite'
-        previous = pointer.resolve(strict=True) if pointer.is_symlink() else self.database
-        if previous is None and (phase=='backup' or pointer.exists()):
-            raise ValueError('Missing source or conflicting local database')
-        if previous is not None and not previous.is_file():
-            raise ValueError('Local database unavailable')
+        previous = selected_database(self.root,self.database)
+        if previous is None and phase=='backup':
+            raise ValueError('Missing source')
         result = run_controller(bot=self.bot,sid=sid,phase=phase,root=self.root,origin=self.origin,
             call=self._call,assignment=self._assignment,
             source=previous,merge=merge_v5(previous,self.bot,self._scope),validate_scope=self._scope)

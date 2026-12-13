@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sqlite3
+import subprocess
 import sys
 import time
 import unittest
@@ -11,7 +12,7 @@ from unittest.mock import patch
 
 CLIENTS = Path(__file__).resolve().parents[2] / 'clients'
 sys.path.insert(0, str(CLIENTS))
-from context_handoff import Handoff, check_file, run_controller
+from context_handoff import Handoff, check_file, run_controller, selected_database
 from context_worker import Controller
 from context_scope_review import review
 from context_merge import merge_v4, merge_v5, scope_validator
@@ -205,6 +206,7 @@ class ContextV5(unittest.TestCase):
         self.assertFalse(pointer.exists())
         with self.assertRaises(ValueError):
             controller.preflight(SID,CANARY,responder_call=call)
+        self.assertEqual(selected_database(self.root,self.v5),self.v5.resolve())
         pointer.write_bytes(b'original')
         with self.assertRaises(ValueError):
             controller.activate(SID)
@@ -217,6 +219,25 @@ class ContextV5(unittest.TestCase):
         self.assertEqual(pointer.read_bytes(),b'original')
         controller.activate(SID)
         self.assertTrue(pointer.is_symlink())
+        controller.activate(SID)
+        # The old file is deliberately not SQLite. A fresh process must open the selected one.
+        subprocess.run([sys.executable,'-I','-c',"""
+import sys, sqlite3
+sys.path.insert(0,sys.argv[1])
+from context_handoff import selected_database
+path = selected_database(sys.argv[2],sys.argv[3])
+with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as db:
+    assert db.execute('PRAGMA quick_check').fetchone()==('ok',)
+    assert db.execute('SELECT count(*) FROM turns').fetchone()[0]>0
+""",str(CLIENTS),str(self.root),str(self.root/'prior.sqlite')],check=True)
+        pointer.unlink()
+        with self.assertRaises(ValueError):
+            selected_database(self.root,self.v5)
+        pointer.symlink_to(self.v5)
+        with self.assertRaises(ValueError):
+            selected_database(self.root,self.v5)
+        pointer.unlink()
+        pointer.symlink_to((self.root/SID/'ready.sqlite').resolve())
         (self.root/SID/'ready.sha256').write_text('0'*64)
         with self.assertRaises(ValueError):
             controller.activate(SID)

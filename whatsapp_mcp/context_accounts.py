@@ -18,22 +18,22 @@ class LinkedChats:
         self.self_only = set()
 
     @classmethod
-    def for_backup(cls, entries, accounts, catalog, resolve_self):
+    def selected(cls, entries, accounts, catalog, resolve_self):
         """Accept new chats without enrolling future or replacement phones."""
         if not isinstance(entries, list) or not entries:
-            raise ValueError('Missing backup accounts')
+            raise ValueError('Missing selected accounts')
         selected = {}
         for entry in entries:
             if not isinstance(entry, dict) or set(entry) != {'account', 'generation_stamp', 'self_only'}:
-                raise ValueError('Invalid backup account')
+                raise ValueError('Invalid selected account')
             ref = entry['account']
             if not isinstance(ref, str) or ref in selected:
-                raise ValueError('Invalid backup account')
+                raise ValueError('Invalid selected account')
             generation = catalog.local_generations.get(ref)
             if not generation or stamp(ref, generation) != entry['generation_stamp']:
-                raise ValueError('Unverified backup generation')
+                raise ValueError('Unverified account generation')
             if type(entry['self_only']) is not bool or (ref in getattr(catalog, 'paired_phones', {}) and not entry['self_only']):
-                raise ValueError('Invalid backup scope')
+                raise ValueError('Invalid account scope')
             selected[ref] = generation, entry['self_only']
         policy = cls(accounts)
         for ref, (generation, self_only) in selected.items():

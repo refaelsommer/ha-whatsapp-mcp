@@ -5,7 +5,9 @@
 - [x] Added standalone `backup_accounts` with pinned generations. Synthetic uploads accept new groups on selected accounts and reject unlisted phones. Exact chat lists remain available.
 - [x] [0.0.213](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49082457900) passed worker and both package checks. HA readback confirmed both accounts logged in, tunnel running, Grok active, pins unchanged, manual backup available and no verified slot. Standby Dot reviewed compatibility without any access change.
 - [x] Person A first owner-operated **Back up now** succeeded. HA published a verified SQLite v5 slot and showed the 24-hour schedule active. Grok remained selected and all pins stayed unchanged. Do not repeat the manual acceptance.
-- [ ] Reconcile the external worker policy and verify the first scheduled run when due. No second-account expansion, paired-phone acceptance or bidirectional restore is implied by this backup.
+- [x] External worker reported matching selected-phone validation and assignment checks in its loader. Verify the first scheduled run when due.
+- [x] 0.0.214 candidate verifies selected-account restore, activation acknowledgment, recent context and older search in synthetic tests. Mixed-account snapshots outside the selection fail validation.
+- [ ] Verify private external reader, shared connector authorization, deployed managed policy and actual hosted access before claiming round-trip readiness. No second-account expansion, paired-phone acceptance or bidirectional restore is implied by this backup.
 
 ## December 13, 2026 · Backup availability
 

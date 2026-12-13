@@ -65,6 +65,12 @@ To back up without switching, configure HA's private `context_service` JSON with
 
 Check the deployed worker’s discovery for both completion schemas. A `schema_version` fixed to 4 cannot represent a v5 file. Refresh the existing connector and verify that the schema permits 5 before starting a v5 transfer. Never relabel a file. The assignment controller also needs `automation_assignment_ack` with the optional `switch_id` argument for a pending activation. Verify the private reader separately. Refreshing the shared connection cannot provision a private reader.
 
+## Managed Dot on selected phones
+
+From 0.0.214 the private service can use `managed_accounts` with `managed: ["dot"]` and `dot_start_context: true`. Use the same entry shape as [selected-phone backups](#back-up-selected-phones). Choose this instead of `backup_accounts`, `backup_scopes`, `scopes` or automatic all-linked enrollment. A successful standalone backup never opts in to managed access. Require separate approval for retained data, shared connector disclosure and the scope of each selected phone.
+
+Match the external policy to those entries. An unlisted phone in a snapshot blocks restore. A new phone cannot join silently. Changing the selected set changes the policy digest and requires review before an existing managed database can be reused. Selected accounts retain history without age/count pruning and support bounded, lease-scoped owner search. Keep member access disabled. Provision and verify the external Grok reader before the first round trip. Do not switch based on a successful backup alone.
+
 ## Managed Dot owner context in start
 
 **0.0.206 · Opt-in only.** Set `dot_start_context: true` with `managed: ["dot"]` only after approving the exact history scopes and the shared connection. Supply only the external Grok reader credential in `reader_tokens`. All eligible owner starts on the Dot connection can receive context. This option does not attest to which task made a call.

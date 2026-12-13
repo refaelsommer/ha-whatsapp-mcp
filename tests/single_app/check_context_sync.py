@@ -252,6 +252,12 @@ class Handoff(unittest.TestCase):
         self.assertEqual(current(self.db)['phase'],'cancelled')
 
     def test_owner_start_after_restore_through_real_reservation(self):
+        self._owner_restore(False)
+
+    def test_selected_managed_owner_restore(self):
+        self._owner_restore(True)
+
+    def _owner_restore(self,selected):
         import json
         from datetime import datetime, timezone
         from types import SimpleNamespace
@@ -267,8 +273,23 @@ class Handoff(unittest.TestCase):
         second = self.accounts.add('Other','other-generation')
         self.begin()
         self.dot.local_generations.update({self.ref:generation,second:'other-generation'})
-        service = ContextService(self.sync,dict(managed=['dot'],dot_start_context=True,all_linked_chats=True),
+        from account_inventory import stamp
+        entry = dict(account=self.ref,generation_stamp=stamp(self.ref,generation),self_only=False)
+        config = dict(managed=['dot'],dot_start_context=True)
+        if selected:
+            config.update(managed_accounts=[entry])
+            for extra in (dict(managed=[]),dict(dot_start_context=False),dict(all_linked_chats=True),
+                          dict(scopes=[]),dict(backup_accounts=[entry]),dict(managed_accounts=[])):
+                with self.assertRaises(ValueError):
+                    ContextService(self.sync,config|extra,catalog=self.dot,resolve_self=lambda ref:chat)
+        else:
+            config.update(all_linked_chats=True)
+        service = ContextService(self.sync,config,
             catalog=self.dot,resolve_self=lambda ref:chat if ref==self.ref else '999@s.whatsapp.net')
+        if selected:
+            self.assertNotIn((second,chat),service.scopes)
+            self.assertFalse(service.all_linked)
+            self.assertTrue(service.full_history)
         source = self.accounts.root/'grok-source.db'
         with closing(sqlite3.connect(source)) as db, db:
             db.executescript((Path(__file__).resolve().parents[2]/'clients'/'context_v5.sql').read_text())
@@ -289,6 +310,12 @@ class Handoff(unittest.TestCase):
                     israel_date,local_time,caller_kind,text,status,updated_at_utc,source_bot)
                     VALUES (?,?,?,?,'2010-01-01',?,'2010-01-01','00:00','owner',?,'ok','2010-01-01','grok')""",
                     (account,jid,str(i),str(i),i,'older message '+str(i)))
+        if selected:
+            with self.assertRaises(ValueError):
+                service.validate(source)
+            with closing(sqlite3.connect(source)) as db, db:
+                db.execute('DELETE FROM turns WHERE account=?',(second,))
+                db.execute('DELETE FROM chats WHERE account=?',(second,))
         self.data = source.read_bytes()
         self.proof.update(bytes=len(self.data),sha256=sha256(self.data).hexdigest(),schema_version=5)
         self.upload()

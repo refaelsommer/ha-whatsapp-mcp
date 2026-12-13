@@ -163,13 +163,25 @@ class ContextService:
         if type(self.all_linked) is not bool:
             raise ValueError('Invalid history mode')
         standalone = {'backup_accounts','backup_scopes'} & config.keys()
-        if standalone:
+        self.full_history = self.all_linked
+        if 'managed_accounts' in config:
+            from context_accounts import LinkedChats
+            if standalone or self.all_linked or 'scopes' in config or not self.dot_start_context:
+                raise ValueError('Selected managed accounts require managed Dot owner context only')
+            entries = config['managed_accounts']
+            self.scopes = LinkedChats.selected(entries,self.accounts,catalog,resolve_self)
+            self.generations = self.scopes.generations
+            bindings = sorted(entries,key=lambda item:item['account'])
+            self.policy = digest(json.dumps(['managed-accounts-v1',bindings],sort_keys=True))
+            self.validate = scope_validator(self.scopes.permits)
+            self.full_history = True
+        elif standalone:
             from context_accounts import BackupScope, LinkedChats
             if len(standalone)!=1 or self.managed or self.all_linked or {'scopes','reader_tokens'} & config.keys():
                 raise ValueError('Choose one standalone backup policy')
             expected = None
             if 'backup_accounts' in standalone:
-                policy = LinkedChats.for_backup(config['backup_accounts'],self.accounts,catalog,resolve_self)
+                policy = LinkedChats.selected(config['backup_accounts'],self.accounts,catalog,resolve_self)
             else:
                 policy = BackupScope(config['backup_scopes'],self.accounts,resolve_self,
                                      getattr(catalog,'paired_phones',{}))
@@ -424,7 +436,7 @@ class ContextService:
                 try:
                     when = (datetime.fromtimestamp(target_time,timezone.utc)
                             if type(target_time) in (int,float) else datetime.fromisoformat(target_time))
-                    if when.tzinfo is None or when>observed or (not self.all_linked and when.astimezone(LOCAL).date().isoformat()<cutoff()):
+                    if when.tzinfo is None or when>observed or (not self.full_history and when.astimezone(LOCAL).date().isoformat()<cutoff()):
                         return
                     observed = when.astimezone(timezone.utc)
                 except (ValueError,TypeError,OverflowError,OSError):
@@ -461,7 +473,7 @@ class ContextService:
                     VALUES(?,?,?,?,?,?,?,?,'owner',?,?,?,?,?,?,?,?)""",
                     (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),sender,
                      None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
-                if self.all_linked:
+                if self.full_history:
                     return
                 db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN
                     (SELECT id FROM turns WHERE account=? AND chat_id=? ORDER BY ts_epoch DESC,id DESC LIMIT -1 OFFSET ?)""",
@@ -523,7 +535,7 @@ class Reader:
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
                 result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref),
-                                   full=service.all_linked,search=search)
+                                   full=service.full_history,search=search)
         authorize()
         with closing(service.accounts.connect()) as guard:
             guard.execute('BEGIN')

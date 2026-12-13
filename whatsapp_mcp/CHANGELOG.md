@@ -1,3 +1,7 @@
+## 0.0.214
+
+HA-managed Dot can restrict restore, recording and owner recall to selected account generations. This opt-in is separate from standalone backups. New phones stay excluded by default under this policy.
+
 ## 0.0.213
 
 Standalone Grok backups can include new chats on selected phones. New or replaced phones require separate approval. Existing exact chat lists are unchanged.

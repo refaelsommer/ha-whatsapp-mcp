@@ -2,7 +2,7 @@
 
 The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. It requires separate host credentials and a real responder readback. Managed Dot does not use it.
 
-[Selected-phone backups](context-handoff.md#back-up-selected-phones) allow new chats on approved account generations while keeping new phones and Dot access out of scope.
+[Selected-phone backups](context-handoff.md#back-up-selected-phones) allow new chats on approved account generations while keeping new phones and Dot access out of scope. [Managed Dot on selected phones](context-handoff.md#managed-dot-on-selected-phones) requires separate setup and approval.
 
 [Scheduled backups](context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. The owner selects **Back up now** for the first snapshot. The disabled button explains what is missing during setup. Leave duplicate bot timers disabled.
 

@@ -1,5 +1,12 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · HA-triggered standalone backup
+
+- [x] [Private reader client](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49080306403) passed synthetic HTTPS checks including failed application readback, rejected credentials, mismatched proofs and replay. No production reader was installed.
+- [x] [Exact standalone policy](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49080607324) rejected missing, additional and substituted chats and preserved the verified slot. The [manual trigger](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49080818172) issued a single mock webhook and rejected a stale form. Exercised the synthetic UI at 390 and 1280 px in English and Hebrew.
+- [x] HA 0.0.211 started with two phones logged in, tunnel connected, saved interval retained, Grok default/direct revision 6 and three pins. Hosted Dot confirmed no client changes needed. This release adds no new Dot access.
+- [ ] Verify the exact private bindings and external receiver before configuring standalone mode. Confirm a real HA request reaches the matching verified slot before claiming successful delivery. Reverse switching still requires the dedicated external reader.
+
 ## December 13, 2026 · Dashboard backup interval
 
 - [x] [0.0.209 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49079672553) passed on both packaged architectures and workers. Tested the interval form at 390 and 1280 px in English and Hebrew with a synthetic registry. Saving retained scroll position and selection. Verified rejection of stale edits and invalid intervals, persistence across fresh connections, waiting for a verified slot, one external wake and no periodic managed Dot snapshot.

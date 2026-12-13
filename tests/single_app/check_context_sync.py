@@ -65,7 +65,11 @@ class Handoff(unittest.TestCase):
         import json
         mode = settings(self.accounts)[0]
         bot = self.dot if mode=='dot' else self.grok
-        reply = bot.call_tool('automation_assignment_ack',dict(revision=self.result_snapshot(bot)['revision']))
+        snapshot = self.result_snapshot(bot)
+        pending = snapshot['pending_context_activation']
+        self.assertEqual(pending['switch_id'],self.sid)
+        self.assertEqual(pending['target'],mode)
+        reply = bot.call_tool('automation_assignment_ack',dict(revision=snapshot['revision'],switch_id=self.sid))
         self.assertTrue(json.loads(reply['content'][0]['text'])['acknowledged'])
 
     def begin(self,target='dot'):
@@ -340,11 +344,19 @@ class Handoff(unittest.TestCase):
         with self.assertRaises(ValueError):
             cancel(self.accounts,self.sid)
         self.assertEqual(current(self.db)['sid'],self.sid)
+        self.assertNotIn('pending_context_activation',self.result_snapshot(self.grok))
+        revision = self.result_snapshot(self.dot)['revision']
+        for extra in ({},dict(switch_id='f'*64)):
+            with self.assertRaises(ValueError):
+                self.dot.call_tool('automation_assignment_ack',dict(revision=revision,**extra))
         self.grok.call_tool('automation_assignment_ack',dict(revision=self.result_snapshot(self.grok)['revision']))
         self.assertEqual(dashboard_state(self.db)['phase'],'activating')
         self.acknowledge_activation()
         self.assertEqual(dashboard_state(self.db)['phase'],'complete')
         self.assertIn('Sync complete',panels(server,str))
+        self.assertNotIn('pending_context_activation',self.result_snapshot(self.dot))
+        with self.assertRaises(ValueError):
+            self.dot.call_tool('automation_assignment_ack',dict(revision=revision,switch_id=self.sid))
         self.begin('grok')
 
     def test_pinned_direct_responder_does_not_move_context(self):

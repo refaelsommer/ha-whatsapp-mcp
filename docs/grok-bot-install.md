@@ -4,11 +4,11 @@ Managed `context_db_recall` uses the current lease to distinguish an original me
 
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
 
-**0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
+**0.0.202.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
 
 For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.
 
-On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
+On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. When the snapshot includes `pending_context_activation`, verify the restored database and pass its `switch_id` alongside the current revision. Do not enable the destination from an upload receipt or use an old phone's permissions.
 
 For an explicit “Delete for everyone” request on Person A, use
 `person_a__write_approved_chat` with the verified chat alias,
@@ -126,7 +126,7 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 
 ## 3. Connect the HA queue to the routine
 
-For the 0.0.202 candidate, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
+For the 0.0.202, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
 
 ### Earlier releases through 0.0.200
 
@@ -390,7 +390,7 @@ The idle fallback posts one wake notice for an unread batch. Further updates acc
 
 ### Direct responder handoff in 0.0.184
 
-Keep an independent assignment subscription active even when WhatsApp workers are paused. Dot receives a trusted Slack message beginning with DOT-HA-ASSIGNMENTS and a revision on its second line. Grok receives automation_assignments_changed. On notice or startup, read automation_assignments({}) or automation_list({}).assignment_snapshot on the authenticated operational connector. Follow the newest revision. Use key, execution_key, owner, pinned and desired_native_state. Preserve pinned and unlisted native routines. For shared scheduled routines, the canonical definition’s intended_enabled controls eligibility. The designated direct responder is enabled on the selected host. Read back native state before calling automation_assignment_ack({revision}). The caller identity comes from the connector. HA repeats unacknowledged notices every five minutes. After an assignment change read again if an acknowledgement is stale. No handoff calls invocation_start or replays chat history. Per-invocation ownership and lease checks continue to apply.
+Keep an independent assignment subscription active even when WhatsApp workers are paused. Dot receives a trusted Slack message beginning with DOT-HA-ASSIGNMENTS and a revision on its second line. Grok receives automation_assignments_changed. On notice or startup, read automation_assignments({}) or automation_list({}).assignment_snapshot on the authenticated operational connector. Follow the newest revision. Use key, execution_key, owner, pinned and desired_native_state. Preserve pinned and unlisted native routines. For shared scheduled routines, the canonical definition’s intended_enabled controls eligibility. The designated direct responder is enabled on the selected host. Read back native state before calling automation_assignment_ack({revision}). For pending_context_activation verify the completed switch, staged readback and registered routes first, then include switch_id in the acknowledgment. The caller identity comes from the connector. HA repeats unacknowledged notices every five minutes. After an assignment change read again if an acknowledgement is stale. No handoff calls invocation_start or replays chat history. Per-invocation ownership and lease checks continue to apply.
 
 Use the [two-way handover procedure](dot-operating-guide.md#direct-responder-handoff-in-00184) for transitions to either host. A single webhook notice covers the full assignment revision. Pause moved workers first, preserve pins and leave the assignment receiver listening across changes. Reconcile all shared workers from the authenticated snapshot.
 

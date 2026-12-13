@@ -63,6 +63,9 @@ TOOLS = [
 
 for entry in TOOLS:
     options = entry['inputSchema']['properties']
+    if entry['name'] == 'automation_assignment_ack':
+        options['switch_id'] = dict(type='string',pattern='^[0-9a-f]{64}$',
+            description='Required only for pending_context_activation after verified native activation.')
     if entry['name'] == 'automation_get':
         options['if_revision_matches'] = REVISION
     if entry['name'] == 'automation_list':

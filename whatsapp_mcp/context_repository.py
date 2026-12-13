@@ -45,6 +45,17 @@ def awaiting_activation(db):
         WHERE c.phase='complete' AND coalesce(a.ack_revision,-1)<=c.revision""").fetchone() is not None
 
 
+def activation_reference(db, bot):
+    """Only the incoming controller needs this reference to verify the restore."""
+    row = db.execute("""SELECT c.sid,c.source,c.target,c.revision,c.digest,c.bytes
+        FROM context_switch c LEFT JOIN assignment_sync a ON a.bot=c.target
+        WHERE c.phase='complete' AND c.target=? AND coalesce(a.ack_revision,-1)<=c.revision""",
+        (bot,)).fetchone()
+    if row:
+        return dict(zip(('switch_id','source','target','source_revision','sha256','bytes'),row))
+    return None
+
+
 def dashboard_state(db):
     state = current(db)
     if state.get('phase')=='complete' and awaiting_activation(db):

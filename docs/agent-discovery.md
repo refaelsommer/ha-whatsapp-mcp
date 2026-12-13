@@ -1,10 +1,10 @@
 # Discover an existing WhatsApp MCP installation
 
-**0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
+**0.0.202.** See [SQLite backups and switching](context-handoff.md) for daily backups, responder access and [activation acknowledgment](context-handoff.md#activation-acknowledgment). See [owner phone enrollment](owner-phone-pairing.md) for QR routing, the account directory and [checking registration without sending](owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.
 
 For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.
 
-On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
+On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. When the snapshot includes `pending_context_activation`, verify the restored database and pass its `switch_id` alongside the current revision. Do not enable the destination from an upload receipt or use an old phone's permissions.
 
 ## New responder setup
 

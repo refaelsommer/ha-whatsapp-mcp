@@ -1,5 +1,6 @@
-## 0.0.202 · candidate
+## 0.0.202
 
+- Require the incoming assignment acknowledgment to identify the exact pending handoff. Ordinary changes retain revision-only acknowledgment.
 - Prevent a second switch until the incoming responder acknowledges activation. Refuse handoffs when the direct responder is pinned. Preserve unrelated pins.
 - Local and server history scope refusals surface as `scope_review`. Synthetic checks confirmed the last verified backup survives and a local refusal sends no database.
 - Added read-only `paired_phone__route_check` for the active responder. Reject standby history recall before calling the account handler.

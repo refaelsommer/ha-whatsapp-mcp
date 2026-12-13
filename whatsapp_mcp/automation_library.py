@@ -215,7 +215,7 @@ class AutomationLibrary:
                 result = snapshot(db,self.routes)
             elif name == 'automation_assignment_ack':
                 from assignments import acknowledge
-                result = acknowledge(db,args['revision'])
+                result = acknowledge(db,args['revision'],args.get('switch_id'))
             elif name == 'automation_revision':
                 row = db.execute("""SELECT d.bindings,d.revision,h.instructions,h.definition,h.updated_at
                     FROM dot_automations d JOIN automation_digests h USING(key,revision)

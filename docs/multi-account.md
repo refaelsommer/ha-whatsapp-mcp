@@ -1,7 +1,8 @@
 # Single-app WhatsApp MCP migration
 
-## December 13, 2026 · 0.0.202 candidate
+## December 13, 2026 · 0.0.202
 
+- [x] Synthetic verification. Require the incoming assignment acknowledgment to identify the exact pending handoff. Ordinary changes retain revision-only acknowledgment.
 - [x] Synthetic check. Prevent a second switch until the incoming responder acknowledges activation. Refuse handoffs when the direct responder is pinned. Preserve unrelated pins.
 - [x] Local and server history scope refusals surface as `scope_review`. Synthetic checks confirmed the last verified backup survives and a local refusal sends no database.
 - [x] Synthetic enrollment through assignment and `paired_phone__route_check` verified both default names, handover to the incoming bot, stale revision rejection and removal after sign-out. Mocked Slack verification rejected standby recall and cancelled readiness. Hosted enrollment and cold responder verification remain pending.

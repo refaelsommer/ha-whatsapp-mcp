@@ -89,15 +89,23 @@ def snapshot(db, routes):
     owner = effective_owner(db,RESPONDER,state['default'])
     if bot == owner or bot == state['default']:
         state.update(account_inventory.read(db,routes))
+    from context_repository import activation_reference
+    activation = activation_reference(db,bot)
+    if activation:
+        state['pending_context_activation'] = activation
     state.update(caller=bot,unlisted_native_state='preserve',direct_responder=owner)
     return state
 
 
-def acknowledge(db,revision):
+def acknowledge(db,revision,switch_id=None):
     bot = caller.get()
     row = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',(bot,)).fetchone()
     if type(revision) is not int or not row or revision != row[0]:
         raise ValueError('Assignment revision changed. Read the current snapshot.')
+    from context_repository import activation_reference
+    pending = activation_reference(db,bot)
+    if switch_id != (pending['switch_id'] if pending else None):
+        raise ValueError('Read the current assignment and verify context activation.')
     db.execute('UPDATE assignment_sync SET ack_revision=? WHERE bot=?',(revision,bot))
     return dict(caller=bot,revision=revision,acknowledged=True)
 

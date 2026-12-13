@@ -162,7 +162,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             managed_source = (history and owner_context and (caller.get() in history.managed
                               or (caller.get()=='grok' and getattr(history,'managed_return',False)))
                               and (ref,chat) in history.scopes)
-            if include_verified_source.get() or managed_source:
+            # A paired SELF route can answer its current owner request even
+            # when this phone is outside the managed history policy.
+            paired_text = (owner_context and event_ref and event[0] in ('new','edit')
+                           and getattr(pairing,'managed',{}).get(ref)==chat
+                           and scope.get(chat,{}).get('automation')=='owner-phone-'+ref)
+            if include_verified_source.get() or managed_source or paired_text:
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -171,6 +176,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
+                if paired_text:
+                    verified['trigger_kind'] = event[0]
             target_required = event[0]=='reaction' and managed_source
             if owner_context and (include_verified_source.get() or target_required) and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}

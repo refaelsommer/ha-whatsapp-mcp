@@ -6,6 +6,8 @@
 
 Version 0.0.200 adds opt-in enrollment for one privately provisioned second phone. The source account owner must control both phones. Linking a device allows the server to access the linked account and its messages. Keep the QR private. Never forward it, store it in prompts, copy it into logs, or scan one from an unexpected request. Review Linked devices on the phone and unlink any unexpected device, including after an interrupted setup.
 
+On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.
+
 ## Automatic enrollment
 
 For automatic setup, the administrator opts in once on the existing native source with the private option `owner_phone_pairing` set to the JSON string `{"source":"person-a"}`. The automation library, verified publisher, approved SELF invocation and QR delivery on this source must already work. Keep this option for subsequent restarts. Leave enrollment off until independently reviewed. Only link another phone you own. Without a number allowlist the server cannot prove legal ownership of the scanning phone. Never share the QR.

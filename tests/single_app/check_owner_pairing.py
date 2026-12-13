@@ -175,6 +175,59 @@ class PairingTests(TestCase):
         self.assertIsNone(self.accounts.reserved_pairing_slot)
         self.endpoint.call_tool.assert_not_called()
 
+    def test_dot_paired_start_without_history(self):
+        import chat_permissions
+        chat_permissions.initialize(self.accounts)
+        import sqlite3
+        from datetime import datetime, timezone
+        from account_inventory import stamp
+        from named_archive import query
+        from worker_signals import InvocationSourceSocket
+
+        self.automatic()
+        self.request('begin')
+        self.assertEqual(self.request('status')['state'],'linked')
+        catalog = self.activate()
+        generation = self.accounts.generation(self.target)
+        binding = dict(account_ref=self.target,generation_stamp=stamp(self.target,generation))
+        sock = Mock()
+        receiver = InvocationSourceSocket(sock,self.accounts,self.target,generation)
+        archive = sqlite3.connect(':memory:',check_same_thread=False)
+        self.addCleanup(archive.close)
+        archive.execute('CREATE TABLE messages(seq,chat_jid,message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded)')
+        def native(method, params):
+            args = params['arguments']
+            if params['name']=='check_text_send':
+                return dict(structuredContent=dict(jid=self.phone,reply_chat_jid=self.phone,
+                    reply_id=args['reply_to'],allow_send=True,recipient_allowed=True))
+            return dict(structuredContent={})
+        self.enterContext(patch('scoped_client.NativeScopedClient.request',side_effect=native))
+        self.enterContext(patch('archive_client.query',side_effect=lambda root,ref,req:query(archive,req)))
+        for index,kind in enumerate(('new','edit','reaction')):
+            now = datetime.now(timezone.utc).replace(microsecond=0)
+            mid = 'msg'+str(index)
+            text = 'Botfather שלום ' + mid
+            stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+            seconds = int(now.timestamp())
+            archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0)',
+                            (index,self.phone,mid,text,seconds,seconds if kind=='edit' else 0))
+            sock.recv.return_value = f'SOURCE1 {kind} {stamp_utc} {mid} {self.phone}'.encode()
+            receiver.recv(256)
+            batch = [('INVOKE:'+self.phone).encode()]
+            event = receiver.reference_for(batch)
+            receiver.delivery_result(batch,False)
+            args = dict(binding,event_ref=event,epoch=0,language='he')
+            start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
+            self.assertEqual(start['state'],'preparing')
+            self.assertEqual(start.get('trigger_kind'),kind)
+            if kind=='reaction':
+                self.assertNotIn('source_text',start)
+            else:
+                self.assertEqual(start['source_text'],text)
+            self.assertFalse({'owner_context','reply_to','target_message','source_group_name'} & start.keys())
+            fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+            catalog.call_tool('paired_phone__invocation_finish',dict(binding,**fields,cancel=True,release_lease=True))
+
     def test_enrolled_source_is_private_and_survives_restart(self):
         import json
         from account_inventory import stamp, paired_tools

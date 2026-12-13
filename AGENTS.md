@@ -1,5 +1,7 @@
 # Project rules
 
+On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.
+
 For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.
 
 Keep owner phone QR delivery bound to the verified requesting account’s SELF only. Test private and group origins, including two-person groups, and multiple sources without real login material. See [owner pairing](docs/owner-phone-pairing.md).

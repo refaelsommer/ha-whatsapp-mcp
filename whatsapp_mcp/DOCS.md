@@ -222,4 +222,6 @@ Read these fields from a newly accepted owner start or current member rules. The
 
 ### Owner phone enrollment (0.0.200)
 
+On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.
+
 [Private setup and responder procedure](../docs/owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Only the invoking account’s verified SELF chat gets the QR. Every other origin gets a short notice after confirmed delivery. Never send a link or use another account. Enrollment is disabled until privately configured. With `include_enrolled` enabled, use `paired_phone__pair_owner_phone` only in the verified enrolled owner’s SELF with the same accepted invocation and current directory account reference and generation stamp. Never substitute another account. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

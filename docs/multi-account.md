@@ -1,17 +1,23 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · First enrolled SELF invocation
+
+- [x] Live private QR receipt, linked → ready, welcome receipt and route registration verified on 0.0.232. Two enrolled SELF requests reached start and finish but lacked the current message text. No second enrollment attempted.
+- [x] Reproduced the missing field and verified the 0.0.233 fix with a simulated paired worker, real archive verifier and no history grant.
+- [ ] Confirm a fresh live enrolled SELF reply using the verified text after upgrade.
+
 ## December 13, 2026 · Enrolled owner pairing
 
 - [x] Added optional SELF-only pairing from automatically enrolled accounts. Simulated registration, second enrollment, restart, disabled mode, stale scope and delivery constraints tested.
 - [x] Verified 0.0.232 running with enrolled pairing enabled and the three pairing tools advertised by HA. The installed connector reported a successful refresh. The two current native routes advertise pairing. The worker catalog and both packaged builds passed CI.
 - [x] Dot independently discovered all three tools and verified the conditional SELF procedure in both the enabled responder and its matching library backup at revision 52. Dashboard-only sessions remain ineligible.
-- [ ] Verify a real enrolled SELF request separately. No enrolled third phone was available at deployment. No expansion of group access or history scope.
+- [ ] Verify a real enrolled SELF request separately. A subsequent first enrollment is recorded above. No expansion of group access or history scope.
 
 ## December 13, 2026 · Owner SELF delivery
 
 - [x] Retired the unpublished consent site and private link preview. A fresh owner request can deliver only to that account’s own verified SELF. Tested multiple native sources, identity changes, private and group notices, expiry, cancellation and registration with simulated workers.
 - [x] Installed 0.0.231 with both native owners configured. After restart, HA advertised both source-qualified pairing operations. Dot verified matching responder and library instructions at revision 50. After the plugin refresh Dot confirmed current SELF-only wording and both native pairing tools. The offline Dot catalog test verifies the second owner’s Hebrew request with an English invocation name and rejects use of the first account’s tool for that request.
-- [ ] Verify actual SELF delivery, the origin notice and a successful scan separately. Grok contact deferred.
+- [x] Verified SELF delivery and successful scan. Separate non-SELF origin notice remains untested. Grok contact deferred.
 
 ## December 13, 2026 · Installation guides
 

@@ -1,3 +1,7 @@
+## 0.0.233
+
+- Return verified current owner text and trigger kind on accepted event-reference starts for enrolled SELF accounts, including phones outside managed history. No new archive, member or cross-chat access.
+
 ## 0.0.232
 
 - Allow automatically enrolled owners to request another QR in their own SELF chat when the administrator enables `include_enrolled`. Use the stable generation-bound pairing tool without granting general media access.

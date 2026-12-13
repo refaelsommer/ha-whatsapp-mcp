@@ -16,6 +16,7 @@ class LinkedChats:
         self.generations = {}
         self.owners = {}
         self.self_only = set()
+        self.automatic = False
 
     @classmethod
     def selected(cls, entries, accounts, catalog, resolve_self):
@@ -40,6 +41,18 @@ class LinkedChats:
             policy.register(ref, generation, resolve_self(ref), self_only=self_only)
         return policy
 
+    def include_linked(self, catalog, resolve_self):
+        """Only configured local routes qualify. Persist the SELF ceiling across rebuilds."""
+        self.automatic = True
+        for ref, generation in catalog.local_generations.items():
+            if not generation or ref in self.generations:
+                continue
+            paired = ref in getattr(catalog, 'paired_phones', {})
+            if not paired and ref not in catalog.invocation_providers:
+                continue
+            restricted = paired or ref in getattr(catalog, 'self_only_routes', ())
+            self.register(ref, generation, resolve_self(ref), self_only=restricted)
+
     def register(self, ref, generation, owner, *, self_only=False):
         if not owner or not PERSON.fullmatch(owner):
             raise ValueError('Missing linked identity')
@@ -53,6 +66,11 @@ class LinkedChats:
             if db.execute('SELECT generation,owner FROM context_account_bindings WHERE ref=?',
                           (ref,)).fetchone()!=(generation,owner):
                 raise ValueError('History account changed; review required')
+            if self.automatic:
+                db.execute('CREATE TABLE IF NOT EXISTS context_self_ceiling(ref TEXT PRIMARY KEY)')
+                if self_only:
+                    db.execute('INSERT OR IGNORE INTO context_self_ceiling VALUES(?)', (ref,))
+                self_only = db.execute('SELECT 1 FROM context_self_ceiling WHERE ref=?', (ref,)).fetchone()
         if self_only:
             self.self_only.add(ref)
         self.owners[ref] = owner

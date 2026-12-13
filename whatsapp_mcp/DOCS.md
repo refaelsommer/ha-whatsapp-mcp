@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**History for new phones** · In 0.0.238, administrators using HA for both bots can [opt in to automatic history enrollment](../docs/context-handoff.md#automatic-history-for-linked-accounts). Keep the existing managed account list. Paired phones use their own self-chat only. Earlier WhatsApp messages are never imported by this setting.
+
 **Paired SELF replies** · Version 0.0.237 includes the verified reaction target and available direct quote. [Reply checks](../docs/owner-phone-pairing.md#replies-on-an-enrolled-phone)
 
 **Invocation triggers** · Use an existing name followed by `add name Ruby` or `add reaction 🔔`. Use `remove name Ruby` or `remove reaction 🔔` for one deletion. Keep the last name and last configured reaction. Check the returned lists. Three letters minimum. Members need the account owner to approve the code in the same chat. See [examples and setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/invocation-triggers.md).

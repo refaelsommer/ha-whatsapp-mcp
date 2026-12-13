@@ -16,7 +16,9 @@ Use the original accepted account, generation, chat, message, token, epoch and l
 
 ### If the bot sees the quote but cannot summarize the day
 
-Compare the assignment directory with the [managed account selection](context-handoff.md). Match the exact account and generation, with `self_only: true` for an enrolled phone. A registered phone can reply even when it is absent from this selection. In that case HA skips recording and recent context and rejects history search for that phone. Changing the bot or refreshing its tools cannot add the missing history. Changes to the selected set require approved scope and migration of the active policy binding. Do not edit the option alone on a live selection or assume earlier messages will be backfilled.
+Compare the current assignment directory with the effective managed history scope. Under the default pinned policy, a registered phone outside `managed_accounts` can reply while HA skips recording and recent context and rejects history search for that phone. From 0.0.238 an administrator can [enable automatic history for linked accounts](context-handoff.md#automatic-history-for-linked-accounts) without replacing the pinned list. Check the current account, generation and exact SELF identity in either mode.
+
+The pairing option `include_enrolled` controls who can request another QR. History uses a separate `auto_include_linked` setting. Neither a QR receipt nor a refreshed tool catalog establishes recall. Test two fresh SELF invocations after enrollment. Earlier unrecorded messages remain unavailable.
 
 ## Automatic enrollment
 

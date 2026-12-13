@@ -1,5 +1,7 @@
 # Project rules
 
+For [automatic managed history](docs/context-handoff.md#automatic-history-for-linked-accounts), preserve configured generation pins and SELF restrictions. Test existing selections, later enrollment, restart and identity mismatch. Never infer history access from pairing alone or backfill old messages.
+
 Keep [trigger decisions](docs/invocation-triggers.md) account-bound. Require three letters on new names, server validation for both surfaces and same-chat owner approval for member proposals. Never turn a member event into an owner write.
 
 On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.

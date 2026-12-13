@@ -120,4 +120,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
                         [r['ref'] for r in routes if 'url' not in r])
     catalog.trigger_edits = signal_lists is not None
     catalog.invocation_providers = providers
+    catalog.self_only_routes = {ref for ref in providers
+        if {route['automation'] for route in profiles[ref].get('invocation_routes', {}).values()}
+        == {'owner-phone-' + ref}}
     return catalog

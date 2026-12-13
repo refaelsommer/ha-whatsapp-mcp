@@ -9,6 +9,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 | Set up Grok | [Connect the webhook and runtime](docs/grok-bot-install.md#start-here-on-a-new-grok-account) |
 | Add or remove invocation names or emoji | [Owner commands and same-chat member approval](docs/invocation-triggers.md) |
 | Answer a reaction on a newly linked phone | [Paired SELF replies](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone) |
+| Give new phones isolated history automatically | [Enable managed account enrollment](docs/context-handoff.md#automatic-history-for-linked-accounts) in 0.0.238. Paired phones keep SELF-only access. |
 | Replace an existing bot | [Recover the saved installation](docs/fresh-install.md#replace-a-hosted-account) |
 | Fix a stalled switch or missing replies | [Diagnose by stage](docs/fresh-install.md#diagnose-the-last-successful-step) |
 

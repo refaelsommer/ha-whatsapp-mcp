@@ -1,3 +1,7 @@
+## 0.0.238
+
+- Add optional `auto_include_linked` for installations using HA-managed history on both responders. Preserve existing account restrictions and enroll verified linked routes automatically. Paired accounts stay SELF-only. No archive backfill or new grants.
+
 ## 0.0.237
 
 - Give paired SELF responders the verified reaction target and available same-chat quote. Preserve the separate history and owner-action boundaries.

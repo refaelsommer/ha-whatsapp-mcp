@@ -223,7 +223,7 @@ class OwnerPairing:
             if rebuilt.local_generations.get(ref) != generation or ref not in handlers:
                 raise ValueError('Missing paired account binding')
             history = getattr(getattr(catalog,'context_sync',None),'service',None)
-            if history and history.all_linked:
+            if history and (history.all_linked or history.auto_include_linked):
                 history.scopes.register(ref,generation,self.expected,self_only=True)
             # Readers can be iterating the existing endpoint directory during discovery.
             catalog.endpoints = {**catalog.endpoints, ref: rebuilt.endpoints[ref]}

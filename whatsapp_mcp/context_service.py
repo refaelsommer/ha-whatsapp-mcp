@@ -170,6 +170,9 @@ class ContextService:
                 not self.dot_start_context or self.grok_mcp_readback or 'reader_tokens' in config
                 or 'managed_accounts' not in config)):
             raise ValueError('Managed return requires pinned accounts and HA owner readers only')
+        self.auto_include_linked = config.get('auto_include_linked', False)
+        if type(self.auto_include_linked) is not bool or (self.auto_include_linked and not self.managed_return):
+            raise ValueError('Automatic enrollment requires HA-managed return')
         self.all_linked = config.get('all_linked_chats',False)
         if type(self.all_linked) is not bool:
             raise ValueError('Invalid history mode')
@@ -187,6 +190,8 @@ class ContextService:
             self.policy = digest(json.dumps([mode,bindings],sort_keys=True))
             self.validate = scope_validator(self.scopes.permits)
             self.full_history = True
+            if self.auto_include_linked:
+                self._include_linked(bindings, resolve_self)
         elif standalone:
             from context_accounts import BackupScope, LinkedChats
             if len(standalone)!=1 or self.managed or self.all_linked or {'scopes','reader_tokens'} & config.keys():
@@ -225,6 +230,38 @@ class ContextService:
                 self.path(db,bot)
         self.deployments = {}
         sync.service = self
+
+    def _include_linked(self, bindings, resolve_self):
+        """Migrate only the exact pinned predecessor, without rewriting live files."""
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from context_repository import busy
+
+        base = frozenset(self.generations)
+        self.scopes.include_linked(self.catalog, resolve_self)
+        expanded = digest(json.dumps(['managed-both-auto-v1', bindings], sort_keys=True))
+        validate_base = scope_validator(lambda ref, chat, scope:
+                                        ref in base and self.scopes.permits(ref, chat, scope))
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            self.check(db)
+            rows = db.execute('SELECT bot,sid,policy FROM context_active').fetchall()
+            anchors = dict(db.execute('SELECT bot,sid FROM context_host_selection'))
+            if anchors != {bot:sid for bot,sid,_ in rows}:
+                raise ValueError('Missing managed selection')
+            if any(policy != expanded for _,_,policy in rows):
+                if busy(db) or awaiting_activation(db):
+                    raise ValueError('Finish pending handoff before migrating history')
+                for bot,_,_ in rows:
+                    path = self.path(db, bot)
+                    with TemporaryDirectory(dir=self.root) as tmp:
+                        snapshot = Path(tmp) / 'snapshot'
+                        online_backup(path, snapshot)
+                        check_file(snapshot)
+                        validate_base(snapshot)
+                        self.validate(snapshot)
+                db.execute('UPDATE context_active SET policy=? WHERE policy=?', (expanded, self.policy))
+        self.policy = expanded
 
     def owner_reader(self,bot):
         return self.dot_start_context and (bot=='dot' or (bot=='grok' and self.managed_return))

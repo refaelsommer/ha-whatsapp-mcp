@@ -281,6 +281,198 @@ class Handoff(unittest.TestCase):
         self.assertEqual(current(self.db)['phase'],'verify')
         return service,create
 
+    def _linked_migration(self):
+        from account_inventory import stamp
+        from context_service import ContextService
+        previous,_ = self._managed_stage()
+        self.sync.tick({})
+        self.acknowledge_activation()
+        paired = self.accounts.add('Enrolled','paired-generation')
+        self.dot.local_generations[paired] = 'paired-generation'
+        owners = {self.ref:'123@s.whatsapp.net',paired:'456@s.whatsapp.net'}
+        self.dot.paired_phones = {paired:owners[paired]}
+        entry = dict(account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),self_only=False)
+        config = dict(managed=['dot'],dot_start_context=True,managed_grok_return=True,
+                      managed_accounts=[entry],auto_include_linked=True)
+        def create(**extra):
+            return ContextService(self.sync,config|extra,catalog=self.dot,resolve_self=owners.__getitem__)
+        return previous,paired,owners,create
+
+    def test_auto_linked_migration_and_restart(self):
+        from context_service import read_rows
+        previous,paired,owners,create = self._linked_migration()
+        old,own = owners[self.ref],owners[paired]
+        self.assertNotIn((paired,own),previous.scopes)
+        previous.record(self.ref,'example-generation',old,'original','a'*32,'existing text')
+        paths = {bot:previous.path(self.db,bot) for bot in ('dot','grok')}
+        files = {bot:path.read_bytes() for bot,path in paths.items()}
+        snapshot = self.result_snapshot(self.grok)
+        slot = self.db.execute('SELECT * FROM context_slot').fetchone()
+        service = create()
+        self.assertNotEqual(service.policy,previous.policy)
+        self.assertEqual(self.result_snapshot(self.grok),snapshot)
+        self.assertEqual(self.db.execute('SELECT * FROM context_slot').fetchone(),slot)
+        for bot,path in paths.items():
+            self.assertEqual(service.path(self.db,bot),path)
+            self.assertEqual(path.read_bytes(),files[bot])
+        self.assertEqual(service.scopes[paired,own],'owner-self')
+        self.assertEqual(service.scopes[self.ref,'123@g.us'],'group')
+        for chat in (old,'123@g.us'):
+            with self.assertRaises(ValueError):
+                service.selected(self.db,'grok',paired,chat)
+            service.record(paired,'paired-generation',chat,'wrong-chat','c'*32,'out of scope')
+        service.record(paired,'other-generation',own,'stale','d'*32,'wrong generation')
+        service.record(paired,'paired-generation',own,'request','b'*32,'new text')
+        service.record(paired,'paired-generation',own,'request','b'*32,'new reply',receipt='receipt')
+        # A later enrollment joins at runtime without another policy migration.
+        later = self.accounts.add('Later','later-generation')
+        owners[later] = '789@s.whatsapp.net'
+        service.scopes.register(later,'later-generation',owners[later],self_only=True)
+        self.dot.local_generations[later] = 'later-generation'
+        self.dot.paired_phones[later] = owners[later]
+        service.record(later,'later-generation',owners[later],'request','b'*32,'later text')
+        self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)
+        restarted = create()
+        self.assertEqual(restarted.policy,service.policy)
+        self.assertEqual(restarted.selected(self.db,'grok',paired,own),paths['grok'])
+        self.assertNotIn((later,own),restarted.scopes)
+        restarted.record(paired,'paired-generation',own,'request','b'*32,'duplicate')
+        restarted.validate(paths['grok'])
+        with closing(sqlite3.connect(paths['grok'])) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM turns WHERE account=?',(paired,)).fetchone(),(2,))
+            turns = read_rows(db,paired,own,None,full=True)['turns']
+            self.assertEqual([(row['role'],row['text']) for row in turns],
+                             [('user','new text'),('assistant','new reply')])
+            original = read_rows(db,self.ref,old,None,full=True)['turns']
+            self.assertEqual(original[-1]['text'],'existing text')
+            later_rows = read_rows(db,later,owners[later],None,full=True)['turns']
+            self.assertEqual([row['text'] for row in later_rows],['later text'])
+        del self.dot.paired_phones[later]
+        self.dot.invocation_providers = {later:object()}
+        rebuilt = create()
+        self.assertEqual(rebuilt.scopes[later,owners[later]],'owner-self')
+        self.assertNotIn((later,'123@g.us'),rebuilt.scopes)
+        owners[later] = old
+        with self.assertRaises(ValueError):
+            create()
+
+    def test_auto_linked_paired_reader_grok(self):
+        self._linked_reader('grok')
+
+    def test_auto_linked_paired_reader_dot(self):
+        self._linked_reader('dot')
+
+    def _linked_reader(self,bot):
+        import json
+        from account_inventory import stamp
+        from chat_permissions import initialize
+        from cloud_catalog import AccountEndpoint
+        from datetime import datetime, timezone
+        from owner_phone_policy import route
+        from scoped_invocation import bind
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from worker_signals import InvocationSourceSocket
+        initialize(self.accounts)
+        _,paired,owners,create = self._linked_migration()
+        service = create()
+        chat = owners[paired]
+        generation = self.accounts.generation(paired)
+        key = 'owner-phone-'+paired
+        with self.db:
+            self.db.execute('CREATE TABLE IF NOT EXISTS owner_auto_phones '
+                            '(target TEXT PRIMARY KEY, generation TEXT, source TEXT, source_generation TEXT, jid TEXT)')
+            self.db.execute('INSERT INTO owner_auto_phones VALUES(?,?,?,?,?)',
+                            (paired,generation,self.ref,'example-generation',chat))
+        self.dot.library.routes |= {paired}
+        self.dot.library.call('automation_save',dict(key=key,revision=0,definition=dict(
+            schema_version=1,name='Fixture',instructions='Test',accounts=[paired],
+            triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+        def worker(name,args):
+            if name=='check_text_send':
+                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id=args['reply_to'],
+                                                   allow_send=True,recipient_allowed=True))
+            if name in ('message_context','typing'):
+                return dict(structuredContent=dict(chat_jid=chat))
+            raise AssertionError(name)
+        endpoint = AccountEndpoint(paired,set(route(paired)['tools']),lambda:[],worker)
+        profile = dict(cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],
+                       signal=dict(invocation_names='Example'),
+                       invocation_routes={chat:dict(automation=key,editable=False,quote_required=True)})
+        approvals = SimpleNamespace(accounts=self.accounts,root=self.accounts.root,
+                                    pairing=SimpleNamespace(sources=set(),managed=self.dot.paired_phones))
+        bound = bind(endpoint,profile,approvals,self.dot.library)
+        self.dot.endpoints[paired] = bound
+        for name in bound.allowed_tools:
+            self.dot.routes[self.dot.name(paired,name)] = bound,name
+        service.record(paired,generation,chat,'first','b'*32,'earlier request')
+        service.record(paired,generation,chat,'first','b'*32,'earlier answer',receipt='receipt')
+        if bot=='dot':
+            self.begin('dot')
+            for phase in ('restore','verify','complete'):
+                self.sync.tick({})
+                self.assertEqual(current(self.db)['phase'],phase)
+            self.acknowledge_activation()
+        active = self.grok if bot=='grok' else self.dot
+        self.server.principals[self.server.authorization] = active
+        sock = Mock()
+        now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()
+        receiver = InvocationSourceSocket(sock,self.accounts,paired,generation)
+        receiver.recv(256)
+        event = receiver.reference_for([('INVOKE:'+chat).encode()])
+        request = dict(event_ref=event,epoch=0,language='en',account_ref=paired,generation_stamp=stamp(paired,generation))
+        with patch('scoped_invocation.archive_client.query',return_value=dict(
+                verified=True,later_message=False,source_text='what did I write?')):
+            rpc = dict(jsonrpc='2.0',id=1,method='tools/call',
+                       params=dict(name='paired_phone__invocation_start',arguments=request))
+            with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
+                conn.request('POST','/mcp',json.dumps(rpc),{'Authorization':'Bearer '+'a'*32,
+                             'Content-Type':'application/json'})
+                reply = json.load(conn.getresponse())
+            self.assertNotIn('error',reply)
+            start = reply['result']['structuredContent']
+        self.assertEqual([t['text'] for t in start['owner_context']['turns']],['earlier request','earlier answer'])
+        fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}
+        search = dict(fence,account_ref=paired,event_ref=event)
+        rows = active.call_tool('context_db_search',search)['structuredContent']['turns']
+        self.assertEqual([r['text'] for r in rows],['earlier answer','earlier request'])
+        for change in (dict(chat_jid=owners[self.ref]),dict(account_ref=self.ref),dict(executor_token='x'*32)):
+            with self.assertRaises(ValueError):
+                active.call_tool('context_db_search',search|change)
+
+    def test_auto_linked_migration_waits_for_activation(self):
+        from context_repository import awaiting_activation
+        service,create = self._managed_stage()
+        with self.assertRaises(ValueError):
+            create(auto_include_linked=True)
+        self.sync.tick({})
+        self.assertTrue(awaiting_activation(self.db))
+        with self.assertRaises(ValueError):
+            create(auto_include_linked=True)
+        self.assertEqual(self.db.execute('SELECT DISTINCT policy FROM context_active').fetchall(),
+                         [(service.policy,)])
+        self.acknowledge_activation()
+        self.assertNotEqual(create(auto_include_linked=True).policy,service.policy)
+
+    def test_auto_linked_rejects_policy_or_generation_change(self):
+        previous,paired,_,create = self._linked_migration()
+        before = self.db.execute('SELECT * FROM context_active ORDER BY bot').fetchall()
+        for extra in (dict(auto_include_linked=1),dict(managed_grok_return=False)):
+            with self.assertRaises(ValueError):
+                create(**extra)
+        self.dot.local_generations[paired] = 'mismatched-generation'
+        with self.assertRaises(ValueError):
+            create()
+        self.dot.local_generations[paired] = 'paired-generation'
+        self.assertEqual(self.db.execute('SELECT * FROM context_active ORDER BY bot').fetchall(),before)
+        with self.db:
+            self.db.execute("UPDATE context_active SET policy=? WHERE bot='grok'",('f'*64,))
+        with self.assertRaises(ValueError):
+            create()
+        self.assertEqual(self.db.execute("SELECT policy FROM context_active WHERE bot='dot'").fetchone(),
+                         (previous.policy,))
+
     def test_managed_return_cancel_during_cold_read(self):
         service,_ = self._managed_stage()
         with patch('context_readback.cold_read',side_effect=lambda *a:cancel(self.accounts,self.sid)):

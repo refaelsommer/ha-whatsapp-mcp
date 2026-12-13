@@ -4,7 +4,8 @@
 
 - [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.
 - [x] Deployed 0.0.241 after [worker and packaged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49147632610). Confirmed the effective responder, active managed selection, unchanged pins, registered base route and new directory policy. Dot independently verified that the active native instructions and MCP backup match at revision 59.
-- [ ] Check a fresh authorized non-SELF owner request and its delivery receipt. Grok acknowledged the handoff in its mailbox. Its native alignment remains unverified.
+- [x] Hosted Dot handled two distinct owner reactions in one Write-approved private chat on an enrolled phone. MCP verified the reply scope for each request. Both produced one same-chat WhatsApp receipt, a completion reaction and a confirmed lease release. Group coverage remains synthetic. This reply-only check did not exercise media retrieval or history.
+- [ ] Verify standby Grok’s native alignment separately. Its mailbox acknowledged receipt.
 
 ## December 13, 2026 · Stream size and read failures
 

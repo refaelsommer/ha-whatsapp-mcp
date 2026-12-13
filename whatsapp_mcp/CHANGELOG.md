@@ -1,3 +1,8 @@
+## 0.0.221
+
+- Preserve ordinary Hebrew sentences in managed SQLite. Word count alone no longer redacts text. Explicit secret filters remain. Previously redacted text cannot be restored from SQLite.
+- Include timestamps and original bot attribution in visible owner history. Flag hidden gaps in unfiltered scans. Add bounded admin-only SELF metadata diagnostics.
+
 ## 0.0.220
 
 - Add an opt-in HA-managed return to Grok with independent SQLite integrity and SHA-256 checks in a fresh process. HA handles subsequent owner context, history search and snapshots after the verified return.

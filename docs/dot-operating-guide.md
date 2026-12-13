@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+For managed owner history see [timeline diagnostics](context-handoff.md#timeline-diagnostics). Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
+
 ## Pairing, backups and responder handoff
 
 1. On an explicit owner request to add an account by QR (הוספת חשבון וואטסאפ), use the source account’s [pairing procedure](owner-phone-pairing.md#grok-and-dot-procedure) once. Only `ready` permits the introduction. Never handle the QR yourself.

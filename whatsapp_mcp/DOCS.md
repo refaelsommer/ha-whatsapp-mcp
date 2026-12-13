@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+For managed owner history see [timeline diagnostics](../docs/context-handoff.md#timeline-diagnostics). Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
+
 ## Accounts and history
 
 - **Add a phone by QR** (הוספת חשבון וואטסאפ). On an opted-in source, explicitly ask to link another WhatsApp account you own. Open the protected HA link in a private conversation or verified two-person group, or check your own SELF chat for the QR. Keep the code private. After a successful scan, wait for the welcome. Test `העוזר האישי שלי` or `Botfather` followed by a question in the new phone’s SELF chat. See [setup, delivery and expiry](../docs/owner-phone-pairing.md).

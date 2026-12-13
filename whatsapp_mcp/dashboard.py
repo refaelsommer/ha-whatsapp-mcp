@@ -181,6 +181,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,section)
             title = tr("Queues")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
+        if path == '/context-self-audit':
+            from context_audit import self_audit
+            try:
+                result = self_audit(self.server.accounts,self.path.partition('?')[2])
+            except (ValueError, OSError, sqlite3.Error):
+                return self.reply(400,'Unavailable','text/plain')
+            return self.reply(200,json.dumps(result),'application/json')
         if path == '/context-status':
             import context_repository
             from sync_view_model import SyncViewModel

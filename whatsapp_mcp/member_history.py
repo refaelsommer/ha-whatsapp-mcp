@@ -56,7 +56,7 @@ def capture(responder,db,event,policy,text,receipt=None):
             return 'off'
         service,ref,chat,mid,_ = binding(responder,db,event,policy)
         name = policy.get('requester_name')
-        sender = name[:128] if not receipt and name and not sensitive(name,()) else None
+        sender = name[:128] if not receipt and name and not sensitive(name) else None
         service.write_turn(db,responder.bot,ref,chat,mid,event,text,receipt,
                            datetime.now(timezone.utc),sender,'member')
         return access(policy)
@@ -95,7 +95,7 @@ def recall(responder,args):
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
             reader.execute('PRAGMA trusted_schema=OFF')
             reader.execute('BEGIN')
-            result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref),
+            result = read_rows(reader,ref,chat,event,
                                full=True,search=search,caller_kind='member',group_history=True)
         if authorize(db)!=original:
             raise ValueError('Group selection changed')

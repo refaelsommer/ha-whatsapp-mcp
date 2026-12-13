@@ -185,11 +185,12 @@ class Handoff(unittest.TestCase):
         endpoint.call_tool.return_value = dict(structuredContent=dict(requesting_account=self.ref))
         fence = dict(chat_jid=chat,message_id='source',account_ref=self.ref,epoch=1,executor_token='a'*48)
         result = reader.call_tool('context_db_recall',fence)['structuredContent']
+        self.assertTrue(result['has_hidden_turns'])
         self.assertEqual(result['answer_previous'],dict(role='user',state='redacted'))
         turns = result['turns']
         self.assertNotIn('later edit',[turn['text'] for turn in turns])
-        self.assertNotIn('עוזר בדיקה א ב ג ד ה ו',[r['text'] for r in turns])
-        self.assertEqual([r['text'] for r in turns][-3:],['עוזר בדיקה המשפט שלי הוא ענן סגול','purple cloud','confirmed'])
+        self.assertIn('עוזר בדיקה א ב ג ד ה ו',[r['text'] for r in turns])
+        self.assertEqual([r['text'] for r in turns][-4:],['עוזר בדיקה המשפט שלי הוא ענן סגול','עוזר בדיקה א ב ג ד ה ו','purple cloud','confirmed'])
         with self.assertRaises(ValueError):
             reader.call_tool('context_db_recall',dict(fence,chat_jid='other'))
         from invocation_identity import invocation_action_key
@@ -596,7 +597,21 @@ class Handoff(unittest.TestCase):
     def test_managed_return_owner_restore(self):
         self._owner_restore(True,return_to_grok=True)
 
-    def _owner_restore(self,selected,return_to_grok=False):
+    def test_hebrew_prose_is_not_a_secret_indicator(self):
+        from context_service import sensitive
+        for text in ('מה סיפרתי לך בפנייה הקודמת היום', 'אז תביא לי את כל מה שהתכתבתי איתך היום'):
+            self.assertFalse(sensitive(text))
+        for text in ('הקוד שלי הוא ענן', 'קוד: ענן', 'OTP 123456', 'סיסמה'):
+            self.assertTrue(sensitive(text))
+
+    def test_dot_queued_reply_survives_managed_return(self):
+        self._owner_restore(True, delivery='queued')
+
+    def test_dot_direct_reply_survives_managed_return(self):
+        self._owner_restore(True, delivery='direct')
+
+    def _owner_restore(self,selected,return_to_grok=False,delivery=None):
+        deliver_reply = delivery is not None
         import json
         from datetime import datetime, timezone
         from types import SimpleNamespace
@@ -614,7 +629,7 @@ class Handoff(unittest.TestCase):
         self.dot.local_generations.update({self.ref:generation,second:'other-generation'})
         from account_inventory import stamp
         entry = dict(account=self.ref,generation_stamp=stamp(self.ref,generation),self_only=False)
-        config = dict(managed=['dot'],dot_start_context=True,managed_grok_return=return_to_grok)
+        config = dict(managed=['dot'],dot_start_context=True,managed_grok_return=return_to_grok or deliver_reply)
         if selected:
             config.update(managed_accounts=[entry])
             for extra in (dict(managed=[]),dict(dot_start_context=False),dict(all_linked_chats=True),
@@ -695,8 +710,10 @@ class Handoff(unittest.TestCase):
             self.acknowledge_activation()
             self.server.principals[self.server.authorization]=self.grok
         def worker(name,args):
+            if name=='send_message' and deliver_reply:
+                return dict(structuredContent=dict(chat_jid=chat,id='dot-receipt',from_me=True))
             if name=='check_text_send':
-                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='source',
+                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id=args['reply_to'],
                                                    allow_send=True,recipient_allowed=True))
             if name in ('message_context','typing'):
                 return dict(structuredContent=dict(chat_jid=chat))
@@ -707,6 +724,8 @@ class Handoff(unittest.TestCase):
                        signal=dict(invocation_names='Example'),
                        invocation_routes={chat:dict(automation=key,editable=False,quote_required=True)})
         approvals = SimpleNamespace(accounts=self.accounts,root=self.accounts.root)
+        if deliver_reply:
+            profile['token'] = 'fixture-only'
         bound = bind(endpoint,profile,approvals,self.dot.library)
         self.dot.endpoints[self.ref] = bound
         self.dot.local_generations[self.ref] = generation
@@ -739,7 +758,7 @@ class Handoff(unittest.TestCase):
             fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}
             search = dict(fence,account_ref=self.ref,event_ref=event,query='older message')
             self.assertIn('context_db_search',[t['name'] for t in self.dot.list_tools()])
-            self.assertEqual('context_db_search' in [t['name'] for t in self.grok.list_tools()],return_to_grok)
+            self.assertEqual('context_db_search' in [t['name'] for t in self.grok.list_tools()],return_to_grok or deliver_reply)
             page = rpc('context_db_search',search)
             self.assertEqual(page['next_offset'],5)
             tail = rpc('context_db_search',dict(search,offset=page['next_offset']))
@@ -754,6 +773,50 @@ class Handoff(unittest.TestCase):
             with self.assertRaises(ValueError):
                 other.call_tool('context_db_search',search)
             self.assertNotIn('owner_context',rpc('invocation_start',dict(fence,language='en'),repeated=True))
+            if deliver_reply:
+                from invocation_outbox import process_one, status
+                answer = '🤖 בפנייה הקודמת אמרת לי שהמשפט שלך הוא ענן סגול'
+                outcome = rpc('invocation_finish',dict(fence,text=answer,queued=delivery=='queued',
+                              release_lease=True,checkpoint_revision=0,checkpoint={}))
+                if delivery=='queued':
+                    self.assertEqual(outcome['state'],'queued')
+                    self.assertTrue(process_one(self.accounts,self.dot,self.ref,profile['token']))
+                    outcome = status(self.accounts,self.ref,generation,outcome['job_id'],fence['executor_token'])
+                    self.assertEqual(outcome['state'],'sent')
+                self.assertEqual(outcome['receipt'],'dot-receipt')
+                self.begin('grok')
+                for phase in ('restore','verify','complete'):
+                    self.sync.tick({})
+                    self.assertEqual(current(self.db)['phase'],phase)
+                self.acknowledge_activation()
+                with closing(sqlite3.connect(service.path(self.db,'grok'))) as db:
+                    self.assertEqual(db.execute('SELECT role,source_bot,text FROM turns WHERE reply_to_event_ref=?',
+                                                (event,)).fetchall(),[('assistant','dot',answer)])
+                from context_audit import self_audit
+                epoch = int(datetime.now(timezone.utc).timestamp())
+                window = f'account={self.ref}&start={epoch-60}&end={epoch+60}'
+                report = self_audit(self.accounts,window)
+                self.assertEqual(report['active'],'grok')
+                self.assertIn(('dot','assistant','ok'),[(r['source_bot'],r['role'],r['status']) for r in report['rows']])
+                self.assertNotIn('text',str(report))
+                for invalid in (window+'&chat=other',window+'&account=other','account=other&start=0&end=1',f'account={self.ref}&start=0&end=3601'):
+                    with self.assertRaises(ValueError):
+                        self_audit(self.accounts,invalid)
+                self.server.principals[self.server.authorization]=self.grok
+                sock.recv.return_value = f'SOURCE1 new {now} next {chat}'.encode()
+                receiver = InvocationSourceSocket(sock,self.accounts,self.ref,generation)
+                receiver.recv(256)
+                followup = receiver.reference_for([('INVOKE:'+chat).encode()])
+                self.assertNotEqual(followup,event)
+                fresh = rpc('invocation_start',dict(event_ref=followup,epoch=0,language='en'))
+                turns = fresh['owner_context']['turns']
+                self.assertEqual([(t['role'],t['source_bot'],t['text']) for t in turns[-2:]],
+                                 [('user','dot','what did I write?'),('assistant','dot',answer)])
+                request = {k:fresh[k] for k in search if k!='query'}
+                first = rpc('context_db_search',request)['turns'][0]
+                self.assertEqual(first,turns[-1])
+                self.assertEqual(rpc('context_db_search',dict(request,query='ענן'))['turns'],[first])
+                return
             rpc('invocation_finish',dict(fence,cancel=True,release_lease=True,
                                         checkpoint_revision=0,checkpoint={}))
             with self.assertRaises(ValueError):

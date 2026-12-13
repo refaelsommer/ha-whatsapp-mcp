@@ -33,23 +33,12 @@ READY = tool('context_db_ready','Commit only after successful responder prefligh
 LOCAL = ZoneInfo('Asia/Jerusalem')
 RECALL_LIMIT = 5
 RECALL_TEXT_LIMIT = 400
-SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|קוד|סיסמ|(?:\d[ -]?){4,}|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
+SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|\b[ובהלכמש]*קוד(?:ים)?\b|סיסמ|(?:\d[ -]?){4,}|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
 
 
-HEBREW_SEQUENCE = re.compile(r'(?:[א-ת]+\s+){5}[א-ת]+')
-
-
-def sensitive(text, names):
-    # Only a verified account invocation prefix can be excluded from the
-    # six-word heuristic. Check explicit secret indicators on the entire text.
-    if SENSITIVE.search(text):
-        return True
-    body = text.lstrip()
-    for name in names:
-        if body.startswith(name) and body[len(name):len(name)+1].isspace():
-            body = body[len(name):]
-            break
-    return bool(HEBREW_SEQUENCE.search(body))
+def sensitive(text):
+    # Language and word count alone are not evidence of a secret.
+    return bool(SENSITIVE.search(text))
 
 
 def digest(value):
@@ -67,8 +56,9 @@ MAX_OFFSET = 2**31-1
 
 def search_schema():
     from scoped_invocation import COMMON
-    schema = tool(SEARCH_NAME, 'Search earlier owner turns for the currently accepted invocation. '
-                  'Copy its exact references, token and epoch. Optional literal query and next_offset for paging.',
+    schema = tool(SEARCH_NAME, 'Search earlier turns in this accepted owner invocation’s chat, including both bots’ replies. '
+                  'Copy all required fields including event_ref from the accepted start. For a timeline omit query, '
+                  'page with next_offset and use role, source_bot and ts_utc. has_hidden_turns signals gaps in unfiltered history. Never claim completeness.',
                   dict(COMMON,account_ref=dict(type='string',pattern='^person-[a-j]$'),
                        event_ref=dict(type='string',pattern='^[0-9a-f]{32}$')))
     schema['inputSchema']['properties'].update(query=dict(type='string',minLength=1,maxLength=MAX_QUERY_CHARS),
@@ -77,7 +67,7 @@ def search_schema():
     return schema
 
 
-def read_rows(db, account, chat, event, names=(), *, full=False, search=None, caller_kind="owner", group_history=False):
+def read_rows(db, account, chat, event, *, full=False, search=None, caller_kind="owner", group_history=False):
     """Bound recall to the accepted turn, even after delayed or concurrent activity."""
     scope = (account,chat)
     if event is None:  # Storage preflight only, before any invocation exists.
@@ -93,19 +83,20 @@ def read_rows(db, account, chat, event, names=(), *, full=False, search=None, ca
     include_members = group_history and bool(GROUP.fullmatch(chat))
     needle, skip = search or ('',0)
     limit = RECALL_TEXT_LIMIT if search is None else TEXT_LIMIT
-    rows = db.execute("""SELECT role,text,requester_name,status,truncated,ts_utc FROM turns
+    rows = db.execute("""SELECT role,text,requester_name,status,truncated,ts_utc,source_bot FROM turns
         WHERE account=? AND chat_id=? AND (caller_kind='owner' OR (? AND caller_kind='member')) AND israel_date>=?
         AND (ts_epoch,accepted_at_ms,event_ref)<(?,?,?)
         AND (?='' OR instr(lower(text),lower(?))>0)
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC LIMIT ?""",
         (*scope,include_members,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT if search is None else -1))
+    visibility = {}
     turns = []
     previous = None
-    for role,text,name,state,truncated,ts in rows:
+    for role,text,name,state,truncated,ts,source_bot in rows:
         if state=='ok':
             if not text:
                 state = 'missing_text'
-            elif sensitive(text,names if role=='user' else ()):
+            elif sensitive(text):
                 state = 'redacted'
             elif truncated or len(text)>limit:
                 state = 'truncated'
@@ -116,18 +107,24 @@ def read_rows(db, account, chat, event, names=(), *, full=False, search=None, ca
                     skip -= 1
                     continue
                 if len(turns)==RECALL_LIMIT:
-                    return dict(turns=turns,next_offset=search[1]+RECALL_LIMIT)
+                    return dict(turns=turns,next_offset=search[1]+RECALL_LIMIT,**visibility)
+            if search is not None or caller_kind=='owner':
                 item['ts_utc'] = ts
+            if caller_kind=='owner' and source_bot in ('dot','grok'):
+                # The original processor survives a merge. Never infer it from the current reader.
+                item['source_bot'] = source_bot
             item['text'] = text[:limit]
-            if name and not sensitive(name,()):
+            if name and not sensitive(name):
                 item['sender_name'] = name[:128]
             turns.append(item)
+        elif caller_kind=='owner' and not needle:
+            visibility['has_hidden_turns'] = True
         if role=='user' and previous is None:
             # Never substitute an older visible answer for a withheld previous turn.
             previous = item
     if search is not None:
-        return dict(turns=turns,next_offset=None)
-    return dict(turns=turns[::-1],answer_previous=previous)
+        return dict(turns=turns,next_offset=None,**visibility)
+    return dict(turns=turns[::-1],answer_previous=previous,**visibility)
 
 
 def accepted_event(db, ref, generation, chat, args):
@@ -478,13 +475,6 @@ class ContextService:
             # A reservation has already succeeded. Never lose its token or retry start.
             print('Owner context unavailable',flush=True)
 
-    def invocation_names(self,db,ref):
-        row = db.execute("SELECT metadata FROM assignment_accounts WHERE ref=? AND stamp=?",
-                         (ref,stamp(ref,self.generations[ref]))).fetchone()
-        if not row or not row[0]:
-            return ()
-        return sorted(json.loads(row[0])['invocation_names'],key=len,reverse=True)
-
     def selected(self,db,bot,ref,chat):
         if ((ref,chat) not in self.scopes or not self.handles_phase(db,bot,'backup') or
             bot!=default_responder(db) or effective_owner(db,RESPONDER,bot)!=bot):
@@ -505,7 +495,7 @@ class ContextService:
             if not isinstance(text,str) or not text.strip():
                 return
             name = reaction.get('sender_name')
-            if isinstance(name,str) and name.strip() and not sensitive(name,()):
+            if isinstance(name,str) and name.strip() and not sensitive(name):
                 sender = name.strip()[:128]
             target_time = reaction.get('timestamp')
             if target_time is not None:
@@ -538,7 +528,7 @@ class ContextService:
         ts = now.isoformat()
         role = 'assistant' if receipt else 'user'
         key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
-        hidden = sensitive(text,() if receipt else self.invocation_names(registry,ref))
+        hidden = sensitive(text)
         with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True)) as db,db:
             db.execute('PRAGMA secure_delete=ON')
             if receipt and not db.execute("SELECT 1 FROM turns WHERE account=? AND chat_id=? AND event_ref=? AND role='user' AND caller_kind=?",
@@ -615,7 +605,7 @@ class Reader:
                 raise ValueError('Invocation changed')
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
-                result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref),
+                result = read_rows(reader,ref,chat,event,
                                    full=service.full_history,search=search,group_history=service.managed_return)
         authorize()
         with closing(service.accounts.connect()) as guard:

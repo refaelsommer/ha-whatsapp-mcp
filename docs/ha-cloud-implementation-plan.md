@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Return recall investigation
+
+- [x] Synthetic direct and queued replies survived managed return and were visible in owner start and search.
+- [ ] Check live SELF storage metadata and distinguish previous redactions from incomplete hosted paging. The activation receipt alone cannot establish reply recall.
+
 ## December 13, 2026 · HA readback and 0.0.220 readiness
 
 - [x] Installed 0.0.220 at `4071f14` after the worker and both image checks passed. Verified the running version, both logged-in sessions, tunnel, unchanged v5 slot and 24-hour schedule, Grok selection, three pins, pairing tool and four stable paired routes. The initial deployment retained backup-only mode.

@@ -1,12 +1,17 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Linked route migration
+
+- [x] Verified the [managed enrollment migration](multi-account.md#december-13-2026--automatic-managed-history) on 0.0.238 with protected account generations and unchanged grants. The existing paired route now passes the same empty-window storage check as the original accounts.
+- [ ] Confirm receipt-backed recording and later same-chat retrieval through live enrolled owner traffic. Keep unrelated accounts, ungranted chats and member permissions unchanged.
+
 ## December 13, 2026 · Invocation triggers
 
 - [x] Implemented [owner changes and member proposals](invocation-triggers.md) in 0.0.234. Fixture coverage includes native and paired SELF, revocation, exact-chat approval, decline and duplicate rejection. Checked the English and Hebrew dashboard on desktop and mobile.
 - [x] Installed 0.0.235 after [packaged and worker checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49120988303). Verified all three route schemas in fixtures, all three corresponding operations listed by HA and ChatGPT tool refresh. No account or chat grants changed.
 - [x] Dot confirmed discovery for the two native prefixes and enrolled SELF. Verified responder revision 53 with matching native and MCP instructions. The listener, existing grants and pins stayed unchanged.
 - [x] Dot reported live enrolled SELF acceptance on 0.0.235. Separate owner requests added a name and a reaction. Both triggered later replies. HA declined a two-letter name with a Hebrew explanation and verified it was absent. Receipts and lease releases confirmed. Assignment revision 18 acknowledged with unchanged grants and history binding.
-- [ ] Still untested live: Person A changes, removal, and a member proposal with same-chat owner decision. Person B live acceptance waived. Grok synchronization deferred.
+- [ ] Still untested live: Person A changes, removal, and a member proposal with same-chat owner decision. Person B live acceptance waived. Grok configuration synced in the 0.0.237 review.
 
 ## December 13, 2026 · Repeat handoff and confirmation
 

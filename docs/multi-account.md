@@ -1,5 +1,12 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Dashboard backup interval
+
+- [x] [0.0.209 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49079672553) passed on both packaged architectures and workers. Tested the interval form at 390 and 1280 px in English and Hebrew with a synthetic registry. Saving retained scroll position and selection. Verified rejection of stale edits and invalid intervals, persistence across fresh connections, waiting for a verified slot, one external wake and no periodic managed Dot snapshot.
+- [x] Supervisor reported 0.0.209 started. Ingress saved and returned the interval. Two accounts remained logged in, tunnel running, Grok default/direct revision 6 with three pins. The service is not yet configured. A stored interval alone does not enable transfers.
+- [x] Hosted Dot reported matched 0.0.208 reference backups for the paused responder and enabled assignment listener. No live search evidence.
+- [ ] Confirm the external worker has no duplicate timer and verify the first authorized backup and subsequent scheduled wake. Keep the existing verified snapshot intact on error. See [scheduled backup setup](context-handoff.md#scheduled-grok-backup).
+
 ## December 13, 2026 · Managed history scope
 
 - [x] [CI for e850ea4](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49078653307) passed workers and both packaged architectures. After the 0.0.208 update, Supervisor reported started, two accounts were logged in, the tunnel was running and assignment revision 6 retained Grok as default and direct responder with three pins.

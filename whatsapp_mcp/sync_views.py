@@ -35,7 +35,7 @@ def schedule(model, slot, token, tr, hours, external, mode):
             f'<small role="status" class="save-feedback" data-saved="{tr("Interval saved")}" data-failed="{tr("Reload to check the saved interval.")}"></small></form>')
 
 
-def card(model, slot, token, tr, hours=0, external=False, mode='grok'):
+def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=None):
     sync, phase = model.state, model.phase
     if slot:
         source, size, stamp, *version = slot
@@ -49,7 +49,9 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok'):
     icon = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" '
             'stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/>'
             '<path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>')
-    body = (f'<section class="db-slot"><strong>{icon}{tr("SQLite context backup")}</strong>{summary}'
+    action = post_button('context-backup',tr('Back up now'),dict(token=token,reviewed=backup),
+                         css_class='open') if backup else ''
+    body = (f'<section class="db-slot"><strong>{icon}{tr("SQLite context backup")}</strong>{summary}{action}'
             f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
     if not phase:
         return body
@@ -65,7 +67,8 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok'):
             return body + (f'<div class="sync-progress"><strong>{source} · {label}</strong>'
                            f'<progress aria-label="{label}"></progress></div>'
                            + cancel)
-        return body + f'<p role="status">{tr("Backup stopped")} · {escape(tr(sync["reason"]))} · {timestamp(sync["updated"])}</p>'
+        reason = tr("Backup cancelled") if phase=="cancelled" else tr("Backup stopped")+" · "+escape(tr(sync["reason"]))
+        return body + f'<p class="sync-outcome" role="status">{reason}{timestamp(sync["updated"])}</p>'
     if active:
         step, message, maximum = model.progress()
         label = tr(message)

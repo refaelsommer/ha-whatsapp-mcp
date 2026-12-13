@@ -6,6 +6,8 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Backup cancelled':'הגיבוי בוטל',
+    'Back up now':'גיבוי כעת',
     'GrokBot backup schedule':'תזמון גיבויי GrokBot',
     'Every':'כל',
     'hours':'שעות',

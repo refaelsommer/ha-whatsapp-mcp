@@ -93,6 +93,19 @@ def update(handler, form, theme):
     return handler.redirect('settings?responder=open#responder-settings')
 
 
+def request_backup(handler,form):
+    if not handler.valid_form(form,'token','reviewed'):
+        return handler.reply(403,'Invalid form')
+    sync = getattr(handler.server.accounts,'context_sync',None)
+    if not sync:
+        return handler.reply(409,'Backup unavailable')
+    try:
+        sync.request_backup(form['reviewed'][0])
+    except ValueError:
+        return handler.reply(409,'Backup unavailable or settings changed')
+    return handler.redirect('settings?responder=open#responder-settings',no_store=True)
+
+
 def save_interval(handler,form):
     if not handler.valid_form(form,'token','hours','previous'):
         return handler.reply(403,'Invalid form')

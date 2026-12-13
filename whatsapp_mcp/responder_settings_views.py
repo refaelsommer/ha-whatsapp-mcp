@@ -33,7 +33,8 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded, en
     locked = model.locked
     choices = sync_views.selector(model.selection(selected,mode),locked,tr)
     stamp = model.stamp if enabled else ''
-    card = sync_views.card(model,slot,form_token,tr,hours,external,mode) if enabled else ''
+    backup = status.review_stamp if external and accepted and mode=='grok' and not locked else None
+    card = sync_views.card(model,slot,form_token,tr,hours,external,mode,backup) if enabled else ''
     active = sync_view_model.LABELS[mode]
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)

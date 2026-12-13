@@ -1,3 +1,7 @@
+## 0.0.211
+
+Select **Back up now** to request a standalone snapshot from active external Grok. HA uses its existing backup webhook and rejects stale or overlapping requests. The selected bot stays active.
+
 ## 0.0.210
 
 Standalone backups can require an exact set of reviewed account generations and chat fingerprints. A changed set fails verification without replacing the previous backup. This mode keeps switching and managed history access off.

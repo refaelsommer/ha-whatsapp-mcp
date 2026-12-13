@@ -334,6 +334,9 @@ button[data-remove] {color:var(--danger)}
 .sync-layout .responder-form:has(.bot-choice:disabled) .switch-preview {margin-block-end:0}
 .sync-layout .responder-form:has(.bot-choice:enabled) button {width:100%}
 .db-slot strong {display:flex;align-items:center;gap:10px}
+.db-slot form[action="context-backup"] {margin:0}
+.db-slot form[action="context-backup"] button {width:100%;background:var(--surface)}
+.db-slot form[action="context-backup"] button:hover {background:var(--soft)}
 .db-slot svg {color:var(--accent);flex:none}
 .db-slot .backup-schedule {display:grid;gap:.5rem;margin:4px 0 0;border-block-start:1px solid var(--line);padding-block-start:14px}
 .backup-schedule fieldset {min-width:0;margin:0;padding:0;border:none}
@@ -354,3 +357,5 @@ button[data-remove] {color:var(--danger)}
 .schedule-state::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:currentColor}
 .schedule-state[data-running="1"],.save-feedback {color:var(--accent)}
 .save-feedback:empty {display:none}
+.sync-details .sync-outcome {display:grid;gap:4px;background:var(--page);font-weight:600}
+.sync-outcome time {color:var(--muted);font-size:.9rem;font-weight:400}

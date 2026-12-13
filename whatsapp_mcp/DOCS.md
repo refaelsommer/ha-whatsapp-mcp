@@ -2,7 +2,7 @@
 
 The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. It requires separate host credentials and a real responder readback. Managed Dot does not use it.
 
-[Scheduled backups](../docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](../docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. Leave duplicate bot timers disabled. Edit the interval in **Settings → WhatsApp responder → SQLite context backup**. Enter whole hours or zero to turn it off.
+[Scheduled backups](../docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](../docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. Use **Back up now** for the first HA-triggered snapshot after provisioning. Leave duplicate bot timers disabled. Edit the interval in **Settings → WhatsApp responder → SQLite context backup**. Enter whole hours or zero to turn it off.
 
 [0.0.208 managed history](../docs/context-handoff.md#whole-database-transfer-and-owner-search) preserves the full retained history on switch. Use recent owner turns first and search older turns only in the exact authorized account and chat. Managed Dot uses `context_db_search` when exposed. External Grok uses its own SQLite reader. Pairing destinations and member permissions are unchanged.
 

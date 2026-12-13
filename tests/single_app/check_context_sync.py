@@ -837,6 +837,33 @@ class Handoff(unittest.TestCase):
         self.assertEqual(backup_hours(self.db,service),0)
         self.assertEqual(before,self.result_snapshot(self.grok))
 
+    def test_manual_backup_wakes_once_without_switch(self):
+        from responder import ResponderStatus
+        from responder_settings_views import panels
+        from types import SimpleNamespace
+        server = SimpleNamespace(accounts=self.accounts,form_token='test')
+        cancel(self.accounts,self.sid)
+        before = self.result_snapshot(self.grok)
+        stamp = ResponderStatus.read(self.db).review_stamp
+        with self.assertRaises(ValueError):
+            self.sync.request_backup(stamp)
+        self.assertNotIn('action="context-backup"',panels(server,str))
+        self.service(managed=())
+        self.assertIn('action="context-backup"',panels(server,str))
+        self.sid = self.sync.request_backup(stamp)
+        self.assertNotIn('action="context-backup"',panels(server,str))
+        with patch('responder_transport.post_webhook') as wake:
+            self.sync.tick({})
+            self.sync.tick({})
+            wake.assert_called_once_with('url','secret',dict(kind='context_db_backup_request',switch_id=self.sid))
+        self.request(self.call(self.grok,'transfer'),self.data)
+        self.proof['switch_id'] = self.sid
+        self.assertEqual(self.call(self.grok,'backup_complete',**self.proof)['phase'],'backed_up')
+        with self.assertRaises(ValueError):
+            self.sync.request_backup(stamp)
+        self.assertEqual(before,self.result_snapshot(self.grok))
+        self.assertEqual(self.db.execute('SELECT sid FROM context_slot').fetchone(),(self.sid,))
+
     def test_scheduled_grok_backup_once(self):
         cancel(self.accounts,self.sid)
         service = self.service(managed=())

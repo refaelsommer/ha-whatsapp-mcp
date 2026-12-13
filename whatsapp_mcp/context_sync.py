@@ -119,6 +119,19 @@ class Sync:
         db.execute('INSERT OR REPLACE INTO context_backup_clock VALUES(1,unixepoch())')
         return sid
 
+    def request_backup(self,reviewed):
+        """Queue one owner-requested export using the same HA wake as the timer."""
+        from responder import ResponderStatus
+        if not self.service or 'grok' in self.service.managed or not reviewed:
+            raise ValueError('External backup unavailable')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            ResponderStatus.read(db).check_review(reviewed)
+            sid = self._backup_job(db,'grok',notify=True)
+            if not sid:
+                raise ValueError('Waiting for responder activation')
+            return sid
+
     def schedule_backup(self):
         from assignments import default_responder
         if not self.service:

@@ -283,6 +283,7 @@ document.addEventListener('submit', async event => {
       freshAssignments.open = assignments.open;
       assignments.replaceWith(freshAssignments);
     }
+    if (form.getAttribute('action')==='context-backup') return;
     if (response.ok && document.querySelector('#assignments')) { location.assign('settings?responder=open#responder-settings'); return; }
     next.querySelector('summary').focus({preventScroll:true});
   } catch {

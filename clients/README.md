@@ -1,6 +1,6 @@
 # Private responder adapters
 
-[Scheduled backups](../docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](../docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. Leave duplicate bot timers disabled.
+[Scheduled backups](../docs/context-handoff.md#scheduled-grok-backup) in 0.0.209 wait for the first verified backup. For a fixed set of reviewed chats, use the [exact standalone backup scope](../docs/context-handoff.md#exact-standalone-backup-scope). The HA timer wakes only active external Grok. Managed Dot writes directly to HA. Use **Back up now** for the first HA-triggered snapshot after provisioning. Leave duplicate bot timers disabled.
 
 For a native SQLite worker install [context_worker.py](context_worker.py) alongside the canonical [context_handoff.py](../whatsapp_mcp/context_handoff.py), [context_merge.py](../whatsapp_mcp/context_merge.py) and [context_v5.sql](../whatsapp_mcp/context_v5.sql). The local links in this directory point to the HA implementations. Copy the resolved files when packaging a standalone worker. Version 4 remains a supported input. The merge writes version 5 with separate user and assistant turns. See the [handoff contract and acceptance checklist](../docs/context-handoff.md).
 

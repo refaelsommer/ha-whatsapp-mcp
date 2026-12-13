@@ -4,7 +4,7 @@ Available from 0.0.234 on configured native owner routes and automatically enrol
 
 ## Use it in WhatsApp
 
-Start with an existing invocation name. Replace Botfather in these examples if needed.
+Start with an existing invocation name. Replace Botfather in these examples if needed. Send one change per message. Dot asks you to split combined requests and leaves the list unchanged.
 
 | Who | Example | Result |
 | --- | --- | --- |

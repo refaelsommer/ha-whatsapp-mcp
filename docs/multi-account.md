@@ -4,14 +4,17 @@
 
 - [x] Isolated the silent interval before the first audio read. Added an optional [preparation notice](voice-progress.md#early-status-on-dot) before private initialization, with no recording transfer or lease renewal.
 - [x] Reproduced the .246 first-part receipt mismatch. The .247 server echoes the validated part and digest, labels multi-page handoffs and normalizes native owner replies consistently with enrolled replies. See [finish example](voice-progress.md#owner-finish-example).
-- [ ] Verify the installed schema and Dot controller, then measure the first visible status on a fresh owner request.
+- [x] [0.0.247 release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49179875374) passed on both architectures. HA started with unchanged options and a clear invocation queue. The 1,176-second regression used the actual service and simulated inference. Separately, the offline Dot bridge recognized 20 short synthetic spoken parts using 40 pages and simulated report receipts through 100%.
+- [x] Verified [main build](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49180205767), hosted preflight discovery on both native routes and the enrolled dispatcher, active Dot instructions and exact MCP backup parity. The owner workflow uses ordered page reads per part and a literal robot prefix for every final message, including partial results.
+- [ ] Verify a fresh owner request on WhatsApp through first status, part two, final receipt and release.
 
 ## December 14, 2026 · Voice progress rollout
 
 - [x] [0.0.246 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49170745126) passed on main. HA started with the voice-only notice setting on Person A. Verified the existing Drive restrictions, active assignment, absence of a pending switch and three server audio routes. Refreshed hosted tools.
 - [x] Private Dot preflight used the packaged-source worker and pipeline with the pinned four-file model. A single synthetic response arrived intact after 61 seconds. A transient failure succeeded on attempt three. Exhausted retries preserved later content and a gap. Revocation and hash mismatch stopped processing.
 - [x] Dot verified all three hosted schemas, active controller and matching MCP backup. The private offline worker transcribed the hosted synthetic fixture exactly. The 1,176-second [offline regression](voice-progress.md#reproduce-the-offline-progress-check) used simulated inference and receipts, verified all 20 parts, recovered the third part on attempt three and reset recognition to zero after splitting.
-- [ ] Confirm visible [phase changes](voice-progress.md), one edited WhatsApp notice and one final reply receipt on a fresh authorized Person A request. No replay. Check Grok's separate HA recognition configuration independently.
+- [x] The .246 native run displayed [phase changes](voice-progress.md) and reached 5%. It stopped after the first report. Final text validation failed before dispatch. The worker stopped and the queue cleared. The .247 follow-up above tracks live acceptance.
+- [ ] Check Grok's separate HA recognition configuration independently.
 
 ## December 13, 2026 · Staged voice progress candidate
 

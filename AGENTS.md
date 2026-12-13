@@ -75,7 +75,7 @@ When a responder reports a missing capability, compare the live account catalog 
 
 ## Private handoffs to Grok
 
-Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordination-from-the-mac). Use one stable ID per handoff. Use the mailbox and correlated return receipt for normal handoffs, including time-sensitive results. Surface a delayed receipt explicitly. Report queued, received and completed from their respective evidence.
+Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordination-from-the-mac). Use one stable ID per handoff. Use the mailbox and correlated return receipt for normal handoffs, including time-sensitive results. Monitor with `codex-grok-mailbox track ID --wait 90`, then check the correlated return. Keep the mailbox as the primary route. Do not open the Grok UI for routine delivery or to poll status. Surface a delayed receipt explicitly. Report queued, received and completed from their respective evidence.
 
 ## Dot and Grok capability updates
 

@@ -365,6 +365,12 @@ If desktop control reports a locked Mac, independently check the console session
 
 On the production Grok runtime connection, discover `automation_assignments`. Before scheduled work, use its execution key and check that Grok owns the job. Listen for the authenticated `automation_assignments_changed` webhook as a read-only refresh. Stop quietly on `AUTOMATION_STANDBY`. Finish already admitted jobs with their original lease. See [automation assignments](dot-automation-library.md#automation-assignments).
 
+### Check mailbox pickup without opening the app
+
+Use `codex-grok-mailbox track ID --wait 90` after submission. It exits with 0 for a durable receiver acknowledgment and 2 if still pending. The JSON contains no body. Times are Unix seconds. Older entries can have unknown timestamps. `last_inbox_check` is a local observation of any inbox scan, so it cannot establish main-chat delivery. Use `track` or `status` for monitoring. Reserve `inbox` for the receiver.
+
+When a dedicated webhook file exists and a tracked submission has waited at least 60 seconds, waiting permits one additional ID-only notification. Concurrent waits share the retry record. No task is resubmitted. File presence alone does not verify the endpoint. Without that file the existing scheduled receiver handles delivery. Allow the full polling interval and scheduling tolerance. Confirm the receiver is independent of WhatsApp assignments, persists each new request, and wakes the main bot even during standby. Verify the correlated response via `grok-codex-incoming pending`. Treat a transport receipt, an approval request and a verified configuration change as separate outcomes. Keep the same ID when diagnosing delays. Never route a coordination wake through the WhatsApp responder.
+
 ### Cancel an uncommitted Drive upload
 
 An HA administrator can call `hassio.addon_stdin` for the WhatsApp MCP app with JSON input containing `operation: drive_cancel`, the account reference and the exact job ID. Cancellation fences commit and releases the receiving job. It closes the upload session, deletes only the verified staging object, and checks that Google returns 404. Read the account's `drive_status` and confirm `cancelled_deleted` with an empty receipt. If cleanup is pending, repeat the cancellation for that same job. A committed job is ineligible. Preserve the replacement request key.

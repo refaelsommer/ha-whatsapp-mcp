@@ -12,14 +12,18 @@ import sqlite3
 import subprocess
 import sys
 import uuid
+import time
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("operation", choices=["send", "submit", "reply", "wake", "inbox", "pending", "ack", "status"])
+parser.add_argument("operation", choices=["send", "submit", "reply", "wake", "inbox", "pending", "ack", "status", "track"])
 parser.add_argument("id", nargs="?")
+parser.add_argument("--wait", type=int, default=0, help="wait for an acknowledgement in track mode (up to 900 seconds)")
 args = parser.parse_args()
-if (args.operation in {"submit", "reply", "wake", "ack", "status"}) != bool(args.id):
-    parser.error("submit, reply, ack and status require one message ID")
+if args.wait and (args.operation != 'track' or not 0 < args.wait <= 900):
+    parser.error("--wait requires track and 1 to 900 seconds")
+if (args.operation in {"submit", "reply", "wake", "ack", "status", "track"}) != bool(args.id):
+    parser.error("submit, reply, ack, track and status require one message ID")
 if args.operation in {"submit","reply"} and not re.fullmatch(r"[a-zA-Z0-9_-]{8,96}", args.id):
     parser.error("use a stable coordination ID of 8 to 96 characters")
 os.umask(0o077)
@@ -59,6 +63,8 @@ def wake(key):
 with sqlite3.connect(folder / "outbox.sqlite") as db:
     db.execute("CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, body TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0)")
     db.execute("CREATE TABLE IF NOT EXISTS handoffs(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS pickup(id TEXT PRIMARY KEY, queued INTEGER, received INTEGER, retry INTEGER)")
+    db.execute("CREATE TABLE IF NOT EXISTS mailbox_reader(singleton INTEGER PRIMARY KEY CHECK(singleton=1), seen INTEGER)")
     if args.operation in {"send", "submit", "reply"}:
         body = sys.stdin.read(16001)
         if not body.strip() or len(body) > 16000:
@@ -78,6 +84,7 @@ with sqlite3.connect(folder / "outbox.sqlite") as db:
         if not old:
             db.execute("INSERT INTO messages(id,body) VALUES(?,?)", (key,body))
             db.execute("INSERT INTO handoffs VALUES(?,?)", (key,fingerprint))
+            db.execute("INSERT INTO pickup(id,queued) VALUES(?,?)", (key,int(time.time())))
         db.commit()
         if not old:
             wake(key)
@@ -88,13 +95,43 @@ with sqlite3.connect(folder / "outbox.sqlite") as db:
             sys.exit("unknown message ID")
         if not row[0]:
             wake(args.id)
+    elif args.operation == "track":
+        # Poll without holding a write lock. Retry the ID-only wake once, never the task.
+        deadline = time.monotonic() + args.wait
+        while True:
+            row = db.execute("""SELECT acknowledged, queued, received, retry,
+                (SELECT seen FROM mailbox_reader WHERE singleton=1)
+                FROM messages LEFT JOIN pickup USING(id) WHERE id=?""", (args.id,)).fetchone()
+            if row is None:
+                sys.exit("unknown message ID")
+            ack, queued, received, retry, seen = row
+            now = int(time.time())
+            configured = (folder / 'coordination-webhook.json').is_file()
+            if ack or time.monotonic() >= deadline:
+                print(json.dumps(dict(status='acknowledged' if ack else 'pending',
+                    queued_at=queued, acknowledged_at=received, last_inbox_check=seen,
+                    webhook_configured=configured, retry_at=retry,
+                    overdue=bool(not ack and queued and now-queued >= 900))))
+                sys.exit(0 if ack else 2)
+            if configured and queued and not retry and now-queued >= 60:
+                claimed = db.execute("""UPDATE pickup SET retry=? WHERE id=? AND retry IS NULL
+                    AND EXISTS(SELECT 1 FROM messages WHERE id=? AND acknowledged=0)""",
+                    (now,args.id,args.id)).rowcount
+                db.commit()
+                if claimed:
+                    wake(args.id)
+            time.sleep(min(1,max(0,deadline-time.monotonic())))
     elif args.operation == "inbox":
+        db.execute("INSERT OR REPLACE INTO mailbox_reader VALUES(1,?)", (int(time.time()),))
+        db.commit()
         rows = db.execute("SELECT m.id,m.body FROM messages m JOIN handoffs h ON m.id=h.id WHERE m.acknowledged=0 ORDER BY m.rowid LIMIT 20")
         print(json.dumps([dict(id=k,message=b) for k,b in rows], ensure_ascii=False))
     elif args.operation == "pending":
         print(json.dumps([dict(id=k,message=b) for k,b in db.execute("SELECT id,body FROM messages WHERE acknowledged=0 ORDER BY rowid")], ensure_ascii=False))
     else:
         if args.operation == "ack":
+            db.execute("INSERT OR IGNORE INTO pickup(id) SELECT id FROM messages WHERE id=?", (args.id,))
+            db.execute("UPDATE pickup SET received=coalesce(received,?) WHERE id=?", (int(time.time()),args.id))
             db.execute("UPDATE messages SET acknowledged=1, body='' WHERE id=?", (args.id,))
         row = db.execute("SELECT acknowledged FROM messages WHERE id=?", (args.id,)).fetchone()
         if row is None:

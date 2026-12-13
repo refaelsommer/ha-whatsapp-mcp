@@ -44,7 +44,7 @@ def self_audit(accounts, query):
             raise ValueError('Selection changed')
     result = []
     for ts,role,source,status,truncated in rows[:MAX_ROWS]:
-        if role not in ('user','assistant') or source not in ('dot','grok') or status not in ('ok','deleted','redacted'):
+        if role not in ('user','assistant') or source not in ('dot','grok') or status not in ('ok','deleted','redacted','missing_text'):
             raise ValueError('Unexpected metadata')
         result.append(dict(epoch=ts,role=role,source_bot=source,status=status,truncated=bool(truncated)))
     return dict(active=bot,rows=result,more=len(rows)>MAX_ROWS)

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import sqlite3
 
 from context_repository import awaiting_activation
-from context_service import MAX_OFFSET, MAX_QUERY_CHARS, read_rows, sensitive
+from context_service import MAX_OFFSET, MAX_QUERY_CHARS, read_rows
 from member_roster import GROUP
 
 LEVELS = ('off','record-only','recent','group')
@@ -56,7 +56,7 @@ def capture(responder,db,event,policy,text,receipt=None):
             return 'off'
         service,ref,chat,mid,_ = binding(responder,db,event,policy)
         name = policy.get('requester_name')
-        sender = name[:128] if not receipt and name and not sensitive(name) else None
+        sender = name[:128] if not receipt and name else None
         service.write_turn(db,responder.bot,ref,chat,mid,event,text,receipt,
                            datetime.now(timezone.utc),sender,'member')
         return access(policy)

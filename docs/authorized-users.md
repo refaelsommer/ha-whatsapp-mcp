@@ -1,5 +1,7 @@
 # Authorized Users implementation and acceptance
 
+Managed storage from 0.0.222 retains eligible text without keyword or number filters. Use relevant history on demand within the existing grant and account ceiling. Only group search grants permit paging, and only within that exact group. Topic and disclosure restrictions still apply.
+
 Open the account’s **Authorized Users** tab. **Default Rules** applies to every approved member of that account. Use **Add** to select a chat and member, then enter the member’s **Allowed rules/topics**. Use **View rules** on an existing grant to see both lists. A rule applies to that member in the selected chat. Any media or poll operation also needs the relevant account-level permission.
 
 - [x] Provide an account Authorized Users tab, chat search, verified member picker, pending and approved lists, owner approval and revocation.

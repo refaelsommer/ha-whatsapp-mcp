@@ -33,12 +33,6 @@ READY = tool('context_db_ready','Commit only after successful responder prefligh
 LOCAL = ZoneInfo('Asia/Jerusalem')
 RECALL_LIMIT = 5
 RECALL_TEXT_LIMIT = 400
-SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|\b[ובהלכמש]*קוד(?:ים)?\b|סיסמ|(?:\d[ -]?){4,}|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
-
-
-def sensitive(text):
-    # Language and word count alone are not evidence of a secret.
-    return bool(SENSITIVE.search(text))
 
 
 def digest(value):
@@ -96,8 +90,6 @@ def read_rows(db, account, chat, event, *, full=False, search=None, caller_kind=
         if state=='ok':
             if not text:
                 state = 'missing_text'
-            elif sensitive(text):
-                state = 'redacted'
             elif truncated or len(text)>limit:
                 state = 'truncated'
         item = dict(role=role,state=state)
@@ -114,7 +106,7 @@ def read_rows(db, account, chat, event, *, full=False, search=None, caller_kind=
                 # The original processor survives a merge. Never infer it from the current reader.
                 item['source_bot'] = source_bot
             item['text'] = text[:limit]
-            if name and not sensitive(name):
+            if name:
                 item['sender_name'] = name[:128]
             turns.append(item)
         elif caller_kind=='owner' and not needle:
@@ -495,7 +487,7 @@ class ContextService:
             if not isinstance(text,str) or not text.strip():
                 return
             name = reaction.get('sender_name')
-            if isinstance(name,str) and name.strip() and not sensitive(name):
+            if isinstance(name,str) and name.strip():
                 sender = name.strip()[:128]
             target_time = reaction.get('timestamp')
             if target_time is not None:
@@ -528,7 +520,6 @@ class ContextService:
         ts = now.isoformat()
         role = 'assistant' if receipt else 'user'
         key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
-        hidden = sensitive(text)
         with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True)) as db,db:
             db.execute('PRAGMA secure_delete=ON')
             if receipt and not db.execute("SELECT 1 FROM turns WHERE account=? AND chat_id=? AND event_ref=? AND role='user' AND caller_kind=?",
@@ -543,7 +534,7 @@ class ContextService:
                 caller_kind,requester_name,text,status,truncated,updated_at_utc,source_bot,role,reply_to_event_ref)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),kind,sender,
-                 None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
+                 text[:TEXT_LIMIT],'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
             if self.full_history:
                 return
             db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN

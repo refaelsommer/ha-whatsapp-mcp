@@ -1,3 +1,7 @@
+## 0.0.222
+
+- Store and retrieve eligible managed turns without keyword, number, URL or word-count filters. Codes can now be retained in context and backups. Existing chat boundaries, approved group rules, size limits and past deletion/redaction markers still apply.
+
 ## 0.0.221
 
 - Preserve ordinary Hebrew sentences in managed SQLite. Word count alone no longer redacts text. Explicit secret filters remain. Previously redacted text cannot be restored from SQLite.

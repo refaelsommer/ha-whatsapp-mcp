@@ -11,7 +11,7 @@
 
 - [x] Verified the portable watcher instructions separate scan position from item completion, normalize source timestamps and handle future and recurring items independently of today's agenda. Schedule and route settings were preserved. See [schedule watcher checkpoints](dot-automation-library.md#schedule-watcher-checkpoints).
 - [x] Dot confirmed native and backup parity. A scheduled wake recovered an unresolved recurring item, verified both calendar copies after a propagation delay and recorded a single same-chat receipt. No forced replay.
-- [ ] Check duplicate suppression on a later normal scan.
+- [x] A later normal scan retained the completed item and reported no new schedule update. Calendar readback still showed one occurrence per checked date.
 
 ## December 13, 2026 · Trigger decisions
 

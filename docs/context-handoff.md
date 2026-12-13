@@ -14,6 +14,8 @@ The Slack verification notice can wake an enabled listener. Its publisher metada
 
 ## When a backup needs scope review
 
+For a private count of existing and out-of-policy chats, follow the [source-worker review procedure](../clients/README.md#private-backup-scope-review). It reads committed metadata only and grants no permissions.
+
 Adding a phone or chatting in a new group never expands history permissions. If the helper rejects a snapshot because a chat falls outside the current policy, it calls `context_db_failed` once with `switch_id` and the optional fixed `reason` value `scope_review`. No free text, identifiers, or chat data belong in the reason. An HA scope rejection also records this category. Read `context_db_status` for the same job to confirm `phase=failed` and `reason=scope_review`. The dashboard shows the review request and retains the last verified backup timestamp. Keep the source selected. Review scope privately before a new attempt. Never widen it automatically, silently drop rows or substitute an empty database.
 
 ## Scheduled Grok backup

@@ -13,6 +13,7 @@ CLIENTS = Path(__file__).resolve().parents[2] / 'clients'
 sys.path.insert(0, str(CLIENTS))
 from context_handoff import Handoff, check_file, run_controller
 from context_worker import Controller
+from context_scope_review import review
 from context_merge import merge_v4, merge_v5, scope_validator
 
 POLICY = {('person-a','fixture'):'owner-self'}
@@ -49,6 +50,30 @@ class ContextV5(unittest.TestCase):
         self.v4 = fixture(self.root/'v4',4)
         self.v5 = fixture(self.root/'v5')
         self.validate = scope_validator(POLICY)
+
+    def test_private_scope_review(self):
+        for path in (self.v4, self.v5):
+            self.assertEqual(review(path, POLICY), dict(
+                chats={'owner-self': 1, 'dm': 0, 'group': 0},
+                outside_map=0, unsupported=0, unbound=False))
+            with closing(sqlite3.connect(path)) as db:
+                db.execute('PRAGMA journal_mode=WAL')
+                with db:
+                    db.execute("""INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc)
+                        VALUES ('person-b','private-id','group','t','t')""")
+                    db.execute("""INSERT INTO dedupe_refs VALUES ('person-a','missing','ref','t')""")
+                db.execute("UPDATE chats SET chat_scope='private-label' WHERE chat_id='private-id'")
+                self.assertEqual(review(path, POLICY), dict(
+                    chats={'owner-self': 1, 'dm': 0, 'group': 1},
+                    outside_map=1, unsupported=0, unbound=True))
+                db.commit()
+                self.assertEqual(review(path), dict(
+                    chats={'owner-self': 1, 'dm': 0, 'group': 0},
+                    outside_map=1, unsupported=1, unbound=True))
+        missing = self.root/'missing'
+        with self.assertRaises(FileNotFoundError):
+            review(missing)
+        self.assertFalse(missing.exists())
 
     def test_legacy_and_current_merge_both_directions(self):
         for legacy, incoming in ((self.v4,self.v5),(self.v5,self.v4)):

@@ -4,6 +4,12 @@ For a native SQLite worker install [context_worker.py](context_worker.py) alongs
 
 The standby receiver handles authenticated backup, restore and verification notices. A verification notice checks staged files only. The trusted target responder must independently open the candidate using its real data path before requesting a one-time canary from `context_db_preflight` with its dedicated readiness credential. Compare the returned switch, digest and revision to the staged transfer. Pass the canary and that same dedicated transport to `Controller.preflight(sid, canary, responder_call=...)`. The controller reconciles the current switch after this one attempt. Never supply secrets or a canary in a wake, prompt, log or chat. Keep the target paused until `Controller.activate(sid)` rechecks a completed switch, matching assignment and file integrity, then reopen the selected database before accepting traffic. The modules start no listener and contain no production credentials.
 
+## Private backup scope review
+
+With owner approval for metadata review, run `python3 context_scope_review.py DATABASE` inside the trusted source worker. Install [the review helper](context_scope_review.py) with the resolved adapter files above. Use the database path from the worker binding. The report includes only counts for SELF, direct chats, groups and unsupported rows, plus an unbound-history flag. It never selects message text. The CLI assumes no map, so every supported chat is outside the map. A worker can call `review(path, allowed)` with its existing `(account, chat) → scope` mapping for an actual comparison.
+
+Any unbound history or unsupported row needs review. Never use a count as approval or infer an allowlist from the database. Check account generations, exact chat bindings and retention separately. Keep the current map frozen until explicitly reviewed. This diagnostic cannot start a job or certify that a backup will pass validation.
+
 ## Local media adapter
 
 `media_args.py` supplies bounded local-file encoding for the private Person A and

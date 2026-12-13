@@ -8970,3 +8970,11 @@ The account-qualified request API, owner dashboard, generation-bound grants and 
 - [ ] Verify the hosted v4 schema and policy validator, private HTTPS reachability, credential redaction and encrypted storage.
 - [ ] Verify unattended backup, FTS and staged import on both control receivers, including recovery after restart. Keep the current assignment until authorized acceptance.
 - [ ] Record hosted discovery, native backup digests, independent receipts and a genuine post-switch invocation separately.
+
+### December 13 · 0.0.201 deployment and controller gates
+
+- [x] Both packaged builds and the worker job passed. Supervisor and ingress confirmed 0.0.201 running with Grok selected. The existing HTTPS listener refused an unauthenticated binary request. No production handoff was requested.
+- [x] Local TLS adapter test at 817cb24 passed both directions with temporary certificates, synthetic identities, verified metadata fixtures, scoped policy and pre-enable file readback. All 12 local tests passed and [CI passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49049052306).
+- [x] Dot rediscovered all five context operations after Refresh tools. The transfer tool requires challenge and switch_id. Discovery only.
+- [ ] Hosted Dot reports no native binding for an isolated helper with authenticated callbacks and a durable pre-enable readback gate. A prior scheduled file read does not supply this binding. Keep native activation separate from receipt until resolved.
+- [ ] Obtain Grok native worker and hosted discovery readback. Verify independent, trusted receivers on both platforms before recommending a dashboard switch.

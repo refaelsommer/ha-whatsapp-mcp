@@ -1,6 +1,6 @@
 # Recording progress on Dot
 
-**Offline candidate.** This requires a new server schema and a matching Dot controller. [The deployed 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures complete parts released to Dot. That accounts for the initial silence during preflight, download and encoding. A 100% transfer can precede recognition. Grok continues to receive paged text from HA Whisper.
+**0.0.246 opt-in controller.** This requires a new server schema and a matching Dot controller. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures complete parts released to Dot. That accounts for the initial silence during preflight, download and encoding. A 100% transfer can precede recognition. Grok continues to receive paged text from HA Whisper.
 
 ## One notice in the request language
 

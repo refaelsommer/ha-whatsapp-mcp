@@ -1,3 +1,8 @@
+## 0.0.246
+
+- Add opt-in, request-language recording progress on one signed notice. Separate measured download, preparation, Dot recognition and translation. Preserve restricted Drive settings.
+- Share the ordered transcription lifecycle. Keep late results until the lease deadline, bound local recovery and report missing intervals separately. Dot requires the matching private controller. Grok retains the HA text path.
+
 ## 0.0.245
 
 - Accept common single-stream audio recordings on Dot owner routes. Verify container and codec on a private file descriptor, including when the media label is missing or generic. Return distinct format errors. Dot continues to recognize speech privately.

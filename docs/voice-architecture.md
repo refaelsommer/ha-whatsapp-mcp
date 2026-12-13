@@ -12,9 +12,9 @@ The transcription service is a set of functions and one shared job registry. [St
 | Dot transport | [`voice_audio.prepare` and `chunk`](../whatsapp_mcp/voice_audio.py) decode and encode independent Ogg/Opus parts on HA and release bounded chunks with hashes. Dot never calls HA speech recognition. |
 | Dot recognition | The [private helper](../clients/dot_voice_worker.py) runs exclusively in Dot's verified offline environment. One `Session` per invocation verifies chunks, decodes each part and runs pinned Faster-Whisper. `submit` returns a `Pending` handle. Poll the same handle until a `Result`, allowed `Gap` or terminal `Failure`. The helper has no messaging authority. |
 
-See [deployed behavior](message-fidelity.md#transcribe-a-voice-note) and the [staged progress candidate](voice-progress.md). In the candidate, `VoiceJobs.report` validates ordered Dot reports through `voice_stages.Recognition`. HA can verify the released digest and sequence. Dot attests to recognition. Only the original invocation finish and its receipt establish delivery.
+See [deployed behavior](message-fidelity.md#transcribe-a-voice-note) and the [staged progress protocol](voice-progress.md). In 0.0.246, `VoiceJobs.report` validates ordered Dot reports through `voice_stages.Recognition`. HA can verify the released digest and sequence. Dot attests to recognition. Only the original invocation finish and its receipt establish delivery.
 
-## Shared lifecycle in the candidate
+## Shared lifecycle in 0.0.246
 
 [`voice_pipeline.TranscriptionPipeline`](../whatsapp_mcp/voice_pipeline.py) defines the portable contract for HA's `voice_transcription._recognize` and Dot's `Session`. Each host creates its own pipeline. Only this dependency-free module travels with the Dot helper. Keep the helper, model and inference dependencies out of the HA image.
 

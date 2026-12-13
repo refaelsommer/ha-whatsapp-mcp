@@ -19,7 +19,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
-| Transcribe or translate a voice note | [Compare the two workflows](docs/message-fidelity.md#transcribe-a-voice-note). [Dot](docs/message-fidelity.md#direct-listening-on-dot) receives verified audio and runs its own private recognizer. [Grok](docs/message-fidelity.md#grok-speech-recognition-in-home-assistant) gets text from HA Whisper. Both accept up to 45 minutes and 800 MiB. [Staged progress candidate](docs/voice-progress.md). |
+| Transcribe or translate a voice note | [Compare the two workflows](docs/message-fidelity.md#transcribe-a-voice-note). [Dot](docs/message-fidelity.md#direct-listening-on-dot) receives verified audio and runs its own private recognizer. [Grok](docs/message-fidelity.md#grok-speech-recognition-in-home-assistant) gets text from HA Whisper. Both accept up to 45 minutes and 800 MiB. [Staged progress protocol](docs/voice-progress.md). |
 | Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) for approved MP4 clips up to 800 MiB in 0.0.240. The attachment reader can report progress while HA prepares the preview. |
 | Let an enrolled owner get replies in other chats | [Use dashboard Write permissions](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). MCP verifies each request and binds the reply to its source chat. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |

@@ -847,7 +847,13 @@ class Handoff(unittest.TestCase):
         stamp = ResponderStatus.read(self.db).review_stamp
         with self.assertRaises(ValueError):
             self.sync.request_backup(stamp)
-        self.assertNotIn('action="context-backup"',panels(server,str))
+        page = panels(server,str)
+        self.assertNotIn('action="context-backup"',page)
+        self.assertIn('disabled aria-describedby="backup-reason">Back up now',page)
+        self.assertIn('Connect the GrokBot backup service',page)
+        from sync_view_model import SyncViewModel
+        model = SyncViewModel(current(self.db))
+        self.assertNotEqual(model.dashboard_stamp('first'),model.dashboard_stamp('restart'))
         self.service(managed=())
         self.assertIn('action="context-backup"',panels(server,str))
         self.sid = self.sync.request_backup(stamp)

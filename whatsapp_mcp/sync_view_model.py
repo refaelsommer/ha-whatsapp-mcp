@@ -1,5 +1,6 @@
 """Presentation state for a single dashboard and polling snapshot."""
 from dataclasses import dataclass
+from hashlib import sha256
 
 import context_repository as repository
 
@@ -27,6 +28,20 @@ class SyncViewModel:
     @property
     def locked(self):
         return repository.is_locked(self.phase)
+
+    def dashboard_stamp(self,form_token):
+        # Invalidate old form tokens and refresh availability after an HA restart.
+        instance = sha256(form_token.encode()).hexdigest()[:16]
+        return instance + '-' + self.stamp
+
+    def unavailable_reason(self,mode,external):
+        if self.locked:
+            return 'Wait for the current operation to finish.'
+        if mode=='dot':
+            return 'Dot saves directly to Home Assistant.'
+        if not external:
+            return 'Connect the GrokBot backup service to enable backups.'
+        return 'Verify the GrokBot webhook to enable backups.'
 
     @property
     def stamp(self):

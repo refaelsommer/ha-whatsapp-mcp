@@ -49,8 +49,13 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
     icon = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" '
             'stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/>'
             '<path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>')
-    action = post_button('context-backup',tr('Back up now'),dict(token=token,reviewed=backup),
-                         css_class='open') if backup else ''
+    if backup:
+        action = post_button('context-backup',tr('Back up now'),dict(token=token,reviewed=backup),
+                             css_class='open')
+    else:
+        reason = tr(model.unavailable_reason(mode,external))
+        action = (submit_button(tr('Back up now'),'open backup-unavailable',disabled_reason_id='backup-reason')
+                  + f'<small id="backup-reason">{escape(reason)}</small>')
     body = (f'<section class="db-slot"><strong>{icon}{tr("SQLite context backup")}</strong>{summary}{action}'
             f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
     if not phase:

@@ -30,9 +30,11 @@ def hidden_inputs(fields):
     return ''.join(hidden_input(name, value) for name, value in fields.items())
 
 
-def submit_button(label, css_class=''):
+def submit_button(label, css_class='', *, disabled_reason_id=None):
     style = f' class="{escape(css_class, quote=True)}"' if css_class else ''
-    return f'<button{style}>{escape(label)}</button>'
+    disabled = (f' disabled aria-describedby="{escape(disabled_reason_id, quote=True)}"'
+                if disabled_reason_id else '')
+    return f'<button{style}{disabled}>{escape(label)}</button>'
 
 
 def popover_button(popup, label, css_class='', *, dismiss=False):

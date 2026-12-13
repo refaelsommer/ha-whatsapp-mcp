@@ -6,6 +6,10 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Wait for the current operation to finish.':'יש להמתין לסיום הפעולה הנוכחית.',
+    'Dot saves directly to Home Assistant.':'Dot שומר ישירות ב־Home Assistant.',
+    'Connect the GrokBot backup service to enable backups.':'כדי להפעיל גיבויים יש לחבר את שירות הגיבוי של GrokBot.',
+    'Verify the GrokBot webhook to enable backups.':'כדי להפעיל גיבויים יש לאמת את החיבור ל־GrokBot.',
     'Backup cancelled':'הגיבוי בוטל',
     'Back up now':'גיבוי כעת',
     'GrokBot backup schedule':'תזמון גיבויי GrokBot',

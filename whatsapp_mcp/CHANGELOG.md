@@ -1,3 +1,7 @@
+## 0.0.212
+
+Keep **Back up now** visible during setup and show why it is unavailable. Refresh the responder panel when the app restarts, even when the backup job has not changed.
+
 ## 0.0.211
 
 Select **Back up now** to request a standalone snapshot from active external Grok. HA uses its existing backup webhook and rejects stale or overlapping requests. The selected bot stays active.

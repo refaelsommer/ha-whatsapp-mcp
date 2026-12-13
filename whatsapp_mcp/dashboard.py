@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             import context_repository
             from sync_view_model import SyncViewModel
             with closing(self.server.accounts.connect()) as db:
-                if self.headers.get('X-Sync-Stamp')==SyncViewModel(context_repository.dashboard_state(db)).stamp:
+                if self.headers.get('X-Sync-Stamp')==SyncViewModel(context_repository.dashboard_state(db)).dashboard_stamp(self.server.form_token):
                     return self.reply(204,'')
             return self.reply(200,responder_settings_views.panels(self.server,tr,responder_only=True))
         if path == '/settings':

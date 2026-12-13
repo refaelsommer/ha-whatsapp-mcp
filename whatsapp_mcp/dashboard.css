@@ -337,6 +337,8 @@ button[data-remove] {color:var(--danger)}
 .db-slot form[action="context-backup"] {margin:0}
 .db-slot form[action="context-backup"] button {width:100%;background:var(--surface)}
 .db-slot form[action="context-backup"] button:hover {background:var(--soft)}
+.db-slot .backup-unavailable {width:100%;background:var(--surface);color:var(--muted);border:1px solid var(--line);cursor:not-allowed}
+.db-slot #backup-reason {font-size:.87rem;line-height:1.4}
 .db-slot svg {color:var(--accent);flex:none}
 .db-slot .backup-schedule {display:grid;gap:.5rem;margin:4px 0 0;border-block-start:1px solid var(--line);padding-block-start:14px}
 .backup-schedule fieldset {min-width:0;margin:0;padding:0;border:none}

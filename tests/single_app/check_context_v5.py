@@ -54,6 +54,8 @@ class ContextV5(unittest.TestCase):
 
     def test_private_scope_review(self):
         for path in (self.v4, self.v5):
+            self.assertEqual(review(path, lambda a,c,s: POLICY.get((a,c)) == s), review(path, POLICY))
+            self.assertEqual(review(path, lambda *_: False)['outside_map'], 1)
             self.assertEqual(review(path, POLICY), dict(
                 chats={'owner-self': 1, 'dm': 0, 'group': 0, 'member': 0},
                 outside_map=0, unsupported=0, unbound=False))

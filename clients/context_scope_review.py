@@ -10,7 +10,12 @@ from context_merge import CHAT_SCOPES, TABLES
 
 def review(database: Path, allowed=None):
     """Compare one committed view, including WAL, to the worker's existing map."""
-    policy = dict(allowed or {})
+    if callable(allowed):
+        accepts = allowed
+    else:
+        policy = dict(allowed or {})
+        def accepts(account, chat, scope):
+            return policy.get((account, chat)) == scope
     counts = dict.fromkeys(CHAT_SCOPES, 0)
     unmatched = unsupported = 0
     uri = database.resolve(strict=True).as_uri() + '?mode=ro'
@@ -26,7 +31,7 @@ def review(database: Path, allowed=None):
                 unsupported += 1
             else:
                 counts[scope] += 1
-                if policy.get((account, chat)) != scope:
+                if not accepts(account, chat, scope):
                     unmatched += 1
         # A tombstone without a chats row must not disappear from the review.
         unbound = any(db.execute(f"""SELECT 1 FROM {table} t

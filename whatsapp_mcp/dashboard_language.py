@@ -6,6 +6,13 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Switch to Dot?':'לעבור ל־Dot?',
+    'Switch to GrokBot?':'לעבור ל־GrokBot?',
+    'Switch to Dot':'מעבר ל־Dot',
+    'Switch to GrokBot':'מעבר ל־GrokBot',
+    'Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy.':'Home Assistant יגבה את היסטוריית השיחות הנוכחית, ישחזר אותה עבור העוזר החדש ויוודא שהעותק תקין.',
+    'Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder.':'ייתכן עיכוב במענה עד שהעוזר החדש יאשר את ההפעלה. בזמן ההמתנה אפשר לבטל ולחזור לעוזר הקודם.',
+    'Automations that follow the default will move. Pinned automations stay where they are.':'אוטומציות שמשתמשות בברירת המחדל יעברו לעוזר החדש. אוטומציות מוצמדות יישארו אצל העוזר שהוגדר להן.',
     'Wait for the current operation to finish.':'יש להמתין לסיום הפעולה הנוכחית.',
     'Dot saves directly to Home Assistant.':'Dot שומר ישירות ב־Home Assistant.',
     'Connect the GrokBot backup service to enable backups.':'כדי להפעיל גיבויים יש לחבר את שירות הגיבוי של GrokBot.',

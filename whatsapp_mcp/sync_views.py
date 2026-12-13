@@ -15,6 +15,21 @@ def selector(selected, locked, tr):
             f'<legend>{tr("Default responder")}</legend>{options}</fieldset>')
 
 
+def switch_confirmation(mode, tr):
+    target = 'dot' if mode=='grok' else 'grok'
+    title = tr('Switch to Dot?') if target=='dot' else tr('Switch to GrokBot?')
+    confirm = tr('Switch to Dot') if target=='dot' else tr('Switch to GrokBot')
+    return (f'<button type="button" data-popup="switch-confirm" aria-haspopup="dialog" disabled>{tr("Switch responder")}</button>'
+            f'<dialog id="switch-confirm" class="switch-confirm" data-target="{target}" aria-labelledby="switch-title">'
+            f'<small dir="ltr">{LABELS[mode]} → {LABELS[target]}</small>'
+            f'<h2 id="switch-title">{title}</h2>'
+            f'<p>{tr("Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy.")}</p>'
+            f'<p>{tr("Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder.")}</p>'
+            f'<p>{tr("Automations that follow the default will move. Pinned automations stay where they are.")}</p>'
+            f'<div class="actions"><button class="open" type="button" data-dismiss autofocus>{tr("Cancel")}</button>'
+            f'{submit_button(confirm)}</div></dialog>')
+
+
 def timestamp(seconds):
     date = datetime.fromtimestamp(seconds,timezone.utc).isoformat()
     return f'<time dir="ltr" datetime="{date}">{date[:10]} {date[11:19]}&nbsp;UTC</time>'

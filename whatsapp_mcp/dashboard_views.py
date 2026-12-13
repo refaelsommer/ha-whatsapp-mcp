@@ -215,9 +215,17 @@ RESPONDER_FORM = """
 document.addEventListener('input',event=>{
   if(event.target.id==='backup-hours') event.target.form.querySelector('.save-feedback').textContent='';
 });
+function updateSwitchButton(form) {
+  const dialog=form.querySelector('#switch-confirm');
+  if (dialog) form.querySelector('[data-popup="switch-confirm"]').disabled=form.elements.mode.value!==dialog.dataset.target;
+}
+document.addEventListener('change',event=>{
+  if (event.target.matches('.bot-choice input')) updateSwitchButton(event.target.form);
+});
 function renderSync() {
   const panel=document.querySelector('#responder-settings');
   if (!panel?.dataset.sync) return;
+  updateSwitchButton(panel.querySelector('.responder-form'));
   const locked=panel.dataset.locked==='1';
   document.querySelectorAll('#assignments form :is(select,button)').forEach(el=>el.disabled=locked);
   panel.querySelectorAll('time[datetime]').forEach(el=>{
@@ -258,6 +266,11 @@ document.addEventListener('submit', async event => {
   if (!panel) return;
   event.preventDefault();
   if (panel.hasAttribute('aria-busy')) return;
+  const dialog=form.querySelector('#switch-confirm');
+  if (dialog) {
+    if (!dialog.open || !dialog.contains(event.submitter) || form.elements.mode.value!==dialog.dataset.target) return;
+    dialog.close();
+  }
   panel.setAttribute('aria-busy','true');
   try {
     const body = new URLSearchParams(new FormData(form,event.submitter));

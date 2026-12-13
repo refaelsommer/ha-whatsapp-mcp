@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Repeat handoff and confirmation
+
+- [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.
+- [ ] Before repeating, replace the one-test restriction under appropriate authorization with transition checks against the current verified source and pending target. Preserve the same scope, proof, route, pin, native readback and switch-bound acknowledgment requirements.
+- [x] Tested [switch confirmation](context-handoff.md#confirming-a-switch) locally in both directions at phone and desktop widths in English and Hebrew.
+
 ## December 13, 2026 · 0.0.228 owner history paging
 
 - [x] Verified deployment, both sessions, tunnel, Grok revision 8 and three unchanged pins. Dot verified paused responder and backup parity at revision 46.

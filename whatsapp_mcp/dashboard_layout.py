@@ -70,7 +70,7 @@ def render(data, path, params, lang, tr, interactive, script_nonce):
         scripts.append(views.EVENT_TIMES)
     if route == '':
         scripts.append(views.APPROVAL_REFRESH)
-    if 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and params.get('add') == '1'):
+    if route=='settings' or 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and params.get('add') == '1'):
         scripts.append(views.MEMBER_DIALOG)
     if route == 'queues':
         scripts.append(views.QUEUE_REFRESH)

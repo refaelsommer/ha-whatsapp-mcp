@@ -63,13 +63,13 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded, en
         revoke_control = ''
     if enabled:
         opened = ' open'
-    button = tr('Switch responder') if enabled else tr('Save')
     if blocked:
         reason = 'Backup only. Set up restore verification before switching.' if external else blocked
         controls = (f'<p id="switch-reason" class="sync-done" role="status">{tr(reason)}</p>'
                     + submit_button(tr('Switch responder'), disabled_reason_id='switch-reason'))
     else:
-        controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{submit_button(button)}'
+        action = sync_views.switch_confirmation(mode,tr) if enabled else submit_button(tr('Save'))
+        controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{action}'
     return (f'<details id="responder-settings" class="panel responder-settings" data-sync="{stamp}" '
             f'data-phase="{model.phase}" data-locked="{int(locked)}"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
             f'<div class="sync-layout"><form action="responder" method="post" class="responder-form">'

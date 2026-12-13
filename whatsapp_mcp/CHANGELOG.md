@@ -1,3 +1,7 @@
+## 0.0.229
+
+- Confirm a responder switch in English or Hebrew before submitting. Review the destination, history transfer, activation wait, and effect on pinned automations. Cancel or press Escape to close without submitting.
+
 ## 0.0.228
 
 - Indicate when recent owner context has earlier rows, and explain how to find older bot replies using the current invocation. Keep the same five-turn window and access boundaries.

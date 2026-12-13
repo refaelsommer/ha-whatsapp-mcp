@@ -4,6 +4,7 @@
 
 - [x] Live private QR receipt, linked → ready, welcome receipt and route registration verified on 0.0.232. Two enrolled SELF requests reached start and finish but lacked the current message text. No second enrollment attempted.
 - [x] Reproduced the missing field and verified the 0.0.233 fix with a simulated paired worker, real archive verifier and no history grant.
+- [x] Installed 0.0.233. All three workers reported logged in and the enrolled SELF registration matched the same generation and revision after restart.
 - [ ] Confirm a fresh live enrolled SELF reply using the verified text after upgrade.
 
 ## December 13, 2026 · Enrolled owner pairing

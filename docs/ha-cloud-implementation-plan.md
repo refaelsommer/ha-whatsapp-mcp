@@ -6,7 +6,11 @@
 - [x] Added [direct audio](message-fidelity.md#direct-listening-on-dot) with per-part authorization, bounded preparation, stage diagnostics and separate Grok recognition. Generated 5- and 45-minute clips decoded to their original sample counts.
 - [x] All four [0.0.243 release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49154294606) passed including both packaged architectures. Supervisor reported the app started after an update requested with backup. ChatGPT confirmed the tool refresh. Dot’s active instructions and saved copy agree on allowing private Dot-local recognition and excluding HA recognition.
 - [x] The hosted .243 synthetic call returned text only. The audio block was unavailable. Implemented and tested bounded structured chunks with part and fragment checksums for .244.
-- [ ] Verify hosted structured delivery, synthetic recognition, then authorized speech and transfer edits separately.
+- [x] All [four .244 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49154912270) passed. Supervisor installed with backup and reported started. ChatGPT confirmed tool refresh. Offline deletion and grant revocation between chunks both withheld bytes.
+- [x] The hosted .244 check retrieved two chunks and verified all 108,040 bytes in Dot’s private computer. FFmpeg decoded 35 seconds. The model omitted native audio and the earlier temporary recognition environment had been removed after its test.
+- [x] Reopened a private offline model in a fresh process. Tiny misheard the synthetic sentence. The pinned multilingual small model with silence trimming matched the hidden sentence exactly. This tests one short English sentence and does not measure long-form accuracy.
+- [x] A one-time scheduled Dot wake on the private host independently verified the full synthetic audio and recognized the sentence offline in a fresh process. The active responder and its backup agree on the local-only workflow. The first real run must also pass the synthetic test in its own execution context before reading private media.
+- [ ] Verify the first authorized recording, transfer edits, requested translation and final receipt. No real audio was used for these checks.
 
 ## December 13, 2026 · Scoped voice transcription
 

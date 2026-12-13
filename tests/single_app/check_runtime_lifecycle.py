@@ -43,6 +43,13 @@ class RuntimeTests(TestCase):
                 self.assertEqual({t['name'] for t in reader.list_tools()},
                                  {'context_db_preflight','context_db_ready','context_db_recall'})
 
+            config.update(dot_start_context=True,reader_tokens=dict(grok='g'*48))
+            dot.principals.clear()
+            grok.principals.clear()
+            services.bind_context_readers(dict(context_service=json.dumps(config)),catalog,dot,grok)
+            self.assertFalse(dot.principals)
+            self.assertEqual(set(catalog.context_sync.service.deployments),{'grok'})
+
     def run_fixture(self, options, *, failure=None, hosted=False):
         with ExitStack() as stack:
             root = Path(stack.enter_context(TemporaryDirectory()))

@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · 0.0.206 managed Dot verification
+
+HA verifies the staged owner database before committing the assignment. Managed Dot then verifies routes and native activation and acknowledges the same switch. The first accepted owner start confirms actual access. Synthetic tests cover cancellation, damaged staging, matched evidence, bounded owner recall and external pointer rollback. Hosted discovery now includes paired routing, switch-aware acknowledgment and schema v5 completion. Live history scope, external worker provisioning, controller adoption, backup timing and a real two-way trial remain pending. No deployment or transfer is inferred from fixture results.
+
 ## December 13, 2026 · Grok pairing discovery
 
 The active hosted responder reported all five enrollment and paired routing tools after catalog refresh. The assignment directory included the source and no newly paired entries. The live loader was updated. Independent library readback matched the reported responder and helper definition digests. The inactive full rollback remains an older release. The client adapter files are unchanged through 0.0.205. This clears the owner SELF enrollment trial on Grok only. Verify a scan, welcome receipt and separate new-account SELF invocation before claiming live acceptance. A failed or expired trial must leave no new account.

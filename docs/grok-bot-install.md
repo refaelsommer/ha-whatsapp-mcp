@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-[Candidate Dot owner context](context-handoff.md#candidate-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Grok routing and activation requirements are unchanged.
+[0.0.206 managed Dot owner context](context-handoff.md#managed-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Only the managed Dot target uses HA restore verification followed by native activation, switch-bound acknowledgment and first-use confirmation. Grok still needs private readiness and selected database readback.
 
 Managed `context_db_recall` uses the current lease to distinguish an original message, edit or reaction. It examines at most five owner-lane turns strictly before that event. `turns` contains visible entries in chronological order, each clipped to 400 characters. `answer_previous` identifies the preceding user turn in that window, ignoring assistant replies. Respect deleted, redacted, truncated and missing_text states. A null result means no previous user turn in this window. Never claim complete history from this response. An absent or ambiguous current event fails closed.
 

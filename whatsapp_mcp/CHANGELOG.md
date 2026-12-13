@@ -1,3 +1,7 @@
+## 0.0.206
+
+Add optional HA-managed restore verification and scoped owner history in Dot starts. Keep new Dot reservations pending until the incoming controller acknowledges that switch. Verify the external worker’s selected database and restore the previous pointer on readback failure. Context remains off by default.
+
 ## 0.0.205
 
 Recheck uploaded SQLite bytes before accepting backup completion. A missing, replaced or corrupt upload leaves the previous verified slot intact. Cancellation remains available during readback.

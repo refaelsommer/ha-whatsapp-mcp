@@ -231,18 +231,33 @@ def activate(root, sid, bot, status, assignment, *, validate_scope):
         raise ValueError('Stale assignment')
     root = Path(root)
     candidate = verify_stage(root, sid, status, validate_scope=validate_scope)
-    if (root/'active.sqlite').is_symlink() and (root/'active.sqlite').resolve()==candidate.resolve():
-        return
+    active = root/'active.sqlite'
+    if active.exists() and not active.is_symlink():
+        raise ValueError('Active database must be a pointer')
+    previous = os.readlink(active) if active.is_symlink() else None
+    if previous is not None and active.resolve()==candidate.resolve():
+        return  # verify_stage already checked the selected file above.
     pointer = root/('.next-'+secrets.token_hex(8))
+    directory = os.open(root,os.O_RDONLY)
     try:
         pointer.symlink_to(candidate.resolve())
-        os.replace(pointer,root/'active.sqlite')
-        directory = os.open(root,os.O_RDONLY)
+        os.replace(pointer,active)
         try:
             os.fsync(directory)
-        finally:
-            os.close(directory)
+            selected = active.resolve(strict=True)
+            if selected!=candidate.resolve() or check_file(selected)['sha256']!=(candidate.parent/'ready.sha256').read_text():
+                raise ValueError('Selected database changed')
+            validate_scope(selected)
+        except Exception:
+            if previous is None:
+                active.unlink()
+            else:
+                pointer.symlink_to(previous)
+                os.replace(pointer,active)
+            os.fsync(directory)
+            raise
     finally:
+        os.close(directory)
         pointer.unlink(missing_ok=True)
 
 

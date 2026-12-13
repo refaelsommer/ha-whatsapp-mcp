@@ -9,7 +9,7 @@ import sqlite3
 from automation_schema import tool, validate
 from responder_context import caller
 from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version, LIMIT
-from context_repository import busy, current, stop
+from context_repository import busy, current, stop, verification_evidence
 from runtime_config import CONTEXT_PHASE_SECONDS, CONTEXT_BACKUP_POLL_SECONDS, CONTEXT_REQUEST_RETENTION_SECONDS
 
 ID = dict(type='string', pattern='^[0-9a-f]{64}$')
@@ -164,7 +164,7 @@ class Sync:
                 if not s or s['sid']!=args['switch_id'] or caller.get() not in (s['source'],s['target']):
                     raise ValueError('Unknown handoff')
                 transferred,revision = db.execute('SELECT transferred,revision FROM context_switch').fetchone()
-                return dict(**({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
+                return dict(**verification_evidence(db,s['sid']), **({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
                             switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
                             schema_version=s['schema_version'],source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
         if name=='context_db_backup_complete':
@@ -261,7 +261,11 @@ class Sync:
                 return
             webhook = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone()
         bot = s['source'] if s['phase']=='backup' else s['target']
+        managed_verify = bot=='dot' and s['phase']=='verify' and self.service and self.service.dot_start_context
         try:
+            if managed_verify:
+                self.service.verify_managed_dot(s['sid'])
+                return
             if self.service and bot in self.service.managed and s['phase']!='verify':
                 self.service.stage(s,bot)
                 return
@@ -278,7 +282,8 @@ class Sync:
                 db.execute('BEGIN IMMEDIATE')
                 now = current(db)
                 if (now.get('sid'),now.get('phase'))==(s['sid'],s['phase']):
-                    stop(db,SCOPE_REVIEW if isinstance(exc,HistoryScopeError) else 'Notification failed')
+                    failure = 'Restore verification failed' if managed_verify else 'Notification failed'
+                    stop(db,SCOPE_REVIEW if isinstance(exc,HistoryScopeError) else failure)
 
     def monitor(self,profiles,event):
         next_check = 0

@@ -214,6 +214,23 @@ class Handoff(unittest.TestCase):
         self.assertEqual(service.path(self.db,'dot'),path)
         self.assertTrue(path.exists())
 
+    def test_managed_dot_invalid_stage_keeps_source(self):
+        service = self.stage_dot()
+        service.dot_start_context = True
+        (service.root/self.sid).write_bytes(b'invalid')
+        self.sync.tick({})
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertNotIn('verification',self.call(self.dot,'status'))
+
+    def test_managed_dot_cancel_during_check(self):
+        service = self.stage_dot()
+        service.dot_start_context = True
+        with patch('context_service.read_rows',side_effect=lambda *a:cancel(self.accounts,self.sid)):
+            self.sync.tick({})
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+
     def test_owner_start_after_restore_through_real_reservation(self):
         import json
         from datetime import datetime, timezone
@@ -241,13 +258,29 @@ class Handoff(unittest.TestCase):
         self.data = source.read_bytes()
         self.proof.update(bytes=len(self.data),sha256=sha256(self.data).hexdigest(),schema_version=5)
         service = self.stage_dot()
-        self.readers['dot'].call_tool('context_db_ready',self.probe())
-        self.acknowledge_activation()
         service.dot_start_context = True
+        del service.deployments['dot']
+        with self.assertRaises(ValueError):
+            self.probe()
+        with patch('slack_transport.post_signal') as post:
+            self.sync.tick({})
+            post.assert_not_called()
+        snapshot = self.result_snapshot(self.dot)
+        status = self.call(self.dot,'status')
+        self.assertEqual(status['phase'],'complete',status)
+        pending = snapshot['pending_context_activation']
+        self.assertEqual(pending['verification'],'ha_managed')
+        self.assertEqual(pending['staged_sha256'],sha256((service.root/self.sid).read_bytes()).hexdigest())
+        self.assertEqual(pending,{k:status[k] for k in pending})
+        with self.assertRaises(ValueError):
+            self.dot.call_tool('automation_assignment_ack',dict(revision=snapshot['revision']))
         key = 'fixture-owner'
         self.dot.library.call('automation_save',dict(key=key,revision=0,definition=dict(
             schema_version=1,name='Fixture',instructions='Test',accounts=[self.ref],
             triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+        with self.assertRaisesRegex(ValueError,'Pending context activation'):
+            self.dot.library.reserve_verified_invocation(key,self.ref,generation,chat,'source',None,0)
+        self.acknowledge_activation()
         def worker(name,args):
             if name=='check_text_send':
                 return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='source',
@@ -284,6 +317,7 @@ class Handoff(unittest.TestCase):
         with patch('scoped_invocation.archive_client.query',return_value=dict(
                 verified=True,later_message=False,source_text='what did I write?')):
             start = rpc('invocation_start',dict(event_ref=event,epoch=0,language='en'))
+            self.assertEqual(start['owner_context']['switch_id'],self.sid)
             self.assertEqual(start['owner_context']['answer_previous']['text'],'purple cloud')
             self.assertNotIn('private member turn',json.dumps(start))
             fence = {k:start[k] for k in ('chat_jid','message_id','executor_token','epoch')}

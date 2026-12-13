@@ -59,6 +59,8 @@ class ServicesProvider:
         if not service.managed:  # Scope validation only for standalone backups.
             return
         for bot,listener in [('grok',discovery),('dot',cloud)]:
+            if bot=='dot' and service.dot_start_context:
+                continue
             token = config['reader_tokens'][bot]
             if (any(('Bearer '+token).encode() in node.principals for node in (cloud,discovery))
                     or token==options.get('codex_cloud_token') or any(token==p.get('token') for p in self.profiles.values())):

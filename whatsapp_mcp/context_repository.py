@@ -22,6 +22,8 @@ def install(db):
 
     db.execute("""CREATE TABLE IF NOT EXISTS context_evidence(
         sid TEXT PRIMARY KEY, version INTEGER, canary_digest TEXT, staged_digest TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_managed_verification(
+        id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT NOT NULL, staged_digest TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
 
 
@@ -45,6 +47,13 @@ def awaiting_activation(db):
         WHERE c.phase='complete' AND coalesce(a.ack_revision,-1)<=c.revision""").fetchone() is not None
 
 
+def verification_evidence(db, sid):
+    row = db.execute("""SELECT v.staged_digest FROM context_managed_verification v
+        JOIN context_switch c USING(sid) WHERE c.sid=? AND c.phase='complete' AND c.target='dot'""",
+        (sid,)).fetchone()
+    return dict(verification='ha_managed', staged_sha256=row[0]) if row else {}
+
+
 def activation_reference(db, bot):
     """Only the incoming controller needs this reference to verify the restore."""
     row = db.execute("""SELECT c.sid,c.source,c.target,c.revision,c.digest,c.bytes
@@ -52,7 +61,7 @@ def activation_reference(db, bot):
         WHERE c.phase='complete' AND c.target=? AND coalesce(a.ack_revision,-1)<=c.revision""",
         (bot,)).fetchone()
     if row:
-        return dict(zip(('switch_id','source','target','source_revision','sha256','bytes'),row))
+        return dict(zip(('switch_id','source','target','source_revision','sha256','bytes'),row), **verification_evidence(db,row[0]))
     return None
 
 

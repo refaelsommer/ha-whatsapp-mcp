@@ -1,7 +1,7 @@
 """Optional private SQLite service for responders without a persistent mount.
 
-Only a separately authenticated responder can exercise the preflight and recall
-paths. The assignment controller cannot obtain a canary through the transfer API.
+Managed Dot can use internal verification and accepted owner starts. External
+readers require a separate authenticated deployment. The assignment controller cannot obtain a canary through the transfer API.
 """
 from contextlib import closing
 from datetime import datetime, timezone, timedelta
@@ -20,6 +20,7 @@ from automation_schema import tool, validate
 from context_handoff import check_file, online_backup
 from context_merge import merge_v5, scope_validator, TEXT_LIMIT, TURN_LIMIT, DAYS
 from context_sync import ID
+from context_transport import file_stamp
 from context_repository import awaiting_activation, current, stop
 from invocation_identity import requester_identity
 from member_roster import PERSON, GROUP
@@ -125,7 +126,7 @@ class ContextService:
         if not self.managed <= {'dot','grok'}:
             raise ValueError('Unknown managed responder')
         self.dot_start_context = config.get('dot_start_context',False)
-        if type(self.dot_start_context) is not bool or (self.dot_start_context and 'dot' not in self.managed):
+        if type(self.dot_start_context) is not bool or (self.dot_start_context and self.managed!={'dot'}):
             raise ValueError('Managed Dot required for owner start context')
         self.policy = digest(json.dumps(config['scopes'],sort_keys=True))
         self.scopes = {}
@@ -219,13 +220,36 @@ class ContextService:
             self.sync.advance(db,s['phase'])
 
     def preflight(self,bot,args,commit):
+        if bot=='dot' and self.dot_start_context:
+            raise ValueError('Managed verification only')
+        return self._verify(bot,args,commit,internal=False)
+
+    def verify_managed_dot(self,sid):
+        if not self.dot_start_context or self.managed!={'dot'}:
+            raise ValueError('Managed verification disabled')
+        return self._verify('dot',dict(switch_id=sid),True,internal=True)
+
+    def _verify(self,bot,args,commit,*,internal):
         sid = args['switch_id']
         with closing(self.accounts.connect()) as db, db:
             # Hash outside the registry lock so cancellation never waits on I/O.
-            if self.sync.check(db,sid,bot)['phase']!='verify':
+            initial = self.sync.check(db,sid,bot)
+            if initial['phase']!='verify':
                 raise ValueError('No pending preflight')
             managed = bot in self.managed
             path = (self.root if managed else self.sync.root)/sid
+            files = [path]
+            if internal:
+                files.append(self.sync.root/sid)
+            def stamps():
+                if any(p.is_symlink() or not p.is_file() for p in files):
+                    raise ValueError('Invalid snapshot')
+                return [file_stamp(p.stat()) for p in files]
+            before = stamps()
+            if internal:
+                transfer = check_file(files[1])
+                if transfer!=dict(bytes=initial['bytes'],sha256=initial['digest'],schema_version=initial['schema_version']):
+                    raise ValueError('Transfer mismatch')
             proof = check_file(path)
             self.validate(path)
             if managed:
@@ -238,17 +262,21 @@ class ContextService:
             self.check(db)
             rev,expected,challenge = db.execute("""SELECT revision,staged_digest,canary_digest
                 FROM context_switch JOIN context_evidence USING(sid) WHERE sid=?""",(sid,)).fetchone()
-            if s['phase']!='verify' or proof['sha256']!=(expected if managed else s['digest']):
+            if stamps()!=before or s['phase']!='verify' or proof['sha256']!=(expected if managed else s['digest']):
                 raise ValueError('Preflight mismatch')
-            binding = dict(switch_id=sid,source_revision=rev,sha256=s['digest'])
-            prefix = json.dumps([binding,proof['sha256'],bot,self.deployments[bot],self.policy])
-            if not commit:
-                nonce = secrets.token_hex(32)
-                db.execute('UPDATE context_evidence SET canary_digest=? WHERE sid=?',(digest(prefix+nonce),sid))
-                return dict(binding,canary=nonce)
-            if (any(args[k]!=v for k,v in binding.items()) or not challenge or
-                    not secrets.compare_digest(challenge,digest(prefix+args['canary']))):
-                raise ValueError('Invalid readiness receipt')
+            if internal:
+                db.execute('INSERT OR REPLACE INTO context_managed_verification VALUES(1,?,?)',
+                           (sid,proof['sha256']))
+            else:
+                binding = dict(switch_id=sid,source_revision=rev,sha256=s['digest'])
+                prefix = json.dumps([binding,proof['sha256'],bot,self.deployments[bot],self.policy])
+                if not commit:
+                    nonce = secrets.token_hex(32)
+                    db.execute('UPDATE context_evidence SET canary_digest=? WHERE sid=?',(digest(prefix+nonce),sid))
+                    return dict(binding,canary=nonce)
+                if (any(args[k]!=v for k,v in binding.items()) or not challenge or
+                        not secrets.compare_digest(challenge,digest(prefix+args['canary']))):
+                    raise ValueError('Invalid readiness receipt')
             if managed:
                 db.execute('INSERT OR REPLACE INTO context_active VALUES(?,?,?)',(bot,sid,self.policy))
             db.execute('UPDATE context_evidence SET canary_digest=NULL WHERE sid=?',(sid,))
@@ -411,4 +439,6 @@ class Reader:
             if (service.selected(guard,self.bot,ref,chat)!=path or
                     expected_event is not None and awaiting_activation(guard)):
                 raise ValueError('Selected context changed')
+            if expected_event is not None:
+                result.update(switch_id=path.name,generation_stamp=stamp(ref,generation))
         return result

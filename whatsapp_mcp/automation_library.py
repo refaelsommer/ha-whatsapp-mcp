@@ -107,6 +107,10 @@ class AutomationLibrary:
                 raise ValueError('Unavailable invocation account')
             from assignments import require_owner
             require_owner(db,key)
+            from context_repository import activation_reference
+            from responder_context import caller
+            if caller.get()=='dot' and (activation_reference(db,'dot') or {}).get('verification')=='ha_managed':
+                raise ValueError('Pending context activation')
             if source_event is not None:
                 kind, stamp = source_event
                 found = db.execute(

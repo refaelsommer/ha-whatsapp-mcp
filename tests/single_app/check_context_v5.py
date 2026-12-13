@@ -200,6 +200,16 @@ class ContextV5(unittest.TestCase):
         self.assertFalse(pointer.exists())
         with self.assertRaises(ValueError):
             controller.preflight(SID,CANARY,responder_call=call)
+        pointer.write_bytes(b'original')
+        with self.assertRaises(ValueError):
+            controller.activate(SID)
+        self.assertEqual(pointer.read_bytes(),b'original')
+        pointer.rename(self.root/'prior.sqlite')
+        pointer.symlink_to('prior.sqlite')
+        with patch.object(Controller,'_scope',side_effect=[None,ValueError('Readback failed')]):
+            with self.assertRaises(ValueError):
+                controller.activate(SID)
+        self.assertEqual(pointer.read_bytes(),b'original')
         controller.activate(SID)
         self.assertTrue(pointer.is_symlink())
         (self.root/SID/'ready.sha256').write_text('0'*64)

@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · 0.0.206 managed Dot verification
+
+HA verifies the staged owner database before committing the assignment. Managed Dot then verifies routes and native activation and acknowledges the same switch. The first accepted owner start confirms actual access. Synthetic tests cover cancellation, damaged staging, matched evidence, bounded owner recall and external pointer rollback. Hosted discovery now includes paired routing, switch-aware acknowledgment and schema v5 completion. Live history scope, external worker provisioning, controller adoption, backup timing and a real two-way trial remain pending. No deployment or transfer is inferred from fixture results.
+
 ## December 13, 2026 · Candidate managed Dot read path
 
 The opt-in owner start result reuses the managed SQLite reader. Synthetic checks cover the HTTP response, pending activation, role and requester mismatch, wrong caller, wrong chat, stale event and revoked lease. No production enablement or transfer. Hosted task-specific authentication and a cold no-send readiness wake remain unverified. The controller alone cannot supply that evidence.

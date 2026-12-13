@@ -173,7 +173,7 @@ def run_services(root, storage, options, services, lifecycle):
                 lifecycle.callback(tunnel.close)
             server.catalog = catalog
             cloud = lifecycle.own_listener(CloudServer(SHARED_MCP_PORT, options['shared_cloud_token'], catalog,
-                                json.loads(options.get('requester_credentials','{}'))))
+                                json.loads(options.get('requester_credentials','{}')), dot=True))
         except (KeyError, TypeError, ValueError, OSError):
             raise SystemExit('Invalid private shared cloud configuration') from None
         members = configure_member_runtime(root, options, services, cloud)

@@ -2,6 +2,9 @@
 from contextlib import closing
 from contextvars import copy_context
 from threading import Event, Lock, Thread
+from time import monotonic
+
+from invocation_timing import CHAT_LEASE_SECONDS
 
 from accounts import account_is_current
 import archive_client
@@ -32,16 +35,26 @@ class VoiceJobs:
         except Exception:
             job['error'] = 'TRANSCRIPTION_FAILED'
         job['done'].set()
-        if not job['consumed'].wait(READY_SECONDS):
+        # Listening to a single long part can take longer than the transcript cache TTL.
+        ttl = CHAT_LEASE_SECONDS if job['direct'] else READY_SECONDS
+        deadline = monotonic() + ttl
+        while not job['consumed'].wait(max(0, deadline - monotonic())):
             with self.lock:
-                if self.current.get(slot) is job:
+                if self.current.get(slot) is not job:
+                    return
+                deadline = job.get('idle_deadline', deadline)
+                if monotonic() >= deadline:
                     del self.current[slot]
+                    return
 
-    def read(self, slot, worker, source, compute, offset=None, renew=None):
+    def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None):
         with self.lock:
             job = self.current.get(slot)
             if job and (job['worker'] is not worker or job['source'] != source):
                 raise voice.TranscriptionError('TRANSCRIPTION_BUSY')
+            if part is not None and (type(part) is not int or not 0 <= part < voice.PROGRESS_PARTS
+                                     or part and (not job or not job['done'].is_set())):
+                raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
             if offset is not None and (type(offset) is not int or offset < 0 or offset % PAGE_CHARS):
                 raise voice.TranscriptionError('TRANSCRIPT_OFFSET_INVALID')
             if offset and (not job or not job['done'].is_set() or
@@ -50,7 +63,7 @@ class VoiceJobs:
             if renew:
                 renew()
             if not job:
-                job = dict(worker=worker, source=source, done=Event(), consumed=Event(), percent=0)
+                job = dict(worker=worker, source=source, done=Event(), consumed=Event(), percent=0, direct=part is not None)
                 thread = Thread(target=copy_context().run, args=(self._run, slot, job, compute), daemon=True)
                 thread.start()
                 self.current[slot] = job
@@ -58,6 +71,19 @@ class VoiceJobs:
             return dict(error_code='TRANSCRIPTION_PREPARING', state='processing',
                         progress_percent=job['percent'], retry_after_seconds=POLL_SECONDS)
         value = job.get('result')
+        if part is not None and 'result' in job:
+            with self.lock:
+                if (self.current.get(slot) is not job or part != job.get('next_part', 0)
+                        or part >= len(value)):
+                    raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                result = dict(part=part, parts=len(value), audio=value[part])
+                if part + 1 < len(value):
+                    job['idle_deadline'] = monotonic() + CHAT_LEASE_SECONDS
+                    job['next_part'] = result['next_part'] = part + 1
+                else:
+                    del self.current[slot]
+                    job['consumed'].set()
+                return result
         if offset is not None and 'result' in job:
             text = value['transcript']
             if offset < 0 or offset >= len(text) or offset % PAGE_CHARS:
@@ -77,7 +103,7 @@ class VoiceJobs:
 
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
-                          *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None):
+                          *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None):
     """Independently require standing media access, even on an accepted reply lane."""
     if not legacy_permissions.CHAT.fullmatch(jid):
         return dict(error_code='READ_NOT_GRANTED')
@@ -125,6 +151,9 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
             if notify:
                 notify(percent)
         try:
+            if part is not None:
+                from voice_audio import prepare
+                return prepare(WorkerTextClient(ref, worker.token), jid, mid)
             return voice.transcribe_stream(WorkerTextClient(ref, worker.token), jid, mid, language,
                                            progress=progress)
         except Exception:
@@ -137,9 +166,13 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
             raise
 
     key = (generation, jid, mid, language)
+    if part is not None:
+        if not event_ref or not renew:
+            return dict(error_code='AUDIO_SOURCE_UNAVAILABLE')
+        key += ('direct',)
     def read():
         verify()
-        return workers.voice_jobs.read(ref, worker, (*key, event_ref), compute, offset if event_ref else None, renew)
+        return workers.voice_jobs.read(ref, worker, (*key, event_ref), compute, offset if event_ref and part is None else None, renew, part=part)
 
     try:
         # Scoped invocation results live only in the in-flight job. Keep the native
@@ -149,6 +182,11 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         verify()
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value
+        if part is not None:
+            if notify:
+                notify(100 * (part + 1) // value['parts'])
+                verify()
+            return dict(value, lease_expires=renew())
         return dict(value, message_id=mid)
     except voice.TranscriptionError as exc:
         error = str(exc)

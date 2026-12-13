@@ -49,6 +49,39 @@ class CloudListener(unittest.TestCase):
                 pending = dict(isError=error, structuredContent=dict(error_code='VIDEO_PREPARING'), content=[])
                 catalog.call_tool.return_value = pending
                 self.assertEqual(call(media)['result'], pending)
+            from unittest.mock import patch
+            import voice_outcome
+            server.dot = True
+            sample = call('check_audio_playback')['result']['content']
+            self.assertEqual(len(sample),1)
+            self.assertEqual(sample[0]['type'],'audio')
+            self.assertTrue(sample[0]['data'].startswith('T2dnUw'))
+            self.assertIn('error',call('check_audio_playback',path='private'))
+            for hidden in ('person_a__transcribe_message','person_a_on_person_b__transcribe_message'):
+                self.assertIn('error',call(hidden))
+            for name in voice_outcome.INVOCATION_TOOLS:
+                server.dot = name not in voice_outcome.DIRECT
+                catalog.call_tool.reset_mock()
+                self.assertIn('error',call(name))
+                catalog.call_tool.assert_not_called()
+                server.dot = not server.dot
+                for code,stage in [('AUDIO_FORMAT_UNSUPPORTED','format'),
+                                   ('AUDIO_SOURCE_UNAVAILABLE_AT_WORKER','download'),
+                                   ('WHISPER_TIMEOUT','recognition'),('private-fixture','processing')]:
+                    catalog.call_tool.return_value = dict(isError=True, structuredContent=dict(
+                        error_code=code, text='private-fixture'), content=[])
+                    with patch('builtins.print') as trace:
+                        reply = call(name)['result']
+                    self.assertFalse(reply['isError'])
+                    self.assertEqual(reply['structuredContent']['state'],'failed')
+                    self.assertEqual(reply['structuredContent']['failed_stage'],stage)
+                    self.assertNotIn('private-fixture',str(trace.call_args_list)+str(reply))
+                    self.assertIn(reply['structuredContent']['error_code'],str(trace.call_args_list))
+                pending = dict(isError=False, structuredContent=dict(state='processing',
+                    error_code='TRANSCRIPTION_PREPARING',retry_after_seconds=10),content=[])
+                catalog.call_tool.return_value = pending
+                self.assertEqual(call(name)['result'],pending)
+            server.dot = False
             catalog.call_tool.side_effect = OSError('private-fixture')
             msg = call(media)['error']['message']
             self.assertIn('Account service unavailable', msg)

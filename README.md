@@ -19,7 +19,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
-| Transcribe or translate a voice note | [Use local Whisper on a native or enrolled account](docs/message-fidelity.md#transcribe-a-voice-note). In 0.0.242 the private stream accepts supported Ogg/Opus recordings up to 45 minutes and 800 MiB, subject to existing permissions. |
+| Transcribe or translate a voice note | [Dot direct listening and Grok local recognition](docs/message-fidelity.md#transcribe-a-voice-note). Verify the hosted audio path first. Supported Ogg/Opus recordings are limited to 45 minutes and 800 MiB. |
 | Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) for approved MP4 clips up to 800 MiB in 0.0.240. The attachment reader can report progress while HA prepares the preview. |
 | Let an enrolled owner get replies in other chats | [Use dashboard Write permissions](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). MCP verifies each request and binds the reply to its source chat. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |

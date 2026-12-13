@@ -40,7 +40,7 @@ def _reserve(accounts, ref, generation, job, step):
         return (receipt,)
 
 
-def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access):
+def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access, *, direct=False):
     """Internal invocation callback only. Standalone archive reads never opt in."""
     if (not callable(check_access) or not valid_receipt(source_id)
             or not isinstance(event_ref,str) or not re.fullmatch('[0-9a-f]{32}',event_ref)
@@ -63,6 +63,8 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
                 return
             receipt, = reservation
             key = 'voice.stopped' if step == STOPPED else 'voice.complete' if step == 100 else 'voice.progress'
+            if direct:
+                key = key.replace('voice.', 'voice.transfer.')
             text = translate(key, language, percent=step)
             provider.verify_send_scope(chat, source_id)
             if check_access() is not None:

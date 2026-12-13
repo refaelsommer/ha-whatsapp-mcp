@@ -73,25 +73,31 @@ def _boundary(pcm, end):
     return end
 
 
-def _recognize(pcm, size, language, progress):
+def pcm_parts(pcm, size):
+    """Divide a bounded PCM file at sample boundaries near regular pauses."""
     parts = max(1, min(PROGRESS_PARTS, size // (MIN_PART_SECONDS * PCM_BYTES_PER_SECOND)))
-    texts = []
-    unrecognized = []
-    detected = language
     for index in range(1, parts + 1):
         start = pcm.tell()
         end = size if index == parts else _boundary(pcm, (size // PCM['width'] * index // parts) * PCM['width'])
         chunk = pcm.read(end - start)
         if not chunk or pcm.tell() != end:
             raise TranscriptionError('AUDIO_DECODE_FAILED')
+        yield start, end, chunk
+
+
+def _recognize(pcm, size, language, progress):
+    texts = []
+    unrecognized = []
+    detected = language
+    for start, end, chunk in pcm_parts(pcm, size):
         try:
             result = recognize(chunk, language)
         except TranscriptionError as exc:
-            if str(exc) != 'NO_SPEECH_RECOGNIZED' or parts == 1:
+            if str(exc) != 'NO_SPEECH_RECOGNIZED' or (start == 0 and end == size):
                 raise
             unrecognized.append([round(start / PCM_BYTES_PER_SECOND, 3), round(end / PCM_BYTES_PER_SECOND, 3)])
         else:
-            if parts == 1:
+            if start == 0 and end == size:
                 if progress:
                     progress(100)
                 return result
@@ -108,15 +114,24 @@ def _recognize(pcm, size, language, progress):
     return result
 
 
-def transcribe_stream(client, jid, mid, language, progress=None):
+@contextmanager
+def decoded_stream(client, jid, mid):
     """Read exactly one attachment through the worker, without an inline JSON size cap."""
     with _slot(), private_file() as pcm:
         with private_file() as source:
             try:
                 download(client, jid, mid, source, 'AUDIO', {'audio/ogg', 'audio/opus', 'application/ogg'})
             except DownloadError as exc:
-                raise TranscriptionError(str(exc)) from None
+                code = str(exc)
+                if code == 'AUDIO_SOURCE_UNAVAILABLE':
+                    code = 'AUDIO_SOURCE_UNAVAILABLE_AT_WORKER'
+                raise TranscriptionError(code) from None
             size = _decode(source, pcm)
+        yield pcm, size
+
+
+def transcribe_stream(client, jid, mid, language, progress=None):
+    with decoded_stream(client, jid, mid) as (pcm, size):
         return _recognize(pcm, size, language, progress)
 
 

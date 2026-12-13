@@ -109,6 +109,12 @@ jobs:
           -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
           single-app-check /tests/single_app/check_voice_transcription.py
 
+      - name: Verify independently playable Dot audio parts with packaged ffmpeg
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
+          single-app-check /tests/single_app/check_voice_audio.py
+
       - name: Exercise shutdown during Drive fetch and listener startup failures on packaged modules
         run: >-
           docker run --rm --network none -e PYTHONPATH=/:/checks

@@ -747,6 +747,9 @@ class HostedCatalog(unittest.TestCase):
                 speech = call(prefix+'transcribe_invocation_audio',**fence,language='en')
                 self.assertEqual(speech['message_id'],'voice')
                 self.assertEqual(decode.call_args.args[1:], (jid,'voice','en'))
+            self.assertNotIn(prefix+'get_invocation_audio',self.schema)
+            with self.assertRaises(ValueError):
+                self.runtime.call_tool(prefix+'get_invocation_audio',fence)
             self.voice_quotes.remove(ref)
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
             self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))

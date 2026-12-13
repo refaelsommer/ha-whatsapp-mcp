@@ -18,7 +18,7 @@ class GrokRuntime:
     def list_tools(self):
         sync = getattr(self.catalog,'context_sync',None)
         managed = getattr(getattr(sync,'service',None),'managed_return',False)
-        entries = [deepcopy(t) for t in self.catalog.list_tools() if managed or t['name']!='context_db_search']
+        entries = [deepcopy(t) for t in self.catalog.list_tools() if not t['name'].endswith('__get_invocation_audio') and (managed or t['name']!='context_db_search')]
         if sync and sync.service and 'grok' not in sync.service.managed:
             from context_sync import BACKUP_START
             entries.append(deepcopy(BACKUP_START))
@@ -32,7 +32,7 @@ class GrokRuntime:
         return entries + (self.member.list_tools() if self.member else [])
 
     def call_tool(self, name, args):
-        if not isinstance(name, str):
+        if not isinstance(name, str) or name.endswith('__get_invocation_audio'):
             raise ValueError('Invalid tool name')
         if self.member and name in TOOL_NAMES:
             return self.member.call_tool(name,args)

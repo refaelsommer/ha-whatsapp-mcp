@@ -15,6 +15,8 @@ import time
 from automation_schema import DefinitionError
 from cloud_catalog import CHAT_READS
 from translation import translate
+import voice_outcome
+import voice_audio
 
 
 def read_failure_hint(params, detail=None):
@@ -24,7 +26,7 @@ def read_failure_hint(params, detail=None):
         return ''
     account, _, operation = name.partition('__')
     if name != 'context_db_search' and not (
-            account in ('person_a', 'person_b', 'paired_phone') and (operation in CHAT_READS or operation == "transcribe_invocation_audio")):
+            account in ('person_a', 'person_b', 'paired_phone') and (operation in CHAT_READS or operation in ("transcribe_invocation_audio", "get_invocation_audio"))):
         return ''
     args = params.get('arguments')
     locale = 'he' if isinstance(args, dict) and args.get('language') == 'he' else 'en'
@@ -60,7 +62,8 @@ START_ERRORS = frozenset({
 
 
 class CloudServer(ThreadingHTTPServer):
-    def __init__(self, port, token, catalog, requester_credentials=None, *, host="127.0.0.1"):
+    def __init__(self, port, token, catalog, requester_credentials=None, *, host="127.0.0.1", dot=False):
+        self.dot = dot
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
@@ -201,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
                 for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
+            if isinstance(params.get('name'), str) and params['name'] in voice_outcome.INVOCATION_TOOLS:
+                self.trace_operation = params['name']
             if params.get('name') in ('automation_action','automation_lease','context_db_search'):
                 self.trace_operation = params['name']
             if self.trace_operation.endswith('__invocation_finish'):
@@ -216,9 +221,28 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'ping':
                 result = {}
             elif method == 'tools/list':
-                result = {'tools': catalog.list_tools()}
+                result = {'tools': [t for t in catalog.list_tools() if voice_outcome.allowed(t['name'], self.server.dot)]}
+                if self.server.dot and catalog is self.server.catalog:
+                    result['tools'].append(voice_audio.CHECK)
+            elif (method == 'tools/call' and self.server.dot and catalog is self.server.catalog
+                  and params.get('name') == voice_audio.CHECK['name']):
+                result = voice_audio.sample(params.get('arguments', {}))
             elif method == 'tools/call':
+                if not voice_outcome.allowed(params.get('name'), self.server.dot):
+                    return error(-32602, 'Unsupported audio operation')
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if self.trace_operation in voice_outcome.INVOCATION_TOOLS:
+                    detail = result.get('structuredContent') or {}
+                    if detail.get('error_code') or result.get('isError'):
+                        safe = voice_outcome.outcome(detail)
+                        self.trace('voice_result', category=safe['error_code'], state=safe['state'])
+                        if safe['state'] == 'failed':
+                            # The call returned a terminal application result. No transcript and no retry.
+                            result = dict(isError=False, structuredContent=safe, content=[
+                                dict(type='text', text=json.dumps(safe)),
+                                dict(type='text', text=read_failure_hint(params, safe))])
+                    else:
+                        self.trace('voice_result', state='page' if 'next_offset' in detail or 'next_part' in detail else 'ready')
                 if result.get('isError') is True:
                     hint = read_failure_hint(params, result.get('structuredContent'))
                     if hint:

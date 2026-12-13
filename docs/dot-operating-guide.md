@@ -43,9 +43,9 @@ For an uncertain result reconcile the target before another attempt.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-**Owner voice requests in 0.0.242.** Refresh the hosted connector and follow [voice transcription and translation](message-fidelity.md#transcribe-a-voice-note). Use the account’s `transcribe_invocation_audio` or, on an enrolled phone, `paired_phone__transcribe_message`. Copy the accepted owner’s chat, invocation message ID, event, token and epoch. Include the enrolled account and generation only on the paired route. HA resolves the exact quote or direct audio reaction and independently checks media access. Set the spoken language, then translate the recognized text if asked.
+**Owner voice requests in 0.0.243.** Dot uses direct listening only. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. No Whisper service, local recognizer or archive substitute is used for Dot.
 
-For `TRANSCRIPTION_PREPARING` wait `retry_after_seconds`, check the returned lease and repeat only that pending call. Immediately follow `next_offset` as `offset` until exhausted. HA owns progress messages. Report gaps and any partial answer within the one 4,096-character finish. An archive read has a separate authorization and cache. Never substitute it for a denied owner call.
+Copy the accepted owner fence into the source-qualified `get_invocation_audio`. Use `part=0` and continue in order with `next_part` only after hearing the current part. Wait the returned interval only on explicit processing. Report missing audio or partial coverage in the single authorized finish. HA measures audio preparation for delivery. It cannot observe transcription inside Dot.
 
 For other authorized quoted-message requests, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
 
@@ -894,7 +894,7 @@ private even though these tools do not send messages.
 
 `get_media` requires an explicitly approved `chat_jid` and `message_id`. It returns
 MCP content rather than a structured file job: image/sticker content as an image,
-audio as audio, and documents/other files as an embedded resource. From combined app 0.0.32, an audio/ogg document with an Opus header also returns an MCP audio block. If your runtime omits audio blocks, release 0.0.33 accepts optional `audio_output: "base64"` on the same scoped get_media call for audio up to 65,536 bytes. Decode the returned JSON base64 in your private cloud computer, verify byte count and SHA-256, and use an available local speech recognizer. The verified cloud procedure used Faster-Whisper 1.2.1 with the tiny model, CPU int8 and one thread. When its built-in decoder failed, the agent decoded mono 16 kHz PCM with FFmpeg and passed normalized float32 samples to the recognizer. Validate inference on synthetic speech before retrieving the private recording. Delete temporary files afterward. If your runtime cannot transfer the returned bytes to its computer intact or lacks a recognizer, report that specific limitation. Keep audio and its encoding out of chat and logs. Save/decode the
+audio as audio, and documents/other files as an embedded resource. For Dot use the direct listening procedure above. If the runtime drops audio, report it. Keep audio and its encoding out of chat and logs. For other attachments save/decode the
 actual binary content and verify expected size/hash; a `whatsapp://media/...`
 resource identifier is not a public download URL. Message-text permission does
 not imply attachment permission. Do not infer large-file viability from a small

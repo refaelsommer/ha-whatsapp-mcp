@@ -103,7 +103,9 @@ Use the live account prefix from `list_accounts({})`. Verify the designated auto
 
 ## Optional local voice transcription
 
-For 0.0.242, install the HA **Whisper** app with a multilingual model, enable automatic boot and check that the private service is reachable. Refresh the hosted connector and verify the [owner voice-note tool for each route](message-fidelity.md#transcribe-a-voice-note). The minimal SELF profile alone does not establish standing media access. Check existing grants and the exact authorized chat. No public file endpoint or local bot storage is required.
+**Dot.** Dot uses direct listening only. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. No Whisper service, local recognizer or archive substitute is used for Dot.
+
+**Grok.** For local speech recognition install the multilingual HA Whisper app and check the private service. Both paths require standing media access and a fresh authorized owner invocation.
 
 Before relying on transcription, test a harmless quoted English recording longer than five minutes on an approved route. Confirm recognition, any requested Hebrew translation, disclosure of gaps and the actual reply receipt separately. Use offline fixtures for denied access and expired leases.
 

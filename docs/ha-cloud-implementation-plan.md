@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Direct Dot audio
+
+- [x] The .242 hosted owner attempt ended with a generic tool error before any confirmed transcript. The underlying reason was unavailable.
+- [x] Added [direct audio](message-fidelity.md#direct-listening-on-dot) with per-part authorization, bounded preparation, stage diagnostics and separate Grok recognition. Generated 5- and 45-minute clips decoded to their original sample counts.
+- [ ] Verify release installation, actual hosted synthetic listening, then authorized speech and transfer edits separately.
+
 ## December 13, 2026 · Scoped voice transcription
 
 - [x] Implemented [0.0.242 voice transcription](message-fidelity.md#transcribe-a-voice-note) for native and automatically enrolled owner routes. Private streaming, bounded decoding, permission checks, progress edits, active voice lease renewal and paged output have offline coverage.

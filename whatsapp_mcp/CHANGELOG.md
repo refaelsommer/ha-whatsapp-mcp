@@ -1,3 +1,8 @@
+## 0.0.243
+
+- Give Dot scoped audio blocks and a synthetic playback check. Block server transcription on its connector. Keep Grok recognition separate.
+- Report known failure stages and distinguish audio transfer progress from recognition.
+
 ## 0.0.242
 
 - Add invocation-bound transcription of directly quoted audio and audio reaction targets for native and automatically enrolled owners. Require current standing media access and recheck the same account, event, chat and live lease. Existing grants remain unchanged.

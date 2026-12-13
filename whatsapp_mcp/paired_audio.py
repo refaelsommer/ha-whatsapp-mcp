@@ -13,6 +13,22 @@ from invocation_provider import MESSAGE_ID
 from responder_context import caller
 
 
+DIRECT_TOOL = 'get_invocation_audio'
+
+
+def direct_schema(common):
+    entry = tool(DIRECT_TOOL,
+        'Retrieve the exact owner quote or direct reaction audio as playable Ogg/Opus, no speech recognition. '
+        'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
+        'listen directly, follow next_part in order. Each part can update one audio transfer notice in chat. '
+        'On state=processing wait retry_after_seconds and repeat this part. On failed or missing audio stop. '
+        'Never send audio, encoding or credentials in the answer.',
+        {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
+    entry['inputSchema']['properties']['part'] = dict(type='integer',minimum=0,maximum=19,default=0)
+    entry['annotations'] = {'readOnlyHint': False}
+    return entry
+
+
 TOOL = 'transcribe_message'
 NATIVE_TOOL = 'transcribe_invocation_audio'
 
@@ -23,7 +39,7 @@ def schema(common, *, native=False):
         'preparing owner start. Copy its chat_jid, message_id (invocation source, never the audio ID), '
         'event_ref, executor_token and epoch. Requires current media access. Language is spoken language. May post progress in this chat. '
         'On TRANSCRIPTION_PREPARING wait retry_after_seconds and poll identical arguments only within '
-        'the live lease. Up to 45 minutes. If next_offset is present pass it as offset on the same call. Returns transcript text, language and audio message_id, never media bytes.',
+        'the live lease. state=failed is terminal: explain failed_stage and error_code, no retry. Up to 45 minutes. If next_offset is present pass it as offset on the same call. Returns transcript text, language and audio message_id, never media bytes.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
     entry['inputSchema']['properties']['language'] = dict(type='string',enum=['auto','en','he'],default='auto')
     entry['inputSchema']['properties']['offset'] = dict(type='integer',minimum=0)
@@ -50,10 +66,10 @@ def audio_source(verified, event_ref, kind):
     return mid, sha256(json.dumps(binding,separators=(',',':')).encode()).hexdigest()
 
 
-def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token):
+def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token, *, direct=False):
     from voice_service import transcribe_authorized
     from voice_progress import make_voice_progress
-    entry = schema(common,native=not enrolled)
+    entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     chat, source, event_ref = args['chat_jid'], args['message_id'], args['event_ref']
     if (chat not in scope or not MESSAGE_ID.fullmatch(source) or not re.fullmatch('[0-9a-f]{32}',event_ref)
@@ -111,7 +127,7 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         return renew(accounts, ref, generation, scope[chat]['automation'], args)
 
     mid, language = selected
-    notify = None if "notice_fixture" in workers.profiles.get(ref,{}) else make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access)
+    notify = None if "notice_fixture" in workers.profiles.get(ref,{}) else make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
-                                 alias=alias_for_chat(token, ref, generation, chat))
+                                 alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None)

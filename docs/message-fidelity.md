@@ -61,6 +61,18 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 **0.0.242 · Owner requests.** For an English recording that should be translated into Hebrew, reply directly to the recording with the configured invocation name and “Transcribe this English voice note and translate it into Hebrew in clear paragraphs.” On an enrolled phone use its own SELF or a [Write-approved origin](owner-phone-pairing.md#replies-on-an-enrolled-phone). The route, a visible quote and the ability to send a reply do not by themselves authorize audio access.
 
+### Direct listening on Dot
+
+From 0.0.243, check the refreshed Dot connector with `check_audio_playback({})` before requesting private audio. The sample is synthetic English speech generated with eSpeak NG. Confirm the spoken details directly without reading the source or using a recognizer. If the host drops audio, stop and explain. Never switch to Whisper, a public link, another account or a generic archive read.
+
+Use `person_a__get_invocation_audio`, `person_b__get_invocation_audio` or `paired_phone__get_invocation_audio` with the exact invocation fields below. Omit language and offset. Supply `part=0` and follow only `next_part`. The live owner, chat, generation, lease, source, visibility and standing media checks apply on every call. Same 45-minute and 800 MiB limits. Each response includes one independently playable Ogg/Opus audio block and metadata with zero-based part, total parts and renewed lease expiry. Clips expire after five minutes idle or become unavailable on lease or access loss. No transcript cache is used.
+
+For recordings of at least five minutes HA prepares twenty parts. Where permitted one chat notice tracks parts prepared for delivery in 5% increments. It cannot measure what the model has heard. Listen in sequence, report gaps and translate as requested. A single final reply is limited to 4,096 characters. Do not claim completeness for a truncated response.
+
+For either responder only poll `state=processing` after `retry_after_seconds` with unchanged arguments. A terminal `state=failed` contains `failed_stage` and `error_code`. Report the known cause once without guessing or retrying. Transport errors may lack that detail.
+
+### Grok local recognition
+
 Install and start the official **Whisper** app on HA OS with a multilingual model, enable automatic boot and verify the private Wyoming service at `core-whisper:10300`. No public audio URL, host port or responder-side decoder is needed. Refresh the hosted connector and check the actual responder’s discovery. The recording must remain visible under the same account generation, chat and standing Read or Write permission. Respect revocations, including any separate media block. A member request cannot use this owner path.
 
 ### Choose the tool by account and request

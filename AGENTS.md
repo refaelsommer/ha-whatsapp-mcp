@@ -4,6 +4,8 @@ From 0.0.242 follow the [owner transcription contract](docs/message-fidelity.md#
 
 From 0.0.241 follow the [MCP owner reply decision](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). With `owner_reply_policy=self_or_verified_write`, a verified paired owner start can return `owner_reply_scope=approved_chat` for one same-chat reply. Match the generation and event. Base SELF registration still governs pairing and does not grant history elsewhere.
 
+For [direct Dot audio](docs/message-fidelity.md#direct-listening-on-dot), test the hosted synthetic speech sample first. Keep Whisper off Dot, including cached tools. Recheck all owner and media gates per part and distinguish transfer progress from listening.
+
 For [incoming video](docs/message-fidelity.md#inspect-an-incoming-video), preserve the exact account, chat, message, visibility and grant checks. Recover existing aliases only with a verified canonical chat JID and standing access. Test small, large and delayed clips. On `VIDEO_PREPARING` wait `retry_after_seconds` and repeat only the same authorized read within the lease. The result expires 120 seconds after completion. Verify that the hosted responder can inspect actual JPEG frames before claiming visual coverage.
 
 For [automatic managed history](docs/context-handoff.md#automatic-history-for-linked-accounts), preserve configured generation pins and SELF restrictions. Test existing selections, later enrollment, restart and identity mismatch. Never infer history access from pairing alone or backfill old messages.

@@ -52,7 +52,7 @@ class VoiceNoteDecoderTests(unittest.TestCase):
         for options, code in ((dict(mime="text/plain"), "AUDIO_FORMAT_UNSUPPORTED"),
                               (dict(status=404), "ATTACHMENT_UNAVAILABLE"),
                               (dict(status=429), "AUDIO_BUSY"),
-                              (dict(status=422), "AUDIO_SOURCE_UNAVAILABLE"),
+                              (dict(status=422), "AUDIO_SOURCE_UNAVAILABLE_AT_WORKER"),
                               (dict(status=503), "AUDIO_DOWNLOAD_FAILED"),
                               (dict(length=800 * 1024 * 1024 + 1), "AUDIO_TOO_LARGE"),
                               (dict(length=len(self.ogg)+1), "AUDIO_INCOMPLETE")):

@@ -320,6 +320,24 @@ class PairingTests(TestCase):
                 expected = mid if direct else 'original'
                 self.assertEqual(transcribe(),dict(language='en',transcript='fixture',message_id=expected))
                 self.assertEqual(decode.call_args.args[1:],(chat,expected,'en'))
+                direct_args = {k:v for k,v in request.items() if k!='language'}
+                def listen(**extra):
+                    return catalog.call_tool('paired_phone__get_invocation_audio',dict(direct_args,**extra))
+                with patch('voice_audio.prepare',return_value=(b'first',b'last')) as prepare, \
+                     patch('voice_progress.make_voice_progress') as progress:
+                    self.assertEqual(listen(event_ref='f'*32)['structuredContent']['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
+                    prepare.assert_not_called()
+                    first = listen()
+                    self.assertEqual(first['structuredContent']['next_part'],1)
+                    self.assertEqual(first['content'][1],dict(type='audio',mimeType='audio/ogg',data='Zmlyc3Q='))
+                    self.assertNotIn('Zmlyc3Q=',str(first['structuredContent']))
+                    self.assertEqual(listen(part=0)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual(listen(part=1)['content'][1]['data'],'bGFzdA==')
+                    self.assertEqual(listen(part=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual([c.args[0] for c in progress.return_value.call_args_list],[50,100])
+                    prepare.assert_called_once()
+                    self.assertEqual(prepare.call_args.args[1:],(chat,expected))
+                    decode.assert_called_once()
                 import voice_window
                 with closing(self.accounts.connect()) as db:
                     self.assertEqual(voice_window.window(db,self.target,generation,chat,mid,request),3600)

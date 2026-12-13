@@ -1,3 +1,10 @@
+## 0.0.220
+
+- Add an opt-in HA-managed return to Grok with independent SQLite integrity and SHA-256 checks in a fresh process. HA handles subsequent owner context, history search and snapshots after the verified return.
+- Expose the current managed selection as `assignment_snapshot.context_binding` to the effective default responder. Preserve the selected switch across backups. Retain a separate previous snapshot and allow cancellation while waiting for an incoming acknowledgment in this mode.
+- Extend the managed Grok member route with grant-limited recent and paged history for the originating group. Account defaults can narrow the grant. Personal Dot member processing stays disabled.
+- Keep the current backup-only configuration available. Installing this release leaves managed mode off by default. Verify hosted adoption, real pairing and a full managed round trip separately.
+
 ## 0.0.219
 
 Settings now explains why responder switching is disabled in backup-only mode. Manual backups and the interval editor remain available. No change to responder tools or permissions.

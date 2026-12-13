@@ -4,7 +4,8 @@
 
 - [x] Synthetic direct and queued replies survived managed return and were visible in owner start and search.
 - [x] Installed 0.0.222 directly from 0.0.220 after both packaged builds and worker tests passed. Verified both sessions and tunnel, Grok revision 8, three pins, last-good v5 backup and schedule.
-- [x] An administrator reviewed only Person A SELF row metadata in the selected managed database. Dot assistant rows survived the return but legacy redactions left their text unavailable. Updated eligibility applies to future turns. No restoration of prior redactions.
+- [x] An administrator reviewed only Person A SELF row metadata in the selected managed database. Dot assistant rows survived the return but legacy redactions left their text unavailable. Updated eligibility applies to future turns. Subsequent separately approved recovery matched the reviewed legacy false positives against the local SELF archive by exact ID. All targeted rows verified readable after transactional index rebuild. No older backup changes.
+- [x] Confirmed fresh longer owner and assistant turns persisted without redaction after the fix. Dot reported exact native/backup revision 45, still paused. Grok acknowledged the instructions request. Verify its separate completion before claiming parity.
 - [ ] Confirm hosted paging and recall of fresh longer turns and assistant replies. Keep the active assignment unchanged during diagnosis.
 
 ## December 13, 2026 · HA readback and 0.0.220 readiness

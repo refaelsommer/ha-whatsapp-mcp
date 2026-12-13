@@ -1,3 +1,7 @@
+## 0.0.226
+
+- Retire the temporary SELF recovery operation and archive adapter. Keep scoped read-only diagnostics, bot attribution, and managed history without content heuristics. Existing snapshots remain unchanged.
+
 ## 0.0.225
 
 - Match previously approved whole-second SELF targets by exact message ID and exact archive timestamp. Keep deleted, edited, expired and ambiguous entries out of recovery.

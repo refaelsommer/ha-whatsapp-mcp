@@ -10,20 +10,6 @@ MAX_SECONDS = 3600
 MAX_ROWS = 120
 
 
-def selection(accounts,db,ref,*,write=False):
-    service = getattr(getattr(accounts,'context_sync',None),'service',None)
-    owners = getattr(getattr(service,'scopes',None),'owners',{})
-    if ref not in owners:
-        raise ValueError('No linked SELF')
-    chat = owners[ref]
-
-    db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-    if awaiting_activation(db) or busy(db):
-        raise ValueError('Selection pending')
-    bot = default_responder(db)
-    return chat,bot,service.selected(db,bot,ref,chat)
-
-
 def self_audit(accounts, query):
     params = parse_qs(query, strict_parsing=True, keep_blank_values=True, max_num_fields=3)
     if set(params) != {'account','start','end'}:
@@ -32,8 +18,21 @@ def self_audit(accounts, query):
     start, end = (int(params[key][0]) for key in ('start','end'))
     if not 0 <= start < end <= 253402300799 or end-start > MAX_SECONDS:
         raise ValueError('Invalid audit window')
+    service = getattr(getattr(accounts,'context_sync',None),'service',None)
+    owners = getattr(getattr(service,'scopes',None),'owners',{})
+    if ref not in owners:
+        raise ValueError('No linked SELF')
+    chat = owners[ref]
+
+    def selection(db):
+        db.execute('BEGIN')
+        if awaiting_activation(db) or busy(db):
+            raise ValueError('Selection pending')
+        bot = default_responder(db)
+        return bot, service.selected(db,bot,ref,chat)
+
     with closing(accounts.connect()) as db:
-        chat,bot,path = selection(accounts,db,ref)
+        bot,path = selection(db)
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
         reader.execute('PRAGMA trusted_schema=OFF')
         rows = reader.execute("""SELECT CAST(ts_epoch AS INTEGER),role,source_bot,status,truncated
@@ -41,7 +40,7 @@ def self_audit(accounts, query):
             AND ts_epoch>=? AND ts_epoch<? ORDER BY ts_epoch,id LIMIT ?""",
             (ref,chat,start,end,MAX_ROWS+1)).fetchall()
     with closing(accounts.connect()) as db:
-        if selection(accounts,db,ref)!=(chat,bot,path):
+        if selection(db)!=(bot,path):
             raise ValueError('Selection changed')
     result = []
     for ts,role,source,status,truncated in rows[:MAX_ROWS]:

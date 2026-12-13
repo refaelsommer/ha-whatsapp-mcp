@@ -25,6 +25,8 @@ Success of `verify` establishes committed transfer status only. The separate sel
 
 ## All linked chats
 
+For [dynamic standalone backups](../docs/context-handoff.md#dynamic-standalone-backups), read a fresh authenticated `automation_assignments({})` on each wake. Check the exact switch status, backup phase, source and target, caller, default, direct responder and source revision. Rebuild the eligible directory from the snapshot’s `accounts` list. Use only unique verified `account_ref` and `generation_stamp` pairs with recognized route scope. Bind new eligible generations privately and retain the previous bindings outside the replaceable worker root. Reject missing, unlinked, conflicting or stale bindings, and never silently reassign a known reference. Require verified SELF identity for `self_only` and paired routes. A fixed `accounts` list alone cannot enroll future phones. Reconcile uncertain completion using the same job ID.
+
 For the 0.0.208 all-linked mode supply the external controller with a trusted `allowed(account, chat, scope)` callback that returns exactly True only for valid chats of verified current account generations, including the SELF-only restriction for paired accounts. Derive this from the authenticated directory and local linked identities. Reject stale generations. Do not derive authority from snapshot content. Keep the separate history validator. Rebuild the offline map for scope diagnostics independently. Preserve retained rows, tombstones and dedupe references on import and subsequent writes. The full database moves as a unit, while recall always uses the current account, chat and authorized caller lane.
 
 ## Selecting the live database

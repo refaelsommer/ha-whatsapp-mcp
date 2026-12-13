@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Dynamic standalone coverage
+
+- [x] Verified HA standalone all-linked mode after restart, including retained backup slot, interval, both logins and unchanged default and pins. Managed access remains disabled.
+- [ ] Verify the external worker can resolve new phones dynamically and reject stale generations. Confirm scheduled completion when due. No live additional-phone backup or managed switch inferred.
+
 ## December 13, 2026 · Incoming responder activation
 
 - [x] Reproduced an early reservation on return to Grok. The 0.0.216 regression fixture holds wake and reservation until switch-bound acknowledgment and verifies that the same fresh request then wakes and reserves once.

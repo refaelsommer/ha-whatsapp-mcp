@@ -288,6 +288,7 @@ class StagedRecording(unittest.TestCase):
                 self.assertIsInstance(result, pipeline.Result)
                 self.assertTrue(authorized())
                 report = call('recognized', index, digest=digest)
+                self.assertEqual((report['part'], report['part_sha256']), (index, digest))
                 self.assertEqual((report['state'], report['progress_percent']),
                                  ('reported', 5*(index+1)))
             self.assertEqual(call('translating', 19, digest=digest)['state'], 'reported')
@@ -300,9 +301,14 @@ class StagedRecording(unittest.TestCase):
         labels = [p['text'] for _, p in lane.operations]
         self.assertTrue(all(any('א' <= c <= 'ת' for c in s) for s in labels))
         self.assertNotIn('%', labels[0])
-        self.assertTrue(labels[-23].endswith('100%'))
-        for step, label in enumerate(labels[-22:-1]):
-            self.assertTrue(label.endswith(f' {step*5}%'), label)
+        self.assertTrue(labels[-63].endswith('100%'))
+        self.assertTrue(labels[-62].endswith(' 0%'))
+        for index in range(20):
+            sending, ready, reported = labels[-61+3*index:-58+3*index]
+            self.assertNotEqual(sending, ready)
+            self.assertTrue(sending.endswith(f' {index*5}%'))
+            self.assertTrue(ready.endswith(f' {index*5}%'))
+            self.assertTrue(reported.endswith(f' {(index+1)*5}%'))
         self.assertIn('מתרגם', labels[-1])
 
 

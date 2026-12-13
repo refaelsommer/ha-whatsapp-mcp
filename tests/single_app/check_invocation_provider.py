@@ -416,6 +416,11 @@ class InvocationProviderTests(unittest.TestCase):
             native_policy(dict(profile, policy=json.dumps({'grants':[send]})))
 
     def test_bound_tools_select_one_source_and_finish_once(self):
+        for prefix in ('person_a', 'person_b'):
+            with self.subTest(prefix=prefix):
+                self._exercise_owner_finish(prefix)
+
+    def _exercise_owner_finish(self, prefix):
         from datetime import datetime, timezone
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
@@ -428,6 +433,9 @@ class InvocationProviderTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             accounts = Accounts(root)
+            if prefix == 'person_b':
+                first = accounts.add('First','first-generation')
+                accounts.begin_delete(first, 'first-generation')
             ref = accounts.add('Example','generation')
             library = AutomationLibrary(accounts,[ref])
             library.call('automation_save',dict(key='example',revision=0,definition=dict(
@@ -457,9 +465,9 @@ class InvocationProviderTests(unittest.TestCase):
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             handlers = {}
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library,handlers)])
-            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions','person_a__manage_invocation_permission','person_a__invocation_finish_status'])
+            self.assertEqual([t['name'] for t in catalog.list_tools()],[f'{prefix}__invocation_start',f'{prefix}__invocation_finish',f'{prefix}__account_permissions',f'{prefix}__manage_invocation_permission',f'{prefix}__invocation_finish_status'])
             request = dict(action='grant', chat_jid=chat, participant_jid='222@lid', owner_message_id='owner-request')
-            tool = 'person_a__manage_invocation_permission'
+            tool = f'{prefix}__manage_invocation_permission'
             for invalid in [dict(participant_jid='333@lid'),dict(chat_jid='444@g.us'),dict(owner_message_id='other')]:
                 with self.assertRaises(ValueError):
                     catalog.call_tool(tool,dict(request,**invalid))
@@ -471,13 +479,13 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_permission_requests').fetchone(),(1,))
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_participants').fetchone(),(0,))
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
-                catalog.call_tool('person_a__check_text_send', {})
+                catalog.call_tool(f'{prefix}__check_text_send', {})
             finish = catalog.list_tools()[1]['inputSchema']
             self.assertNotIn('oneOf', finish)
             self.assertEqual(set(finish['required']), {'chat_jid','message_id','epoch','executor_token','checkpoint','checkpoint_revision'})
             for choice in ({}, {'cancel':True,'text':'🤖 Answer'}):
                 with self.assertRaisesRegex(ValueError, 'Choose one'):
-                    catalog.call_tool('person_a__invocation_finish', dict(chat_jid=chat,message_id='source',
+                    catalog.call_tool(f'{prefix}__invocation_finish', dict(chat_jid=chat,message_id='source',
                         executor_token='a'*40,epoch=1,checkpoint={},checkpoint_revision=0,**choice))
             sock = Mock()
             from datetime import timedelta
@@ -506,7 +514,7 @@ class InvocationProviderTests(unittest.TestCase):
                 library.call('automation_action',dict(action,operation='reserve',evidence={}))
                 library.call('automation_action',dict(action,operation='uncertain',evidence={'acceptance':'unknown'}))
                 with self.assertRaisesRegex(ValueError,'Reconcile outstanding action first'):
-                    catalog.call_tool('person_a__invocation_start',dict(args,language='en'))
+                    catalog.call_tool(f'{prefix}__invocation_start',dict(args,language='en'))
                 self.assertEqual([call.args[0] for call in send.call_args_list],['message_context','check_text_send'])
                 library.call('automation_action',dict(action,operation='complete',evidence={
                     'original_acceptance':'unknown','later_cleanup':'confirmed in fixture'}))
@@ -515,18 +523,18 @@ class InvocationProviderTests(unittest.TestCase):
                 args['epoch'] = 0
                 fast = dict(executor_token=args['executor_token'],epoch=0,language='en',event_ref=event_ref)
                 with self.assertRaises(ValueError):
-                    catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
+                    catalog.call_tool(f'{prefix}__invocation_start', dict(fast,event_ref='0'*32))
                 with self.assertRaises(ValueError):
-                    catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
+                    catalog.call_tool(f'{prefix}__invocation_start', dict(fast,message_id='source'))
                 with closing(accounts.connect()) as db, db:
                     db.execute("INSERT INTO invocation_approval_events VALUES(?,?,?,unixepoch()+600)",(ref,'generation','1'*32))
-                duplicate = catalog.call_tool('person_a__invocation_start',dict(fast,event_ref='1'*32))
+                duplicate = catalog.call_tool(f'{prefix}__invocation_start',dict(fast,event_ref='1'*32))
                 self.assertEqual(duplicate['structuredContent']['reason'],'approval_requested')
                 self.assertNotIn('epoch',duplicate['structuredContent'])
                 del fast['executor_token']
                 with self.assertRaises(ValueError):
-                    catalog.call_tool('person_a__invocation_start',dict(fast,epoch=lease['epoch']))
-                start = catalog.call_tool('person_a__invocation_start',fast)['structuredContent']
+                    catalog.call_tool(f'{prefix}__invocation_start',dict(fast,epoch=lease['epoch']))
+                start = catalog.call_tool(f'{prefix}__invocation_start',fast)['structuredContent']
                 self.assertEqual((start['account_ref'],start['chat_id'],start['caller_kind'],start['requester_name'],start['event_ref']), (ref,chat,'owner','Example',event_ref))
                 self.assertRegex(start['requester_id'],r'^[0-9a-f]{64}$')
                 self.assertEqual(start['owner_name'],'Example')
@@ -535,7 +543,7 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertGreaterEqual(len(args['executor_token']), 32)
                 self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertEqual((start['chat_jid'],start['message_id']), (chat,'source'))
-                replay = catalog.call_tool('person_a__invocation_start',dict(args,epoch=start['epoch'],language='en'))['structuredContent']
+                replay = catalog.call_tool(f'{prefix}__invocation_start',dict(args,epoch=start['epoch'],language='en'))['structuredContent']
                 self.assertEqual(start['action'],replay['action'])
                 self.assertNotIn('timings',replay)
                 self.assertNotIn('executor_token',replay)
@@ -547,7 +555,7 @@ class InvocationProviderTests(unittest.TestCase):
                 other = accounts.add('Second','second-generation')
                 read = dict(args,epoch=start['epoch'])
                 def read_roles():
-                    return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
+                    return catalog.call_tool(f'{prefix}__account_permissions',read)['structuredContent']['accounts']
                 for selection, role, scope in [('none','none','approved'),('read','read','approved'),
                                                 ('write','write','approved'),('read_all','read','all'),
                                                 ('write_all','write','all'),('none','none','approved')]:
@@ -558,10 +566,15 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertEqual(read_roles(), [])
                 self.assertEqual(accounts.permission_targets(ref), [])
                 with self.assertRaises(ValueError):
-                    catalog.call_tool('person_a__account_permissions',dict(read,executor_token='z'*40))
+                    catalog.call_tool(f'{prefix}__account_permissions',dict(read,executor_token='z'*40))
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
+                with self.assertRaises(ValueError):
+                    catalog.call_tool(f'{prefix}__invocation_finish',dict(final,text='x'*4096))
                 for first_dispatch in (True, False):
-                    result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
+                    submitted = dict(final,text='  Final') if first_dispatch else dict(final,release_lease=True)
+                    result = catalog.call_tool(f'{prefix}__invocation_finish',submitted)['structuredContent']
+                    if not first_dispatch:
+                        self.assertTrue(result['lease_released'])
                     self.assertEqual(result['receipt'], 'sent')
                     self.assertEqual(result['action_state'], 'complete')
                     self.assertEqual(result['reactions'], {'✅':'accepted'} if first_dispatch else {})
@@ -576,7 +589,10 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual([{k:v for k,v in r.items() if k not in ('proof','expires')} for r in reactions], [dict(chat_jid=chat, message_id='source', emoji=emoji)
                                          for emoji in ('🤔', '✅')])
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
-            self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final')])
+            expected = dict(recipient=chat,text='🤖 Final')
+            if prefix == 'person_b':
+                expected['reply_to'] = 'source'
+            self.assertEqual(sends,[expected])
 
     def test_denied_uncertain_and_foreign_receipts(self):
         self.endpoint.allowed_tools.remove('edit_message')

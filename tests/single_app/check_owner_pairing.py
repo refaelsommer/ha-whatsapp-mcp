@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import sys
+import json
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, main
@@ -357,7 +358,12 @@ class PairingTests(TestCase):
                     self.assertEqual(prepare.call_args.args[1:],(chat,expected))
                     decode.assert_called_once()
                 def staged(action='read', part=0, **extra):
-                    return listen(progress_action=action,part=part,**extra)['structuredContent']
+                    response = listen(progress_action=action,part=part,**extra)
+                    data = response['structuredContent']
+                    if data.get('state') == 'reported':
+                        self.assertEqual((data['part'], data['part_sha256']), (part, extra['part_sha256']))
+                        self.assertEqual(json.loads(response['content'][0]['text']), data)
+                    return data
 
                 def prepare_parts(client,jid,message_id,*,download_progress,encoded):
                     download_progress(0,1000)

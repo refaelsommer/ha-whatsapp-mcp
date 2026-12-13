@@ -416,6 +416,8 @@
   "voice.stage.prepare": "🤖 מפענח את ההקלטה…",
   "voice.stage.split": "🤖 מחלק את ההקלטה · חלק {part} מתוך {total} · {percent}%",
   "voice.stage.begin_recognition": "🤖 מתחיל תמלול · חלק {part} מתוך {total} · {percent}%",
+  "voice.stage.sending_part": "🤖 מעביר לתמלול · חלק {part} מתוך {total} · תומללו {percent}%",
+  "voice.stage.part_ready": "🤖 מוכן לתמלול · חלק {part} מתוך {total} · תומללו {percent}%",
   "voice.stage.recognition": "🤖 מתמלל · חלק {part} מתוך {total} · {percent}%",
   "voice.stage.recognition_partial": "🤖 מתמלל · חלק {part} מתוך {total} · תומללו {completed} · חסרים {gaps} · {percent}%",
   "voice.stage.partial": "🤖 התמלול לא הושלם · תומללו {completed} מתוך {total} · חסרים {gaps} · {percent}%",

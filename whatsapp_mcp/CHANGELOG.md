@@ -1,5 +1,7 @@
 ## 0.0.247
 
+- Echo the validated part and digest on every accepted Dot audio report. Normalize the required robot prefix before owner finish validation on native and paired accounts.
+
 - Dot can post a scoped preparation notice before private speech setup. The same receipt carries download and recognition progress. Preflight retrieves no recording and does not extend the lease. Grok keeps the existing HA transcription path.
 
 ## 0.0.246

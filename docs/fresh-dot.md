@@ -8,6 +8,8 @@ For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_o
 
 Use this checklist first. The [operating guide](dot-operating-guide.md) provides feature details and historical procedures. Start with one approved phone and one owner SELF chat, meaning the linked phone's **Message yourself** conversation.
 
+See the [owner finish example](voice-progress.md#owner-finish-example) for receipt and release checks.
+
 ## What to give a new Dot
 
 > Read the [HA setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/fresh-install.md) and [Dot setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/fresh-dot.md) matching my installed version. First inventory the real connector, approved accounts and native tasks without sending messages or switching. Tell me whether this is an empty installation or a replacement. Prepare the two event tasks below with my verified local bindings. Reuse existing definitions and checkpoints where available. Keep new operational tasks paused until approved. Report the last verified step, missing prerequisites and the evidence for each enabled feature. Do not copy the example installation's credentials, identifiers, grants, historical trial limits or task counts.

@@ -416,6 +416,8 @@
   "voice.stage.prepare": "🤖 Decoding audio…",
   "voice.stage.split": "🤖 Splitting audio · part {part} of {total} · {percent}%",
   "voice.stage.begin_recognition": "🤖 Starting transcription · part {part} of {total} · {percent}%",
+  "voice.stage.sending_part": "🤖 Sending for transcription · part {part} of {total} · Transcribed {percent}%",
+  "voice.stage.part_ready": "🤖 Ready for recognition · part {part} of {total} · Transcribed {percent}%",
   "voice.stage.recognition": "🤖 Transcribing · part {part} of {total} · {percent}%",
   "voice.stage.recognition_partial": "🤖 Transcribing · part {part} of {total} · transcribed {completed} · gaps {gaps} · {percent}%",
   "voice.stage.partial": "🤖 Incomplete transcription · transcribed {completed} of {total} · gaps {gaps} · {percent}%",

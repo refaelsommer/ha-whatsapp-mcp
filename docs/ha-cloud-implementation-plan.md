@@ -3,6 +3,7 @@
 ## December 14, 2026 · Early voice status
 
 - [x] Isolated the silent interval before the first audio read. Added an optional [preparation notice](voice-progress.md#early-status-on-dot) before private initialization, with no recording transfer or lease renewal.
+- [x] Reproduced the .246 first-part receipt mismatch. The .247 server echoes the validated part and digest, labels multi-page handoffs and normalizes native owner replies consistently with enrolled replies. See [finish example](voice-progress.md#owner-finish-example).
 - [ ] Verify the installed schema and Dot controller, then measure the first visible status on a fresh owner request.
 
 ## December 14, 2026 · Voice progress rollout

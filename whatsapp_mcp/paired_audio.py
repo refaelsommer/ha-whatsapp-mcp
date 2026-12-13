@@ -33,7 +33,7 @@ def direct_schema(common):
         'on a fully verified part report gap with that same part and digest and failure_stage decode or '
         'recognition. Continue only after state=reported, label gaps in the final reply. Report stopped '
         'on terminal local failure or translating after all parts if translation starts. Reports return '
-        'completed and gaps counts, never audio. '
+        'the accepted part and part_sha256 plus completed and gaps counts, never audio. '
         'On state=processing wait retry_after_seconds and repeat this part. On failed or missing audio stop. '
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})

@@ -23,6 +23,8 @@ The owner’s verified new or edited message sets the language after removing th
 | Decoding audio… | Body complete. HA inspects the single audio stream and prepares PCM. |
 | Splitting audio · part 2 of 15 · 13% | Two independently encoded parts. The denominator comes from decoded sample count, with up to 20 parts. Round down. |
 | Starting transcription · part 1 of 15 · 0% | The prepared parts are available. No part has been reported recognized yet. |
+| Sending for transcription · part 2 of 15 · Transcribed 6% | HA begins releasing a multi-page part. Only part 1 counts. |
+| Ready for recognition · part 2 of 15 · Transcribed 6% | HA has prepared the last page. Dot still has to verify, decode and recognize the part. |
 | Transcribing · part 2 of 15 · 13% | Dot reports the second fully recognized part. Completion is by ordered part count, not elapsed time. |
 | Translating… | Optional explicit handoff after all recognition reports, when translation starts. |
 | Final response and ✅ | Use the original finish operation. Verify the final receipt, reaction result and lease release separately. No progress edit claims delivery. |
@@ -34,9 +36,26 @@ Keep the initial send and all edits bound to the same approved origin, quote and
 1. On 0.0.247 send the [early status](#early-status-on-dot) first. Verify the [direct audio prerequisites](message-fidelity.md#direct-listening-on-dot). Only proceed when the matching account-qualified `get_invocation_audio` advertises the staged fields. Maintain the accepted account, generation, event, chat, source ID, token and epoch on every call. HA rechecks visibility, Read or Write, worker identity and the active owner. Continue using the same approved source for every part.
 2. Add `progress_action="read"` on every chunk request starting at zero-based part 0. Follow the returned offsets in order. Poll only an explicit processing result after the returned delay. Never mix staged and legacy reads. Check lease expiry before each operation. The sliding five-minute lease stays inside the absolute one-hour voice window. Never reclaim an expired invocation.
 3. Use [the offline worker](../clients/dot_voice_worker.py) only inside the verified private Dot cloud with network egress disabled. Install the matching dependency-free `voice_pipeline.py` beside the Dot helper on its private host. Restore the authenticated setup manifest, private controller bundle including its IPC adapter, dedicated four-file model directory, pinned weights, dependencies and FFmpeg first. The MCP manifest records hashes. It does not contain the private adapter or the model. Verify the restored files against those hashes before use. Use an importable Python entry point guarded by `if __name__ == "__main__"`. Run the synthetic preflight first. Create one Session per invocation with the absolute model path, verified file hashes and optional spoken language. Pass the ordered in-memory structured chunks for one part to `submit(chunks, lease_expires=expiry, authorize=check)`. Use the latest verified expiry and recheck the exact original authorization through the callback. The controller checks `progress_action="verify"` with the original fence, part and digest before processing and again before reporting. Require `state="authorized"` and exact returned part and digest. This operation supplies no bytes, grant, renewal or progress advance. Bind the offline callback to that current verified authorization and lease, signal revocation to the worker, and revalidate through the controller before a local retry. Keep network access out of the recognition child. Keep the private process and returned handle alive across yields. See [waiting and recovery](#waiting-and-recovery). Never expose bytes in logs or shell arguments.
-4. After successful integrity checks, decoding and completed local inference, report `progress_action="recognized"` with the same fence, zero-based `part` and `part_sha256`. Omit byte offsets and limits. Require `state="reported"` before advancing. HA verifies the exact fully released part and order, computes the percentage and sends no audio on a report. The recognition signal comes from Dot. A digest cannot independently prove speech recognition or accuracy.
+4. After successful integrity checks, decoding and completed local inference, report `progress_action="recognized"` with the same fence, zero-based `part` and `part_sha256`. Omit byte offsets and limits. On 0.0.247 require `state="reported"` and matching zero-based `part` and `part_sha256` on every recognized, gap, stopped and translating report. The server echoes this pair only after accepting it against the original job. The 0.0.246 response omitted the pair. Stop on mismatch and disclose partial coverage in the original finish. Never replay an uncertain report. For speed, process successive pages of the same part in one hosted loop if supported. Check each returned offset and hash before the next call. Do not parallelize dependent requests. HA verifies the exact fully released part and order, computes the percentage and sends no audio on a report. The recognition signal comes from Dot. A digest cannot independently prove speech recognition or accuracy.
 5. After any permitted local recovery, if transfer, decoding or recognition stops conclusively with a known matching digest and valid lease, report `stopped` with that part, digest and the limited `failure_stage` value `transfer`, `decode` or `recognition`. No advance, replay, alternative account or external service. In the final authorized reply, label partial coverage using only completed parts and actual decoded duration. If the report outcome is uncertain, never replay it. For translation report `translating` once using the last part and digest, only after all parts succeeded.
 6. End the original invocation once and reconcile any uncertainty using its receipt. Delete temporary state. No transcript or media belongs in setup backups.
+
+## Owner finish example
+
+Use the same native A, native B or enrolled prefix. This example builds the arguments from the accepted start and the current lane checkpoint. The caller supplies the actual answer or a truthful reason for stopping. The robot emoji is Unicode U+1F916 followed by a space. The server prepends it to unprefixed owner text before validating the size and calculating the delivery fingerprint. A translated label alone does not identify the bot.
+
+```python
+def finish_args(start, checkpoint, answer):
+    text = answer.strip()
+    if not text or not text.removeprefix("🤖").strip():
+        raise ValueError("Empty answer")
+    fields = ("chat_jid", "message_id", "executor_token", "epoch", "checkpoint_revision")
+    args = {field: start[field] for field in fields}
+    return dict(args, checkpoint=checkpoint, release_lease=True,
+                text=text if text.startswith("🤖") else "🤖 " + text)
+```
+
+For enrolled calls add the verified account reference and generation stamp. Stay within the final message limit including the prefix. Verify the receipt, ✅ and `lease_released` independently. A progress receipt does not confirm final delivery.
 
 ## Waiting and recovery
 

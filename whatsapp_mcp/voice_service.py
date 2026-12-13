@@ -131,6 +131,7 @@ class VoiceJobs:
                     if not tracker or (byte_offset and monotonic() >= tracker.expires):
                         raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
                     tracker.released(part, result['part_sha256'], result['part_complete'])
+                    result['gaps'] = tracker.gaps
                 if not result['part_complete']:
                     return result
                 if part + 1 < len(value):
@@ -280,7 +281,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 measured(MeasuredProgress(stage, completed + gaps, total, gaps))
             else:
                 announce(stage, percent, part_number=part+1, total=total, gaps=gaps)
-            result = dict(state='reported',stage=stage,progress_percent=percent,completed=completed,gaps=gaps)
+            result = dict(state='reported', stage=stage, progress_percent=percent,
+                          completed=completed, gaps=gaps, part=part, part_sha256=part_digest)
             if progress_action == 'gap':
                 result['failure_stage'] = failure_stage
             return result
@@ -298,6 +300,13 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value
         if part is not None:
+            # Only multi-page parts need intermediate edits. Keep recognition
+            # coverage unchanged until a verified report. Never hold the job lock here.
+            if staged and progress_action == 'read' and notify and value['part_bytes'] > value['byte_count']:
+                if not byte_offset or value['part_complete']:
+                    notify(stage='part_ready' if value['part_complete'] else 'sending_part',
+                           part=part+1, total=value['parts'], gaps=value['gaps'])
+                    verify()
             if not staged and notify and value["part_complete"]:
                 notify(100 * (part + 1) // value['parts'])
                 verify()

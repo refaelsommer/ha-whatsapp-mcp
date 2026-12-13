@@ -356,6 +356,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
         schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
+        # Native and enrolled owner replies must use identical text for size
+        # validation, queue fingerprints, dispatch and managed history.
+        if name == FINISH and isinstance(args, dict) and 'cancel' not in args and isinstance(args.get('text'), str):
+            text = args['text'].lstrip()
+            if text:
+                args = dict(args, text=text if text.startswith('🤖') else '🤖 ' + text)
         validate(args,schema,'invocation')
         entered = time.time_ns() // 1_000_000
         exact_event = None

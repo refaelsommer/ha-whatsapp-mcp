@@ -196,9 +196,4 @@ def dispatch_paired(catalog, name, arguments):
         if not endpoint or endpoint.ref!=ref:
             raise ValueError('Paired phone route not registered')
         return endpoint.call_tool(op,args)
-    if op == 'invocation_finish' and isinstance(args.get('text'), str) and 'cancel' not in args:
-        # Normalize before schema limits, queue fingerprints, recording and dispatch.
-        text = args['text'].lstrip()
-        if text:
-            args['text'] = text if text.startswith('🤖') else '🤖 ' + text
     return catalog.call_tool(catalog.name(ref,op),args)

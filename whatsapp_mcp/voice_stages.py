@@ -19,6 +19,14 @@ STOP = TRANSLATE + 1
 def notice(stage, percent, part, total, *, gaps=0):
     if stage == 'preflight':
         return PREFLIGHT, 'voice.stage.preflight', None
+    if stage in ('sending_part', 'part_ready'):
+        # At most 20 parts, so adjacent completion steps are at least five apart.
+        if not (type(total) is int and type(part) is int and type(gaps) is int
+                and 0 <= gaps < part <= total <= 20):
+            raise ValueError('Invalid voice transfer')
+        prior = part - 1
+        step = RECOGNIZE + 100 * prior // total + (1 if stage == 'sending_part' else 2)
+        return step, 'voice.stage.' + stage, 100 * (prior - gaps) // total
     if stage in ('split','recognition'):
         if not (type(total) is int and type(part) is int and 0 <= part <= total and total > 0):
             raise ValueError('Invalid part count')

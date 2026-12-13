@@ -5,6 +5,7 @@
 - [x] Observed a managed revision 8 → 9 handoff reach pending activation. Two incoming assignment notices were visible. The saved incoming listener limited activation to the prior revision 6 → 7 test. Delivery to the channel does not prove native execution. The dashboard subsequently reported cancellation and Grok revision 10 with three pins unchanged. No manual wake or acknowledgment by the observer.
 - [ ] Before repeating, replace the one-test restriction under appropriate authorization with transition checks against the current verified source and pending target. Preserve the same scope, proof, route, pin, native readback and switch-bound acknowledgment requirements.
 - [x] Tested [switch confirmation](context-handoff.md#confirming-a-switch) and rollback confirmation locally in both directions at phone and desktop widths in English and Hebrew. All 16 browser cases verified dismissal without submission and one confirmed request.
+- [x] Installed 0.0.230 after all three CI jobs passed. Read back the Dot destination dialog and submission guard on the live settings page. Verified both sessions, tunnel, unchanged Grok revision 10 and three pins. No switch or manual wake. Cancellation dialog tested locally only because no switch was pending.
 
 ## December 13, 2026 · 0.0.228 owner history paging
 

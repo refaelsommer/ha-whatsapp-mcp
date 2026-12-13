@@ -55,8 +55,9 @@ def cutoff():
 
 
 def read_rows(db, account, chat, exclude, names=()):
-    return [dict(role=role,text=text) for role,text in db.execute("""
-        SELECT role,text FROM turns WHERE account=? AND chat_id=? AND caller_kind='owner'
+    return [dict(role=role,text=text,**({'sender_name':name} if name else {}))
+            for role,text,name in db.execute("""
+        SELECT role,text,requester_name FROM turns WHERE account=? AND chat_id=? AND caller_kind='owner'
         AND status='ok' AND text IS NOT NULL AND event_ref!=? AND israel_date>=?
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,id DESC LIMIT ?""",
         (account,chat,exclude,cutoff(),RECALL_LIMIT)) if not sensitive(text,names if role=='user' else ())][::-1]
@@ -220,7 +221,29 @@ class ContextService:
             raise ValueError('No active context')
         return path
 
-    def record(self,ref,gen,chat,mid,event,text,receipt=None):
+    def record(self,ref,gen,chat,mid,event,text,receipt=None,*,reaction=None):
+        sender = None
+        observed = datetime.now(timezone.utc)
+        if reaction is not None:
+            if (receipt or not isinstance(reaction,dict) or reaction.get('deleted') or
+                    reaction.get('chat_jid')!=chat or reaction.get('id')!=mid):
+                return
+            text = reaction.get('text')
+            if not isinstance(text,str) or not text.strip():
+                return
+            name = reaction.get('sender_name')
+            if isinstance(name,str) and name.strip() and not sensitive(name,()):
+                sender = name.strip()[:128]
+            target_time = reaction.get('timestamp')
+            if target_time is not None:
+                try:
+                    when = (datetime.fromtimestamp(target_time,timezone.utc)
+                            if type(target_time) in (int,float) else datetime.fromisoformat(target_time))
+                    if when.tzinfo is None or when>observed or when.astimezone(LOCAL).date().isoformat()<cutoff():
+                        return
+                    observed = when.astimezone(timezone.utc)
+                except (ValueError,TypeError,OverflowError,OSError):
+                    return
         if not text or not event or not re.fullmatch('[a-f0-9]{32}',event) or self.generations.get(ref)!=gen:
             return
         with closing(self.accounts.connect()) as registry,registry:
@@ -230,9 +253,11 @@ class ContextService:
                 return
             path = self.selected(registry,bot,ref,chat)
             from context_sync import stop
-            stop(registry,'Activity changed')
+            state = current(registry)
+            if state.get('source')!=state.get('target'):
+                stop(registry,'Activity changed')
             now = datetime.now(timezone.utc)
-            local = now.astimezone(LOCAL)
+            local = observed.astimezone(LOCAL)
             ts = now.isoformat()
             role = 'assistant' if receipt else 'user'
             key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
@@ -248,9 +273,9 @@ class ContextService:
                     VALUES(?,?,?,?,?) ON CONFLICT(account,chat_id) DO UPDATE SET updated_at_utc=excluded.updated_at_utc,revision=revision+1""",
                     (ref,chat,self.scopes[ref,chat],ts,ts))
                 db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,local_time,
-                    caller_kind,text,status,truncated,updated_at_utc,source_bot,role,reply_to_event_ref)
-                    VALUES(?,?,?,?,?,?,?,?,'owner',?,?,?,?,?,?,?)""",
-                    (ref,chat,key,receipt or mid,ts,now.timestamp(),local.date().isoformat(),local.time().isoformat(),
+                    caller_kind,requester_name,text,status,truncated,updated_at_utc,source_bot,role,reply_to_event_ref)
+                    VALUES(?,?,?,?,?,?,?,?,'owner',?,?,?,?,?,?,?,?)""",
+                    (ref,chat,key,receipt or mid,observed.isoformat(),observed.timestamp(),local.date().isoformat(),local.time().isoformat(),sender,
                      None if hidden else text[:TEXT_LIMIT],'redacted' if hidden else 'ok',int(len(text)>TEXT_LIMIT),ts,bot,role,event if receipt else None))
                 db.execute("""DELETE FROM turns WHERE israel_date<? OR id IN
                     (SELECT id FROM turns WHERE account=? AND chat_id=? ORDER BY ts_epoch DESC,id DESC LIMIT -1 OFFSET ?)""",

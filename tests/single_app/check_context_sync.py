@@ -438,6 +438,27 @@ class Handoff(unittest.TestCase):
         self.sync.schedule_backup()
         self.assertEqual(current(self.db)['phase'],'cancelled')
 
+    def test_reaction_target_record(self):
+        from datetime import datetime, timezone, timedelta
+        service = self.stage_dot()
+        self.readers['dot'].call_tool('context_db_ready',self.probe())
+        chat = '123@s.whatsapp.net'
+        stamp = datetime.now(timezone.utc)-timedelta(minutes=5)
+        target = dict(chat_jid=chat,id='source',text='original message',
+                      timestamp=stamp.isoformat(),sender_name='Example writer')
+        def record(key,**fields):
+            service.record(self.ref,'example-generation',chat,'source',key*32,'🔔',reaction=dict(target,**fields))
+        record('a')
+        record('a')
+        record('b',chat_jid='other')
+        record('c',deleted=True)
+        record('d',text='')
+        record('e',sender_name=None)
+        record('f',id='other')
+        with closing(sqlite3.connect(service.path(self.db,'dot'))) as db:
+            rows = db.execute("SELECT message_id,text,requester_name,ts_epoch FROM turns WHERE message_id='source' ORDER BY id").fetchall()
+            self.assertEqual(rows,[('source','original message',name,stamp.timestamp()) for name in ('Example writer',None)])
+
     def test_scheduled_dot_backup_after_ack(self):
         service = self.stage_dot()
         self.readers['dot'].call_tool('context_db_ready',self.probe())
@@ -450,6 +471,8 @@ class Handoff(unittest.TestCase):
             self.db.execute("UPDATE assignment_sync SET ack_revision=(SELECT max(revision) FROM assignment_wakes) WHERE bot='dot'")
         before = self.result_snapshot(self.dot)
         self.sync.schedule_backup()
+        service.record(self.ref,'example-generation','123@s.whatsapp.net','msg','4'*32,'concurrent turn')
+        self.assertEqual(current(self.db)['phase'],'backup')
         with patch('responder_transport.post_webhook') as wake, patch('slack_transport.post_signal') as signal:
             self.sync.tick({})
             wake.assert_not_called()

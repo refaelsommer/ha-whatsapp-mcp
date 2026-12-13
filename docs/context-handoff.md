@@ -1,5 +1,7 @@
 # SQLite context handoff
 
+For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
+
 **0.0.202 candidate · December 13, 2026.** The installed 0.0.201 control tools alone cannot perform this workflow. Use the same release on the server and private worker. Production acceptance is pending.
 
 ## Scheduled Grok backup

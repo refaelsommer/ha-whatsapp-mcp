@@ -18,7 +18,7 @@ import time
 import archive_client
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
-from responder_context import include_verified_source
+from responder_context import caller, include_verified_source
 from invocation_identity import fenced_action, invocation_action_key
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
@@ -124,12 +124,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     def get_history():
         return getattr(getattr(approvals.accounts, 'context_sync', None),'service',None)
 
-    def record(chat,mid,event_ref,text,receipt=None):
+    def record(chat,mid,event_ref,text,receipt=None,*,reaction=None):
         history = get_history()
         if history is None or (ref,chat) not in history.scopes:
             return
         try:
-            history.record(ref,generation,chat,mid,event_ref,text,receipt)
+            history.record(ref,generation,chat,mid,event_ref,text,receipt,reaction=reaction)
         except Exception:
             # A delivered reply must never be retried due to a history write failure.
             print('Context recording unavailable',flush=True)
@@ -157,7 +157,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
             history = get_history()
-            if include_verified_source.get() or (history and owner_context and (ref,chat) in history.scopes):
+            managed_source = (history and owner_context and caller.get() in history.managed
+                              and (ref,chat) in history.scopes)
+            if include_verified_source.get() or managed_source:
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -166,7 +168,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-            if owner_context and include_verified_source.get() and verified.get('verified') and not response.get('isError'):
+            target_required = event[0]=='reaction' and managed_source
+            if owner_context and (include_verified_source.get() or target_required) and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}
                 rows = data.get('messages') or []
                 if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and
@@ -175,7 +178,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     from cloud_catalog import compact_message
                     if event[0]=='reaction':
                         verified['target_message'] = compact_message(rows[0])
-                    if rows[0].get('reply_to'):
+                    if include_verified_source.get() and rows[0].get('reply_to'):
                         try:
                             verified['reply_to'] = MemberResponder.quoted_message(endpoint,chat,rows[0]['reply_to'])
                         except (RuntimeError,ValueError,OSError):
@@ -421,12 +424,14 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value.update(chat_jid=chat,message_id=mid)
                 if history and event[0] in ('new','edit') and args.get('event_ref'):
                     record(chat,mid,args['event_ref'],value.get('source_text'))
+                elif history and event[0]=='reaction' and args.get('event_ref') and value.get('target_message'):
+                    record(chat,mid,args['event_ref'],None,reaction=value['target_message'])
                 if origin_alias:
                     value['chat_alias'] = origin_alias
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))
-            if history and value.get('receipt') and event[0] in ('new','edit'):
+            if history and value.get('receipt') and event[0] in ('new','edit','reaction'):
                 try:
                     with closing(approvals.accounts.connect()) as db:
                         source = db.execute("""SELECT ref FROM invocation_event_refs WHERE account=? AND generation=?

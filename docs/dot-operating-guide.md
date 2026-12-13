@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
+
 **0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
 
 On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.

@@ -17,6 +17,10 @@ class GrokRuntime:
 
     def list_tools(self):
         entries = deepcopy(self.catalog.list_tools())
+        sync = getattr(self.catalog,'context_sync',None)
+        if sync and sync.service and 'grok' not in sync.service.managed:
+            from context_sync import BACKUP_START
+            entries.append(deepcopy(BACKUP_START))
         for entry in entries:
             if entry['name'].endswith('__invocation_start'):
                 entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
@@ -29,6 +33,12 @@ class GrokRuntime:
             return self.member.call_tool(name,args)
         is_start = name.endswith('__invocation_start')
         with grok_request(source=is_start):
+            if name=='context_db_backup_start':
+                sync = getattr(self.catalog,'context_sync',None)
+                if not sync:
+                    raise ValueError('Backup unavailable')
+                value = sync.backup_start(args)
+                return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             reply = self.catalog.call_tool(name, args)
             value = reply.get('structuredContent', {})
             if is_start and 'accepted_at_ms' in value and self.catalog.library:

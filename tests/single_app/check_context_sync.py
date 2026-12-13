@@ -28,10 +28,10 @@ def fixture(path):
             INSERT INTO schema_meta VALUES ('schema_version','4');
             INSERT INTO schema_meta VALUES ('source_bot','grok');
             INSERT INTO chats(account,chat_id,created_at_utc,updated_at_utc)
-                VALUES ('person-a','fixture','2026-12-13','2026-12-13');
+                VALUES ('person-a','123@s.whatsapp.net','2026-12-13','2026-12-13');
             INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,
                               local_time,caller_kind,text,status,updated_at_utc,source_bot)
-                VALUES ('person-a','fixture','event','msg','2026-12-13',1,'2026-12-13',
+                VALUES ('person-a','123@s.whatsapp.net','event','msg','2026-12-13',1,'2026-12-13',
                         '02:00','owner','בדיקה Test','ok','2026-12-13','grok');
         """)
         src.backup(dst)
@@ -91,6 +91,157 @@ class Handoff(unittest.TestCase):
         self.request(ticket,self.data,403)
         self.assertEqual(self.call(source,'backup_complete',**self.proof)['phase'],'restore')
 
+    def service(self,managed=('dot',)):
+        from context_service import ContextService, Reader
+        from account_inventory import stamp
+        service = ContextService(self.sync,dict(managed=managed,scopes=[dict(
+            account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),chat='123@s.whatsapp.net',scope='owner-self')]))
+        service.catalog = self.dot
+        service.deployments = dict(dot='test-dot',grok='test-grok')
+        self.readers = {bot:Reader(service,bot) for bot in ('dot','grok')}
+        return service
+
+    def ready(self,bot,controller=None):
+        # The TLS fixture also exercises external (local-disk) responders.
+        service = self.service()
+        service.managed.clear()
+        responder = self.readers[bot].call_tool
+        proof = responder('context_db_preflight',dict(switch_id=self.sid))['structuredContent']
+        if controller:
+            controller.preflight(self.sid,proof['canary'],responder_call=responder)
+            controller.activate(self.sid)
+        else:
+            responder('context_db_ready',proof)
+        with self.assertRaises(ValueError):
+            responder('context_db_ready',proof)
+        self.sync.service=None
+
+    def stage_dot(self):
+        service = self.service()
+        self.upload()
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'verify')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        return service
+
+    def probe(self):
+        return self.readers['dot'].call_tool('context_db_preflight',dict(switch_id=self.sid))['structuredContent']
+
+    def test_managed_readiness(self):
+        from unittest.mock import Mock
+        service = self.stage_dot()
+        proof = self.probe()
+        with self.assertRaises(ValueError):
+            self.dot.call_tool('context_db_ready',proof)
+        with self.assertRaises(ValueError):
+            self.readers['grok'].call_tool('context_db_ready',proof)
+        for key,value in [('source_revision',52),('sha256','1'*64),('canary','2'*64)]:
+            with self.assertRaises(ValueError):
+                self.readers['dot'].call_tool('context_db_ready',dict(proof,**{key:value}))
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        reader = self.readers['dot']
+        reader.call_tool('context_db_ready',proof)
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        chat='123@s.whatsapp.net'
+        def record(event,text,receipt=None):
+            service.record(self.ref,'example-generation',chat,'source',event*32,text,receipt)
+        record('a','purple cloud')
+        record('a','confirmed','receipt')
+        record('a','confirmed','receipt')
+        record('b','password 8897')
+        record('c','what did I write?')
+        path = service.path(self.db,'dot')
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE role='assistant'").fetchone(),(1,))
+            self.assertEqual(db.execute("SELECT status FROM turns WHERE event_ref=?",('b'*32,)).fetchone(),('redacted',))
+        self.assertNotIn(b'8897',path.read_bytes())
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS invocation_event_refs(ref,account,generation,chat,message_id,kind,source_time,observed)")
+            self.db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,'new','now',1)",('c'*32,self.ref,'example-generation',chat,'source'))
+        endpoint = self.dot.endpoints[self.ref] = Mock()
+        self.dot.local_generations[self.ref] = "example-generation"
+        endpoint.call_tool.return_value = dict(structuredContent=dict(requesting_account=self.ref))
+        fence = dict(chat_jid=chat,message_id='source',account_ref=self.ref,epoch=1,executor_token='a'*48)
+        turns = reader.call_tool('context_db_recall',fence)['structuredContent']['turns']
+        self.assertEqual([r['text'] for r in turns][-2:],['purple cloud','confirmed'])
+        with self.assertRaises(ValueError):
+            reader.call_tool('context_db_recall',dict(fence,chat_jid='other'))
+        endpoint.call_tool.side_effect=ValueError('revoked')
+        with self.assertRaises(ValueError):
+            reader.call_tool('context_db_recall',fence)
+        self.begin('grok')
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'restore')
+        self.assertEqual(current(self.db)['schema_version'],5)
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        cancel(self.accounts,self.sid)
+        self.sync.tick({})
+        self.assertEqual(service.path(self.db,'dot'),path)
+        self.assertTrue(path.exists())
+
+    def test_private_reader_auth_and_round_trip(self):
+        import json
+        service = self.stage_dot()
+        service.deployments.clear()
+        with self.assertRaises(ValueError):
+            service.bind('dot',self.server,'a'*32)
+        service.bind('dot',self.server,'y'*48)
+        with self.assertRaises(ValueError):
+            service.bind('grok',self.server,'y'*48)
+        service.bind('grok',self.server,'z'*48)
+        def call(bot,name,args):
+            request = dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(name='context_db_'+name,arguments=args))
+            key = 'y'*48 if bot=='dot' else 'z'*48
+            with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
+                conn.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+                return json.load(conn.getresponse())['result']['structuredContent']
+        proof = call('dot','preflight',dict(switch_id=self.sid))
+        self.assertEqual(call('dot','ready',proof)['phase'],'complete')
+        service.record(self.ref,'example-generation','123@s.whatsapp.net','msg','1'*32,'test question')
+        service.record(self.ref,'example-generation','123@s.whatsapp.net','msg','1'*32,'test answer','signed-receipt')
+        self.begin('grok')
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'restore')
+        ticket = self.call(self.grok,'transfer')
+        received = self.request(ticket)
+        dest = self.accounts.root/'received.db'
+        dest.write_bytes(received)
+        with closing(sqlite3.connect(dest)) as db:
+            self.assertEqual(db.execute('SELECT role,text FROM turns WHERE event_ref=? OR reply_to_event_ref=? ORDER BY id',
+                ('1'*32,'1'*32)).fetchall(),[('user','test question'),('assistant','test answer')])
+        self.call(self.grok,'restore_complete',switch_id=self.sid,sha256=sha256(received).hexdigest(),
+                  bytes=len(received),schema_version=5,integrity_ok=True)
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        proof = call('grok','preflight',dict(switch_id=self.sid))
+        self.assertEqual(call('grok','ready',proof)['phase'],'complete')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def test_managed_cancel_during_verify(self):
+        service = self.stage_dot()
+        proof = self.probe()
+        cancel(self.accounts,self.sid)
+        with self.assertRaises(ValueError):
+            self.readers['dot'].call_tool('context_db_ready',proof)
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertIsNone(service.path(self.db,'dot'))
+
+    def test_changed_staging_cannot_activate(self):
+        service = self.stage_dot()
+        proof = self.probe()
+        with closing(sqlite3.connect(service.root/self.sid)) as db,db:
+            db.execute("UPDATE chats SET revision=99")
+        with self.assertRaises(ValueError):
+            self.readers['dot'].call_tool('context_db_ready',proof)
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def test_fresh_activity_stops_preflight(self):
+        self.stage_dot()
+        proof = self.probe()
+        self.accounts.add('Another','different')
+        self.assertEqual(current(self.db)['phase'],'failed')
+        with self.assertRaises(ValueError):
+            self.readers['dot'].call_tool('context_db_ready',proof)
+
     def test_switch_both_ways(self):
         for source,target,name in [(self.grok,self.dot,'dot'),(self.dot,self.grok,'grok')]:
             if name=='grok':
@@ -104,7 +255,9 @@ class Handoff(unittest.TestCase):
                 self.call(target,'restore_complete',integrity_ok=True,**self.proof)
             self.assertEqual(self.request(self.call(target,'transfer')),self.data)
             self.assertNotEqual(settings(self.accounts)[0],name)
-            self.assertEqual(self.call(target,'restore_complete',integrity_ok=True,**self.proof)['phase'],'complete')
+            self.assertEqual(self.call(target,'restore_complete',integrity_ok=True,**self.proof)['phase'],'verify')
+            self.assertNotEqual(settings(self.accounts)[0],name)
+            self.ready(name)
             self.assertEqual(settings(self.accounts)[0],name)
             with self.assertRaises(ValueError):
                 self.call(target,'restore_complete',integrity_ok=True,**self.proof)
@@ -178,7 +331,7 @@ class Handoff(unittest.TestCase):
             db.execute("UPDATE turns SET text=NULL,status='deleted',israel_date=?",(today,))
         with self.assertRaises(ValueError):
             scope_validator({('person-b','fixture'):'owner-self'})(incoming)
-        validate=scope_validator({('person-a','fixture'):'owner-self'})
+        validate=scope_validator({('person-a','123@s.whatsapp.net'):'owner-self'})
         for name,previous,source in [('first',original,incoming),('second',root/'first',original)]:
             result=root/name
             merge_v4(previous,'dot',validate)(source,result)
@@ -225,7 +378,7 @@ class Handoff(unittest.TestCase):
             directory=root/bot
             directory.mkdir(mode=0o700)
             receivers[bot]=Controller(bot,directory,f'https://127.0.0.1:{port}',rpc(bot),
-                {('person-a','fixture'):'owner-self'},lambda path:True,root/'synthetic.db' if bot=='grok' else None)
+                {('person-a','123@s.whatsapp.net'):'owner-self'},lambda path:True,root/'synthetic.db' if bot=='grok' else None)
         with patch.dict(os.environ,SSL_CERT_FILE=str(cert)):
             for source,target in [('grok','dot'),('dot','grok')]:
                 if target=='grok':
@@ -246,12 +399,70 @@ class Handoff(unittest.TestCase):
                         result=deliver(event)
                     else:
                         result=receivers[bot].handle(payload,verified=True)
-                    self.assertEqual(result['phase'],'restore' if bot==source else 'complete')
+                    self.assertEqual(result['phase'],'restore' if bot==source else 'verify')
+                    if phase=='restore':
+                        self.ready(bot,receivers[bot])
                     self.assertEqual(settings(self.accounts)[0],bot)
                     with self.assertRaises(ValueError):
                         receivers[bot].handle(payload,verified=True)
                 with closing(sqlite3.connect(root/target/'active.sqlite')) as db:
                     self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
+
+    def test_backup_without_handoff(self):
+        from context_worker import Controller
+        name = 'context_db_backup_start'
+        request = dict(request_id='a'*64)
+        self.assertNotIn(name,[t['name'] for t in self.grok.list_tools()])
+        self.service(managed=())
+        self.assertIn(name,[t['name'] for t in self.grok.list_tools()])
+        self.assertNotIn(name,[t['name'] for t in self.dot.list_tools()])
+        with self.assertRaises(ValueError):
+            self.grok.call_tool(name,request)
+        cancel(self.accounts,self.sid)
+        live = self.result_snapshot(self.grok)
+        root = self.accounts.root/'private'
+        root.mkdir(mode=0o700)
+        worker = Controller('grok',root,'https://fixture.invalid',self.grok.call_tool,
+            self.sync.service.scopes,lambda p:True,self.accounts.root/'synthetic.db')
+        with patch('context_handoff.HTTPSConnection',side_effect=lambda *a,**kw: HTTPConnection(*self.server.server_address,timeout=4)):
+            result = worker.backup(request['request_id'])
+            self.assertEqual(result['phase'],'backed_up')
+            self.assertEqual(worker.backup(request['request_id']),result)
+        self.assertEqual(list(root.iterdir()),[])
+        with patch('responder_transport.post_webhook') as wake:
+            self.sync.tick({})
+            wake.assert_not_called()
+        self.assertEqual(live,self.result_snapshot(self.grok))
+        self.assertEqual(self.db.execute('SELECT sid,digest FROM context_slot').fetchone(),
+                         (result['switch_id'],result['sha256']))
+        self.sid = self.grok.call_tool(name,dict(request_id='b'*64))['structuredContent']['switch_id']
+        with self.assertRaises(ValueError):
+            self.grok.call_tool(name,request)
+        with self.assertRaises(ValueError):
+            self.call(self.dot,'transfer')
+        self.request(self.call(self.grok,'transfer'),b'not a database',403)
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertEqual(self.db.execute('SELECT sid FROM context_slot').fetchone(),(result['switch_id'],))
+        self.assertTrue((self.sync.root/result['switch_id']).is_file())
+        self.assertEqual(live,self.result_snapshot(self.grok))
+
+    def test_inactive_and_out_of_scope_backup(self):
+        cancel(self.accounts,self.sid)
+        self.service()
+        name = 'context_db_backup_start'
+        with self.db:
+            self.db.execute("UPDATE responder SET mode='dot'")
+        with self.assertRaises(ValueError):
+            self.grok.call_tool(name,dict(request_id='a'*64))
+        with self.db:
+            self.db.execute("UPDATE responder SET mode='grok'")
+        self.sid = self.grok.call_tool(name,dict(request_id='c'*64))['structuredContent']['switch_id']
+        path = self.accounts.root/'synthetic.db'
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE chats SET chat_id='456@s.whatsapp.net'")
+        self.request(self.call(self.grok,'transfer'),path.read_bytes(),403)
+        self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
 
     def test_standby_controllers(self):
         from context_handoff import run_controller
@@ -276,10 +487,13 @@ class Handoff(unittest.TestCase):
             return run_controller(bot=name,sid=self.sid,phase=stage,root=working,
                 origin='https://fixture.invalid',call=call,assignment=assignment,
                 validate_scope=scope,source=root/'synthetic.db',
-                merge=merge_v4(None,name,scope_validator({('person-a','fixture'):'owner-self'})))
+                merge=merge_v4(None,name,scope_validator({('person-a','123@s.whatsapp.net'):'owner-self'})))
         with patch('context_handoff.HTTPSConnection',side_effect=lambda *a,**kw: HTTPConnection(*self.server.server_address,timeout=4)):
             self.assertEqual(run(self.grok,'backup')['phase'],'restore')
-            self.assertEqual(run(self.dot,'restore')['phase'],'complete')
+            self.assertEqual(run(self.dot,'restore')['phase'],'verify')
+            self.ready('dot')
+            from context_handoff import activate
+            activate(root/'dot',self.sid,'dot',self.call(self.dot,'status'),self.result_snapshot(self.dot),validate_scope=scope)
         scope(root/'dot'/'active.sqlite')
 
     def test_worker_roundtrip(self):
@@ -316,6 +530,7 @@ class Handoff(unittest.TestCase):
                     break
                 sleep(.01)
             self.call(self.dot,'restore_complete',**ack)
+            self.ready('dot')
             path=stage/self.sid/'ready.sha256'
             good=path.read_text()
             path.write_text('0'*64)

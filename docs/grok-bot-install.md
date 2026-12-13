@@ -1,6 +1,8 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+**0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for Grok scheduled backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
+
+On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
 
 For an explicit “Delete for everyone” request on Person A, use
 `person_a__write_approved_chat` with the verified chat alias,
@@ -118,7 +120,7 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 
 ## 3. Connect the HA queue to the routine
 
-For the 0.0.201 candidate, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
+For the 0.0.202 candidate, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
 
 ### Earlier releases through 0.0.200
 

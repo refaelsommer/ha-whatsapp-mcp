@@ -121,6 +121,19 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         except subprocess.CalledProcessError:
             raise ValueError('Invocation archive unavailable') from None
 
+    def get_history():
+        return getattr(getattr(approvals.accounts, 'context_sync', None),'service',None)
+
+    def record(chat,mid,event_ref,text,receipt=None):
+        history = get_history()
+        if history is None or (ref,chat) not in history.scopes:
+            return
+        try:
+            history.record(ref,generation,chat,mid,event_ref,text,receipt)
+        except Exception:
+            # A delivered reply must never be retried due to a history write failure.
+            print('Context recording unavailable',flush=True)
+
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time),accounts.name FROM invocation_sources "
@@ -143,7 +156,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
-            if include_verified_source.get():
+            history = get_history()
+            if include_verified_source.get() or (history and owner_context and (ref,chat) in history.scopes):
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -210,6 +224,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         extra.append(schema(COMMON))
 
     def call(name,args):
+        history = get_history()
         if name == 'pair_owner_phone' and pairing and ref == pairing.source:
             validate(args, extra[-1]['inputSchema'], name)
             fence = {key: args[key] for key in COMMON}
@@ -404,11 +419,22 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     value['executor_token'] = token
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat,message_id=mid)
+                if history and event[0] in ('new','edit') and args.get('event_ref'):
+                    record(chat,mid,args['event_ref'],value.get('source_text'))
                 if origin_alias:
                     value['chat_alias'] = origin_alias
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))
+            if history and value.get('receipt') and event[0] in ('new','edit'):
+                try:
+                    with closing(approvals.accounts.connect()) as db:
+                        source = db.execute("""SELECT ref FROM invocation_event_refs WHERE account=? AND generation=?
+                            AND chat=? AND message_id=? AND kind=? AND source_time=?""",(ref,generation,chat,mid,*event[:2])).fetchone()
+                    if source:
+                        record(chat,mid,source[0],args['text'],value['receipt'])
+                except Exception:
+                    print('Context receipt unavailable',flush=True)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
     return AccountEndpoint(ref,endpoint.allowed_tools | {item['name'] for item in extra},
                            lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,*extra],call)

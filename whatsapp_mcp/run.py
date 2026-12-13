@@ -116,7 +116,7 @@ def start_cloud_monitors(lifecycle, services, catalog, members):
         for ref in catalog.endpoints:
             if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
                 lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
-        lifecycle.monitor(notify, accounts, profiles, stop)
+        lifecycle.monitor(notify, accounts, profiles, stop, services, catalog)
     if members.wake_bots:
         lifecycle.monitor(publish, accounts, members.routes, stop, members.shared_signals,
                           members.local_run, members.hosted)
@@ -156,6 +156,8 @@ def run_services(root, storage, options, services, lifecycle):
                 workers.approvals.pairing = pairing
                 lifecycle.callback(pairing.close)
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
+            if pairing and pairing.automatic:
+                catalog.paired_phones = pairing.managed
             if library:
                 from context_sync import Sync
                 accounts.context_sync = catalog.context_sync = Sync(accounts)
@@ -220,6 +222,21 @@ def run_services(root, storage, options, services, lifecycle):
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         discovery.principals.update(members.discovery_principals)
+    if options.get('context_service'):
+        from context_service import ContextService
+        config = json.loads(options['context_service'])
+        if not cloud or not discovery or not library or not getattr(accounts,'context_sync',None):
+            raise ValueError('Both responder listeners are required')
+        service = ContextService(accounts.context_sync,config)
+        service.catalog = catalog
+        for bot,listener in [('grok',discovery),('dot',cloud)]:
+            if not service.managed:  # Scope validation only for standalone backups.
+                break
+            token = config['reader_tokens'][bot]
+            if (any(('Bearer '+token).encode() in node.principals for node in (cloud,discovery))
+                    or token==options.get('codex_cloud_token') or any(token==p.get('token') for p in profiles.values())):
+                raise ValueError('Separate responder credential required')
+            service.bind(bot,listener,token)
     # All listeners are bound and all optional configuration has been validated.
     # Only now may a consumer retire old events or notify an external responder.
     if stop.is_set():
@@ -255,22 +272,7 @@ def run_services(root, storage, options, services, lifecycle):
         if codex_tunnel:
             codex_tunnel.reconcile()
         if cloud and pairing:
-            pairing.expire()
-            ref = pairing.target
-            if ref and not pairing.activated and accounts.generation(ref):
-                if pairing.automatic:
-                    pairing._install(ref, pairing.expected, pairing.prepared)
-                route = next(r for r in routes if r['ref'] == ref)
-                profiles[ref]['signal'] = lists.signal(ref)
-                rebuilt = configured_catalog([route], profiles, workers.approvals, library,
-                                             lists, workers.source_handlers, workers)
-                replace_routes(catalog, rebuilt, ref)
-                catalog.local_generations[ref] = rebuilt.local_generations[ref]
-                if pairing.automatic:
-                    from invocation_outbox import consume
-                    lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
-                    accounts.reserved_pairing_slot = None
-                pairing.activated = True
+            pairing.reconcile(catalog, lifecycle)
         workers.reconcile()
         stop.wait(WORKER_POLL_SECONDS)
 

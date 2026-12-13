@@ -1,5 +1,12 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · 0.0.202 candidate
+
+- [x] Implement [automatic owner pairing and account directory changes](owner-phone-pairing.md), generation-bound paired phone calls and [standalone backup and three-stage handoff](context-handoff.md). Evidence is local and synthetic.
+- [ ] Verify hosted controller and dedicated responder credentials, approved scope, snapshot readback, cancellation, cold preflight and assignment receipt in both directions. Keep the current default and pins until authorized acceptance.
+- [ ] Verify Person A enrollment, directory refresh and welcome receipt after a real scan. Person B live acceptance waived. No live enrollment or production history transfer is established here.
+
+
 ## Planned dashboard permissions for questions about another account
 
 The account detail card lists saved outgoing grants with their Read or Write role. When empty, it explains that the current account has no access to other WhatsApp accounts.

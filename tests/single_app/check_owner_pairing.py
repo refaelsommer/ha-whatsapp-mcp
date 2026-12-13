@@ -59,8 +59,10 @@ class PairingTests(TestCase):
         import json
         from owner_phone_policy import SELF_TOOLS
         self.p.close()
+        self.accounts.reserved_pairing_slot = None  # replacing the fixed-mode fixture
         services = self.p.services
-        grants = [dict(tool=tool,argument_scope='constrained',arguments={field:[self.chat]})
+        grants = [dict(tool=tool,argument_scope='constrained',arguments={field:[self.chat]},
+                       starts_at="2020-01-01T00:00:00Z",expires_at="2099-01-01T00:00:00Z")
                   for tool,field in SELF_TOOLS.items()]
         source = dict(policy=json.dumps(dict(account=self.source,grants=grants,version=1,backend_revision='a'*40,catalog_sha256='b'*64)),
                       token='a'*48,signal=dict(label='FIRST',invocation_names='First',watches={}))
@@ -75,26 +77,56 @@ class PairingTests(TestCase):
         self.p.reader.health.return_value = 'Logged in'
         patch('owner_pairing.paired_label',return_value='New phone').start()
 
-    def test_auto(self):
-        from scoped_endpoint import configured_catalog
+    def publisher(self):
+        self.live.publishers[self.target] = SimpleNamespace(
+            stop=SimpleNamespace(is_set=lambda:False),thread=SimpleNamespace(is_alive=lambda:True))
+
+    def activate(self):
         from invoked_approval import InvokedApprovals
         from owner_phone_policy import PUBLIC
+        self.live.approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
+        self.live.approvals.pairing = self.p
+        catalog = SimpleNamespace(routes={},endpoints={},invocation_providers={},local_generations={})
+        lifecycle = Mock()
+        with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
+            self.p.reconcile(catalog,lifecycle)
+        self.assertFalse(self.p.activated)
+        self.assertEqual(catalog.endpoints,{})
+        lifecycle.monitor.assert_not_called()
+        self.p.retry_activation_at = 0
+        self.p.reconcile(catalog,lifecycle)
+        self.p.reconcile(catalog,lifecycle)
+        self.assertTrue(self.p.activated)
+        self.assertEqual(catalog.endpoints[self.target].allowed_tools,PUBLIC)
+        self.assertEqual(catalog.local_generations[self.target],self.accounts.generation(self.target))
+        self.assertIn(self.target,self.live.source_handlers)
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        lifecycle.monitor.assert_called_once()
+        self.publisher()
+
+    def test_expired_grants_skip_qr(self):
+        self.automatic()
+        source = self.live.profiles[self.source]
+        source['policy'] = source['policy'].replace('2099-', '2021-')
+        with self.assertRaises(ValueError):
+            self.request('begin')
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.endpoint.call_tool.assert_not_called()
+
+    def test_auto(self):
+        import json
+        from owner_phone_policy import SELF_CATALOG_SHA256
         self.automatic()
         self.assertEqual(self.request('begin')['state'],'waiting')
         self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
         self.assertNotEqual(self.accounts.add('Other','concurrent'),self.target)
         self.assertEqual(self.request('status')['state'],'linked')
-        self.p._install(self.target,self.p.expected,self.p.prepared)
+        self.activate()
         profile = self.live.profiles[self.target]
         self.assertEqual(profile['send_recipients'],[self.phone])
+        self.assertEqual(json.loads(profile['policy'])['catalog_sha256'],SELF_CATALOG_SHA256)
         self.assertNotIn(self.chat,profile['policy'])
         self.assertNotEqual(profile['token'],self.live.profiles[self.source]['token'])
-        approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
-        approvals.pairing = self.p
-        catalog = configured_catalog(self.p.routes[-1:],self.live.profiles,approvals,self.p.library,
-                                     self.lists,self.live.source_handlers,self.live)
-        self.assertEqual(catalog.endpoints[self.target].allowed_tools,PUBLIC)
-        self.p.activated = True
         self.p.sessions.health.return_value = 'Logged in'
         self.assertEqual(self.request('status')['display_name'],'New phone')
         self.assertEqual(self.request('status')['state'],'ready')
@@ -102,6 +134,37 @@ class PairingTests(TestCase):
         self.assertEqual(self.p.managed,{self.target:self.phone})
         self.assertEqual(profile['token'],self.live.profiles[self.target]['token'])
         self.assertEqual(self.request('status')['state'],'ready')
+
+    def test_registration_fenced_by_generation(self):
+        self.automatic()
+        self.request('begin')
+        self.request('status')
+        with patch.object(self.accounts,'generation',return_value='different'):
+            self.p.reconcile(None,None)
+        self.assertIsNone(self.p.activation)
+        self.assertFalse(self.p.activated)
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.assertNotIn(self.target,self.live.source_handlers)
+        self.assertNotIn(self.target,self.live.profiles)
+
+    def test_source_generation_mismatch(self):
+        self.automatic()
+        with self.assertRaises(ValueError):
+            self.p.run(self.endpoint,'stale',self.chat,'action','begin',self.authorize)
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.endpoint.call_tool.assert_not_called()
+
+    def test_expiry_during_scan(self):
+        self.automatic()
+        self.request('begin')
+        source = self.live.profiles[self.source]
+        source['policy'] = source['policy'].replace('2099-', '2021-')
+        with self.assertRaises(ValueError):
+            self.request('status')
+        self.assertFalse(self.p.staged.exists())
+        self.assertIsNone(self.accounts.generation(self.target))
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.assertEqual(self.request('status')['state'],'unconfirmed')
 
     def test_auto_cancel_and_expiry(self):
         self.automatic()
@@ -170,10 +233,8 @@ class PairingTests(TestCase):
         self.assertTrue(self.p.admin_preview(preview).startswith(b'\x89PNG'))
         self.assertEqual(self.shared_request(group,'status')['state'],'linked')
         self.assertIsNone(self.p.admin_preview(preview))
-        self.p._install(self.target,self.p.expected,self.p.prepared)
+        self.activate()
         self.p.sessions.health.return_value = 'Logged in'
-        self.live.source_handlers[self.target] = Mock()
-        self.p.activated = True
         ready = self.shared_request(group,'status')
         self.assertEqual(ready['state'],'ready')
         self.assertNotIn('New phone',str(ready))
@@ -233,6 +294,8 @@ class PairingTests(TestCase):
         self.p.sessions.health.return_value = 'Logged in'
         self.live.source_handlers[self.target] = Mock()
         self.p.activated = True
+        self.assertEqual(self.request('status')['state'],'linked')
+        self.publisher()
         result = self.request('status')
         self.assertEqual(result['state'],'ready')
         for name in DEFAULT_NAMES:

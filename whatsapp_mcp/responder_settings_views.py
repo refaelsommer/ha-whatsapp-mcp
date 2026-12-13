@@ -15,7 +15,7 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         status = ResponderStatus.read(db)
         enabled = bool(getattr(server.accounts,'context_sync',None))
         sync = context_sync.current(db) if enabled else {}
-        slot = db.execute('SELECT source,bytes,updated FROM context_slot').fetchone() if enabled else None
+        slot = db.execute('SELECT source,bytes,updated,version FROM context_slot LEFT JOIN context_evidence USING(sid)').fetchone() if enabled else None
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
     responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot)
     if responder_only or state is None:

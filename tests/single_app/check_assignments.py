@@ -32,6 +32,31 @@ class Ownership(unittest.TestCase):
                 routes=[],triggers=[],extensions={},intended_enabled=False)))
         self.lease=dict(key=self.shared,executor_token='a'*32,epoch=0,operation='claim')
 
+    def test_stable_paired_route(self):
+        from account_inventory import stamp
+        from cloud_catalog import AccountEndpoint
+        from unittest.mock import Mock
+        handler = Mock(return_value={'structuredContent':{'ok':True}})
+        self.dot.paired_phones = {}
+        advertised = [t['name'] for t in self.dot.list_tools()]
+        route = 'paired_phone__invocation_start'
+        self.assertIn(route,advertised)
+        self.dot.paired_phones[self.ref] = 'fixture'
+        self.dot.local_generations[self.ref]='example-generation'
+        self.dot.routes[self.dot.name(self.ref,'invocation_start')] = (
+            AccountEndpoint(self.ref,{'invocation_start'},lambda:[],handler),'invocation_start')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('CREATE TABLE owner_auto_phones(target,generation)')
+            db.execute('INSERT INTO owner_auto_phones VALUES(?,?)',(self.ref,'example-generation'))
+        args=dict(account_ref=self.ref,generation_stamp=stamp(self.ref,'example-generation'),
+                  event_ref='c'*32,epoch=0,language='he')
+        with self.assertRaises(ValueError):
+            self.grok.call_tool(route,args)
+        with self.assertRaises(ValueError):
+            self.dot.call_tool(route,dict(args,generation_stamp='old'))
+        self.dot.call_tool(route,args)
+        handler.assert_called_once_with('invocation_start',dict(event_ref='c'*32,epoch=0,language='he'))
+
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
 
@@ -260,6 +285,146 @@ class Ownership(unittest.TestCase):
             slack.assert_not_called()
             self.assertEqual(webhook.call_args.args[2],dict(kind='automation_assignments_changed',revision=1,
                 direct_replies=dict(key='personal-whatsapp-assistant',owner='grok',role='active')))
+
+
+    def directory_fixture(self):
+        from types import SimpleNamespace as N
+        from unittest.mock import Mock
+        ref = self.ref
+        self.dot.endpoints[ref] = N(allowed_tools={'invocation_start','invocation_finish','invocation_finish_status'})
+        self.dot.local_generations[ref] = 'example-generation'
+        profile = dict(token='sensitive',signal=dict(label='PERSON_A',invocation_names='Assistant,Botfather',
+                      watches={'private':'123@g.us'},bot_token='private-slack'),
+                      invocation_routes={'123@s.whatsapp.net':dict(automation='personal-whatsapp-assistant')})
+        self.directory = N(accounts=self.accounts,profiles={ref:profile},
+                           workers=N(running={ref:object()},source_handlers={ref:object()},trigger_snapshots={ref:{'👍':1}}),
+                           worker_sessions=N(health_by_account=Mock(return_value={ref:'Logged in'})))
+        self.profile = profile
+
+    def test_account_wake_and_full_directory_on_switch(self):
+        from assignments import notify
+        from unittest.mock import Mock,patch
+        self.directory_fixture()
+        def cycle():
+            stop=Mock()
+            stop.is_set.side_effect=[False,True]
+            notify(self.accounts,self.directory.profiles,stop,self.directory,self.dot)
+        def read(bot):
+            return self.result(bot,'automation_list',{})['assignment_snapshot']
+        with patch('assignment_notices.publish',return_value=True) as publish:
+            cycle()
+            cycle()
+            publish.assert_called_once()
+            self.assertEqual(publish.call_args.args[:2],('dot',1))
+            first = read(self.dot)
+            row, = first['accounts']
+            self.assertEqual(row['invocation_names'],['Assistant','Botfather'])
+            self.assertEqual(row['tool_prefix'],'person_a__')
+            self.assertTrue(row['invocation_configured'])
+            self.assertEqual(row['invocation_reactions'],['👍'])
+            self.assertRegex(row['generation_stamp'],r'^[a-f0-9]{64}$')
+            for raw in ('123@','example-generation','private-slack','sensitive'):
+                self.assertNotIn(raw,json.dumps(first))
+            self.assertNotIn('accounts',read(self.grok))
+            self.assertEqual(read(self.grok)['revision'],first['revision'])
+            self.result(self.dot,'automation_assignment_ack',dict(revision=1))
+            self.profile['signal']['invocation_names']='Updated'
+            cycle()
+            self.assertEqual(publish.call_args.args[:2],('dot',2))
+            self.assertEqual(publish.call_count,2)
+            self.assertEqual(read(self.dot)['accounts'][0]['invocation_names'],['Updated'])
+            with self.assertRaises(ValueError):
+                self.result(self.dot,'automation_assignment_ack',dict(revision=1))
+            with closing(self.accounts.connect()) as db:
+                self.assertEqual(db.execute("SELECT ack_revision FROM assignment_sync WHERE bot='grok'").fetchone(),(-1,))
+            with patch('responder.post_webhook'):
+                save(self.accounts,'grok','https://grok.com/example','fixture')
+            cycle()
+            self.assertEqual(publish.call_count,4)
+            self.assertEqual(publish.call_args.args[:2],('grok',3))
+            self.assertEqual(read(self.grok)['accounts'][0]['generation_stamp'],row['generation_stamp'])
+            self.assertNotIn('accounts',read(self.dot))
+            self.result(self.dot,'automation_assignment_ack',dict(revision=3))
+            self.directory.worker_sessions.health_by_account.return_value[self.ref]='Signed out'
+            cycle()
+            self.assertEqual(publish.call_count,5)
+            self.assertEqual(publish.call_args.args[:2],('grok',4))
+            self.assertEqual(read(self.grok)['accounts'],[])
+
+    def test_inventory_wakes_effective_pinned_owner_only(self):
+        from assignments import RESPONDER, notify
+        from unittest.mock import Mock,patch
+        self.directory_fixture()
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','fixture')
+        select(self.accounts,RESPONDER,'dot','1')
+        for bot in (self.dot,self.grok):
+            self.result(bot,'automation_assignment_ack',dict(revision=2))
+        stop=Mock()
+        stop.is_set.side_effect=[False,True]
+        with patch('assignment_notices.publish',return_value=True) as publish:
+            notify(self.accounts,self.directory.profiles,stop,self.directory,self.dot)
+            publish.assert_called_once()
+            self.assertEqual(publish.call_args.args[:2],('dot',3))
+        for bot in (self.dot,self.grok):
+            state = self.result(bot,'automation_assignments',{})
+            self.assertEqual(state['direct_responder'],'dot')
+            self.assertEqual(state['default'],'grok')
+            self.assertEqual(state['accounts'][0]['account_ref'],self.ref)
+            row=next(item for item in state['automations'] if item['key']==RESPONDER)
+            self.assertEqual(row['desired_native_state'],'preserve')
+
+    def test_account_directory_current_generation_only(self):
+        from account_inventory import refresh
+        self.directory_fixture()
+        def read():
+            return self.result(self.dot,'automation_assignments',{})
+        sample=self.directory.worker_sessions.health_by_account
+        sample.return_value[self.ref]='Awaiting QR scan'
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['accounts'],[])
+        self.assertEqual(read()['revision'],0)
+        sample.return_value[self.ref]='Logged in'
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['revision'],1)
+        sample.return_value[self.ref]='Worker starting'
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['revision'],1)
+        second=self.accounts.add('Unrouted','secret')
+        self.directory.workers.running[second]=object()
+        sample.return_value[second]='Logged in'
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['unrouted_account_count'],1)
+        self.assertNotIn('Unrouted',json.dumps(read()))
+        self.dot.local_generations[second]='secret'
+        self.dot.library.routes |= {second}
+        self.dot.endpoints[second]=self.dot.endpoints[self.ref]
+        self.directory.profiles[second]=dict(signal=dict(invocation_names='Botfather',label='PERSON_B'),
+                                            invocation_routes={'456@s.whatsapp.net':dict(automation='owner-phone-person-b')})
+        self.directory.workers.source_handlers[second]=object()
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['accounts'][1]['scope'],'self_only')
+        self.assertEqual(read()['unrouted_account_count'],0)
+        self.accounts.begin_delete(second,'secret')
+        self.assertEqual([a['account_ref'] for a in read()['accounts']],[self.ref])
+        refresh(self.directory,self.dot)
+        self.assertEqual(read()['revision'],4)
+
+    def test_account_poll_discards_worker_and_registry_races(self):
+        from account_inventory import refresh
+        self.directory_fixture()
+        def raced(refs):
+            self.directory.workers.running[self.ref]=object()
+            return {self.ref:'Logged in'}
+        self.directory.worker_sessions.health_by_account.side_effect=raced
+        refresh(self.directory,self.dot)
+        self.assertEqual(self.result(self.dot,'automation_assignments',{})['revision'],0)
+        def deleted(refs):
+            self.accounts.begin_delete(self.ref,'example-generation')
+            return {self.ref:'Logged in'}
+        self.directory.worker_sessions.health_by_account.side_effect=deleted
+        refresh(self.directory,self.dot)
+        self.assertEqual(self.result(self.dot,'automation_assignments',{})['revision'],0)
 
 
 if __name__=='__main__':

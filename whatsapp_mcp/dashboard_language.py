@@ -6,6 +6,9 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Configure private context readers before switching.':'יש להגדיר גישה פרטית להקשר השיחה לפני המעבר.',
+    'Checking responder access':'בדיקת גישה של העוזר',
+    'Snapshot format':'פורמט הגיבוי',
     'Switch update':'עדכון המעבר',
     'Verifying backup':'אימות הגיבוי',
     'Checking restored database':'בדיקת מסד הנתונים המשוחזר',
@@ -19,6 +22,8 @@ HE = {
     'Creating backup': 'יצירת גיבוי',
     'Restoring and verifying': 'שחזור ואימות',
     'Active until verification succeeds': 'פעיל עד להשלמת האימות',
+    'Cancel backup':'ביטול הגיבוי',
+    'Backup stopped':'הגיבוי נעצר',
     'Cancel switch': 'ביטול המעבר',
     'Sync complete': 'הסנכרון הושלם',
     'remains active': 'נשאר פעיל',

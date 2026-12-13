@@ -1,6 +1,8 @@
 # WhatsApp MCP for Home Assistant OS
 
-**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](docs/context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+**0.0.202 candidate.** See [SQLite backups and switching](docs/context-handoff.md) for Grok scheduled backups, responder-only access and the pre-activation check. See [owner phone enrollment](docs/owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
+
+On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 

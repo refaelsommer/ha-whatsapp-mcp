@@ -289,6 +289,9 @@ class CloudCatalog:
             schema = delegated_tool(op)
             schema['name'] = self.name(ref, schema['name'])
             result.append(schema)
+        if hasattr(self,'paired_phones'):
+            from account_inventory import paired_tools
+            result.extend(paired_tools())
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
             if hasattr(self,'context_sync'):
@@ -300,6 +303,9 @@ class CloudCatalog:
         return result
 
     def call_tool(self, name, arguments):
+        if isinstance(name,str) and hasattr(self,'paired_phones') and name.startswith('paired_phone__'):
+            from account_inventory import dispatch_paired
+            return dispatch_paired(self,name,arguments)
         if isinstance(name,str) and hasattr(self,'context_sync') and name.startswith('context_db_'):
             from context_sync import SCHEMAS
             if name in SCHEMAS:

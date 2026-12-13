@@ -1,4 +1,4 @@
-"""Durable, single-flight context handoff. Only a restore receipt changes ownership."""
+"""Durable, single-flight context handoff. Only a responder receipt changes ownership."""
 from contextlib import closing
 import hashlib
 import time
@@ -10,20 +10,24 @@ import sqlite3
 
 from automation_schema import tool, validate
 from responder_context import caller
+from context_handoff import SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version
 
 LIMIT = 200 * 1024 * 1024
 BLOCK = 256 * 1024
 TTL = 300
-ACTIVE = ('backup','restore')
+ACTIVE = ('backup','restore','verify')
 ID = dict(type='string', pattern='^[0-9a-f]{64}$')
 PROOF = dict(switch_id=ID, sha256=ID, bytes=dict(type='integer', minimum=1, maximum=LIMIT),
-             schema_version=dict(type='integer', enum=[4]))
+             schema_version=dict(type='integer', enum=list(READABLE_SCHEMAS)))
 STATUS = tool('context_db_status','Read the current handoff by trusted notice reference.',dict(switch_id=ID))
 STATUS['annotations'] = {'readOnlyHint':True}
+BACKUP_START = tool('context_db_backup_start',
+    'Active Grok private scheduler only. Start a standalone backup without switching. Reuse the same 64-hex request_id per scheduled occurrence.',
+    dict(request_id=ID))
 TOOLS = [
     STATUS,
     tool('context_db_transfer','Private control worker only. Exchange current trusted notice for one scoped binary transfer using the private helper challenge.',dict(switch_id=ID,challenge=ID)),
-    tool('context_db_backup_complete','Confirm a consistent SQLite v4 export after upload.',PROOF),
+    tool('context_db_backup_complete','Confirm a consistent SQLite v5 export (v4 legacy input) after upload.',PROOF),
     tool('context_db_restore_complete','Confirm verified staged merge and integrity before activation.',dict(PROOF,integrity_ok=dict(type='boolean',enum=[True]))),
     tool('context_db_failed','Abort the current phase without changing ownership.',dict(switch_id=ID)),
 ]
@@ -35,13 +39,24 @@ def install(db):
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, target TEXT, phase TEXT,
         updated INTEGER, deadline INTEGER, notified INTEGER, ticket TEXT, transferred INTEGER,
         bytes INTEGER, digest TEXT, revision INTEGER, reason TEXT, progress INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_backup_requests(
+        request_id TEXT PRIMARY KEY, sid TEXT UNIQUE, created INTEGER)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_slot(
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, bytes INTEGER, digest TEXT, updated INTEGER)""")
 
 
+    db.execute("""CREATE TABLE IF NOT EXISTS context_evidence(
+        sid TEXT PRIMARY KEY, version INTEGER, canary_digest TEXT, staged_digest TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
+
+
 def current(db):
     row = db.execute('SELECT sid,source,target,phase,updated,deadline,bytes,digest,reason,progress FROM context_switch').fetchone()
-    return dict(zip('sid source target phase updated deadline bytes digest reason progress'.split(),row)) if row else {}
+    if not row:
+        return {}
+    version = db.execute('SELECT version FROM context_evidence WHERE sid=?',(row[0],)).fetchone()
+    return dict(zip('sid source target phase updated deadline bytes digest reason progress'.split(),row),
+                schema_version=version[0] if version else None)
 
 
 def busy(db):
@@ -49,7 +64,7 @@ def busy(db):
 
 
 def stop(db, reason, phase='failed'):
-    db.execute("UPDATE context_switch SET phase=?,reason=?,updated=unixepoch(),ticket=NULL WHERE phase IN ('backup','restore')",
+    db.execute("UPDATE context_switch SET phase=?,reason=?,updated=unixepoch(),ticket=NULL WHERE phase IN ('backup','restore','verify')",
                (phase,reason))
 
 
@@ -88,16 +103,18 @@ def verify_snapshot(path):
         if (not {'schema_meta','chats','turns','dedupe_refs','dropped_counts'} <= tables
                 or db.execute("SELECT 1 FROM sqlite_schema WHERE type='view' LIMIT 1").fetchone()
                 or db.execute('PRAGMA quick_check(1)').fetchone()!=('ok',)
-                or not db.execute("SELECT 1 FROM schema_meta WHERE key IN ('version','schema_version') AND value='4'").fetchone()):
+                ):
             raise ValueError('Invalid SQLite snapshot')
         if any(row[1]=='requester_id' for row in db.execute('PRAGMA table_info(turns)')):
             if db.execute("SELECT 1 FROM turns WHERE requester_id IS NOT NULL LIMIT 1").fetchone():
                 raise ValueError('Invalid identity field')
+        return snapshot_version(db)
 
 
 class Sync:
     def __init__(self,accounts):
         self.accounts = accounts
+        self.service = None
         self.cleanup_needed = False
         self.root = accounts.root / 'context-snapshots'
         self.root.mkdir(mode=0o700,exist_ok=True)
@@ -110,14 +127,18 @@ class Sync:
                           'invocation_member_rules','member_defaults','automation_assignments'):
                 guards.extend((table,event) for event in ('INSERT','UPDATE','DELETE'))
             for table,event in guards:
-                db.execute(f"""CREATE TRIGGER IF NOT EXISTS sync_abort_{table}_{event}
+                # Online backup tolerates concurrent turns. Scope changes still invalidate it.
+                guard = ' AND source<>target' if table in ('invocation_queue','invocation_delivery','member_invocations') else ''
+                db.execute(f'DROP TRIGGER IF EXISTS sync_abort_{table}_{event}')
+                db.execute(f"""CREATE TRIGGER sync_abort_{table}_{event}
                     AFTER {event} ON {table} BEGIN
                     UPDATE context_switch SET phase='failed',reason='Activity changed',ticket=NULL,updated=unixepoch()
-                    WHERE phase IN ('backup','restore'); END""")
+                    WHERE phase IN ('backup','restore','verify'){guard}; END""")
 
-            db.execute("""CREATE TRIGGER IF NOT EXISTS sync_revision_change AFTER UPDATE OF revision ON assignment_wakes
+            db.execute("DROP TRIGGER IF EXISTS sync_revision_change")
+            db.execute("""CREATE TRIGGER sync_revision_change AFTER UPDATE OF revision ON assignment_wakes
                 BEGIN UPDATE context_switch SET phase='failed',reason='Assignments changed',ticket=NULL,updated=unixepoch()
-                WHERE phase IN ('backup','restore') AND revision!=NEW.revision; END""")
+                WHERE phase IN ('backup','restore','verify') AND revision!=NEW.revision; END""")
 
     def check(self,db,sid,bot=None):
         s = current(db)
@@ -126,6 +147,33 @@ class Sync:
                 or bot and bot != s['source' if s['phase']=='backup' else 'target']):
             raise ValueError('Inactive context transfer')
         return s
+
+    def backup_start(self,args):
+        validate(args,BACKUP_START['inputSchema'],'context_db_backup_start')
+        if caller.get()!='grok' or not self.service or 'grok' in self.service.managed:
+            raise ValueError('External Grok backup unavailable')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            self.service.check(db)
+            if not db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok' AND accepted_id!=''").fetchone():
+                raise ValueError('Inactive backup source')
+            prior = db.execute('SELECT sid FROM context_backup_requests WHERE request_id=?',
+                               (args['request_id'],)).fetchone()
+            if prior:
+                if prior[0]!=current(db).get('sid'):
+                    raise ValueError('Backup already superseded')
+                return dict(switch_id=prior[0],phase=current(db)['phase'])
+            if busy(db) or db.execute('SELECT 1 FROM deleting LIMIT 1').fetchone():
+                raise ValueError('Context operation in progress')
+            sid = secrets.token_hex(32)
+            # Equal endpoints identify a snapshot-only job. The caller is already
+            # awake, so suppress webhook dispatch. Never enter restore or ready.
+            db.execute("""INSERT OR REPLACE INTO context_switch VALUES
+                (1,?,'grok','grok','backup',unixepoch(),unixepoch()+?,1,NULL,0,0,'',
+                 (SELECT max(revision) FROM assignment_wakes),'',0)""",(sid,TTL))
+            db.execute('DELETE FROM context_backup_requests WHERE created<unixepoch()-30*86400')
+            db.execute('INSERT INTO context_backup_requests VALUES(?,?,unixepoch())',(args['request_id'],sid))
+            return dict(switch_id=sid,phase='backup')
 
     def call(self,name,args):
         validate(args,SCHEMAS[name],name)
@@ -137,11 +185,13 @@ class Sync:
                     raise ValueError('Unknown handoff')
                 transferred,revision = db.execute('SELECT transferred,revision FROM context_switch').fetchone()
                 return dict(switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
-                            source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
+                            schema_version=s['schema_version'],source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             s = self.check(db,args['switch_id'],caller.get())
             sid,phase = s['sid'],s['phase']
+            if name!='context_db_failed' and (phase=='verify' or self.service and caller.get() in self.service.managed):
+                raise ValueError('Private responder operation required')
             if name=='context_db_failed':
                 stop(db,'Export failed' if phase=='backup' else 'Import failed')
             elif name=='context_db_transfer':
@@ -154,28 +204,39 @@ class Sync:
                     raise ValueError('Already transferred')
                 return dict(phase=phase,method='PUT' if phase=='backup' else 'GET',
                     path='/context-db',expires=s['deadline'],max_bytes=LIMIT,
-                    schema_version=4,source_bot=s['source'],sha256=s['digest'],bytes=s['bytes'])
+                    schema_version=s['schema_version'] or SCHEMA_VERSION,source_bot=s['source'],sha256=s['digest'],bytes=s['bytes'])
             elif name != 'context_db_'+phase+'_complete':
                 raise ValueError('Wrong context phase')
             elif db.execute('SELECT transferred FROM context_switch').fetchone()[0] != 1:
                 raise ValueError('Transfer incomplete')
-            elif (args['sha256'],args['bytes']) != (s['digest'],s['bytes']):
+            elif (args['sha256'],args['bytes'],args['schema_version']) != (s['digest'],s['bytes'],s['schema_version']):
                 stop(db,'Checksum mismatch')
-            elif phase=='backup':
-                db.execute("""INSERT OR REPLACE INTO context_slot SELECT 1,sid,source,bytes,digest,unixepoch()
-                              FROM context_switch""")
-                db.execute("""UPDATE context_switch SET phase='restore',updated=unixepoch(),
-                    deadline=unixepoch()+?,notified=0,progress=0,transferred=0,ticket=NULL""",(TTL,))
             else:
-                from assignments import changed
-                if not db.execute("""UPDATE responder SET mode=? WHERE id=1 AND mode=?
-                    AND (SELECT revision FROM context_switch)=(SELECT max(revision) FROM assignment_wakes)""",
-                    (s['target'],s['source'])).rowcount:
-                    stop(db,'Assignments changed')
-                else:
-                    db.execute("UPDATE context_switch SET phase='complete',updated=unixepoch(),ticket=NULL")
-                    changed(db)
+                if self.service:
+                    self.service.check(db)
+                self.advance(db,phase)
             return dict(phase=current(db)['phase'])
+
+    @staticmethod
+    def advance(db,phase):
+        if phase=='backup':
+            db.execute("""INSERT OR REPLACE INTO context_slot SELECT 1,sid,source,bytes,digest,unixepoch()
+                          FROM context_switch""")
+            if db.execute("""UPDATE context_switch SET phase='backed_up',updated=unixepoch(),
+                    ticket=NULL WHERE source=target""").rowcount:
+                return
+        next_phase = 'restore' if phase=='backup' else 'verify'
+        db.execute("""UPDATE context_switch SET phase=?,updated=unixepoch(),deadline=unixepoch()+?,
+                      notified=0,progress=0,transferred=0,ticket=NULL""",(next_phase,TTL))
+
+    def ready(self,db,s):
+        from assignments import changed
+        if not db.execute("""UPDATE responder SET mode=? WHERE id=1 AND mode=?
+            AND (SELECT revision FROM context_switch)=(SELECT max(revision) FROM assignment_wakes)""",
+            (s['target'],s['source'])).rowcount:
+            raise ValueError('Assignments changed')
+        db.execute("UPDATE context_switch SET phase='complete',updated=unixepoch(),ticket=NULL")
+        changed(db)
 
     def stream(self,h):
         """No network IO under the registry lock. Cancel invalidates the next block."""
@@ -245,7 +306,9 @@ class Sync:
                 file.flush()
                 os.fsync(file.fileno())
         if upload:
-            verify_snapshot(path)
+            version = verify_snapshot(path)
+            if self.service:
+                self.service.validate(path)
             directory = os.open(self.root,os.O_RDONLY)
             try:
                 os.fsync(directory)
@@ -257,6 +320,8 @@ class Sync:
             if not upload and sha.hexdigest()!=s['digest']:
                 stop(db,'Checksum mismatch')
                 return
+            if upload:
+                db.execute('INSERT INTO context_evidence(sid,version) VALUES(?,?)',(sid,version))
             db.execute('UPDATE context_switch SET transferred=1,bytes=?,digest=?,updated=unixepoch()',
                        (size,sha.hexdigest()))
         if upload:
@@ -275,6 +340,9 @@ class Sync:
             keep = {r[0] for r in db.execute('SELECT sid FROM context_slot')}
             if busy(db):
                 keep.add(s['sid'])
+            if self.service:
+                self.service.cleanup(db,keep)
+            db.execute('DELETE FROM context_evidence WHERE sid NOT IN (SELECT sid FROM context_switch UNION SELECT sid FROM context_slot)')
             for path in self.root.iterdir():
                 if path.name not in keep and len(path.name)==64:
                     path.unlink(missing_ok=True)
@@ -283,6 +351,9 @@ class Sync:
             webhook = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone()
         bot = s['source'] if s['phase']=='backup' else s['target']
         try:
+            if self.service and bot in self.service.managed and s['phase']!='verify':
+                self.service.stage(s,bot)
+                return
             if bot=='grok':
                 from responder_transport import post_webhook
                 post_webhook(*webhook,dict(kind='context_db_'+s['phase']+'_request',switch_id=s['sid']))

@@ -1,8 +1,10 @@
-## Unreleased
+## 0.0.202 · candidate
+
+Add scoped Grok backup jobs independent of switching. Accept legacy v4 and role-aware v5 snapshots. Gate handoff on target responder readback with separate credentials. Publish an authenticated replacement directory on enrollment or handoff and support generation-bound paired phone invocation tools.
 
 Add automatic owner phone enrollment from an opted-in SELF account with post-scan identity and an automatically selected slot. Preserve fixed enrollment. Allow owner requests from approved chats with admin-only QR links or a receipt-confirmed SELF fallback.
 
-## 0.0.201 · candidate
+## 0.0.201
 
 Add a two-stage SQLite handoff with private transfer tools, live backup status and cancellation. Keep the existing responder active until a verified restore. Hosted workers still require provisioning.
 

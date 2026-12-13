@@ -1,9 +1,11 @@
 """Owner-only enrollment with automatic or fixed SELF provisioning. Only the requesting owner's SELF receives the QR."""
 from contextlib import closing
 import base64
+import logging
 import re
 import secrets
 import shutil
+import sqlite3
 from threading import Lock
 import time
 
@@ -13,7 +15,7 @@ import owner_phone_policy
 from automation_schema import tool
 from invocation_provider import InvocationProvider
 from member_roster import PERSON, GROUP, ROSTER_TRANSPORT_ERRORS
-from runtime_config import PROCESS_SHUTDOWN_SECONDS
+from runtime_config import PROCESS_SHUTDOWN_SECONDS, POLICY_REFRESH_SECONDS
 from worker_sessions import WorkerSessions
 from workers import Workers
 
@@ -50,6 +52,8 @@ class OwnerPairing:
                 raise ValueError('Expected a public HA dashboard address')
         self.automatic = isinstance(config, dict) and set(config) == {'source'}
         self.managed = {}
+        self.activation = None
+        self.retry_activation_at = 0
         if self.automatic:
             self.source = config['source']
             self.target = self.expected = None
@@ -140,7 +144,6 @@ class OwnerPairing:
         return owner_phone_policy.build(self.services.profiles[self.source],ref,jid,DEFAULT_NAMES,generation)
 
     def _install(self, ref, jid, profile):
-        self.managed[ref] = jid
         lists = self.services.signal_lists
         lists.base[ref] = profile['signal']
         profile['signal'] = lists.signal(ref)
@@ -148,26 +151,76 @@ class OwnerPairing:
         self.routes.append(owner_phone_policy.route(ref))
         self.library.routes = self.library.routes | {ref}
         self.live.bound_routes.add(ref)
+        self.managed[ref] = jid
 
-    def _allocate(self):
-        with closing(self.accounts.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE')
-            used = {r['ref'] for r in self.routes} | set(self.services.profiles)
-            used.update(row[0] for row in db.execute('SELECT ref FROM accounts'))
-            labels = {s['label'] for s in self.services.signal_lists.base.values()}
-            for ref in self.accounts.allocatable_slots:
-                if ref in used or ref in self.live.running or ref.upper() in labels:
-                    continue
-                if (self.live.storage / ref).exists() or (self.live.storage.parent/'account-config'/ref).exists():
-                    continue
-                if db.execute('SELECT 1 FROM dot_automations WHERE key=?',('owner-phone-'+ref,)).fetchone():
-                    continue
-                self._paths(ref)
-                self.accounts.reserved_pairing_slot = ref
-                self.expected = None
-                self.activated = False
+    def reconcile(self, catalog, lifecycle):
+        """Register only a committed generation. Keep unrelated accounts serving on a transient failure."""
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            now = time.monotonic()
+            if self.pending and now >= self.deadline:
+                self._end('expired')
+            if not self.activation or now < self.retry_activation_at:
                 return
-            raise ValueError('No empty pairing slot')
+            ref, generation, profile = self.activation
+            if self.accounts.generation(ref) != generation or ref in self.accounts.deleting():
+                self.activation = None
+                if self.automatic:
+                    self.accounts.reserved_pairing_slot = None
+                    self.target = None
+                return
+            if paired_identity(self.live.storage,ref) != self.expected:
+                raise ValueError('Paired identity unavailable')
+            profiles = self.services.profiles
+            lists = self.services.signal_lists
+            if self.automatic and ref not in self.managed:
+                self._install(ref, self.expected, profile)
+            route = next((r for r in self.routes if r['ref'] == ref), None)
+            if route is None:
+                raise ValueError('Missing paired account route')
+            profiles[ref]['signal'] = lists.signal(ref)
+            from scoped_endpoint import configured_catalog
+            handlers = {}
+            rebuilt = configured_catalog([route], profiles, self.live.approvals, self.library,
+                                         lists, handlers, self.live)
+            if rebuilt.local_generations.get(ref) != generation or ref not in handlers:
+                raise ValueError('Missing paired account binding')
+            # Readers can be iterating the existing endpoint directory during discovery.
+            catalog.endpoints = {**catalog.endpoints, ref: rebuilt.endpoints[ref]}
+            catalog.routes.update(rebuilt.routes)
+            catalog.invocation_providers.update(rebuilt.invocation_providers)
+            catalog.local_generations[ref] = generation
+            self.live.source_handlers.update(handlers)
+            if self.automatic:
+                from invocation_outbox import consume
+                lifecycle.monitor(consume, self.accounts, catalog, ref, profiles[ref]['token'], lifecycle.stop)
+                self.accounts.reserved_pairing_slot = None
+            self.activated = True
+            self.activation = None
+        except (ValueError, sqlite3.Error, *ROSTER_TRANSPORT_ERRORS):
+            self.retry_activation_at = time.monotonic() + POLICY_REFRESH_SECONDS
+            logging.warning('Owner phone worker activation deferred')
+        finally:
+            self.lock.release()
+
+    def _allocate(self, db):
+        used = {r['ref'] for r in self.routes} | set(self.services.profiles)
+        used.update(row[0] for row in db.execute('SELECT ref FROM accounts'))
+        labels = {s['label'] for s in self.services.signal_lists.base.values()}
+        for ref in self.accounts.allocatable_slots:
+            if ref in used or ref in self.live.running or ref.upper() in labels:
+                continue
+            if (self.live.storage / ref).exists() or (self.live.storage.parent/'account-config'/ref).exists():
+                continue
+            if db.execute('SELECT 1 FROM dot_automations WHERE key=?',('owner-phone-'+ref,)).fetchone():
+                continue
+            self._paths(ref)
+            self.accounts.reserved_pairing_slot = ref
+            self.expected = None
+            self.activated = False
+            return
+        raise ValueError('No empty pairing slot')
 
     def _discard(self):
         self.preview = None
@@ -234,19 +287,33 @@ class OwnerPairing:
             if row and action != self.pending:
                 return dict(state=row[1])
             if operation == 'begin' and not row:
-                if self.automatic and not self.pending:
+                if self.pending:
+                    raise ValueError('Pairing in progress')
+                if self.automatic:
                     if self.target and not self.activated and self.accounts.generation(self.target):
                         raise ValueError('Activation in progress')
-                    self._allocate()
-                if (self.pending or self.accounts.generation(self.target) or self.destination.exists()
-                        or self.expected == owner or self.target in self.live.running):
-                    raise ValueError('No empty pairing slot')
-                for ref,_ in self.accounts.list():
-                    if self.expected and (self.live.storage / ref).is_dir() and paired_identity(self.live.storage,ref) == self.expected:
-                        raise ValueError('Phone already linked')
-                with closing(self.accounts.connect()) as db, db:
-                    db.execute("INSERT INTO owner_pairing_jobs VALUES(?,?,?,'starting')",
-                               (action,self.target,secrets.token_hex(24)))
+                    owner_phone_policy.grant_windows(self.services.profiles[self.source], active=True)
+                else:
+                    for ref,_ in self.accounts.list():
+                        if (self.live.storage / ref).is_dir() and paired_identity(self.live.storage,ref) == self.expected:
+                            raise ValueError('Phone already linked')
+                try:
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('BEGIN IMMEDIATE')
+                        if not account_is_current(db,self.source,generation):
+                            raise ValueError('Pairing source changed')
+                        if self.automatic:
+                            self._allocate(db)
+                        elif (db.execute('SELECT 1 FROM accounts WHERE ref=?',(self.target,)).fetchone()
+                              or self.destination.exists() or self.expected == owner or self.target in self.live.running):
+                            raise ValueError('No empty pairing slot')
+                        db.execute("INSERT INTO owner_pairing_jobs VALUES(?,?,?,'starting')",
+                                   (action,self.target,secrets.token_hex(24)))
+                except Exception:
+                    if self.automatic:
+                        self.accounts.reserved_pairing_slot = None
+                        self.target = None
+                    raise
                 self.pending = action
                 self.deadline = time.monotonic() + PAIR_SECONDS
                 try:
@@ -280,15 +347,20 @@ class OwnerPairing:
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
             try:
+                prepared = None
                 if self.automatic:
-                    self.prepared = self._profile(self.target,self.expected,row[0])
+                    owner_phone_policy.grant_windows(self.services.profiles[self.source],active=True)
+                    prepared = self._profile(self.target,self.expected,row[0])
                     self.library.routes = self.library.routes | {self.target}
                 self._promote(action, generation, row[0])
             except Exception:
                 if not self.accounts.generation(self.target) and self.destination.exists() and not self.staged.exists():
                     self.destination.rename(self.staged)
+                if self.automatic:
+                    self.library.routes = self.library.routes - {self.target}
                 self._end('unconfirmed')
                 raise
+            self.activation = (self.target, row[0], prepared)
             self.pending = None
             return dict(state='linked')
 
@@ -388,8 +460,15 @@ class OwnerPairing:
                 or paired_identity(self.live.storage,ref) != expected):
             return dict(state='linked')
         names = self.live.profiles[ref]['signal']['invocation_names'].split(',')
-        if not all(name in names for name in DEFAULT_NAMES):
+        publisher = self.live.publishers.get(ref)
+        if (not all(name in names for name in DEFAULT_NAMES) or publisher is None
+                or publisher.stop.is_set() or not publisher.thread.is_alive()):
             return dict(state='linked')
+        if self.automatic:
+            try:
+                owner_phone_policy.grant_windows(self.live.profiles[ref], active=True)
+            except ValueError:
+                return dict(state='linked')
         if not private:
             return dict(state='ready',introduction='🤖 הטלפון הנוסף מחובר ופועל. בצ׳אט העצמי של החשבון החדש כתבו '
                         f'{DEFAULT_NAMES[0]} או {DEFAULT_NAMES[1]} ואחר כך את השאלה.')

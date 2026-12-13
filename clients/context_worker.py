@@ -3,12 +3,14 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
+import time
+from tempfile import TemporaryDirectory
 from typing import Callable
 
-from context_handoff import run_controller
-from context_merge import merge_v4, scope_validator
+from context_handoff import activate, run_controller, verify_stage
+from context_merge import merge_v5, scope_validator
 
-MARKER = re.compile(r'DOT-HA-CONTEXT\nphase=(backup|restore)\nswitch_id=([0-9a-f]{64})')
+MARKER = re.compile(r'DOT-HA-CONTEXT\nphase=(backup|restore|verify)\nswitch_id=([0-9a-f]{64})')
 
 
 def parse_notice(bot, payload):
@@ -18,7 +20,7 @@ def parse_notice(bot, payload):
         if match:
             return match.groups()
     if bot == 'grok' and isinstance(payload, dict) and set(payload)=={'kind','switch_id'}:
-        for phase in ('backup','restore'):
+        for phase in ('backup','restore','verify'):
             sid = payload['switch_id']
             if (payload['kind']==f'context_db_{phase}_request' and isinstance(sid,str)
                     and re.fullmatch('[0-9a-f]{64}',sid)):
@@ -35,6 +37,7 @@ class Controller:
     allowed: dict = field(repr=False)
     authorize_history: Callable = field(repr=False)
     database: Path | None = field(repr=False)
+    responder_call: Callable | None = field(default=None,repr=False)
 
     def _call(self, name, args):
         result = self.call_tool(name,args)
@@ -52,13 +55,91 @@ class Controller:
         if self.authorize_history(path) is not True:
             raise ValueError('History policy unavailable')
 
+    def _check_root(self):
+        if not self.root.is_dir() or self.root.is_symlink() or self.root.stat().st_mode & 0o077:
+            raise ValueError('Private worker root required')
+
+    def _assignment(self):
+        return self._call('automation_list',{})['assignment_snapshot']
+
+    def _verify_ready(self, sid):
+        self._check_root()
+        if not isinstance(sid,str) or not re.fullmatch('[0-9a-f]{64}',sid):
+            raise ValueError('Invalid switch reference')
+        status = self._call('context_db_status',dict(switch_id=sid))
+        live = self._assignment()
+        if (status['phase']!='verify' or status['target']!=self.bot or status['expires']<=time.time()
+                or {status['source'],status['target']}!={'dot','grok'} or live['caller']!=self.bot
+                or live['default']!=status['source'] or live['revision']!=status['source_revision']):
+            raise ValueError('Stale preflight')
+        verify_stage(self.root,sid,status,validate_scope=self._scope)
+        return status
+
+    def preflight(self, sid, canary, *, responder_call=None):
+        """Only a trusted responder host may supply the canary and readiness channel."""
+        if not isinstance(canary,str) or not re.fullmatch('[0-9a-f]{64}',canary):
+            raise ValueError('Invalid responder proof')
+        ready = responder_call if responder_call is not None else self.responder_call
+        if ready is None:
+            raise ValueError('Dedicated responder channel required')
+        status = self._verify_ready(sid)
+        try:
+            ready('context_db_ready',dict(switch_id=sid,sha256=status['sha256'],
+                  source_revision=status['source_revision'],canary=canary))
+        except Exception:
+            # Never resubmit a one-time proof after a lost response.
+            pass
+        result = self._call('context_db_status',dict(switch_id=sid))
+        if (result['phase']!='complete' or any(result[k]!=status[k] for k in
+                ('switch_id','target','source','sha256','bytes','source_revision'))):
+            raise ValueError('Readiness not confirmed')
+        return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
+
+    def activate(self, sid):
+        """Called after assignment change, while the actual responder is still paused."""
+        self._check_root()
+        status = self._call('context_db_status',dict(switch_id=sid))
+        activate(self.root,sid,self.bot,status,self._assignment(),validate_scope=self._scope)
+
+    def backup(self, request_id):
+        """Called by the private Grok schedule with one stable ID per occurrence."""
+        if self.bot!='grok' or not isinstance(request_id,str) or not re.fullmatch('[0-9a-f]{64}',request_id):
+            raise ValueError('Invalid backup request')
+        self._check_root()
+        live = self._assignment()
+        if live['caller']!='grok' or live['default']!='grok':
+            raise ValueError('Inactive backup source')
+        pointer = self.root/'active.sqlite'
+        source = pointer.resolve(strict=True) if pointer.is_symlink() else self.database
+        if source is None or not source.is_file() or (pointer.exists() and not pointer.is_symlink()):
+            raise ValueError('Backup source unavailable')
+        job = self._call('context_db_backup_start',dict(request_id=request_id))
+        sid = job['switch_id']
+        if not re.fullmatch('[0-9a-f]{64}',sid):
+            raise ValueError('Invalid backup reference')
+        status = self._call('context_db_status',dict(switch_id=sid))
+        if status['source']!='grok' or status['target']!='grok' or status['switch_id']!=sid:
+            raise ValueError('Unexpected backup job')
+        if status['phase']=='backup' and not status['transferred']:
+            # Each attempt owns only its temporary online copy. A concurrent
+            # duplicate cannot remove the first uploader's working files.
+            with TemporaryDirectory(dir=self.root) as scratch:
+                status = run_controller(bot=self.bot,sid=sid,phase='backup',root=Path(scratch),
+                    origin=self.origin,call=self._call,assignment=self._assignment,
+                    source=source,validate_scope=self._scope)
+        return {key:status[key] for key in ('switch_id','phase','bytes','sha256')}
+
     def handle(self, event, *, verified):
         """The host supplies the verification result independently of the event body."""
         if verified is not True:
             raise ValueError('Unverified event')
         phase,sid = parse_notice(self.bot,event)
-        if not self.root.is_dir() or self.root.is_symlink() or self.root.stat().st_mode & 0o077:
-            raise ValueError('Private worker root required')
+        self._check_root()
+        if phase == 'verify':
+            # No canary or acknowledgment from the standby receiver. A separate
+            # target responder must recheck the actual path before promotion.
+            result = self._verify_ready(sid)
+            return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
         pointer = self.root/'active.sqlite'
         previous = pointer.resolve(strict=True) if pointer.is_symlink() else self.database
         if previous is None and (phase=='backup' or pointer.exists()):
@@ -66,8 +147,8 @@ class Controller:
         if previous is not None and not previous.is_file():
             raise ValueError('Local database unavailable')
         result = run_controller(bot=self.bot,sid=sid,phase=phase,root=self.root,origin=self.origin,
-            call=self._call,assignment=lambda:self._call('automation_list',{})['assignment_snapshot'],
-            source=previous,merge=merge_v4(previous,self.bot,self._scope),validate_scope=self._scope)
+            call=self._call,assignment=self._assignment,
+            source=previous,merge=merge_v5(previous,self.bot,self._scope),validate_scope=self._scope)
         return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
 
 

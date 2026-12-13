@@ -1,6 +1,8 @@
 # Private responder adapters
 
-For the candidate SQLite context backup, install `context_worker.py`, `context_handoff.py`, `context_merge.py` and `context_v4.sql` together in the verified private worker. See the [handoff contract and acceptance checklist](../docs/context-handoff.md). These modules contain no production credentials and do not start a listener.
+For a native SQLite worker install [context_worker.py](context_worker.py) alongside the canonical [context_handoff.py](../whatsapp_mcp/context_handoff.py), [context_merge.py](../whatsapp_mcp/context_merge.py) and [context_v5.sql](../whatsapp_mcp/context_v5.sql). The local links in this directory point to the HA implementations. Copy the resolved files when packaging a standalone worker. Version 4 remains a supported input. The merge writes version 5 with separate user and assistant turns. See the [handoff contract and acceptance checklist](../docs/context-handoff.md).
+
+The standby receiver handles authenticated backup, restore and verification notices. A verification notice checks staged files only. The trusted target responder must independently open the candidate using its real data path before requesting a one-time canary from `context_db_preflight` with its dedicated readiness credential. Compare the returned switch, digest and revision to the staged transfer. Pass the canary and that same dedicated transport to `Controller.preflight(sid, canary, responder_call=...)`. The controller reconciles the current switch after this one attempt. Never supply secrets or a canary in a wake, prompt, log or chat. Keep the target paused until `Controller.activate(sid)` rechecks a completed switch, matching assignment and file integrity, then reopen the selected database before accepting traffic. The modules start no listener and contain no production credentials.
 
 ## Local media adapter
 
@@ -29,3 +31,5 @@ Use the account cloud plugins for this installation. The steps above are for
 optional local-client installations only.
 
 Tests: `python3 -m unittest discover -s tests -q` from the repository root.
+
+For an owner-selected periodic Grok job, run `Controller.backup(request_id)` with one deterministic lowercase 64-hex ID per scheduled occurrence. Only `backed_up` is success. See [standalone backup provisioning and recovery](../docs/context-handoff.md#scheduled-grok-backup).

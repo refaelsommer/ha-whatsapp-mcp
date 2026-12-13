@@ -1,5 +1,12 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · 0.0.202 candidate
+
+- [x] Implement [automatic owner pairing and account directory changes](owner-phone-pairing.md), generation-bound paired phone calls and [standalone backup and three-stage handoff](context-handoff.md). Evidence is local and synthetic.
+- [ ] Verify hosted controller and dedicated responder credentials, approved scope, snapshot readback, cancellation, cold preflight and assignment receipt in both directions. Keep the current default and pins until authorized acceptance.
+- [ ] Verify Person A enrollment, directory refresh and welcome receipt after a real scan. Person B live acceptance waived. No live enrollment or production history transfer is established here.
+
+
 ## Shared-plugin cutover outcome — December 5, 2026
 
 Dot saved and reopened all 12 automation definitions with shared-plugin routing. Four were fully migrated and eight retained inactive branches. Normal authorized runs confirmed an A text send and a B scoped message read. These results supersede the earlier discovery-only audit below. Backup portability and receiver handoff are tracked in [the implementation plan](ha-cloud-implementation-plan.md).

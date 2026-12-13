@@ -18,6 +18,8 @@ DOT_JOBS = frozenset(('bizu-project-assistant','codex-whatsapp-answer-relay','co
 
 
 def install(db):
+    import account_inventory
+    account_inventory.install(db)
     db.execute('CREATE TABLE IF NOT EXISTS automation_assignments (key TEXT PRIMARY KEY, selection TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS assignment_wakes (bot TEXT PRIMARY KEY, revision INTEGER NOT NULL, delivered INTEGER NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS assignment_sync(bot TEXT PRIMARY KEY,ack_revision INTEGER DEFAULT -1,next_notice INTEGER DEFAULT 0)')
@@ -26,7 +28,17 @@ def install(db):
         db.execute('INSERT OR IGNORE INTO assignment_wakes VALUES (?,0,0)', (bot,))
 
 
-def changed(db):
+def changed(db, recipient=None):
+    # Both responders must see the same revision in a context handoff, even
+    # when only the active one needs a wake. Never synthesize a standby ACK.
+    if recipient is None:
+        db.execute('DELETE FROM assignment_notice_skip')
+    else:
+        db.execute("""INSERT OR REPLACE INTO assignment_notice_skip(bot,revision)
+            SELECT w.bot,w.revision+1 FROM assignment_wakes w
+            JOIN assignment_sync s USING(bot) LEFT JOIN assignment_notice_skip p USING(bot)
+            WHERE w.bot<>? AND (w.revision=0 OR s.ack_revision=w.revision OR p.revision=w.revision)""",
+            (recipient,))
     db.execute('UPDATE assignment_wakes SET revision=revision+1')
 
 
@@ -73,7 +85,11 @@ def snapshot(db, routes):
             definition = db.execute("SELECT json_extract(definition,'$.intended_enabled') FROM dot_automations WHERE key=?",
                                     (row['execution_key'],)).fetchone()
             row['desired_native_state'] = 'enabled' if row['key']==RESPONDER or (definition and definition[0]) else 'paused'
-    state.update(caller=bot,unlisted_native_state='preserve')
+    import account_inventory
+    owner = effective_owner(db,RESPONDER,state['default'])
+    if bot == owner or bot == state['default']:
+        state.update(account_inventory.read(db,routes))
+    state.update(caller=bot,unlisted_native_state='preserve',direct_responder=owner)
     return state
 
 
@@ -128,6 +144,8 @@ def _notify_current(accounts, bot, profiles):
         db.execute('BEGIN')
         pending = db.execute("""SELECT revision FROM assignment_wakes JOIN assignment_sync USING(bot)
             WHERE bot=? AND revision>0 AND ack_revision<revision
+              AND NOT EXISTS(SELECT 1 FROM assignment_notice_skip p WHERE p.bot=assignment_wakes.bot
+                             AND p.revision=assignment_wakes.revision)
               AND (delivered<revision OR next_notice<=unixepoch())""", (bot,)).fetchone()
         if not pending:
             return
@@ -144,12 +162,19 @@ def _notify_current(accounts, bot, profiles):
                            (ASSIGNMENT_REMINDER_SECONDS, bot))
 
 
-def notify(accounts,profiles,stop):
+def notify(accounts,profiles,stop,services=None,catalog=None):
     """Re-read each destination before its wake. Never hold SQLite across network I/O."""
     from http.client import HTTPException
     from slack_signal import SlackRejected
     import sqlite3
+    import account_inventory
     while not stop.is_set():
+        if services is not None and catalog is not None:
+            try:
+                account_inventory.refresh(services,catalog)
+            except (OSError, HTTPException, ValueError, RuntimeError, sqlite3.Error):
+                # A failed poll cannot suppress a pending assignment notice.
+                pass
         for bot in RESPONDERS:
             try:
                 _notify_current(accounts, bot, profiles)

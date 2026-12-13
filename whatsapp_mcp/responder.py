@@ -91,6 +91,9 @@ def save(accounts, mode, url, secret, *, expected=None):
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
         if current!=mode and getattr(accounts,'require_context_sync',False) and not getattr(accounts,'context_sync',None):
             raise FormError('Enable the shared automation library before switching.')
+        if (current!=mode and getattr(accounts,'require_context_sync',False)
+                and not getattr(getattr(accounts.context_sync,'service',None),'managed',None)):
+            raise FormError('Configure private context readers before switching.')
         if stored_url and url:
             raise FormError('Revoke the saved webhook before replacing it.')
         if mode == 'dot':

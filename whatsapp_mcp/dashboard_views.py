@@ -214,7 +214,7 @@ RESPONDER_FORM = """
 function renderSync() {
   const panel=document.querySelector('#responder-settings');
   if (!panel?.dataset.sync) return;
-  const locked=['backup','restore'].includes(panel.dataset.phase);
+  const locked=['backup','restore','verify'].includes(panel.dataset.phase);
   document.querySelectorAll('#assignments form :is(select,button)').forEach(el=>el.disabled=locked);
   panel.querySelectorAll('time[datetime]').forEach(el=>{
     el.textContent=new Intl.DateTimeFormat(document.documentElement.lang || undefined,

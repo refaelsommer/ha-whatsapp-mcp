@@ -33,7 +33,7 @@ def valid_webhook(url):
 def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment_revision=None, context_notice=None):
     if context_notice is not None:
         phase,sid = context_notice
-        if text!='DOT-HA-CONTEXT' or phase not in ('backup','restore') or not re.fullmatch('[0-9a-f]{64}',sid):
+        if text!='DOT-HA-CONTEXT' or phase not in ('backup','restore','verify') or not re.fullmatch('[0-9a-f]{64}',sid):
             raise ValueError('Invalid context notice')
     if context_notice is None and text not in ("DOT-HA-TEST", "DOT-HA-ASSIGNMENTS", "DOT-WA-ACTIVITY","DOT-WA-MEMBER") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")

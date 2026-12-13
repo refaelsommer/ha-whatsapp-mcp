@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Candidate managed Dot read path
+
+The opt-in owner start result reuses the managed SQLite reader. Synthetic checks cover the HTTP response, pending activation, role and requester mismatch, wrong caller, wrong chat, stale event and revoked lease. No production enablement or transfer. Hosted task-specific authentication and a cold no-send readiness wake remain unverified. The controller alone cannot supply that evidence.
+
 ## December 13, 2026 · Hosted catalog comparison
 
 Authenticated app ingress listed 100 shared operations, including all five automatic pairing tools. Hosted Dot reported 95, missing those five, v4-only completion schemas and revision-only assignment acknowledgment. Responder revision 38 and assignment listener revision 2 matched their backups. Recheck [pairing discovery](owner-phone-pairing.md#diagnose-missing-pairing-tools-before-requesting-a-qr) and [handoff schemas](context-handoff.md#detect-a-stale-connector) after refreshing the intended connection. Neither catalog establishes a live enrollment or target readback.

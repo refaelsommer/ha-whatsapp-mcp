@@ -35,6 +35,14 @@ To back up without switching, configure HA's private `context_service` JSON with
 
 Check the deployed worker’s discovery for both completion schemas. A `schema_version` fixed to 4 cannot represent a v5 file. Refresh the existing connector and verify that the schema permits 5 before starting a v5 transfer. Never relabel a file. The assignment controller also needs `automation_assignment_ack` with the optional `switch_id` argument for a pending activation. Verify the private reader separately. Refreshing the shared connection cannot provision a private reader.
 
+## Candidate Dot owner context in start
+
+Disabled by default. The optional private `context_service.dot_start_context` boolean applies only to HA-managed Dot. Leave it off until owner approval for the exact history scope, independent activation verification and review of the deployed connection. All eligible, accepted starts on that connection can receive context. Shared credentials cannot prove which native task made a call. The option does not establish a separate identity or remove the private readiness requirement.
+
+A newly reserved, server-token owner `invocation_start` on an eligible account can include `structuredContent.owner_context` with the same `turns` and `answer_previous` limits as managed recall. This adds no start inputs. HA derives the scope from the accepted owner event and verifies the account generation, role, requester, chat, exact event, selected database, activation acknowledgment and live lease. It omits this field for other callers, delegated members, standby, stale data or unavailable reads. The reservation still succeeds if history is unavailable. A missing field never warrants repeating start. Retain ordinary finish and receipt behavior.
+
+This opt-in reads on each eligible start. The ordinary path incurs no extra history read. The HTTP fixture exercises a real listener with simulated start and account permission results. It cannot establish hosted responder identity or readiness.
+
 ## Private service configuration
 
 Set `context_service` in the private app options to a JSON string. Each entry in `scopes` must contain `account`, `generation_stamp` from the authenticated account directory, `chat` (exact approved JID) and `scope` (owner-self, dm or group). All history including tombstones must pass scope validation. Do not publish this configuration. Recheck policy after account replacement. Both hosted listeners and the shared library must be configured.

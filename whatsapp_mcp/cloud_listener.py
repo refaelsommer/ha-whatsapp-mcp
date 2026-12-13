@@ -196,6 +196,9 @@ class Handler(BaseHTTPRequestHandler):
                 if str(params.get('name','')).endswith('__invocation_start'):
                     value = result.get('structuredContent', {})
                     if 'timings' in value:
+                        history = getattr(getattr(catalog,'context_sync',None),'service',None)
+                        if history is not None and not result.get('isError'):
+                            history.attach_owner_context(catalog,params['name'],value)
                         value['timings']['ha_listener_received_utc_ms'] = received_ms
                         result['content'] = [{'type':'text','text':json.dumps(value)}]
             else:

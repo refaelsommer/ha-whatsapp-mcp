@@ -214,6 +214,61 @@ class Handoff(unittest.TestCase):
         self.assertEqual(service.path(self.db,'dot'),path)
         self.assertTrue(path.exists())
 
+    def test_dot_start_context_in_authenticated_response(self):
+        import json
+        from invocation_identity import requester_identity
+        from unittest.mock import Mock
+        service = self.stage_dot()
+        self.readers['dot'].call_tool('context_db_ready',self.probe())
+        chat = '123@s.whatsapp.net'
+        generation = 'example-generation'
+        event = 'c'*32
+        service.record(self.ref,generation,chat,'previous','a'*32,'purple cloud')
+        service.record(self.ref,generation,chat,'source',event,'what did I write?')
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS invocation_event_refs(ref,account,generation,chat,message_id,kind,source_time,observed)")
+            self.db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,'new','now',1)",(event,self.ref,generation,chat,'source'))
+        endpoint = self.dot.endpoints[self.ref] = Mock()
+        self.dot.local_generations[self.ref] = generation
+        allowed = dict(structuredContent=dict(requesting_account=self.ref))
+        endpoint.call_tool.return_value = allowed
+        op = self.dot.name(self.ref,'invocation_start')
+        start = dict(account_ref=self.ref,chat_id=chat,chat_jid=chat,message_id='source',
+                     event_ref=event,caller_kind='owner',executor_token='a'*48,epoch=1,
+                     state='preparing',timings={})
+        start.update(requester_identity(self.ref,generation,chat,'owner',None,None,event))
+        def request(**changes):
+            body = dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(name=op,arguments=dict(
+                event_ref=event,epoch=0,language='en')))
+            response = dict(structuredContent={**start,**changes},content=[])
+            with patch.object(self.dot,'call_tool',return_value=response), closing(
+                    HTTPConnection(*self.server.server_address,timeout=4)) as conn:
+                conn.request('POST','/mcp',json.dumps(body),{'Authorization':'Bearer '+'a'*32,
+                             'Content-Type':'application/json'})
+                result = json.load(conn.getresponse())['result']
+            value = result['structuredContent']
+            self.assertEqual(json.loads(result['content'][0]['text']),value)
+            self.assertEqual(value['executor_token'],start['executor_token'])
+            return value.get('owner_context')
+        service.dot_start_context = True
+        self.assertIsNone(request())
+        self.acknowledge_activation()
+        service.dot_start_context = False
+        self.assertIsNone(request())
+        service.dot_start_context = True
+        self.assertIsNone(request(requester_id='0'*64))
+        self.assertIsNone(request(caller_kind='member'))
+        self.assertIsNone(request(chat_jid='other'))
+        self.assertIsNone(request(state='cancelled'))
+        wrong = start.copy()
+        service.attach_owner_context(self.grok,op,wrong)
+        self.assertNotIn('owner_context',wrong)
+        endpoint.call_tool.assert_not_called()
+        self.assertIsNone(request(event_ref='f'*32))
+        self.assertEqual(request()['answer_previous']['text'],'purple cloud')
+        endpoint.call_tool.side_effect = [allowed,ValueError('revoked')]
+        self.assertIsNone(request())
+
     def test_slack_verify_is_no_send_while_standby(self):
         from unittest.mock import Mock
         service = self.stage_dot()

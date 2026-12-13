@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+[Candidate Dot owner context](context-handoff.md#candidate-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Grok routing and activation requirements are unchanged.
+
 Managed `context_db_recall` uses the current lease to distinguish an original message, edit or reaction. It examines at most five owner-lane turns strictly before that event. `turns` contains visible entries in chronological order, each clipped to 400 characters. `answer_previous` identifies the preceding user turn in that window, ignoring assistant replies. Respect deleted, redacted, truncated and missing_text states. A null result means no previous user turn in this window. Never claim complete history from this response. An absent or ambiguous current event fails closed.
 
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.

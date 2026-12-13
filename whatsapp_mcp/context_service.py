@@ -20,7 +20,8 @@ from automation_schema import tool, validate
 from context_handoff import check_file, online_backup
 from context_merge import merge_v5, scope_validator, TEXT_LIMIT, TURN_LIMIT, DAYS
 from context_sync import ID
-from context_repository import current, stop
+from context_repository import awaiting_activation, current, stop
+from invocation_identity import requester_identity
 from member_roster import PERSON, GROUP
 
 PROBE = tool('context_db_preflight','Trusted standby responder only. Verify the current staged read path without WhatsApp traffic.',dict(switch_id=ID))
@@ -123,6 +124,9 @@ class ContextService:
         self.managed = set(config['managed'])
         if not self.managed <= {'dot','grok'}:
             raise ValueError('Unknown managed responder')
+        self.dot_start_context = config.get('dot_start_context',False)
+        if type(self.dot_start_context) is not bool or (self.dot_start_context and 'dot' not in self.managed):
+            raise ValueError('Managed Dot required for owner start context')
         self.policy = digest(json.dumps(config['scopes'],sort_keys=True))
         self.scopes = {}
         self.generations = {}
@@ -251,6 +255,27 @@ class ContextService:
             self.sync.ready(db,s)
             return dict(phase='complete',switch_id=sid)
 
+    def attach_owner_context(self, catalog, operation, accepted):
+        """Only enrich a fresh, server-issued Dot owner reservation. Never accept scope from tool inputs."""
+        if not self.dot_start_context or catalog is not self.catalog:
+            return
+        try:
+            ref = accepted['account_ref']
+            chat = accepted['chat_jid']
+            event = accepted['event_ref']
+            if (accepted['caller_kind']!='owner' or accepted['state']!='preparing'
+                    or accepted['chat_id']!=chat or not event or (ref,chat) not in self.scopes
+                    or operation!=catalog.name(ref,'invocation_start')):
+                return
+            identity = requester_identity(ref,self.generations[ref],chat,'owner',None,None,event)
+            if accepted.get('requester_id')!=identity['requester_id']:
+                return
+            fence = {key:accepted[key] for key in ('account_ref','chat_jid','message_id','executor_token','epoch')}
+            accepted['owner_context'] = Reader(self,'dot').recall(fence,expected_event=event)
+        except Exception:
+            # A reservation has already succeeded. Never lose its token or retry start.
+            print('Owner context unavailable',flush=True)
+
     def invocation_names(self,db,ref):
         row = db.execute("SELECT metadata FROM assignment_accounts WHERE ref=? AND stamp=?",
                          (ref,stamp(ref,self.generations[ref]))).fetchone()
@@ -350,7 +375,7 @@ class Reader:
             result = self.service.preflight(self.bot,args,name=='context_db_ready')
         return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
 
-    def recall(self,args):
+    def recall(self,args,*,expected_event=None):
         ref = args['account_ref']
         service = self.service
         chat = args['chat_jid']
@@ -367,14 +392,23 @@ class Reader:
         # contacting even the internal account permissions handler.
         with closing(service.accounts.connect()) as guard:
             guard.execute('BEGIN')
+            if expected_event is not None and awaiting_activation(guard):
+                raise ValueError('Pending activation')
             service.selected(guard,self.bot,ref,chat)
         authorize()
         with closing(service.accounts.connect()) as db,db:
             db.execute('BEGIN')
             path = service.selected(db,self.bot,ref,chat)
             event = accepted_event(db,ref,generation,chat,args)
+            if expected_event is not None and event!=expected_event:
+                raise ValueError('Invocation changed')
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
                 result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref))
         authorize()
+        with closing(service.accounts.connect()) as guard:
+            guard.execute('BEGIN')
+            if (service.selected(guard,self.bot,ref,chat)!=path or
+                    expected_event is not None and awaiting_activation(guard)):
+                raise ValueError('Selected context changed')
         return result

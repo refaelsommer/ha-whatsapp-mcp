@@ -17,6 +17,29 @@ class LinkedChats:
         self.owners = {}
         self.self_only = set()
 
+    @classmethod
+    def for_backup(cls, entries, accounts, catalog, resolve_self):
+        """Accept new chats without enrolling future or replacement phones."""
+        if not isinstance(entries, list) or not entries:
+            raise ValueError('Missing backup accounts')
+        selected = {}
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != {'account', 'generation_stamp', 'self_only'}:
+                raise ValueError('Invalid backup account')
+            ref = entry['account']
+            if not isinstance(ref, str) or ref in selected:
+                raise ValueError('Invalid backup account')
+            generation = catalog.local_generations.get(ref)
+            if not generation or stamp(ref, generation) != entry['generation_stamp']:
+                raise ValueError('Unverified backup generation')
+            if type(entry['self_only']) is not bool or (ref in getattr(catalog, 'paired_phones', {}) and not entry['self_only']):
+                raise ValueError('Invalid backup scope')
+            selected[ref] = generation, entry['self_only']
+        policy = cls(accounts)
+        for ref, (generation, self_only) in selected.items():
+            policy.register(ref, generation, resolve_self(ref), self_only=self_only)
+        return policy
+
     def register(self, ref, generation, owner, *, self_only=False):
         if not owner or not PERSON.fullmatch(owner):
             raise ValueError('Missing linked identity')

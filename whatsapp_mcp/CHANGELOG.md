@@ -1,3 +1,7 @@
+## 0.0.213
+
+Standalone Grok backups can include new chats on selected phones. New or replaced phones require separate approval. Existing exact chat lists are unchanged.
+
 ## 0.0.212
 
 Keep **Back up now** visible during setup and show why it is unavailable. Refresh the responder panel when the app restarts, even when the backup job has not changed.

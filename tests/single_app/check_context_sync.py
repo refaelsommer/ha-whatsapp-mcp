@@ -1092,6 +1092,42 @@ class Handoff(unittest.TestCase):
         self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
         self.assertEqual(self.call(self.grok,'status')['reason'],'scope_review')
 
+    def test_standalone_account_backup(self):
+        from account_inventory import stamp
+        from context_service import ContextService
+        cancel(self.accounts,self.sid)
+        self.dot.local_generations[self.ref] = 'example-generation'
+        owner = '123@s.whatsapp.net'
+        entry = dict(account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),self_only=False)
+        def setup(items,**extra):
+            return ContextService(self.sync,dict(managed=[],backup_accounts=items)|extra,
+                                  catalog=self.dot,resolve_self=lambda ref:owner)
+        for items in ([],[entry,entry],[dict(entry,self_only=0)],[dict(entry,generation_stamp='old')]):
+            with self.assertRaises(ValueError):
+                setup(items)
+        for extra in (dict(managed=['dot']),dict(backup_scopes=[]),dict(all_linked_chats=True),
+                      dict(reader_tokens={}),dict(scopes=[])):
+            with self.assertRaises(ValueError):
+                setup([entry],**extra)
+        service = setup([entry])
+        self.assertFalse(service.managed or service.all_linked or service.scopes or service.deployments)
+        other = self.accounts.add('Other','another-generation')
+        self.dot.local_generations[other] = 'another-generation'
+        self.assertEqual(service.generations,{self.ref:'example-generation'})
+        path = self.accounts.root/'synthetic.db'
+        for i,ref in enumerate((self.ref,other)):
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("DELETE FROM chats WHERE chat_scope='group'")
+                db.execute("INSERT INTO chats(account,chat_id,chat_scope,created_at_utc,updated_at_utc) VALUES (?,'888@g.us','group','t','t')",(ref,))
+            self.sid = self.grok.call_tool('context_db_backup_start',dict(request_id=str(i)*64))['structuredContent']['switch_id']
+            self.request(self.call(self.grok,'transfer'),path.read_bytes(),403 if i else 200)
+            if not i:
+                cancel(self.accounts,self.sid)
+        self.dot.paired_phones = {self.ref:True}
+        with self.assertRaises(ValueError):
+            setup([entry])
+        setup([dict(entry,self_only=True)])
+
     def test_standalone_exact_backup(self):
         from account_inventory import stamp
         from context_service import ContextService

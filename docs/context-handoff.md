@@ -38,6 +38,14 @@ Each entry has exactly four fields. Use the authenticated directory's `account` 
 
 Before sending, the trusted worker must validate the same exact set against the coherent SQLite snapshot, including the number of chats. Use `scope_validator(policy, expected_chats=len(policy))` with an exact map and verify the generation separately. On any mismatch stop before uploading and report `scope_review`. HA independently checks the received file before promotion. A missing, substituted, duplicate or additional chat fails the backup and keeps the previous slot. Scope changes require a new review. This does not filter turns within a chat or establish permission to transfer history to another responder.
 
+## Back up selected phones
+
+In 0.0.213, use the private HA option `context_service` with `managed: []` and a nonempty `backup_accounts` list to include new chats on specific approved phones. Each entry requires exactly `account` (the authenticated directory’s `account_ref`), `generation_stamp` and Boolean `self_only`. For paired phones require `self_only: true`. Use this policy alone, without other scopes, reader tokens or HA’s automatic all-linked mode. Exact `backup_scopes` installations do not migrate automatically.
+
+Use the same entries in the external worker’s private `accounts` list with its `all_linked_chats` mode. Each authenticated `context_db_backup_request` supplies only a switch ID and kind. Read the fresh `automation_assignments({})` snapshot, check the active Grok assignment and source revision against that job, and validate account generations before upload. Keep private values out of prompts and logs.
+
+A later phone link does not add an account to this list. Review replacement phones on both ends. A snapshot containing any out-of-scope chat fails as a whole and preserves the last verified slot. This policy enables neither Dot history reads nor bot switching.
+
 ## Scheduled Grok backup
 
 To back up without switching, configure HA's private `context_service` JSON with `managed: []` and either approved all-linked history or a nonempty fixed `scopes` list as below. This mode needs no responder reader tokens and disables switching. The full service with managed Dot also supports external Grok backups. Refresh the active Grok connector. Only Grok's external controller exposes `context_db_backup_start`. No schedule is created by installing the app.

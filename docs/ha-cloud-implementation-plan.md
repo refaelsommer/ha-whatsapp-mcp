@@ -1,9 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
-## December 13, 2026 · Selected-phone backup candidate
+## December 13, 2026 · Selected-phone backup rollout
 
 - [x] Added standalone `backup_accounts` with pinned generations. Synthetic uploads accept new groups on selected accounts and reject unlisted phones. Exact chat lists remain available.
-- [ ] Verify matching authorized policy and webhook handler before enabling the first owner-operated backup. Verify `backed_up` and the 24-hour interval separately. Deployment, paired-phone acceptance and switch readiness are independent gates.
+- [x] [0.0.213](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49082457900) passed worker and both package checks. HA readback confirmed both accounts logged in, tunnel running, Grok active, pins unchanged, manual backup available and no verified slot. Standby Dot reviewed compatibility without any access change.
+- [ ] Confirm matching worker policy and authenticated assignment lookup before the owner clicks. Require the same job to reach `backed_up` before treating periodic backups as active. Paired-phone acceptance and switch readiness are independent gates.
 
 ## December 13, 2026 · Backup availability
 

@@ -13,6 +13,35 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def test_paired_finish_validation_is_specific_without_leaking_values(self):
+        from unittest.mock import Mock
+        token = secrets.token_hex(32)
+        catalog = Mock()
+        server = CloudServer(0,token,catalog)
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for reason,expected in [
+                    ('Expected AI-identified final response','FINISH_INPUT_INVALID'),
+                    ('Use checkpoint_revision returned by invocation_start','FINISH_INPUT_INVALID'),
+                    ('private-fixture','SCOPE_OR_INPUT_REJECTED')]:
+                catalog.call_tool.side_effect = ValueError(reason)
+                request = dict(jsonrpc='2.0', id=1, method='tools/call',
+                               params=dict(name='paired_phone__invocation_finish', arguments={}))
+                with closing(HTTPConnection(*server.server_address, timeout=3)) as http:
+                    http.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+token,
+                                                                    'Content-Type':'application/json'})
+                    reply = json.load(http.getresponse())['result']
+                self.assertTrue(reply['isError'])
+                self.assertEqual(reply['structuredContent']['error_code'],expected)
+                if expected=='FINISH_INPUT_INVALID':
+                    self.assertEqual(reply['structuredContent']['reason'],reason)
+                self.assertNotIn('private-fixture',str(reply))
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
     def test_malformed_worker_receipt_reports_service_failure(self):
         from http.client import IncompleteRead
         from unittest.mock import MagicMock

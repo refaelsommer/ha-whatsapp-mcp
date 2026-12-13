@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Paired replies
+
+- [x] Reproduced the missing prefix rejection and verified the corrected reaction and quote path through a scoped worker fixture. [Acceptance procedure](owner-phone-pairing.md#replies-on-an-enrolled-phone).
+- [ ] Confirm 0.0.237 deployment, hosted instruction parity and a fresh live receipt.
+
 ## December 13, 2026 · Scheduled update reconciliation
 
 - [x] Verified the portable watcher instructions separate scan position from item completion, normalize source timestamps and handle future and recurring items independently of today's agenda. Schedule and route settings were preserved. See [schedule watcher checkpoints](dot-automation-library.md#schedule-watcher-checkpoints).

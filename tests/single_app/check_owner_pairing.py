@@ -196,11 +196,19 @@ class PairingTests(TestCase):
         archive = sqlite3.connect(':memory:',check_same_thread=False)
         self.addCleanup(archive.close)
         archive.execute('CREATE TABLE messages(seq,chat_jid,message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded)')
+        sent = []
         def native(method, params):
             args = params['arguments']
             if params['name']=='message_context':
-                return dict(structuredContent=dict(chat_jid=self.phone,target_index=0,messages=[
-                    dict(id=mid,chat_jid=self.phone,text=text,from_me=True)]))
+                self.assertEqual((args['before'],args['after']),(0,0))
+                if args['message_id']=='original':
+                    row = dict(id='original',chat_jid=self.phone,text='Original question',from_me=True)
+                else:
+                    row = dict(id=mid,chat_jid=self.phone,text=text,from_me=True,reply_to='original')
+                return dict(structuredContent=dict(chat_jid=self.phone,target_index=0,messages=[row]))
+            if params['name']=='send_message':
+                sent.append(args)
+                return dict(structuredContent=dict(id='reply',chat_jid=self.phone,from_me=True))
             if params['name']=='check_text_send':
                 return dict(structuredContent=dict(jid=self.phone,reply_chat_jid=self.phone,
                     reply_id=args['reply_to'],allow_send=True,recipient_allowed=True))
@@ -226,9 +234,12 @@ class PairingTests(TestCase):
             self.assertEqual(start.get('trigger_kind'),kind)
             if kind=='reaction':
                 self.assertNotIn('source_text',start)
+                self.assertEqual(start['target_message']['text'],text)
             else:
                 self.assertEqual(start['source_text'],text)
-            self.assertFalse({'owner_context','reply_to','target_message','source_group_name'} & start.keys())
+                self.assertNotIn('target_message',start)
+            self.assertEqual(start['reply_to']['text'],'Original question')
+            self.assertFalse({'owner_context','source_group_name'} & start.keys())
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
             args = dict(binding,operation='add',kind='name',value='רובי',
                         **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
@@ -252,7 +263,19 @@ class PairingTests(TestCase):
             elif kind=='reaction':
                 with self.assertRaises(ValueError):
                     catalog.call_tool(tool,args)
-            catalog.call_tool('paired_phone__invocation_finish',dict(binding,**fields,cancel=True,release_lease=True))
+            if kind in ('edit','reaction'):
+                with self.assertRaises(ValueError):
+                    catalog.call_tool('paired_phone__invocation_finish',dict(binding,**fields,text='x'*4096))
+                result = catalog.call_tool('paired_phone__invocation_finish',
+                    dict(binding,**fields,text='Answer' if kind=='reaction' else '🤖 Answer',release_lease=True))['structuredContent']
+                self.assertEqual(result['receipt'],'reply')
+                self.assertTrue(result['lease_released'])
+                self.assertEqual(sent[-1]['text'],'🤖 Answer')
+                self.assertEqual(len(sent),index)
+                if kind=='reaction':
+                    self.assertEqual(sent[-1]['reply_to'],mid)
+            else:
+                catalog.call_tool('paired_phone__invocation_finish',dict(binding,**fields,cancel=True,release_lease=True))
 
     def test_enrolled_source_is_private_and_survives_restart(self):
         import json

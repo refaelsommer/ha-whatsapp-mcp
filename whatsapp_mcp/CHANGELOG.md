@@ -1,3 +1,8 @@
+## 0.0.237
+
+- Give paired SELF responders the verified reaction target and available same-chat quote. Preserve the separate history and owner-action boundaries.
+- Supply a missing 🤖 prefix before validating and sending paired replies. Report scoped finish diagnostics without logging message content.
+
 ## 0.0.236
 
 - Return saved invocation names and reactions with owner decisions in English or Hebrew. Allow one change per invocation and explain why the last name or last configured reaction must stay.

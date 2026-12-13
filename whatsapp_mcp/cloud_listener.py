@@ -171,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
             self.trace_operation = method
         elif method == 'tools/call':
             self.trace_operation = 'tools/call'
-            for prefix in ('person_a__','person_b__'):
+            for prefix in ('person_a__','person_b__','paired_phone__'):
                 for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name

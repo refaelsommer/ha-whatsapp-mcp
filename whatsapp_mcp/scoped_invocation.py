@@ -164,10 +164,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                               and (ref,chat) in history.scopes)
             # A paired SELF route can answer its current owner request even
             # when this phone is outside the managed history policy.
-            paired_text = (owner_context and event_ref and event[0] in ('new','edit')
+            paired_self = (owner_context and event_ref and event[0] in ('new','edit','reaction')
                            and getattr(pairing,'managed',{}).get(ref)==chat
                            and scope.get(chat,{}).get('automation')=='owner-phone-'+ref)
-            if include_verified_source.get() or managed_source or paired_text:
+            include_quote = include_verified_source.get() or paired_self
+            if include_verified_source.get() or managed_source or (paired_self and event[0]!='reaction'):
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -176,18 +177,19 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-                if paired_text or (event_ref and 'source_text' in verified):
+                if paired_self or (event_ref and 'source_text' in verified):
                     verified['trigger_kind'] = event[0]
             target_required = event[0]=='reaction' and managed_source
-            if owner_context and (include_verified_source.get() or target_required) and verified.get('verified') and not response.get('isError'):
+            if owner_context and (include_quote or target_required) and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}
                 rows = data.get('messages') or []
                 if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and
-                        rows[0].get('id')==mid and rows[0].get('chat_jid')==chat and not rows[0].get('deleted')):
+                        rows[0].get('id')==mid and rows[0].get('chat_jid')==chat and not rows[0].get('deleted')
+                        and not rows[0].get('revoked')):
                     from cloud_catalog import compact_message
                     if event[0]=='reaction':
                         verified['target_message'] = compact_message(rows[0])
-                    if include_verified_source.get() and rows[0].get('reply_to'):
+                    if include_quote and rows[0].get('reply_to'):
                         verified['reply_to'] = member_context.quoted_message(endpoint,chat,rows[0]['reply_to'])
 
             if event_ref and (verified.get('deleted') or verified.get('superseded')):

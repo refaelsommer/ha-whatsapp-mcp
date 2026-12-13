@@ -213,6 +213,13 @@ class ContextService:
             self._fixed_scopes(config,resolve_self)
         with closing(self.accounts.connect()) as db:
             for bot, in db.execute('SELECT bot FROM context_host_selection'):
+                from context_repository import activation_reference
+                pending = activation_reference(db,bot)
+                if self.managed_return and pending and db.execute(
+                        'SELECT 1 FROM context_recovery WHERE switch_id=?',(pending['switch_id'],)).fetchone():
+                    # Keep recovery available if the fenced candidate was lost.
+                    # Selection proof still requires an exact open before ACK.
+                    continue
                 self.path(db,bot)
         self.deployments = {}
         sync.service = self
@@ -290,6 +297,7 @@ class ContextService:
 
     def cleanup(self,db,keep):
         protected = keep | {row[0] for row in db.execute('SELECT sid FROM context_active')}
+        protected.update(row[0] for row in db.execute('SELECT prior_sid FROM context_recovery'))
         for path in self.root.iterdir():
             if re.fullmatch(ID['pattern'],path.name) and path.name not in protected:
                 path.unlink(missing_ok=True)
@@ -411,6 +419,8 @@ class ContextService:
                         not secrets.compare_digest(challenge,digest(prefix+args['canary']))):
                     raise ValueError('Invalid readiness receipt')
             if self.managed_return:
+                from context_repository import remember_selection
+                remember_selection(db,bot,sid)
                 db.execute('INSERT OR REPLACE INTO context_host_selection VALUES(?,?)',(bot,sid))
             if managed:
                 db.execute('INSERT OR REPLACE INTO context_active VALUES(?,?,?)',(bot,sid,self.policy))

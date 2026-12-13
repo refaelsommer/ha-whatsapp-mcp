@@ -18,6 +18,10 @@ def install(db):
         id INTEGER PRIMARY KEY CHECK(id=1), last_attempt INTEGER)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_backup_requests(
         request_id TEXT PRIMARY KEY, sid TEXT UNIQUE, created INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_prior_slot(
+        id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, bytes INTEGER, digest TEXT, updated INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS context_recovery(
+        id INTEGER PRIMARY KEY CHECK(id=1), switch_id TEXT UNIQUE, prior_sid TEXT, prior_policy TEXT, prior_anchor TEXT, source_sid TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_slot(
         id INTEGER PRIMARY KEY CHECK(id=1), sid TEXT, source TEXT, bytes INTEGER, digest TEXT, updated INTEGER)""")
 
@@ -82,6 +86,8 @@ def dashboard_state(db):
     state = current(db)
     if state.get('phase')=='complete' and awaiting_activation(db):
         state['phase'] = 'activating'
+        if db.execute('SELECT 1 FROM context_recovery WHERE switch_id=?',(state['sid'],)).fetchone():
+            state['recoverable'] = True
     return state
 
 
@@ -119,10 +125,48 @@ def stop(db, reason, phase='failed'):
                (phase,reason))
 
 
+def remember_selection(db,bot,sid):
+    db.execute("""INSERT OR REPLACE INTO context_recovery
+        SELECT 1,?,a.sid,a.policy,h.sid,
+               (SELECT sid FROM context_active WHERE bot=(SELECT source FROM context_switch)) FROM (SELECT ? AS bot)
+        LEFT JOIN context_active a USING(bot) LEFT JOIN context_host_selection h USING(bot)""",(sid,bot))
+
+
+def rollback_pending(db,state,service):
+    from assignments import changed, default_responder, effective_owner, RESPONDER
+    sid,source,target = (state[k] for k in ('sid','source','target'))
+    prior = db.execute("""SELECT r.prior_sid,r.prior_policy,r.prior_anchor,r.source_sid FROM context_recovery r
+        JOIN context_switch c ON c.sid=r.switch_id
+        JOIN context_host_selection h ON h.bot=c.target AND h.sid=c.sid
+        JOIN context_active a ON a.bot=c.target AND a.sid=c.sid
+        WHERE c.sid=? AND c.revision+1=(SELECT max(revision) FROM assignment_wakes)""",(sid,)).fetchone()
+    if (not prior or not service or not service.managed_return or default_responder(db)!=target
+            or effective_owner(db,RESPONDER,source)!=source):
+        raise ValueError('Recovery binding changed')
+    # The source never moved. Only initial external Grok has no HA selection.
+    path = service.path(db,source)
+    if (path.name if path else None)!=prior[3] or (not path and source!='grok'):
+        raise ValueError('Source unavailable')
+    db.execute('DELETE FROM context_host_selection WHERE bot=?',(target,))
+    db.execute('DELETE FROM context_active WHERE bot=?',(target,))
+    if prior[0]:
+        db.execute('INSERT INTO context_active VALUES(?,?,?)',(target,*prior[:2]))
+    if prior[2]:
+        db.execute('INSERT INTO context_host_selection VALUES(?,?)',(target,prior[2]))
+    service.path(db,target)
+    db.execute('UPDATE responder SET mode=? WHERE id=1',(source,))
+    db.execute("""UPDATE context_switch SET phase='cancelled',reason='Cancelled',updated=unixepoch(),ticket=NULL""")
+    db.execute('DELETE FROM context_recovery')
+    changed(db)
+
+
 def cancel(accounts,sid):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        if not busy(db) or current(db)['sid'] != sid:
+        state = dashboard_state(db)
+        if state.get('sid')==sid and state.get('recoverable'):
+            return rollback_pending(db,state,accounts.context_sync.service)
+        if not busy(db) or state.get('sid') != sid:
             raise ValueError('Switch changed')
         stop(db,'Cancelled','cancelled')
 

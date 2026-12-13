@@ -62,7 +62,7 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
         return body
     active = model.transferring
     cancel = post_button('context-cancel',tr('Cancel backup' if sync['source']==sync['target'] else 'Cancel switch'),
-                         dict(token=token,switch_id=sync['sid']),css_class='remove') if active else ''
+                         dict(token=token,switch_id=sync['sid']),css_class='remove') if active or sync.get('recoverable') else ''
     source, target = (LABELS[sync[k]] for k in ('source','target'))
     if source==target:
         if phase=='backed_up':
@@ -85,7 +85,7 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
     elif phase=='activating':
         body += (f'<div class="sync-progress" role="status"><strong>{target}</strong>'
                  f'<span>{tr("Context restored. Waiting for activation acknowledgment.")}</span>'
-                 f'<progress aria-label="{tr("Waiting for activation")}"></progress></div>')
+                 f'<progress aria-label="{tr("Waiting for activation")}"></progress></div>' + cancel)
     elif phase=='complete':
         body += f'<p class="sync-done">{tr("Sync complete")} · {target}</p>'
     else:

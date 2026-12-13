@@ -294,6 +294,52 @@ class Handoff(unittest.TestCase):
         self.assertEqual(current(self.db)['phase'],'failed')
         self.assertEqual(settings(self.accounts)[0],'dot')
 
+    def test_managed_return_lost_candidate_recovery(self):
+        from context_repository import dashboard_state
+        from sync_views import card
+        from sync_view_model import SyncViewModel
+        service,create = self._managed_stage()
+        source = service.path(self.db,'dot')
+        archive = self.sync.root/self.db.execute('SELECT sid FROM context_prior_slot').fetchone()[0]
+        original = archive.read_bytes()
+        self.sync.tick({})
+        self.sync.tick({})
+        state = dashboard_state(self.db)
+        self.assertIn('context-cancel',card(SyncViewModel(state),None,'fixture',str))
+        rev = self.result_snapshot(self.grok)['revision']
+        service.path(self.db,'grok').unlink()
+        self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)
+        service = create()
+        with self.assertRaises(ValueError):
+            self.acknowledge_activation()
+        with self.assertRaises(ValueError):
+            cancel(self.accounts,'f'*64)
+        cancel(self.accounts,self.sid)
+        self.assertEqual(settings(self.accounts)[0],'dot')
+        self.assertEqual(self.result_snapshot(self.dot)['revision'],rev+1)
+        self.assertEqual(service.path(self.db,'dot'),source)
+        self.assertIsNone(service.path(self.db,'grok'))
+        self.sync.tick({})
+        self.assertEqual(archive.read_bytes(),original)
+        with self.assertRaises(ValueError):
+            self.grok.call_tool('automation_assignment_ack',dict(revision=rev,switch_id=self.sid))
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+
+    def test_managed_return_restore_prior_target(self):
+        service,_ = self._managed_stage()
+        original = service.path(self.db,'dot')
+        self.sync.tick({})
+        self.acknowledge_activation()
+        with self.assertRaises(ValueError):
+            cancel(self.accounts,self.sid)
+        self.begin('dot')
+        for _ in range(4):
+            self.sync.tick({})
+        self.assertNotEqual(service.path(self.db,'dot'),original)
+        cancel(self.accounts,self.sid)
+        self.assertEqual(service.path(self.db,'dot'),original)
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
     def test_managed_return_restart_and_ack(self):
         from context_repository import awaiting_activation
         from responder import ResponderStatus

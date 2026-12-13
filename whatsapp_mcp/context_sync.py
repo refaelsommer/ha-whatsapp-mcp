@@ -262,9 +262,10 @@ class Sync:
                 self.advance(db,phase)
             return dict(phase=current(db)['phase'])
 
-    @staticmethod
-    def advance(db,phase):
+    def advance(self,db,phase):
         if phase=='backup':
+            if getattr(self.service,'managed_return',False) and db.execute('SELECT 1 FROM context_switch WHERE source<>target').fetchone():
+                db.execute('INSERT OR REPLACE INTO context_prior_slot SELECT * FROM context_slot')
             db.execute("""INSERT OR REPLACE INTO context_slot SELECT 1,sid,source,bytes,digest,unixepoch()
                           FROM context_switch""")
             if db.execute("""UPDATE context_switch SET phase='backed_up',updated=unixepoch(),
@@ -296,12 +297,12 @@ class Sync:
             self.cleanup_needed = False
             if busy(db) and db.execute('SELECT deadline<=unixepoch() FROM context_switch').fetchone()[0]:
                 stop(db,'Timed out')
-            keep = {r[0] for r in db.execute('SELECT sid FROM context_slot')}
+            keep = {r[0] for r in db.execute('SELECT sid FROM context_slot UNION SELECT sid FROM context_prior_slot')}
             if busy(db):
                 keep.add(s['sid'])
             if self.service:
                 self.service.cleanup(db,keep)
-            db.execute('DELETE FROM context_evidence WHERE sid NOT IN (SELECT sid FROM context_switch UNION SELECT sid FROM context_slot)')
+            db.execute('DELETE FROM context_evidence WHERE sid NOT IN (SELECT sid FROM context_switch UNION SELECT sid FROM context_slot UNION SELECT sid FROM context_prior_slot)')
             for path in self.root.iterdir():
                 if path.name not in keep and len(path.name)==64:
                     path.unlink(missing_ok=True)

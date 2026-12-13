@@ -4,7 +4,11 @@
 
 - [x] Implemented [0.0.242 voice transcription](message-fidelity.md#transcribe-a-voice-note) for native and automatically enrolled owner routes. Private streaming, bounded decoding, permission checks, progress edits, active voice lease renewal and paged output have offline coverage.
 - [x] Verified the Ogg decoder at 45 minutes and rejection at 45:01 with synthetic data and a simulated recognizer. Existing permissions, exact chat and current source remain required.
-- [ ] Verify the packaged app, deployment and hosted discovery. Track actual progress edits, speech recognition, requested translation and same-chat delivery separately.
+- [x] All four [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49152233250) passed. Supervisor installed 0.0.242 with a backup. Both the app and Whisper reported started. The live HA catalog lists the two native invocation tools and the enrolled transcription tool.
+- [x] A local Whisper model recognized a synthesized 315-second English voice note using the new decoder. The callback reported 5% through 100% in 20 steps. This did not exercise HA Whisper or send messages.
+- [x] Hosted Dot discovered all three owner tools after refresh and verified active instructions against its MCP backup at revision 60. In a separate clock simulation authorized polling succeeded through minute 58 and stopped at minute 60.
+- [ ] Grok acknowledged mailbox delivery. Verify its native alignment separately.
+- [ ] Check actual WhatsApp progress edits, HA speech recognition, requested translation and same-chat delivery on a fresh authorized owner request.
 
 ## December 13, 2026 · Enrolled owner replies
 

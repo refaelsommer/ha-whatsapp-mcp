@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · 0.0.228 owner history paging
+
+- [x] Verified deployment, both sessions, tunnel, Grok revision 8 and three unchanged pins. Dot verified paused responder and backup parity at revision 46.
+- [x] Live Grok owner start at 13:24:43 Israel time followed by two successful unfiltered searches, the second a continuation, then finish and status. Both pages indicated more history. The trace contains no message text and does not prove the requested turn was reached.
+- [ ] Verify answer accuracy separately from paging and Grok's saved instruction revision.
+
 ## December 13, 2026 · 0.0.227 quote pickup
 
 - [x] Reproduced the Grok owner pickup crash after the quote reader moved to the shared context module. Verified exact same-chat quote retrieval in the managed-return RPC test. Worker checks and both packaged architectures passed.

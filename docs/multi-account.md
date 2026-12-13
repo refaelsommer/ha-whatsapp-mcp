@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Managed test preparation
+
+- [x] HA 0.0.218 started with managed Dot owner context restricted to the reviewed current phone generations and Grok MCP readback enabled. The HA catalog listed owner search and all five pairing and route operations. Both logins, Grok selection, pinned assignments, the existing SQLite slot and 24-hour interval survived restart.
+- [x] Dot confirmed the broader pairing intent in its saved responder and matching backup. Its earlier catalog still had the old description.
+- [ ] Confirm fresh hosted catalogs, Grok worker readiness and active managed listener handling before operator testing. Keep future phones outside the selected set pending review. No live restore, switch, pairing or scheduled execution inferred from setup.
+
 ## December 13, 2026 · Hosted pairing discovery
 
 - [x] Verified 0.0.217 started in backup-only mode with both phone sessions, Grok selected, three pins, the v5 slot and daily schedule intact. The Grok mailbox acknowledged the return contract. Dot confirmed its ack format remains compatible.

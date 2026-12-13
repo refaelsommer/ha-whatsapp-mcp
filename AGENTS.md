@@ -1,6 +1,6 @@
 # Project rules
 
-Keep [account invitations](docs/account-invitations.md) separate from owner pairing. Test both languages, native and paired owner routes, consent, expiry and revocation without live login materials. Record hosted discovery, delivery and actual registration separately.
+Keep owner phone QR delivery bound to the verified requesting account’s SELF only. Test private and group origins, including two-person groups, and multiple sources without real login material. See [owner pairing](docs/owner-phone-pairing.md).
 
 For a fresh installation start with [HA provisioning](docs/fresh-install.md) and [Dot templates and feature acceptance](docs/fresh-dot.md). Keep both current with dashboard, listener, route, storage and hosted contract changes. Never copy private deployment bindings into templates. Distinguish an empty first install from restoring existing accounts.
 

@@ -77,3 +77,16 @@ def build(source, ref, jid, names, generation):
                    invocation_reactions=True, notice_edit_key=derive('notice'),
                    invocation_routes={jid:dict(automation='owner-phone-'+ref, editable=False, quote_required=True)})
     return parse_profiles(json.dumps({ref:profile}))[ref]
+
+
+def request_language(text, names, fallback):
+    # Exclude the invocation name when selecting the owner message language.
+    text = text.strip()
+    for name in sorted((name.strip() for name in names if name.strip()),key=len,reverse=True):
+        if text[:len(name)].casefold()==name.casefold() and not text[len(name):len(name)+1].isalnum():
+            text = text[len(name):]
+            break
+    words = re.findall(r'[א-ת]+|[a-zA-Z]+',text)
+    he = sum('א'<=word[0]<='ת' for word in words)
+    en = sum(word.lower() not in ('whatsapp','mcp','qr') and word.isascii() for word in words)
+    return fallback if he==en else ('he' if he>en else 'en')

@@ -55,7 +55,7 @@ class PairingTests(TestCase):
     def request(self,op,chat=None):
         return self.p.run(self.endpoint,'gen',chat or self.chat,'action',op,self.authorize)
 
-    def automatic(self):
+    def automatic(self, *, legacy=False):
         import json
         from owner_phone_policy import SELF_TOOLS
         self.p.close()
@@ -69,7 +69,10 @@ class PairingTests(TestCase):
         services.profiles.clear()
         services.profiles[self.source] = source
         self.lists = services.signal_lists = SignalLists(self.accounts,services.profiles)
-        self.p = OwnerPairing(services,dict(source=self.source),self.p.routes[:1],AutomationLibrary(self.accounts,[self.source]))
+        config = dict(source=self.source)
+        if legacy:
+            config['dashboard_url'] = 'https://ha.example/whatsapp_mcp/ingress'
+        self.p = OwnerPairing(services,config,self.p.routes[:1],AutomationLibrary(self.accounts,[self.source]))
         self.addCleanup(self.p.close)
         self.p.stage._start = Mock(side_effect=self.start)
         self.p.reader = Mock()
@@ -81,18 +84,16 @@ class PairingTests(TestCase):
         self.live.publishers[self.target] = SimpleNamespace(
             stop=SimpleNamespace(is_set=lambda:False),thread=SimpleNamespace(is_alive=lambda:True))
 
-    def activate(self, invitations=None):
+    def activate(self):
         from invoked_approval import InvokedApprovals
         from owner_phone_policy import PUBLIC
         self.live.approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
         self.live.approvals.pairing = self.p
-        self.live.approvals.invitations = invitations
         from cloud_catalog import CloudCatalog
         catalog = CloudCatalog([],self.accounts)
         catalog.library = self.p.library
         catalog.invocation_providers = {}
         catalog.paired_phones = self.p.managed
-        catalog.invitations = invitations
         lifecycle = Mock()
         with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
             self.p.reconcile(catalog,lifecycle)
@@ -103,8 +104,7 @@ class PairingTests(TestCase):
         self.p.reconcile(catalog,lifecycle)
         self.p.reconcile(catalog,lifecycle)
         self.assertTrue(self.p.activated)
-        expected = PUBLIC | ({'prepare_account_invitation'} if invitations else set())
-        self.assertEqual(catalog.endpoints[self.target].allowed_tools,expected)
+        self.assertEqual(catalog.endpoints[self.target].allowed_tools,PUBLIC)
         self.assertEqual(catalog.local_generations[self.target],self.accounts.generation(self.target))
         self.assertIn(self.target,self.live.source_handlers)
         self.assertIsNone(self.accounts.reserved_pairing_slot)
@@ -120,25 +120,6 @@ class PairingTests(TestCase):
         for phrase in ('Add a WhatsApp account','הוספת חשבון','QR','explicit owner','admin link'):
             self.assertIn(phrase,automatic['description'])
         self.assertIn('preconfigured',fixed['description'])
-
-    def test_paired_invitation_does_not_grant_sends(self):
-        from invitations import Invitations
-        from account_inventory import stamp
-        self.automatic()
-        self.request('begin')
-        self.assertEqual(self.request('status')['state'],'linked')
-        catalog = self.activate(Invitations(self.accounts,'https://join.example'))
-        operation = 'paired_phone__prepare_account_invitation'
-        schema, = [t for t in catalog.list_tools() if t['name']==operation]
-        self.assertTrue({'account_ref','generation_stamp','recipient_label'} <=
-                        set(schema['inputSchema']['required']))
-        args = dict(account_ref=self.target,generation_stamp='0'*64)
-        with self.assertRaisesRegex(ValueError,'directory'):
-            catalog.call_tool(operation,args)
-        args['generation_stamp'] = stamp(self.target,self.accounts.generation(self.target))
-        with self.assertRaises(ValueError):
-            catalog.call_tool(operation,args)
-        self.assertFalse(catalog.invitations.recent())
 
     def test_enrolled_route_from_assignment_notice(self):
         import account_inventory
@@ -312,8 +293,7 @@ class PairingTests(TestCase):
         self.assertEqual(self.request('status')['state'],'already_linked')
         self.assertEqual(len(self.accounts.list()),2)
 
-    def shared_request(self, chat, op='begin', members=None, failed=False, notice_failed=False, language='he'):
-        self.p.dashboard_url = 'https://ha.example/whatsapp_mcp/ingress'
+    def shared_request(self, chat, op='begin', members=None, failed=False, notice_failed=False):
         self.endpoint.allowed_tools = {'send_message','group_info'}
         def send(tool,args):
             if tool == 'group_info':
@@ -330,94 +310,69 @@ class PairingTests(TestCase):
                 raise AssertionError('Unexpected send')
             return {} if notice_failed else dict(structuredContent=dict(chat_jid=chat,from_me=True,id='receipt'))
         self.endpoint.call_tool.side_effect = send
-        return self.p.run(self.endpoint,'gen',chat,'shared-action',op,self.authorize,message_id='origin',language=language)
+        return self.p.run(self.endpoint,'gen',chat,'shared-action',op,self.authorize,message_id='origin')
 
-    def test_admin_language_does_not_restart(self):
-        from http.client import HTTPConnection
-        from http.server import ThreadingHTTPServer
-        from threading import Thread
-        from dashboard import Handler
-        self.automatic()
-        self.shared_request('123-456@g.us',language='en')
-        self.assertIn('Home Assistant',self.endpoint.call_tool.call_args.args[1]['text'])
-        server = ThreadingHTTPServer(('127.0.0.1',0),Handler)
-        server.workers = SimpleNamespace(approvals=SimpleNamespace(pairing=self.p))
-        self.addCleanup(server.server_close)
-        thread = Thread(target=server.serve_forever)
-        thread.start()
-        self.addCleanup(thread.join)
-        self.addCleanup(server.shutdown)
-        key = self.p.admin_preview()
-        for url,language in [('/','en'),('/?preview=he','he'),('/?preview=en','en')]:
-            client = HTTPConnection(*server.server_address,timeout=4)
-            self.addCleanup(client.close)
-            client.request('GET',url,headers={'Cookie':'wa_dashboard_lang=he'})
-            result = client.getresponse()
-            self.assertEqual(result.status,200)
-            self.assertIsNone(result.getheader('Set-Cookie'))
-            page = result.read().decode()
-            self.assertIn(f'<html lang="{language}"',page)
-            self.assertIn('owner-pair-preview?ref='+key,page)
-        self.p.stage._start.assert_called_once()
+    def test_two_person_group_is_always_private_even_on_upgrade(self):
+        self.automatic(legacy=True)
+        self.assertEqual(self.shared_request('123-456@g.us')['state'],'waiting')
+        self.assertEqual([c.args[0] for c in self.endpoint.call_tool.call_args_list],
+                         ['check_text_send','send_media','send_message'])
+        _, image, notice = self.endpoint.call_tool.call_args_list
+        self.assertEqual(image.args[1]['recipient'],self.chat)
+        self.assertEqual(notice.args[1]['recipient'],'123-456@g.us')
+        self.assertNotIn('https:',notice.args[1]['text'])
+        self.assertNotIn('data',notice.args[1])
 
-    def test_origin_group(self):
-        self.automatic()
-        group = '123-456@g.us'
-        self.assertEqual(self.shared_request(group)['state'],'waiting')
-        self.assertEqual(self.endpoint.call_tool.call_count,3)
-        sent = self.endpoint.call_tool.call_args.args[1]
-        self.assertEqual(set(sent),{'text','recipient','reply_to'})
-        self.assertTrue(sent['text'].endswith(self.p.dashboard_url))
-        preview = self.p.admin_preview()
-        self.assertTrue(preview)
-        self.assertNotIn(preview,sent['text'])
-        self.assertIsNone(self.p.admin_preview('wrong'))
-        self.assertTrue(self.p.admin_preview(preview).startswith(b'\x89PNG'))
-        self.assertEqual(self.shared_request(group,'status')['state'],'linked')
-        self.assertIsNone(self.p.admin_preview(preview))
-        self.activate()
-        self.p.sessions.health.return_value = 'Logged in'
-        ready = self.shared_request(group,'status')
-        self.assertEqual(ready['state'],'ready')
-        self.assertNotIn('New phone',str(ready))
-        self.assertNotIn('0002',str(ready))
+    def test_dm_receives_only_notice(self):
+        self.automatic(legacy=True)
+        self.shared_request('555@s.whatsapp.net')
+        _,image,notice = self.endpoint.call_tool.call_args_list
+        self.assertEqual(image.args[1]['recipient'],self.chat)
+        self.assertEqual(notice.args[1]['recipient'],'555@s.whatsapp.net')
+        self.assertNotIn('https:',notice.args[1]['text'])
 
-    def test_preview_reads_current_qr_without_resending(self):
+    def test_wrong_identity_before_delivery(self):
         self.automatic()
-        self.shared_request('123@s.whatsapp.net')
-        sent = self.endpoint.call_tool.call_count
-        key = self.p.admin_preview()
-        self.assertIsNone(self.p.admin_preview('stale'))
-        self.p.reader.pairing_qr.assert_called_once_with(self.p.target)
-        current = b'\x89PNG\r\n\x1a\nrotated'
-        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=current)
-        self.assertEqual(self.p.admin_preview(key),current)
-        for result in (SimpleNamespace(status=503,body='offline'),SimpleNamespace(status=200,body=b'bad')):
-            self.p.reader.pairing_qr.return_value = result
-            self.assertIsNone(self.p.admin_preview(key))
-        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=current)
-        self.authorize.side_effect = [None,ValueError('revoked during read')]
-        self.assertIsNone(self.p.admin_preview(key))
-        self.authorize.side_effect = None
-        def late(ref):
-            self.p.deadline = 0
-            return SimpleNamespace(status=200,body=current)
-        self.p.reader.pairing_qr.side_effect = late
-        self.assertIsNone(self.p.admin_preview(key))
-        self.assertEqual(self.endpoint.call_tool.call_count,sent)
-        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        with patch('owner_pairing.paired_identity',side_effect=[self.chat,self.phone]):
+            self.assertEqual(self.request('begin')['state'],'identity_mismatch')
+        self.endpoint.call_tool.assert_not_called()
 
-    def test_private_origin_revocation_and_expiry(self):
+    def test_two_sources_send_only_to_requesting_self(self):
+        from copy import deepcopy
         self.automatic()
-        self.assertEqual(self.shared_request('123@s.whatsapp.net')['state'],'waiting')
-        key = self.p.admin_preview()
-        self.authorize.side_effect = ValueError('revoked')
-        self.assertIsNone(self.p.admin_preview(key))
-        self.authorize.side_effect = None
-        self.p.deadline = 0
-        self.assertIsNone(self.p.admin_preview(key))
-        self.p.expire()
-        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        self.p.close()
+        second = self.accounts.add('Other','gen-other')
+        other = '100000003@s.whatsapp.net'
+        routes = [self.p.routes[0],dict(self.p.routes[0],ref=second)]
+        self.live.profiles[second] = deepcopy(self.live.profiles[self.source])
+        self.live.profiles[second]['token'] = 'b'*48
+        services = self.p.services
+        policy = dict(sources=[self.source,second])
+        self.p = OwnerPairing(services,policy,routes,AutomationLibrary(self.accounts,[self.source,second]))
+        self.addCleanup(self.p.close)
+        self.p.stage._start = Mock(side_effect=self.start)
+        self.p.reader = Mock()
+        self.p.reader.pairing_qr.return_value = SimpleNamespace(status=200,body=b'\x89PNG\r\n\x1a\nfixture')
+        endpoint = Mock(ref=second)
+        endpoint.call_tool.return_value = dict(structuredContent=dict(chat_jid=other,from_me=True,id='ok'))
+        def identity(storage,ref):
+            if ref==second:
+                return other
+            return self.chat if ref==self.source else self.phone
+        with patch('owner_pairing.paired_identity',side_effect=identity):
+            result = self.p.run(endpoint,'gen-other',other,'action','begin',self.authorize,language='en')
+            self.assertEqual(result['state'],'waiting')
+            self.assertEqual(endpoint.call_tool.call_args.args[1]['recipient'],other)
+            self.assertIn('Link your',endpoint.call_tool.call_args.args[1]['caption'])
+            with self.assertRaisesRegex(ValueError,'origin changed'):
+                self.request('cancel')
+            self.endpoint.call_tool.assert_not_called()
+            self.p.reader.health.return_value = 'Logged in'
+            self.assertEqual(self.p.run(endpoint,'gen-other',other,'action','status',self.authorize)['state'],'linked')
+            target,generation,prepared = self.p.activation
+            self.assertEqual(prepared['send_recipients'],[self.phone])
+            self.assertEqual(prepared['token'],self.p._profile(second,target,self.phone,generation)['token'])
+            self.assertNotEqual(prepared['token'],self.p._profile(self.source,target,self.phone,generation)['token'])
 
     def test_larger_group_sends_to_self_before_notice(self):
         self.automatic()
@@ -426,7 +381,6 @@ class PairingTests(TestCase):
         sends = [c.args for c in self.endpoint.call_tool.call_args_list if c.args[0].startswith('send_')]
         self.assertEqual([(t,a['recipient']) for t,a in sends],[('send_media',self.chat),('send_message',group)])
         self.assertNotIn('https:',sends[-1][1]['text'])
-        self.assertIsNone(self.p.admin_preview())
 
     def test_unverified_roster_no_receipt_no_group_claim(self):
         self.automatic()

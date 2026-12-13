@@ -35,7 +35,6 @@ jobs:
       - run: python3 tests/single_app/check_runtime_lifecycle.py
       - run: python3 tests/single_app/check_restore.py
       - run: python3 tests/single_app/check_owner_pairing.py
-      - run: python3 tests/single_app/check_invitations.py
       - run: python3 -m unittest discover -s tests/single_app -p check_booking_review.py
       - run: python3 tests/single_app/check_invocation_queue.py
       - run: python3 tests/single_app/check_member_rules.py

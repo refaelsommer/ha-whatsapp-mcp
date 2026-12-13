@@ -16,8 +16,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
-| Request an invitation in English or Hebrew | [Consent page and dashboard](docs/account-invitations.md) · Optional Dot feature for verified linked owners. Pairing is separate. |
-| Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers private delivery, the protected admin link, the two invocation names and the new SELF route. |
+| Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |
 | Update the active or incoming bot | [Account directory refresh](docs/owner-phone-pairing.md#account-directory-refresh) explains how to replace stale routes without changing pins. |
 | Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context backup**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |
 | Choose a backup scope | Compare [exact chats](docs/context-handoff.md#exact-standalone-backup-scope), [selected phones](docs/context-handoff.md#back-up-selected-phones) and [all linked phones](docs/context-handoff.md#dynamic-standalone-backups). |
@@ -475,4 +474,4 @@ For a new Grok account or HA installation, see [restore and verify SELF continui
 
 ### Owner phone enrollment (0.0.200)
 
-[Private setup and responder procedure](docs/owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Private chats and verified two-person groups receive a protected dashboard link when configured. Larger groups receive a notice after QR delivery to SELF. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+[Private setup and responder procedure](docs/owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Only the invoking account’s verified SELF chat gets the QR. Every other origin gets a short notice after confirmed delivery. Never send a link or use another account. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

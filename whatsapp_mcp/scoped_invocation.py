@@ -32,7 +32,7 @@ ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
     tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
-         {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. For a reaction use the verified target text language. If unclear use the owner conversation language. Sets invitation language.'}}),
+         {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. If unclear use the conversation language.'}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
           'checkpoint_revision': {**REVISION, 'description':'Use the lane revision from this invocation_start whenever returned. A shared checkpoint revision belongs to a different scope.'}, 'checkpoint': OBJECT}),
@@ -220,39 +220,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
 
     pairing = getattr(approvals, 'pairing', None)
-    import invitations
-    invites = getattr(approvals,'invitations',None)
     extra = [PARTICIPANT_TOOL, STATUS_TOOL]
-    if invites:
-        invite_tool = invitations.schema(COMMON)
-        extra.append(invite_tool)
-    if pairing and ref == pairing.source:
+    if pairing and ref in pairing.sources:
         from owner_pairing import schema
         pairing_tool = schema(COMMON, automatic=pairing.automatic)
         extra.append(pairing_tool)
 
     def call(name,args):
         history = get_history()
-        if name == invitations.NAME and invites:
-            if caller.get()!='dot':
-                raise ValueError('Dot invitation handler required')
-            validate(args,invite_tool['inputSchema'],name)
-            fence = {key:args[key] for key in COMMON}
-            chat, mid = args['chat_jid'], args['message_id']
-            def check():
-                call(PERMISSIONS,fence)
-            check()
-            with closing(approvals.accounts.connect()) as db:
-                action = fenced_action(db,ref,generation,chat,mid,args['executor_token'],args['epoch'])
-            event, verify = source_verifier(chat,mid)
-            if (event[0] not in ('new','edit','reaction') or
-                    action != invocation_action_key(ref,generation,chat,mid,event[:2]) or
-                    not verify().get('verified')):
-                raise ValueError('Fresh owner invitation required')
-            text = verify_owner_request(endpoint,chat,mid)
-            value = invites.prepare(ref,generation,action,args['recipient_label'],check,text=text,names=names)
-            return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))])
-        if name == 'pair_owner_phone' and pairing and ref == pairing.source:
+        if name == 'pair_owner_phone' and pairing and ref in pairing.sources:
             validate(args, pairing_tool['inputSchema'], name)
             fence = {key: args[key] for key in COMMON}
             def authorize():
@@ -270,7 +246,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 text = verify_owner_request(endpoint,args['chat_jid'],args['message_id'])
                 with closing(approvals.accounts.connect()) as db:
                     stored = db.execute('SELECT language FROM invocation_delivery WHERE action=?',(action,)).fetchone()
-                language = invitations.request_language(text,names,(stored and stored[0]) or 'en')
+                from owner_phone_policy import request_language
+                language = request_language(text,names,(stored and stored[0]) or 'en')
             value = pairing.run(endpoint,generation,args['chat_jid'],action,args['operation'],authorize,
                                 message_id=args['message_id'], language=language)
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))])

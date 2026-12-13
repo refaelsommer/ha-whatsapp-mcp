@@ -103,13 +103,9 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         if pairing and endpoint.ref in getattr(pairing,'managed',{}):
             # Keep native SELF primitives private to the fenced invocation provider.
             from owner_phone_policy import PUBLIC
-            from scoped_invocation import TOOLS, STATUS_TOOL, COMMON
-            import invitations
-            public = [*TOOLS, STATUS_TOOL]
-            if getattr(approvals,'invitations',None):
-                public.append(invitations.schema(COMMON))
-            endpoint = AccountEndpoint(endpoint.ref, PUBLIC | {t['name'] for t in public},
-                lambda public=public: list(public), endpoint.call_tool)
+            from scoped_invocation import TOOLS, STATUS_TOOL
+            endpoint = AccountEndpoint(endpoint.ref, PUBLIC,
+                lambda: [*TOOLS, STATUS_TOOL], endpoint.call_tool)
         if pairing and endpoint.ref == pairing.target and not approvals.accounts.generation(endpoint.ref):
             # Discovery must not contact an unpaired worker or expose archive tools.
             from scoped_invocation import TOOLS, STATUS_TOOL

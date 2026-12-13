@@ -39,7 +39,6 @@ import dashboard_responder
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | {
-    '/invite-revoke',
     '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
@@ -97,11 +96,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, data, mime='text/html; charset=utf-8', script_nonce=None, *, interactive=True):
+    def reply(self, status, data, mime='text/html; charset=utf-8', script_nonce=None):
         if isinstance(data, str) and mime.startswith('text/html') and '<main' in data:
             data, script_nonce = dashboard_layout.render(
                 data, self.path, self.params, self.language, self.tr,
-                interactive=interactive and status == 200 and self.command == 'GET', script_nonce=script_nonce)
+                interactive=status == 200 and self.command == 'GET', script_nonce=script_nonce)
         if isinstance(data, str):
             data = data.encode()
         self.send_response(status)
@@ -135,14 +134,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         tr = self.tr
         path = self.path.partition('?')[0]
-        if path == '/owner-pair-preview':
-            pairing = getattr(getattr(self.server.workers,'approvals',None),'pairing',None)
-            key = parse_qs(self.path.partition('?')[2]).get('ref',[])
-            if pairing and len(key)==1 and key[0].isascii():
-                image = pairing.admin_preview(key[0])
-                if image:
-                    return self.reply(200,image,'image/png')
-            return self.reply(404,'Unavailable','text/plain')
         if path == '/member-invocation-status':
             query = parse_qs(self.path.partition('?')[2], keep_blank_values=True)
             if any(len(query.get(key, [])) != 1 for key in ('account', 'grant')):
@@ -201,30 +192,10 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(self.path.partition('?')[2])
             expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
             panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
-            invitations = getattr(getattr(self.server,'catalog',None),'invitations',None)
-            if invitations:
-                from invitation_views import panel
-                panels += panel(invitations,self.server.form_token,tr)
             title = tr("dashboard.settings")
             return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
         if path in ('/dot', '/grok'):
             return self.reply(200, dashboard_responder.overview(self.server, path[1:], self.params, tr, THEME))
-        if path == '/' and self.path in ('/', '/?preview=en', '/?preview=he'):
-            pairing = getattr(getattr(self.server.workers,'approvals',None),'pairing',None)
-            preview = pairing.admin_preview(page=True) if pairing and pairing.preview else None
-            if preview:
-                key, default = preview
-                self.language = self.path.partition('=')[2] or default
-                from dashboard_controls import segmented_links
-                choices = segmented_links([(f'?preview={lang}',translate('language.native_name',lang),self.language==lang)
-                                           for lang in ('en','he')])
-                title = tr('dashboard.link_your_additional_phone')
-                content = (f'<nav class="languages segments" aria-label="{tr("dashboard.language")}">{choices}</nav>'
-                           f'<section class="panel"><h1>{title}</h1>'
-                           f'<p>{tr("dashboard.pairing.scan_warning")}</p>'
-                           f'<img class="qr" src="owner-pair-preview?ref={key}" alt="{tr("dashboard.whatsapp_pairing_qr_code")}">'
-                           f'<a class="back-button" href="./?home=1">{tr("dashboard.all_accounts")}</a></section>')
-                return self.reply(200,dashboard_layout.document(title,THEME,content,'account-detail'),interactive=False)
         if path == '/':
             overview = account_overview.AccountOverview.load(
                 self.server.accounts, self.server.worker_sessions, self.params.get('q', ''), tr)
@@ -323,12 +294,6 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.reply(400, self.tr('dashboard.invalid_account_form'))
         try:
-            if self.path == '/invite-revoke':
-                invitations = getattr(getattr(self.server,'catalog',None),'invitations',None)
-                if not invitations or not self.valid_form(form,'invitation'):
-                    return self.reply(403,self.tr('dashboard.invalid_account_form'))
-                invitations.revoke(form['invitation'][0])
-                return self.redirect('./settings#invitations',no_store=True)
             if self.path in dashboard_queues.PATHS:
                 return dashboard_queues.update(self, form)
             if self.path in dashboard_members.PATHS:

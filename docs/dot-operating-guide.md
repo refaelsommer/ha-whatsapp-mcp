@@ -1,7 +1,5 @@
 # Dot operating guide — Person A and Person B
 
-[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
-
 **Start here** — [New Dot setup, portable tasks and feature checks](fresh-dot.md). For a new server, [install and configure HA](fresh-install.md) first. Use the current templates for event-reference handling and managed activation. Dated pilots, marker-only lookup and sample grants describe prior deployments.
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
@@ -1518,4 +1516,4 @@ Read these fields from a newly accepted owner start or current member rules. The
 
 ### Owner phone enrollment (0.0.200)
 
-[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Private chats and verified two-person groups receive a protected dashboard link when configured. Larger groups receive a notice after QR delivery to SELF. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Only the invoking account’s verified SELF chat gets the QR. Every other origin gets a short notice after confirmed delivery. Never send a link or use another account. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

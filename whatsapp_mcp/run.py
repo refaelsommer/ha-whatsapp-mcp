@@ -155,7 +155,6 @@ def run_services(root, storage, options, services, lifecycle):
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             if pairing and pairing.automatic:
                 catalog.paired_phones = pairing.managed
-            catalog.invitations = getattr(workers.approvals, 'invitations', None)
             if library:
                 services.bind_context_sync(catalog)
             workers.member_providers = catalog.invocation_providers
@@ -229,10 +228,6 @@ def run_services(root, storage, options, services, lifecycle):
         from member_wakes import start_dashboard_routing
         start_dashboard_routing(accounts, options.get('member_grok_webhook_grant'), options.get('member_grok_webhook_event'))
     server.tunnel = tunnel
-    if cloud and getattr(catalog, 'invitations', None):
-        from invitation_views import InvitationServer
-        from runtime_config import INVITATION_PORT
-        lifecycle.serve(lifecycle.own_listener(InvitationServer(('0.0.0.0', INVITATION_PORT), catalog.invitations)))
     for listener in (cloud, codex_cloud, discovery, server):
         if listener is not None:
             lifecycle.serve(listener)

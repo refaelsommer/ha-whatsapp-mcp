@@ -1,7 +1,7 @@
-## Unreleased
+## 0.0.231
 
-- Add optional bilingual Dot consent invitations for each eligible account owner with a dedicated listener and admin revocation. No device login on the public page.
-- Localize private owner pairing messages and preview. Avoid loading account list scripts on the preview.
+- Deliver a pairing QR only to the invoking owner’s verified SELF chat. Send a short notice elsewhere only after a receipt. Retire the dashboard link and accept multiple explicitly configured native owner sources.
+- Use the verified request language for the QR caption, notice and welcome.
 
 ## 0.0.230
 

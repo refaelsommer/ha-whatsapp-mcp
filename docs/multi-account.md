@@ -1,12 +1,9 @@
 # Single-app WhatsApp MCP migration
 
-## December 13, 2026 · Consent invitations
+## December 13, 2026 · Owner SELF delivery
 
-- [x] Added [Dot invitation preparation](account-invitations.md), English and Hebrew language selection, account-bound expiration, admin list and revocation. Tested with synthetic owners and isolated browser sessions. Checked private pairing layout with a placeholder image.
-- [x] Dot verified native/MCP parity at revision 49 for all eligible linked owners, including paired SELF. The invitation guidance remains inactive. No Grok contact.
-- [x] All three CI jobs passed at 28b4580. The isolated HTTPS browser test opened a generated Hebrew invitation, switched to English, rejected an invalid dashboard request, accepted authenticated revocation and refused the stale decision before and after reload. No live account or login material used.
-- [x] Local owner-path checks exercised fresh event reference → start → consent message → same-chat finish receipt and lease release → decision. A paired SELF name and reactions on both native and paired phones selected the correct language despite an opposite start default. Another author’s text was rejected. The WhatsApp transport and archive verifier were simulated.
-- [ ] Verify the deployed HTTPS endpoint and hosted owner route, recipient delivery and decision with permission. No live invitation sent. Third-party remote QR enrollment is outside this consent page. Grok runtime integration deferred.
+- [x] Retired the unpublished consent site and private link preview. A fresh owner request can deliver only to that account’s own verified SELF. Tested multiple native sources, identity changes, private and group notices, expiry, cancellation and registration with simulated workers.
+- [ ] Confirm installed source configuration and hosted Dot guidance. Verify live delivery and a successful scan separately. Grok contact deferred.
 
 ## December 13, 2026 · Installation guides
 
@@ -653,7 +650,7 @@ On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed l
 
 ### Owner phone enrollment (0.0.200)
 
-[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Private chats and verified two-person groups receive a protected dashboard link when configured. Larger groups receive a notice after QR delivery to SELF. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Only the invoking account’s verified SELF chat gets the QR. Every other origin gets a short notice after confirmed delivery. Never send a link or use another account. Enrollment is disabled until privately configured. The automatic enrollment candidate needs only a source opt-in. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
 
 2026-12-12 · 0.0.200 installed after [worker CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49019230239) passed. Both existing accounts reported logged in and the tunnel running. With enrollment unset, the live cloud catalog omitted the pairing tool as designed. Fixture coverage includes the owner invocation fence, no recipient override, duplicate begin, expiry, cancellation, wrong phone, missing receipt and registration. Independent Dot review confirmed the unconfigured tool was absent. No new grant, QR dispatch, scan, second-phone reply or bot backup readback is claimed.
 

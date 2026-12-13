@@ -36,8 +36,8 @@ def schema(common, *, automatic=False):
                if automatic else 'Link the preconfigured additional WhatsApp account owned by the requester by QR. ')
     return tool(NAME, purpose +
                 'Only on a fresh explicit owner text request in an approved chat. Begin once. '
-                'HA delivers the QR to SELF or an admin link in a private chat or verified two-person group when configured. '
-                'For larger or unverified groups HA sends the QR to SELF and posts a receipt-based notice. '
+                'HA delivers the QR exclusively to the verified self-chat of the invoking account. '
+                'Other chats receive only a receipt-based notice. Never send an admin link or choose a recipient. '
                 'Never forward QR images. Poll status with the same invocation '
                 'until ready or expired. Finish with the returned introduction only on ready. Never retry an uncertain send.',
                 {**common, 'operation': {'type':'string','enum':['begin','status','cancel']}})
@@ -55,23 +55,28 @@ class OwnerPairing:
         self.sessions = services.worker_sessions
         self.services = services
         self.routes = routes
-        self.dashboard_url = None
-        self.preview = None
-        if isinstance(config, dict) and 'dashboard_url' in config:
+        # Accept the legacy setting during upgrades, but never use it for delivery.
+        if isinstance(config,dict) and 'dashboard_url' in config:
             config = config.copy()
-            self.dashboard_url = owner_phone_policy.dashboard_url(config.pop('dashboard_url'))
-        self.automatic = isinstance(config, dict) and set(config) == {'source'}
+            owner_phone_policy.dashboard_url(config.pop('dashboard_url'))
+        self.automatic = isinstance(config,dict) and set(config) in ({'source'},{'sources'})
+        self.pending_origin = None
         self.managed = {}
         self.activation = None
         self.retry_activation_at = 0
         if self.automatic:
-            self.source = config['source']
-            self.target = self.expected = None
+            sources = config.get('sources',[config.get('source')])
             required = {'invocation_start','invocation_finish','send_media'}
-            if not any(r['ref'] == self.source and 'url' not in r and required <= set(r['tools']) for r in routes):
-                raise ValueError('Native owner route required')
+            native = {r['ref'] for r in routes if 'url' not in r and required <= set(r['tools'])}
+            if (not isinstance(sources,list) or not sources or
+                    not all(isinstance(ref,str) and ref in native for ref in sources)
+                    or len(set(sources))!=len(sources)):
+                raise ValueError('Distinct native owner routes required')
+            self.sources = frozenset(sources)
+            self.target = self.expected = None
         else:
             self._fixed(services, config, routes)
+            self.sources = frozenset([self.source])
         if library is None:
             raise ValueError('Pairing needs the automation library')
         self.activated = bool(self.target and self.accounts.generation(self.target))
@@ -98,16 +103,17 @@ class OwnerPairing:
             db.execute('CREATE TABLE IF NOT EXISTS owner_auto_phones '
                        '(target TEXT PRIMARY KEY, generation TEXT, source TEXT, source_generation TEXT, jid TEXT)')
             if self.automatic:
-                for ref, generation, jid in db.execute(
-                        'SELECT target,generation,jid FROM owner_auto_phones WHERE source=? AND source_generation=?',
-                        (self.source,self.accounts.generation(self.source))):
+                for ref,generation,jid,source,source_generation in db.execute(
+                        'SELECT target,generation,jid,source,source_generation FROM owner_auto_phones'):
+                    if source not in self.sources or not account_is_current(db,source,source_generation):
+                        continue
                     if account_is_current(db,ref,generation):
                         if ref in services.profiles or any(r['ref']==ref for r in routes):
                             raise ValueError('Conflicting owner phone configuration')
                         if not (self.live.storage/ref).is_dir() or paired_identity(self.live.storage,ref) != jid:
                             # Never reconstruct cloud authority for a missing or replaced device.
                             continue
-                        self._install(ref, jid, self._profile(ref,jid,generation))
+                        self._install(ref, jid, self._profile(source,ref,jid,generation))
         if self.target:
             self._discard()
         elif self.automatic:
@@ -152,8 +158,8 @@ class OwnerPairing:
         self.staged = self.stage.storage / ref
         self.destination = self.live.storage / ref
 
-    def _profile(self, ref, jid, generation):
-        return owner_phone_policy.build(self.services.profiles[self.source],ref,jid,DEFAULT_NAMES,generation)
+    def _profile(self, source, ref, jid, generation):
+        return owner_phone_policy.build(self.services.profiles[source],ref,jid,DEFAULT_NAMES,generation)
 
     def _install(self, ref, jid, profile):
         lists = self.services.signal_lists
@@ -238,7 +244,7 @@ class OwnerPairing:
         raise ValueError('No empty pairing slot')
 
     def _discard(self):
-        self.preview = None
+        self.pending_origin = None
         self.stage._stop_account(self.target, PROCESS_SHUTDOWN_SECONDS)
         if self.staged.exists():
             shutil.rmtree(self.staged)
@@ -274,36 +280,14 @@ class OwnerPairing:
             return result.body
         return None
 
-    def admin_preview(self, ref=None, *, page=False):
-        # Called only by the admin ingress. A stale page cannot read a later job.
-        with self.lock:
-            if not self.preview or not self.pending or time.monotonic() >= self.deadline:
-                return None
-            key, authorize, language = self.preview
-            if ref is not None and not secrets.compare_digest(ref,key):
-                return None
-            try:
-                authorize()
-                if time.monotonic() >= self.deadline:
-                    return None
-                if ref is None:
-                    return (key,language) if page else key
-                # The staging worker can rotate its code while the owner opens HA.
-                image = self._current_qr()
-                if not image:
-                    return None
-                authorize()
-            except Exception:
-                return None
-            return image if time.monotonic() < self.deadline else None
-
     def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None, language="he"):
-        if endpoint.ref != self.source:
+        source = endpoint.ref
+        if source not in self.sources:
             raise ValueError('Wrong source account')
-        owner = paired_identity(self.live.storage, self.source)
+        owner = paired_identity(self.live.storage, source)
         if not owner or (chat != owner and (not message_id or
                 not (PERSON.fullmatch(chat) or GROUP.fullmatch(chat)))):
-            raise ValueError('Approved origin and dashboard link required')
+            raise ValueError('Approved owner and origin required')
         with self.lock:
             authorize()
             if self.pending and time.monotonic() >= self.deadline:
@@ -311,6 +295,9 @@ class OwnerPairing:
             with closing(self.accounts.connect()) as db:
                 row = db.execute('SELECT generation,state,target,language FROM owner_pairing_jobs WHERE action=?',
                                  (action,)).fetchone()
+            origin = (source,generation,owner,chat,message_id)
+            if action == self.pending and origin != self.pending_origin:
+                raise ValueError('Pairing origin changed')
             if row and not self.automatic and row[2] != self.target:
                 raise ValueError('Different pairing target')
             if row and row[1] == 'linked':
@@ -323,7 +310,7 @@ class OwnerPairing:
                 if self.automatic:
                     if self.target and not self.activated and self.accounts.generation(self.target):
                         raise ValueError('Activation in progress')
-                    owner_phone_policy.grant_windows(self.services.profiles[self.source], active=True)
+                    owner_phone_policy.grant_windows(self.services.profiles[source], active=True)
                 else:
                     for ref,_ in self.accounts.list():
                         if (self.live.storage / ref).is_dir() and paired_identity(self.live.storage,ref) == self.expected:
@@ -331,7 +318,7 @@ class OwnerPairing:
                 try:
                     with closing(self.accounts.connect()) as db, db:
                         db.execute('BEGIN IMMEDIATE')
-                        if not account_is_current(db,self.source,generation):
+                        if not account_is_current(db,source,generation):
                             raise ValueError('Pairing source changed')
                         if self.automatic:
                             self._allocate(db)
@@ -345,6 +332,7 @@ class OwnerPairing:
                         self.accounts.reserved_pairing_slot = None
                         self.target = None
                     raise
+                self.pending_origin = origin
                 self.pending = action
                 self.deadline = time.monotonic() + PAIR_SECONDS
                 try:
@@ -366,7 +354,6 @@ class OwnerPairing:
                     return self._end('already_linked')
                 self.expected = jid
                 self.label = paired_label(self.stage.storage,self.target) or 'WhatsApp • ' + jid.split('@')[0][-4:]
-            self.preview = None
             self.stage._stop_account(self.target, PROCESS_SHUTDOWN_SECONDS)
             # Check the final persisted identity after the staging writer exits.
             if paired_identity(self.stage.storage,self.target) != self.expected:
@@ -381,10 +368,10 @@ class OwnerPairing:
             try:
                 prepared = None
                 if self.automatic:
-                    owner_phone_policy.grant_windows(self.services.profiles[self.source],active=True)
-                    prepared = self._profile(self.target,self.expected,row[0])
+                    owner_phone_policy.grant_windows(self.services.profiles[source],active=True)
+                    prepared = self._profile(source,self.target,self.expected,row[0])
                     self.library.routes = self.library.routes | {self.target}
-                self._promote(action, generation, row[0])
+                self._promote(action, source, generation, row[0])
             except PairingExpired:
                 if self.automatic:
                     self.library.routes = self.library.routes - {self.target}
@@ -397,32 +384,9 @@ class OwnerPairing:
                 self._end('unconfirmed')
                 raise
             self.activation = (self.target, row[0], prepared)
+            self.pending_origin = None
             self.pending = None
             return dict(state='linked')
-
-    def _one_other(self, endpoint, chat, owner):
-        if PERSON.fullmatch(chat):
-            return chat != owner
-        if not GROUP.fullmatch(chat) or 'group_info' not in endpoint.allowed_tools:
-            return False
-        try:
-            response = endpoint.call_tool('group_info', dict(chat_jid=chat))
-            group = response['structuredContent']['group']
-            members = group['members']
-            if (response.get('isError') or group['jid'] != chat or not isinstance(members,list)
-                    or len(members) != 2 or group.get('truncated') or group.get('member_count',2) != 2):
-                return False
-            ids = {item['jid'] for item in members}
-            if len(ids) != 2 or not all(PERSON.fullmatch(jid) for jid in ids):
-                return False
-            if owner in ids:
-                return True
-            # WhatsApp can identify the owner by their linked-device ID.
-            identity = self.services.member_roster.archive(self.source, operation='member_picker_identity',jid=chat)
-            owners = set(identity['owners'])
-            return owner in owners and len(ids & owners) == 1
-        except (ValueError, TypeError, KeyError, AttributeError, *ROSTER_TRANSPORT_ERRORS):
-            return False
 
     def _send(self, endpoint, chat, authorize, owner, message_id, language):
         self.stage.running[self.target] = self.stage._start(self.target)
@@ -438,29 +402,28 @@ class OwnerPairing:
         provider = InvocationProvider(endpoint)
         if chat != owner:
             provider.verify_send_scope(chat, message_id)
-        if chat != owner and self.dashboard_url and self._one_other(endpoint,chat,owner):
-            authorize()
-            if time.monotonic() >= self.deadline:
-                return self._end('expired')
-            provider.send(chat, translate('pairing.admin_link', language, url=self.dashboard_url), message_id)
-            self.preview = (secrets.token_hex(16),authorize,language)
-        else:
-            caption = translate('pairing.qr_caption', language)
-            authorize()
-            if time.monotonic() >= self.deadline:
-                return self._end('expired')
-            result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
-                                        data=base64.b64encode(qr).decode('ascii'),caption=caption))
-            if result.get('isError'):
-                return self._end('unconfirmed')
-            InvocationProvider._receipt(owner,result.get('structuredContent') or {})
-            if chat != owner:
-                try:
-                    authorize()
-                    provider.send(chat, translate('pairing.sent_self', language), message_id)
-                except Exception:
-                    # The QR was accepted. A missing notice must never trigger another QR.
-                    return self._waiting(notice='unconfirmed')
+        caption = translate('pairing.qr_caption', language)
+        authorize()
+        if time.monotonic() >= self.deadline:
+            return self._end('expired')
+        source,generation = self.pending_origin[:2]
+        if (endpoint.ref != source or self.accounts.generation(source)!=generation
+                or paired_identity(self.live.storage,source)!=owner):
+            return self._end('identity_mismatch')
+        if time.monotonic() >= self.deadline:
+            return self._end('expired')
+        result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
+                                    data=base64.b64encode(qr).decode('ascii'),caption=caption))
+        if result.get('isError'):
+            return self._end('unconfirmed')
+        InvocationProvider._receipt(owner,result.get('structuredContent') or {})
+        if chat != owner:
+            try:
+                authorize()
+                provider.send(chat, translate('pairing.sent_self', language), message_id)
+            except Exception:
+                # The QR was accepted. A missing notice must never trigger another QR.
+                return self._waiting(notice='unconfirmed')
         return self._waiting()
 
     def _waiting(self, **details):
@@ -468,14 +431,14 @@ class OwnerPairing:
             db.execute("UPDATE owner_pairing_jobs SET state='waiting' WHERE action=?", (self.pending,))
         return dict(state='waiting', **details, expires_in_seconds=max(0,int(self.deadline-time.monotonic())))
 
-    def _promote(self, action, source_generation, generation):
+    def _promote(self, action, source, source_generation, generation):
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if not account_is_current(db,self.source,source_generation) or self.destination.exists():
+            if not account_is_current(db,source,source_generation) or self.destination.exists():
                 raise ValueError('Pairing scope changed')
             if self.automatic:
                 db.execute('INSERT INTO owner_auto_phones VALUES(?,?,?,?,?)',
-                           (self.target,generation,self.source,source_generation,self.expected))
+                           (self.target,generation,source,source_generation,self.expected))
             db.execute('INSERT INTO accounts VALUES(?,?,?)',(self.target,self.label,generation))
             db.executemany("INSERT INTO signal_edits VALUES(?,?,'names',?,1)",
                            [(self.target,generation,name) for name in DEFAULT_NAMES])

@@ -1,10 +1,8 @@
 # Add another owner WhatsApp account by QR
 
-[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
+**Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In automatic enrollment, this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR exclusively to the requesting account’s verified SELF chat. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 
-**Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In automatic enrollment, this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
-
-**0.0.207.** HA checks the deadline again after authorization before sending the QR or admin link, before serving a preview and inside the enrollment transaction. It checks the persisted phone identity after stopping the temporary worker. Expiration during setup rolls back account and automation creation. Stop on expiry or identity mismatch and wait for a new owner request. An earlier delivery receipt cannot prove enrollment.
+**0.0.231.** SELF-only delivery replaces the earlier dashboard preview and consent invitation proposals. HA rechecks the source account identity, current generation and deadline before delivery. After scanning it verifies the persisted identity before registration. Wait for a fresh owner request after any uncertain delivery, expiry or identity mismatch.
 
 Version 0.0.200 adds opt-in enrollment for one privately provisioned second phone. The source account owner must control both phones. Linking a device allows the server to access the linked account and its messages. Keep the QR private. Never forward it, store it in prompts, copy it into logs, or scan one from an unexpected request. Review Linked devices on the phone and unlink any unexpected device, including after an interrupted setup.
 
@@ -14,7 +12,7 @@ For automatic setup, the administrator opts in once on the existing native sourc
 
 A fresh verified owner text request reserves a clean internal slot. No target phone number, name or slot is supplied by the assistant. After a logged-in scan, HA reads the authenticated device identity, rejects an already linked phone, and uses its printable profile label or a masked fallback. It creates a separate SELF-only profile and responder, with no group access. Only the invocation start, finish and receipt tools are published for this target. The publisher destination and worker build revision come from the existing source. The generated policy uses the limited SELF worker’s own native catalog digest. All three required grant windows must be current before issuing the QR and again before promotion. The new account inherits no source recipients, group access or general media permissions. The label is display-only. A cancelled or expired request releases the slot.
 
-HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. The 0.0.204 server supports authenticated HA app links. A live scan and new-account SELF reply have yet to be verified. The older fixed policy below remains available for installations that require an exact number allowlist.
+HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. A live scan and new-account SELF reply have yet to be verified. The older fixed policy below remains available for installations that require an exact number allowlist.
 
 ### From a request to a working phone
 
@@ -41,19 +39,14 @@ After enrollment or a switch, the effective responder can call `paired_phone__ro
 
 A successful result echoes those inputs with `status=registered` and `scope=self_only`. HA checks the committed phone generation, active assignment and all three registered invocation tools. This read does not contact the worker, claim a lease, send anything, or prove current connectivity. A transient restart can preserve the directory. On mismatch refresh the directory and stop if the current route is missing or inconsistent. Never substitute another prefix. Test delivery separately with an owner-requested fresh SELF invocation.
 
-### Private pairing language
-
-The candidate uses the verified owner text language with the accepted start language as fallback. HA preserves it for the notice, caption and introduction. Changing language on the authenticated preview keeps the private pairing deadline and leaves the dashboard preference unchanged. Pairing still requires fresh owner text. Reactions can request a separate consent message only.
-
 ### Where the QR is shown
 
-From 0.0.215 the authenticated admin preview reads the current PNG from the same pending worker when opened. If the QR changes while waiting, refresh the admin page within the original pairing window. HA checks the original authorization and deadline around the image read, never falls back to a cached QR, and sends no additional message. A reload cannot renew a lease or extend the pairing window. This does not update a static image already sent to SELF.
+For one source keep `{"source":"person-a"}`. To opt in multiple native owners use `{"sources":["person-a","person-b"]}` in the same private option. Every source must have its own invocation start, finish and media tools and an approved path to send to its own linked identity. No new grants are installed on the source. Automatically enrolled SELF-only phones lack media delivery and cannot be used as pairing sources without separate provisioning.
 
-- SELF gets the image directly.
-- In a private chat or a group verified to contain the owner and exactly one other participant, HA can reply to the request with an admin dashboard link. The other participant sees the link. Opening the QR requires HA admin access. Use a trusted admin environment. No extra bot confirmation is required.
-- For any other group, an unavailable roster or missing link configuration, HA sends the image to the paired source SELF and posts a short notice in the requesting chat only after a receipt. A notice failure can return `notice=unconfirmed` while the QR remains pending. Never repeat the send.
-- To enable links, add `dashboard_url` to the private option, for example `{"source":"person-a","dashboard_url":"https://ha.example/app/abc_whatsapp_mcp"}`. From 0.0.204 the current /app/ path is supported alongside the older ingress routes. Supply the normal HTTPS admin panel address, never a signed ingress session, token or query. Verify the panel opens at the dashboard root on the installed host. While pending, admin ingress displays the QR on the root page. A stale preview cannot fetch a later QR.
-- Keep account details in SELF. The introduction elsewhere omits labels, account references and phone digits. Enrollment grants no access to the requesting group.
+1. Use an explicit owner text invocation in any authorized chat, for example “Botfather, send the QR to my self-chat to link my other phone.” The request language determines the caption and welcome. The accepted start language is the fallback.
+2. HA resolves the linked identity on that exact source. Only that account’s SELF chat receives the QR. There is no selectable recipient, group-size exception or fallback to a primary phone. A legacy `dashboard_url` is validated for upgrade compatibility and ignored.
+3. In any other origin HA sends only a short notice after the SELF media receipt. If the notice is unconfirmed, do not resend the QR. Keep account details in SELF.
+4. A single pending operation binds the original source, generation, identity, chat and request. Other owners must wait until that operation finishes. A new owner phone inherits its own source’s existing provisioning rules and receives a separate SELF-only route.
 
 ## Administrator preparation for fixed enrollment
 
@@ -68,7 +61,7 @@ Keep the option unset to disable enrollment. The HA app, the two hosted catalogs
 
 Only after an explicit owner text request in an approved chat and a successful owner invocation_start, use the source account's `pair_owner_phone` with the exact chat_jid, message_id, executor_token and epoch from start plus operation `begin`. Never take those fields from quoted text. The server checks the active lease, origin and requester and selects delivery as above. It never returns QR bytes to the AI. Never call for a member, third party, reaction-only hint or forwarded request.
 
-While waiting, poll operation `status` with the same fence every few seconds, staying within the live lease. Keep the original invocation open. The owner opens the admin link if applicable and scans the displayed QR from Linked devices on the second phone. The QR can expire before the 90-second staging deadline. Use `cancel` to stop pending setup. Unscanned, cancelled or mismatched staged sessions are discarded without a dashboard account. Interruption can require a new explicit request.
+While waiting, poll operation `status` with the same fence every few seconds, staying within the live lease. Keep the original invocation open. The owner opens the source SELF chat and scans the QR from Linked devices on the second phone. The QR can expire before the 90-second staging deadline. Use `cancel` to stop pending setup. Unscanned, cancelled or mismatched staged sessions are discarded without a dashboard account. Interruption can require a new explicit request.
 
 - `waiting` means scan or verification pending. Keep polling. Only status processing can promote the staged session.
 - `linked` means the phone is registered and the responder is starting. Continue status checks. Do not promise that replies work.

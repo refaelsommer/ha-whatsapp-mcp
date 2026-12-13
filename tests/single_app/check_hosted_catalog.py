@@ -204,7 +204,7 @@ class HostedCatalog(unittest.TestCase):
         routes, profiles, approvals, library = self.policy_fixture
         name = 'person_a__pair_owner_phone'
         self.assertNotIn(name,self.schema)
-        pairing = approvals.pairing = SimpleNamespace(automatic=True,source='person-a',target='person-c',
+        pairing = approvals.pairing = SimpleNamespace(automatic=True,sources=('person-a',),target='person-c',
                                                      run=Mock(return_value={'state':'waiting'}))
         catalog = configured_catalog(routes,profiles,approvals,library,workers=self.workers)
         catalog.library = library

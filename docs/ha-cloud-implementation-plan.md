@@ -8957,3 +8957,16 @@ Automation ownership: release 0.0.147 adds owner-enforced managed claims, assign
 ### Authorized member invocations (2026-12-10)
 
 The account-qualified request API, owner dashboard, generation-bound grants and isolated member responder are deployed in HA app 0.0.157. Group member identity is checked against the worker roster during approval, before disclosing chat context and before dispatch. Native worker validation passed for both architectures on source `77d03a4`. Hosted provisioning and acceptance remain pending. See [Authorized Users](authorized-users.md) for the current contract.
+
+## SQLite context handoff · December 13
+
+- [x] Keep the current responder and its local database authoritative throughout export and restore. Preserve pinned assignments. Reject concurrent switch requests and stale forms.
+- [x] Export a consistent SQLite snapshot, check size, schema and SHA-256, then publish one private backup slot. Transfer only between authenticated responders for the current switch.
+- [x] Wake the target only after backup confirmation. Stage a scoped v4 merge, keep target-only turns and enforce deletion precedence. Block incompatible histories. Require matching digest and integrity acknowledgment before committing the switch. Abort on intervening activity, errors or timeout.
+- [x] Settings shows GrokBot and Dot in one segmented selector, the active responder, live steps, backup bytes and update time, and explicit success or failure. Cancel immediately fences further transfers and leaves the original bot and database in use.
+- [ ] Exercise both directions, cancellation during both phases, replay, timeout, corruption, assignment and generation races, narrow/desktop Hebrew and English, and synthetic unattended bot acceptance before live transfer.
+
+[Candidate contract and fresh-install procedure](context-handoff.md). Checkmarks describe local implementation only. Both directions, cancellation, timeout, integrity, stale acknowledgments, generation changes and the English/Hebrew layouts passed local synthetic checks.
+- [ ] Verify the hosted v4 schema and policy validator, private HTTPS reachability, credential redaction and encrypted storage.
+- [ ] Verify unattended backup, FTS and staged import on both control receivers, including recovery after restart. Keep the current assignment until authorized acceptance.
+- [ ] Record hosted discovery, native backup digests, independent receipts and a genuine post-switch invocation separately.

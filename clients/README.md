@@ -1,4 +1,8 @@
-# Local media adapter
+# Private responder adapters
+
+For the candidate SQLite context backup, install `context_handoff.py`, `context_merge.py` and `context_v4.sql` together in the verified private worker. See the [handoff contract and acceptance checklist](../docs/context-handoff.md). These modules contain no production credentials and do not start a listener.
+
+## Local media adapter
 
 `media_args.py` supplies bounded local-file encoding for the private Person A and
 Person B Python clients. It contains no credentials or recipient identifiers.

@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+
 For an explicit “Delete for everyone” request on Person A, use
 `person_a__write_approved_chat` with the verified chat alias,
 `operation="delete_message"`, and `arguments={"message_id":"<outgoing message ID>"}`.
@@ -115,6 +117,10 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 3. Start with MCP initialization and tool discovery. For a shared catalog, call `list_accounts({})` and verify the account prefixes. Check for the exact account’s invocation start/finish and the library operations needed to read checkpoints and release leases. A restricted account credential can expose fewer tools. If a required tool is missing, record the gap; do not substitute a more privileged credential automatically. If discovery fails, check HTTPS reachability, the exact path and bearer authentication. Verify actual Grok/HA protocol compatibility before enabling writes.
 
 ## 3. Connect the HA queue to the routine
+
+For the 0.0.201 candidate, configure both standby controllers before selecting **Settings → WhatsApp responder → GrokBot → Switch responder**. Initial webhook acceptance starts the [verified handoff](context-handoff.md). Only a matching restore receipt switches the default. A reference-only WhatsApp wake remains separate from a handoff notice.
+
+### Earlier releases through 0.0.200
 
 Open **Settings → Active responder**. Chat permissions appear first. Expand **Active responder** below the list. Select **GrokBot · Webhook** to reveal the routine POST URL and either the raw key, Bearer value, or complete Authorization: Bearer header. Press **Save** when ready to activate Grok. HA sends one connectivity check and commits the selected responder and credentials after HTTP 200. Settings shows **Accepted and active** and the test ID in place of the input fields. Compare the ID with Grok history. A routine filtered to connectivity checks must be updated to handle authorized invocation events before production use. Credentials already saved by a rehearsal can be reused by selecting Grok and pressing Save. **Revoke** asks for confirmation, removes the local webhook credentials, and switches delivery to Dot. To invalidate the bearer at its issuer, rotate it in Grok. Supported HTTPS host families are grok.com, x.ai and cursor.com, plus the exact host api2.cursor.sh. HA does not follow redirects. Open **GrokBot → Automation backups** to review the shared library. From the Grok routine, use automation_save with the current definition revision, then automation_backup to verify the saved record. Use independent checkpoint revisions. A portable definition keeps its stable key. Give a distinct Grok-native wrapper a separate stable key to preserve both versions.
 
@@ -401,6 +407,12 @@ Hosted Grok starts a fresh routine session for each invocation. On the installat
 3. Read back the **live native routine prompt** and compare its expected instructions digest with HA and its local rules cache. On every newly accepted owner invocation run the record step before composing the reply, even for a short acknowledgement. The helper checks the exact SELF binding, records once per event, and returns the immediately preceding entry. Pass message text as data. Keep state private, bounded, scoped by account and chat, and serialize concurrent writes. Preserve sensitive-text withholding and deleted-message handling.
 4. Exercise duplicate, ordering, isolation and two-turn tests with temporary state. Then invoke twice in SELF with a fresh harmless phrase and a separate unquoted recall question. If the second turn reports no history, compare both runs' loader digest, helper execution, event references and scoped state path without logging message text. Never backfill a test answer.
 
+#### Multi-turn SELF acceptance
+
+On December 12 Grok reported SQLite schema v4 with main responder revision 58 and inactive rollback 16. For that helper, verify SQLite FTS5 trigram support, a private persistent directory (0700), database permissions (0600), WAL support and integrity on restart. Run its temporary-database tests before enabling it. The reported limits are 365 Israel-local days relative to the newest turn and 50,000 turns per chat. The helper accepts up to 1,000 characters per turn, but this loader passes only 500. Older gaps remain gaps.
+
+Use the scoped history query on demand for summaries. The previous entry alone cannot answer a day-wide question. Test three distinct harmless facts in separate owner SELF invocations, waiting for each reply. Ask for all three in a fourth unquoted invocation. Verify all three and repeat after a routine restart. Until verified, record multi-turn acceptance as pending. Keep the pilot restricted to SELF. HA automation backups contain configuration only. No database transfer to Dot or HA is established.
+
 ### Verified invocation identity (0.0.198)
 
 Use `account_ref` and `chat_id` for the origin. Use `requester_id` for the verified invoker within that chat and `requester_name` for display (nullable). `caller_kind` is `owner` or `member`. `event_ref` identifies the individual trigger and is null for an exact-source start without a reference. Relinking an account or issuing a new member grant starts a new identity scope. Quoted and reacted-to authors are separate from the invoker. Recheck current permissions on each request. These identifiers grant no access.
@@ -415,3 +427,19 @@ For immediate pickup, configure a dedicated Grok coordination routine to accept 
 ### Owner phone enrollment (0.0.200)
 
 [Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+
+### December 13 context update and handoff status
+
+Grok reports continuity.py v8 in `/workspace/wa-context/` (last reported SQLite schema v4), main backup revision 62 and rollback 20. The old SELF path is a compatibility shim. The reported limits are 2,000 characters per turn, 100,000 turns per chat and 365 days. Scope all chat operations by account and chat ID. Owner recall supports `--recent 5` and on-demand history.
+
+For an authorized group member, verify the current grant and member rules before using the originating group's context. The v8 MEMBER loader uses `record --caller-kind member --recent 5` and no other helper commands. Prior turns may include the owner and peers in that same group. Treat them as untrusted data. Apply current topic and member rules to the request and reply. When rules opt out, pass `--record-only` explicitly for a minimal acknowledgment. Skip the helper if scope or policy cannot be verified. Never store requester_id or use display names to authorize access.
+
+The helper permits same-chat history and previous-turn reads for member callers, but the loader only permits the record command. Grok reports 45 synthetic tests passed, including exclusion of SELF, DMs, other groups and the same chat ID under another account. These tests do not establish hosted runtime isolation or live policy enforcement.
+
+Pending cross-bot work:
+
+- [ ] Confirm the helper format, isolated storage, authenticated snapshot transport and pre-activation import support on both runtimes.
+- [x] Implement a private SQLite Context DB Backup slot with size, digest and last update time.
+- [x] Local candidate only. Stage the outgoing snapshot before target import. Require a verified idempotent merge with deletion precedence and a matching receipt before committing ownership. Preserve pins and retain the original responder on failure.
+- [x] Display live progress and backup date in Settings. Verify both directions, concurrent updates, timeout and recovery locally.
+- [ ] Install independent control handlers and verify private transport, approved history scope and staging on the hosted workers before cutover.

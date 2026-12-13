@@ -30,10 +30,16 @@ def valid_webhook(url):
             and re.fullmatch(r"/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9_-]+", u.path)
             and not u.query and not u.fragment)
 
-def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment_revision=None):
-    if text not in ("DOT-HA-TEST", "DOT-HA-ASSIGNMENTS", "DOT-WA-ACTIVITY","DOT-WA-MEMBER") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
+def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment_revision=None, context_notice=None):
+    if context_notice is not None:
+        phase,sid = context_notice
+        if text!='DOT-HA-CONTEXT' or phase not in ('backup','restore') or not re.fullmatch('[0-9a-f]{64}',sid):
+            raise ValueError('Invalid context notice')
+    if context_notice is None and text not in ("DOT-HA-TEST", "DOT-HA-ASSIGNMENTS", "DOT-WA-ACTIVITY","DOT-WA-MEMBER") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")
     payload = {"text": text}
+    if context_notice:
+        payload['text'] += f"\nphase={phase}\nswitch_id={sid}"
     if assignment_revision is not None:
         revision = assignment_revision
         if text != "DOT-HA-ASSIGNMENTS" or type(revision) is not int or revision < 0:

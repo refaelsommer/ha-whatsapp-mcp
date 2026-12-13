@@ -106,7 +106,26 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def transfer(self):
+        self.begin_trace()
+        self.close_connection = True
+        sync = getattr(self.server.catalog,'context_sync',None)
+        if not sync and self.server.extra_principal:
+            sync = getattr(getattr(self.server.extra_principal[1],'catalog',None),'context_sync',None)
+        if not sync or self.path != '/context-db':
+            return self.respond(404)
+        try:
+            sync.stream(self)
+        except (ValueError, OSError, TypeError):
+            if not getattr(self,'stream_started',False):
+                self.respond(403)
+
+    def do_PUT(self):
+        self.transfer()
+
     def do_GET(self):
+        if self.path=='/context-db':
+            return self.transfer()
         self.begin_trace()
         self.respond(405)
 

@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+
 For an explicit “Delete for everyone” request on Person A, use
 `person_a__write_approved_chat` with the verified chat alias,
 `operation="delete_message"`, and `arguments={"message_id":"<outgoing message ID>"}`.

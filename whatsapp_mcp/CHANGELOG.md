@@ -1,3 +1,7 @@
+## 0.0.201 · candidate
+
+Add a two-stage SQLite handoff with private transfer tools, live backup status and cancellation. Keep the existing responder active until a verified restore. Hosted workers still require provisioning.
+
 ## 0.0.200
 
 Add opt-in owner SELF enrollment for a separately provisioned second phone. Unused QR sessions stay outside the account list.

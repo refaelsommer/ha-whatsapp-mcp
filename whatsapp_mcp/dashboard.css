@@ -310,3 +310,26 @@ button[data-remove] {color:var(--danger)}
   .assignment-group .assignment-editor select {width:100%}
   .assignment-group .assignment-editor summary {padding-inline:14px}
 }
+
+.sync-layout {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.25rem;padding:var(--cell-pad);align-items:start}
+.sync-layout .responder-form {margin:0;min-width:0}
+.bot-choice {display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:4px;margin:0;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--page)}
+.bot-choice legend {font-weight:650;padding:0 6px;font-size:.9rem}
+.bot-choice label {position:relative;cursor:pointer}
+.bot-choice input {position:absolute;opacity:0;inset:0}
+.bot-choice span {display:grid;place-items:center;min-height:44px;border-radius:8px;font-weight:650;color:var(--muted)}
+.bot-choice input:checked+span {background:var(--action);color:white}
+.bot-choice input:focus-visible+span {outline:3px solid var(--accent);outline-offset:2px}
+.bot-choice:disabled label {cursor:wait}
+.sync-details,.db-slot,.sync-progress {display:grid;gap:.65rem;min-width:0}
+.db-slot,.sync-progress {border-radius:var(--radius);padding:var(--cell-pad);border:1px solid var(--line)}
+.db-slot {background:var(--page);font-size:.92rem;color:var(--muted)}
+.db-slot strong {font-size:1rem;color:var(--ink)}
+.sync-progress,.sync-done {background:var(--soft);color:var(--accent)}
+.sync-progress progress {width:100%;accent-color:var(--action)}
+.sync-details p {padding:.75rem;margin:0;border-radius:var(--radius)}
+
+.sync-layout .bot-choice input {margin:0;pointer-events:none}
+.sync-layout .sync-updated {color:var(--muted)}
+.sync-layout .responder-form:has(.bot-choice:disabled) .switch-preview {margin-block-end:0}
+.sync-layout .responder-form:has(.bot-choice:enabled) button {width:100%}

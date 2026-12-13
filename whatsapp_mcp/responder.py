@@ -17,17 +17,18 @@ class ResponderStatus:
     configured: bool
     accepted: str
     assignment_revision: int
+    handoff: str = ""
 
     @classmethod
     def read(cls, db):
-        row = db.execute("""SELECT r.mode,r.url!='',r.accepted_id,w.revision
+        row = db.execute("""SELECT r.mode,r.url!='',r.accepted_id,w.revision,(SELECT sid || phase FROM context_switch)
             FROM (SELECT max(revision) AS revision FROM assignment_wakes) w
             LEFT JOIN responder r ON r.id=1""").fetchone()
-        return cls(row[0] or 'dot', bool(row[1]), row[2] or '', row[3])
+        return cls(row[0] or 'dot', bool(row[1]), row[2] or '', row[3],row[4] or '')
 
     @property
     def review_stamp(self):
-        return f'{self.assignment_revision}.{self.mode}.{int(self.configured)}.{self.accepted}'
+        return f'{self.assignment_revision}.{self.mode}.{int(self.configured)}.{self.accepted}.{self.handoff}'
 
     def check_review(self, stamp):
         if stamp is not None and stamp != self.review_stamp:
@@ -83,8 +84,13 @@ def save(accounts, mode, url, secret, *, expected=None):
         db.execute('BEGIN IMMEDIATE')
         status = ResponderStatus.read(db)
         status.check_review(expected)
+        import context_sync
+        if context_sync.busy(db):
+            raise SettingsChanged()
         current,stored_url,stored_key,accepted = db.execute(
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
+        if current!=mode and getattr(accounts,'require_context_sync',False) and not getattr(accounts,'context_sync',None):
+            raise FormError('Enable the shared automation library before switching.')
         if stored_url and url:
             raise FormError('Revoke the saved webhook before replacing it.')
         if mode == 'dot':
@@ -93,7 +99,7 @@ def save(accounts, mode, url, secret, *, expected=None):
             url,secret = (url,secret) if url else (stored_url,stored_key)
             if not url:
                 raise FormError('Enter the webhook URL and key before activation.')
-            if current != 'grok' or not accepted:
+            if not accepted or (current != 'grok' and not getattr(accounts,'context_sync',None)):
                 # Release SQLite before the hosted connectivity check. A pin or
                 # another process may change the selection while it is running.
                 db.commit()
@@ -104,6 +110,13 @@ def save(accounts, mode, url, secret, *, expected=None):
                     raise FormError('Webhook acceptance unconfirmed') from None
                 db.execute('BEGIN IMMEDIATE')
                 ResponderStatus.read(db).check_review(status.review_stamp)
+        if current!=mode and getattr(accounts,'context_sync',None):
+            if context_sync.busy(db):
+                raise SettingsChanged()
+            context_sync.start(db,current,mode,status.assignment_revision)
+            if stored_url and status.accepted:
+                return
+            mode = current
         if current!=mode:
             from assignments import changed
             changed(db)
@@ -116,6 +129,9 @@ def revoke(accounts, *, expected=None):
         from assignments import RESPONDER
         db.execute('BEGIN IMMEDIATE')
         ResponderStatus.read(db).check_review(expected)
+        import context_sync
+        if context_sync.busy(db) or ((getattr(accounts,'require_context_sync',False) or getattr(accounts,'context_sync',None)) and ResponderStatus.read(db).mode=='grok'):
+            raise FormError('Switch to Dot before revoking the webhook.')
         removed = db.execute("DELETE FROM automation_assignments WHERE key=? AND selection='grok'",(RESPONDER,)).rowcount
         if removed or db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
             from assignments import changed

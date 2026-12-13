@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](../docs/context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](../docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
 For a Hebrew or English voice note, use the account-qualified [transcription API](../docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
@@ -65,7 +67,7 @@ A resolved chat can request Write before its worker recipient is configured. Rev
 
 At app startup, HA provisions a quoted compound reply route for an exact current-generation Write-approved named chat when its account already watches the chat, grants scoped message context, and has one designated responder. New dashboard approvals on this path take effect after app restart. Revoking Write blocks the derived send and preflight on the running server. Use a fresh event reference after activation.
 
-**Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
+**Settings → WhatsApp responder → Switch responder** starts the backup and verification process. Switch to Dot before revoking the saved Grok webhook.
 
 The Grok webhook key field accepts the raw key or the copied Authorization: Bearer header. An invalid URL or key opens the settings form with a specific correction; paste both values again.
 

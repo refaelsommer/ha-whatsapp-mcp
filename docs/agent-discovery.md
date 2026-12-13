@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+
 ## New responder setup
 
 1. **Connect the hosted runtime.** For [Dot](dot-operating-guide.md#first-connection-from-a-new-dot), verify the shared plugin and Slack wake. For [Grok](grok-bot-install.md#start-here-on-a-new-grok-account), verify the authenticated routine webhook and the return MCP connection independently. A setup-only credential may expose just inventory tools. Do discovery with the connection the enabled responder will actually use.

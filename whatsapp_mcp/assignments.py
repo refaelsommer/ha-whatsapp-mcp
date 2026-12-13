@@ -105,6 +105,9 @@ class Standby(ValueError):
 def select(accounts,key,value,revision):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        import context_sync
+        if context_sync.busy(db):
+            raise ValueError('Switch in progress')
         state = inventory(db)
         row = next((r for r in state['automations'] if r['key']==key),None)
         if not row or revision!=str(state['revision']):

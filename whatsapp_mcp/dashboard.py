@@ -38,7 +38,7 @@ import dashboard_responder
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | {
-    '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
+    '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -173,6 +173,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,section)
             title = tr("Queues")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
+        if path == '/context-status':
+            import context_sync
+            import sync_views
+            with closing(self.server.accounts.connect()) as db:
+                if self.headers.get('X-Sync-Stamp')==sync_views.stamp(context_sync.current(db)):
+                    return self.reply(204,'')
+            return self.reply(200,responder_settings_views.panels(self.server,tr,responder_only=True))
         if path == '/settings':
             query = parse_qs(self.path.partition('?')[2])
             expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
@@ -285,6 +292,15 @@ class Handler(BaseHTTPRequestHandler):
                 return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
             if self.path == '/account-chat-access':
                 return dashboard_permissions.update_account_role(self, form, query)
+            if self.path == '/context-cancel':
+                if not self.valid_form(form,'token','switch_id'):
+                    return self.reply(403,'Invalid form')
+                import context_sync
+                try:
+                    context_sync.cancel(self.server.accounts,form['switch_id'][0])
+                except ValueError:
+                    return self.reply(409,'Switch changed')
+                return self.redirect('settings?responder=open#responder-settings')
             if self.path == '/automation-assignment':
                 if not self.valid_form(form, 'key', 'selection', 'revision'):
                     return self.reply(403,'Invalid assignment form')

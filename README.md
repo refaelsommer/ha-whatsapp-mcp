@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.201 candidate.** Before changing the default responder, configure and verify both private controllers using the [SQLite context handoff guide](docs/context-handoff.md). The current bot stays active until the destination verifies the restore. Hosted acceptance is pending.
+
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
 For a Hebrew or English voice note, use the account-qualified [transcription API](docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
@@ -380,7 +382,7 @@ Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active
 
 The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
 
-**Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
+**Settings → WhatsApp responder → Switch responder** starts the backup and verification process. Switch to Dot before revoking the saved Grok webhook.
 
 A separate Grok discovery credential on internal port 18122 supports list_accounts, automation_list and bounded automation_get for selected restore records. See the [hosted Grok connector guide](docs/grok-bot-install.md).
 

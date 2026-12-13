@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'whatsapp_mcp/**'
+      - 'clients/context*'
       - 'tests/single_app/**'
       - 'tests/test_drive_delivery.py'
       - 'tests/test_invoked_approval.py'
@@ -47,6 +48,7 @@ jobs:
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_schedule_dispatch.py
       - run: python3 tests/single_app/check_assignments.py
+      - run: python3 tests/single_app/check_context_sync.py
       - run: python3 tests/single_app/check_automation_library.py
       - run: python3 tests/single_app/check_codex_sends.py
       - run: python3 tests/single_app/check_slack_rejection.py

@@ -1,0 +1,326 @@
+"""Synthetic local handoffs. No provider or WhatsApp connections."""
+from contextlib import closing
+from hashlib import sha256
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from unittest.mock import patch
+import sqlite3
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
+from accounts import Accounts
+from automation_library import AutomationLibrary
+from cloud_catalog import CloudCatalog
+from cloud_listener import CloudServer
+from context_sync import Sync, current, cancel
+from grok_runtime import GrokRuntime
+from responder import save, settings, revoke
+
+
+def fixture(path):
+    with closing(sqlite3.connect(':memory:')) as src, closing(sqlite3.connect(path)) as dst:
+        src.executescript((Path(__file__).resolve().parents[2] / 'clients' / 'context_v4.sql').read_text())
+        src.executescript("""
+            INSERT INTO schema_meta VALUES ('schema_version','4');
+            INSERT INTO schema_meta VALUES ('source_bot','grok');
+            INSERT INTO chats(account,chat_id,created_at_utc,updated_at_utc)
+                VALUES ('person-a','fixture','2026-12-13','2026-12-13');
+            INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,
+                              local_time,caller_kind,text,status,updated_at_utc,source_bot)
+                VALUES ('person-a','fixture','event','msg','2026-12-13',1,'2026-12-13',
+                        '02:00','owner','בדיקה Test','ok','2026-12-13','grok');
+        """)
+        src.backup(dst)
+    return path.read_bytes()
+
+
+class Handoff(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.accounts = Accounts(tmp.name)
+        self.ref = self.accounts.add('Example','example-generation')
+        self.dot = CloudCatalog([],self.accounts,[self.ref])
+        self.dot.library = AutomationLibrary(self.accounts,[self.ref])
+        self.grok = GrokRuntime(self.dot)
+        self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)
+        self.db = self.accounts.connect()
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO responder(id,mode,url,secret,accepted_id) VALUES(1,'grok','url','secret','accepted')")
+            self.db.execute("INSERT INTO automation_assignments VALUES('example','dot')")
+        self.data = fixture(Path(tmp.name)/'synthetic.db')
+        self.server = CloudServer(0,'a'*32,self.dot)
+        Thread(target=self.server.serve_forever,args=(.02,),daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.begin()
+
+    def begin(self,target='dot'):
+        save(self.accounts,target,'','')
+        self.sid = current(self.db)['sid']
+        self.proof = dict(switch_id=self.sid,bytes=len(self.data),sha256=sha256(self.data).hexdigest(),schema_version=4)
+
+    def call(self,bot,operation,**args):
+        if operation=='transfer':
+            token = 'f'*64
+            phase = current(self.db)['phase']
+            challenge = sha256(f'{self.sid}:{phase}:{token}'.encode()).hexdigest()
+            args = dict(switch_id=self.sid,challenge=challenge)
+        value = bot.call_tool('context_db_'+operation,args or dict(switch_id=self.sid))['structuredContent']
+        if operation=='transfer':
+            self.assertNotIn('bearer',value)
+            value['bearer']=token
+        return value
+
+    def request(self,ticket,data=None,status=200):
+        with closing(HTTPConnection(*self.server.server_address,timeout=4)) as conn:
+            conn.request(ticket['method'],ticket['path'],data,{'Authorization':'Bearer '+ticket['bearer']})
+            reply = conn.getresponse()
+            self.assertEqual(reply.status,status)
+            return reply.read()
+
+    def upload(self,source=None):
+        source = source or self.grok
+        ticket = self.call(source,'transfer')
+        self.request(ticket,self.data)
+        self.request(ticket,self.data,403)
+        self.assertEqual(self.call(source,'backup_complete',**self.proof)['phase'],'restore')
+
+    def test_switch_both_ways(self):
+        for source,target,name in [(self.grok,self.dot,'dot'),(self.dot,self.grok,'grok')]:
+            if name=='grok':
+                self.begin(name)
+            self.assertIn('context_db_transfer',[t['name'] for t in source.list_tools()])
+            with self.assertRaises(ValueError):
+                self.call(target,'transfer')
+            self.upload(source)
+            self.assertNotEqual(settings(self.accounts)[0],name)
+            with self.assertRaises(ValueError):
+                self.call(target,'restore_complete',integrity_ok=True,**self.proof)
+            self.assertEqual(self.request(self.call(target,'transfer')),self.data)
+            self.assertNotEqual(settings(self.accounts)[0],name)
+            self.assertEqual(self.call(target,'restore_complete',integrity_ok=True,**self.proof)['phase'],'complete')
+            self.assertEqual(settings(self.accounts)[0],name)
+            with self.assertRaises(ValueError):
+                self.call(target,'restore_complete',integrity_ok=True,**self.proof)
+        self.assertEqual(self.db.execute('SELECT selection FROM automation_assignments WHERE key="example"').fetchone(),('dot',))
+        self.assertEqual(self.db.execute('SELECT max(revision) FROM assignment_wakes').fetchone(),(2,))
+
+    def test_cancel_and_conflicts(self):
+        with self.assertRaises(ValueError):
+            self.begin()
+        with self.assertRaises(ValueError):
+            revoke(self.accounts)
+        ticket = self.call(self.grok,'transfer')
+        cancel(self.accounts,self.sid)
+        self.request(ticket,self.data,403)
+        old = self.sid
+        self.begin()
+        with self.assertRaises(ValueError):
+            cancel(self.accounts,old)
+        self.upload()
+        self.request(self.call(self.dot,'transfer'))
+        cancel(self.accounts,self.sid)
+        with self.assertRaises(ValueError):
+            self.call(self.dot,'restore_complete',integrity_ok=True,**self.proof)
+        self.assertEqual(settings(self.accounts)[0],'grok')
+        self.assertTrue((self.sync.root/self.sid).exists())
+
+    def test_errors(self):
+        self.request(self.call(self.grok,'transfer'),b'SQLite format 3\0bad',403)
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.begin()
+        self.request(self.call(self.grok,'transfer'),self.data)
+        self.proof['sha256']='a'*64
+        self.assertEqual(self.call(self.grok,'backup_complete',**self.proof)['phase'],'failed')
+        self.assertFalse(self.db.execute('SELECT 1 FROM context_slot').fetchone())
+        self.begin()
+        with self.db:
+            self.db.execute('UPDATE context_switch SET deadline=0')
+        self.sync.tick({})
+        self.assertEqual(current(self.db)['reason'],'Timed out')
+        self.begin()
+        Sync(self.accounts)
+        self.assertEqual(current(self.db)['reason'],'App restarted')
+        self.begin()
+        with self.db:
+            self.db.execute("INSERT INTO invocation_delivery(action) VALUES ('new')")
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.begin()
+        self.accounts.add('New','new-generation')
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def result_snapshot(self,bot):
+        import json
+        return json.loads(bot.call_tool('automation_list',{})['content'][0]['text'])['assignment_snapshot']
+
+    def test_v4_merge(self):
+        from context_merge import merge_v4, scope_validator
+        from datetime import datetime,timezone
+        root=self.accounts.root
+        original=root/'synthetic.db'
+        incoming=root/'other.db'
+        fixture(incoming)
+        today=datetime.now(timezone.utc).date().isoformat()
+        with closing(sqlite3.connect(original)) as db, db:
+            db.execute('UPDATE turns SET israel_date=?',(today,))
+            db.execute("""INSERT INTO turns(account,chat_id,event_ref,message_id,ts_utc,ts_epoch,israel_date,
+                       local_time,caller_kind,text,status,updated_at_utc,source_bot)
+                       SELECT account,chat_id,'local','msg2',ts_utc,ts_epoch,israel_date,
+                       local_time,caller_kind,'local only',status,updated_at_utc,'dot' FROM turns""")
+        with closing(sqlite3.connect(incoming)) as db, db:
+            db.execute("UPDATE turns SET text=NULL,status='deleted',israel_date=?",(today,))
+        with self.assertRaises(ValueError):
+            scope_validator({('person-b','fixture'):'owner-self'})(incoming)
+        validate=scope_validator({('person-a','fixture'):'owner-self'})
+        for name,previous,source in [('first',original,incoming),('second',root/'first',original)]:
+            result=root/name
+            merge_v4(previous,'dot',validate)(source,result)
+            with closing(sqlite3.connect(result)) as db:
+                self.assertEqual(db.execute('SELECT event_ref,status,text FROM turns ORDER BY event_ref').fetchall(),
+                                 [('event','deleted',None),('local','ok','local only')])
+                self.assertEqual(db.execute("SELECT count(*) FROM turns_fts WHERE turns_fts MATCH 'Test'").fetchone(),(0,))
+        with closing(sqlite3.connect(original)) as db:
+            self.assertEqual(db.execute("SELECT status FROM turns WHERE event_ref='event'").fetchone(),('ok',))
+
+    def test_standby_controllers(self):
+        from context_handoff import run_controller
+        from context_merge import merge_v4,scope_validator
+        root=self.accounts.root
+        def scope(path):
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM turns').fetchone(),(1,))
+        with closing(sqlite3.connect(root/'synthetic.db')) as db, db:
+            db.execute("UPDATE turns SET israel_date=date('now')")
+        def run(bot,stage):
+            name = 'dot' if bot is self.dot else 'grok'
+            def call(tool,args):
+                value = bot.call_tool(tool,args)['structuredContent']
+                if tool=='context_db_restore_complete':
+                    raise TimeoutError('lost completion')
+                return value
+            def assignment():
+                return self.result_snapshot(bot)
+            working=root/name
+            working.mkdir()
+            return run_controller(bot=name,sid=self.sid,phase=stage,root=working,
+                origin='https://fixture.invalid',call=call,assignment=assignment,
+                validate_scope=scope,source=root/'synthetic.db',
+                merge=merge_v4(None,name,scope_validator({('person-a','fixture'):'owner-self'})))
+        with patch('context_handoff.HTTPSConnection',side_effect=lambda *a,**kw: HTTPConnection(*self.server.server_address,timeout=4)):
+            self.assertEqual(run(self.grok,'backup')['phase'],'restore')
+            self.assertEqual(run(self.dot,'restore')['phase'],'complete')
+        scope(root/'dot'/'active.sqlite')
+
+    def test_worker_roundtrip(self):
+        from context_handoff import Handoff as Worker, activate, successor
+        from time import sleep
+        root = self.accounts.root
+        source = root/'synthetic.db'
+        stage = root/'target'
+        backup = root/'source'
+        stage.mkdir()
+        backup.mkdir()
+
+        def scope(path):
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute('SELECT text FROM turns').fetchall(),[('בדיקה Test',)])
+                for term in ['בדיקה','Test']:
+                    self.assertEqual(db.execute('SELECT count(*) FROM turns_fts WHERE turns_fts MATCH ?', (term,)).fetchone(),(1,))
+
+        with patch('context_handoff.HTTPSConnection',side_effect=lambda *a,**kw: HTTPConnection(*self.server.server_address,timeout=4)):
+            sender = Worker(backup,'https://fixture.invalid',self.sid,'backup')
+            grant = self.grok.call_tool('context_db_transfer',sender.challenge())['structuredContent']
+            proof = sender.exchange(grant,source=source,validate_scope=scope)
+            self.call(self.grok,'backup_complete',**proof)
+            receiver = Worker(stage,'https://fixture.invalid',self.sid,'restore')
+            grant = self.dot.call_tool('context_db_transfer',receiver.challenge())['structuredContent']
+            proof = receiver.exchange(grant,validate_scope=scope)
+            ack = receiver.stage(proof,merge=successor(None,None),validate_scope=scope)
+            self.assertFalse((stage/'active.sqlite').exists())
+            assignment = dict(default='dot',caller='dot',revision=1)
+            with self.assertRaises(ValueError):
+                activate(stage,self.sid,'dot',self.call(self.dot,'status'),assignment,validate_scope=scope)
+            for _ in range(30):
+                if self.call(self.dot,'status')['transferred']:
+                    break
+                sleep(.01)
+            self.call(self.dot,'restore_complete',**ack)
+            path=stage/self.sid/'ready.sha256'
+            good=path.read_text()
+            path.write_text('0'*64)
+            with self.assertRaises(ValueError):
+                activate(stage,self.sid,'dot',self.call(self.dot,'status'),assignment,validate_scope=scope)
+            self.assertFalse((stage/'active.sqlite').exists())
+            path.write_text(good)
+            activate(stage,self.sid,'dot',self.call(self.dot,'status'),assignment,validate_scope=scope)
+            scope(stage/'active.sqlite')
+            with self.assertRaises(ValueError):
+                successor(source,'a'*64)(receiver.file,stage/'second.sqlite')
+
+    def test_stale_dashboard_and_bad_challenge(self):
+        from responder import ResponderStatus
+        from assignments import select
+        stamp=ResponderStatus.read(self.db).review_stamp
+        with self.assertRaises(ValueError):
+            select(self.accounts,'example','default','0')
+        ticket=self.call(self.grok,'transfer')
+        self.request(dict(ticket,bearer='0'*64),self.data,403)
+        self.request(ticket,self.data)
+        cancel(self.accounts,self.sid)
+        with self.assertRaises(ValueError):
+            save(self.accounts,'dot','','',expected=stamp)
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+
+    def test_identity_rejected(self):
+        path=self.accounts.root/'synthetic.db'
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE turns SET requester_id='invalid'")
+        self.request(self.call(self.grok,'transfer'),path.read_bytes(),403)
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
+
+    def test_cancel_during_upload(self):
+        from unittest.mock import Mock
+        ticket=self.call(self.grok,'transfer')
+        request=Mock(command='PUT',headers={'Authorization':'Bearer '+ticket['bearer'],'Content-Length':str(len(self.data))})
+        def interrupted(size):
+            cancel(self.accounts,self.sid)
+            return self.data[:size]
+        request.rfile.read.side_effect=interrupted
+        with self.assertRaises(ValueError):
+            self.sync.stream(request)
+        self.sync.tick({})
+        self.assertFalse((self.sync.root/self.sid).exists())
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+
+    def test_assignment_change(self):
+        self.upload()
+        self.request(self.call(self.dot,'transfer'))
+        with self.db:
+            self.db.execute('UPDATE assignment_wakes SET revision=revision+1')
+        with self.assertRaises(ValueError):
+            self.call(self.dot,'restore_complete',integrity_ok=True,**self.proof)
+        self.assertEqual(current(self.db)['phase'],'failed')
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def test_notifications_once(self):
+        with patch('responder_transport.post_webhook') as grok, patch('slack_transport.post_signal') as dot:
+            for _ in range(2):
+                self.sync.tick({})
+            grok.assert_called_once_with('url','secret',dict(kind='context_db_backup_request',switch_id=self.sid))
+            self.upload()
+            for _ in range(2):
+                self.sync.tick({'example':{'signal':{'webhook':'fake'}}})
+            dot.assert_called_once_with('fake','DOT-HA-CONTEXT','','',context_notice=('restore',self.sid))
+            self.assertEqual(self.call(self.dot,'failed')['phase'],'failed')
+
+
+if __name__=='__main__':
+    unittest.main()

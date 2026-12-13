@@ -475,3 +475,7 @@ On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed l
 [Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
 
 2026-12-12 · 0.0.200 installed after [worker CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49019230239) passed. Both existing accounts reported logged in and the tunnel running. With enrollment unset, the live cloud catalog omitted the pairing tool as designed. Fixture coverage includes the owner invocation fence, no recipient override, duplicate begin, expiry, cancellation, wrong phone, missing receipt and registration. Independent Dot review confirmed the unconfigured tool was absent. No new grant, QR dispatch, scan, second-phone reply or bot backup readback is claimed.
+
+### December 13 · 0.0.201 candidate
+
+[SQLite handoff](context-handoff.md) now gates a default responder change in the local candidate. The synthetic server and worker tests verified switching in both directions, failed transfers and cancellation. Live Grok and Dot acceptance remains pending. No live cutover or scope change.

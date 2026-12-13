@@ -211,6 +211,43 @@ def permission_heading(label, account, permission, action, key, token, tr):
             f'{submit_button(tr("Confirm revocation"), "remove")}</div></form></div>')
 
 RESPONDER_FORM = """
+function renderSync() {
+  const panel=document.querySelector('#responder-settings');
+  if (!panel?.dataset.sync) return;
+  const locked=['backup','restore'].includes(panel.dataset.phase);
+  document.querySelectorAll('#assignments form :is(select,button)').forEach(el=>el.disabled=locked);
+  panel.querySelectorAll('time[datetime]').forEach(el=>{
+    el.textContent=new Intl.DateTimeFormat(document.documentElement.lang || undefined,
+      {dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Jerusalem'}).format(new Date(el.dateTime));
+  });
+}
+async function pollSync(){
+  const panel=document.querySelector('#responder-settings');
+  if (!panel?.dataset.sync) return;
+  try {
+    if (document.hidden || panel.hasAttribute('aria-busy')) return;
+    const res=await fetch('context-status',{cache:'no-store',headers:{'X-Sync-Stamp':panel.dataset.sync},
+      signal:AbortSignal.timeout(5000)});
+    if (res.status===204) return;
+    if (!res.ok) return;
+    const next=new DOMParser().parseFromString(await res.text(),'text/html').querySelector('#responder-settings');
+    if (!next || !panel.isConnected || panel.hasAttribute('aria-busy') || next.dataset.sync===panel.dataset.sync) return;
+    if (next.dataset.phase==='complete') { location.reload(); return; }
+    if (panel.dataset.phase===next.dataset.phase && panel.dataset.sync.split('.')[0]===next.dataset.sync.split('.')[0]) {
+      panel.querySelector('.sync-progress')?.replaceWith(next.querySelector('.sync-progress'));
+      panel.querySelector('.sync-updated')?.replaceWith(next.querySelector('.sync-updated'));
+      panel.dataset.sync=next.dataset.sync;
+      renderSync();
+    } else {
+      next.open=true;
+      panel.replaceWith(next);
+      renderSync();
+    }
+  } catch {} finally { setTimeout(pollSync,1000); }
+}
+renderSync();
+setTimeout(pollSync,1000);
+
 document.addEventListener('submit', async event => {
   const form = event.target;
   const panel = form.closest('#responder-settings');
@@ -226,6 +263,7 @@ document.addEventListener('submit', async event => {
     if (!next) throw new Error();
     next.open = true;
     panel.replaceWith(next);
+    renderSync();
     const assignments = document.querySelector('#assignments');
     const freshAssignments = doc.querySelector('#assignments');
     if (assignments && freshAssignments) {

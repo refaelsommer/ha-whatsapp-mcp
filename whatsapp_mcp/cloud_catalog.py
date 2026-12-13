@@ -291,12 +291,20 @@ class CloudCatalog:
             result.append(schema)
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
+            if hasattr(self,'context_sync'):
+                from context_sync import TOOLS
+                result.extend(deepcopy(TOOLS))
             if self.library.post_policy:
                 from schedule_dispatch import SCHEMA
                 result.append(deepcopy(SCHEMA))
         return result
 
     def call_tool(self, name, arguments):
+        if isinstance(name,str) and hasattr(self,'context_sync') and name.startswith('context_db_'):
+            from context_sync import SCHEMAS
+            if name in SCHEMAS:
+                value = self.context_sync.call(name,arguments)
+                return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if isinstance(name,str) and name in self.cross_routes:
             return self.cross_call(*self.cross_routes[name],arguments)
         if isinstance(name,str) and name in self.delegated:

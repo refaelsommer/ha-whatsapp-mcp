@@ -129,6 +129,7 @@ def run_services(root, storage, options, services, lifecycle):
     stop = lifecycle.stop
     accounts, profiles = services.accounts, services.profiles
     workers, lists = services.workers, services.signal_lists
+    accounts.require_context_sync = True
     server = lifecycle.own_listener(Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers,
                                               worker_sessions=services.worker_sessions, member_roster=services.member_roster))
     from chat_permissions import initialize, invocation_write_bindings
@@ -155,6 +156,9 @@ def run_services(root, storage, options, services, lifecycle):
                 workers.approvals.pairing = pairing
                 lifecycle.callback(pairing.close)
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
+            if library:
+                from context_sync import Sync
+                accounts.context_sync = catalog.context_sync = Sync(accounts)
             workers.member_providers = catalog.invocation_providers
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
@@ -228,6 +232,8 @@ def run_services(root, storage, options, services, lifecycle):
         if listener is not None:
             lifecycle.serve(listener)
     if cloud:
+        if getattr(accounts, 'context_sync', None):
+            lifecycle.monitor(accounts.context_sync.monitor, profiles, stop)
         start_cloud_monitors(lifecycle, services, catalog, members)
     from drive_admin import listen
     lifecycle.monitor(listen, stop)

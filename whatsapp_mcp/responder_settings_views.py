@@ -3,6 +3,8 @@ from contextlib import closing
 from html import escape
 
 import assignments
+import context_sync
+import sync_views
 from dashboard_controls import dismiss_button, hidden_inputs, popover_button, submit_button
 from responder import ResponderStatus
 
@@ -11,17 +13,23 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
     with closing(server.accounts.connect()) as db:
         db.execute('BEGIN')
         status = ResponderStatus.read(db)
+        enabled = bool(getattr(server.accounts,'context_sync',None))
+        sync = context_sync.current(db) if enabled else {}
+        slot = db.execute('SELECT source,bytes,updated FROM context_slot').fetchone() if enabled else None
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
-    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded)
+    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot)
     if responder_only or state is None:
         return responder
     return responder + assignment_panel(state, server.form_token, tr, 'assignments' in expanded)
 
 
-def responder_panel(status, state, form_token, tr, error, selected, expanded):
+def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None):
     mode, configured, accepted = status.mode, status.configured, status.accepted
-    choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if (selected or mode)==value else ""}> {name}</label>'
-                      for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
+    sync = sync or {}
+    locked = sync.get('phase') in context_sync.ACTIVE
+    choices = sync_views.selector(sync['target'] if locked else selected or mode,locked,tr)
+    stamp = sync_views.stamp(sync) if enabled else ''
+    card = sync_views.card(sync,slot,form_token,tr) if enabled else ''
     active = 'GrokBot' if mode == 'grok' else 'Dot'
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)
@@ -32,7 +40,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
                   'Webhook configured' if mode=='grok' else 'Webhook saved · inactive')
         indicator = '<span class="active-dot" aria-hidden="true"></span>' if mode=='grok' and accepted else ''
         fields = f'<p role="status">{indicator}{tr(status_label)}</p>'
-        if accepted:
+        if accepted and not enabled:
             fields += f'<small dir="ltr">{escape(accepted)}</small>'
         revoke_control = (f'{popover_button("revoke-webhook", tr("Revoke"), "remove")}'
             f'<div popover id="revoke-webhook" role="dialog" aria-labelledby="revoke-webhook-title">'
@@ -45,9 +53,17 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
         fields = (f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
                   f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
         revoke_control = ''
-    return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
-            f'<form action="responder" method="post" class="responder-form">{reviewed}{alert}<div class="page-actions">{choices}</div>{impact}'
-            f'<div class="grok-credentials">{fields}</div>{submit_button(tr("Save"))}</form>{revoke_control}</details>')
+    if enabled and (locked or mode=='grok'):
+        revoke_control = ''
+    if enabled:
+        opened = ' open'
+    button = tr('Switch responder') if enabled else tr('Save')
+    controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{submit_button(button)}'
+    return (f'<details id="responder-settings" class="panel responder-settings" data-sync="{stamp}" '
+            f'data-phase="{sync.get("phase","")}"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
+            f'<div class="sync-layout"><form action="responder" method="post" class="responder-form">'
+            f'{reviewed}{alert}{choices}{impact}{controls}</form>'
+            f'<div class="sync-details" aria-live="polite">{card}</div></div>{revoke_control}</details>')
 
 
 def assignment_panel(state, form_token, tr, expanded):

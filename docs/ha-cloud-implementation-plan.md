@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · 0.0.205 backup readback
+
+An external upload removed before completion previously returned a false success. The server now checks stored bytes and file identity before replacing the verified slot. Synthetic coverage passed for deletion, same-size corruption and cancellation during readback (29 context tests and 7 v5 tests). Worker and both architecture checks passed. Supervisor reported 0.0.205 started, both accounts logged in, tunnel up and unchanged pairing configuration. The first connector read timed out during startup. The next confirmed Grok at revision 6 and three preserved pins. No live backup, pairing or switch was attempted. The context service remains unconfigured pending approved scopes and worker integration.
+
 ## December 13, 2026 · Pairing link compatibility
 
 Supervisor confirmed 0.0.204 started after the app-link setting was applied and the app restarted. The dashboard showed two logged-in accounts and the tunnel running. The first connector read failed during startup. A fresh assignment read confirmed Grok as default and direct responder at revision 6 with three pins. Dot remains paused, with responder revision 38 and assignment listener revision 2 matching their backups. Dot's last catalog lacked the pairing routes. The server gap remains 400 ms. Phone preview order, live enrollment, a verified backup and a cold responder handoff remain unverified. Keep the current responder until the target has proved access.

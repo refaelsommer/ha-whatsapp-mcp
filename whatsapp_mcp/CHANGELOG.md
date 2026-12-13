@@ -1,3 +1,7 @@
+## 0.0.236
+
+- Return saved invocation names and reactions with owner decisions in English or Hebrew. Allow one change per invocation and explain why the last name or last configured reaction must stay.
+
 ## 0.0.235
 
 - Keep HA's verified invocation schemas authoritative when a worker advertises the same tool. Include a sanitized failure category and code locations on the protected catalog diagnostic.

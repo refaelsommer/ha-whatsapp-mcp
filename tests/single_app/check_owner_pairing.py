@@ -210,7 +210,7 @@ class PairingTests(TestCase):
         for index,kind in enumerate(('new','edit','reaction')):
             now = datetime.now(timezone.utc).replace(microsecond=0)
             mid = 'msg'+str(index)
-            text = 'Botfather תוסיף שם רובי ' + mid
+            text = ('Botfather תמחק שם רובי ' if kind=='edit' else 'Botfather תוסיף שם רובי ') + mid
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0)',
@@ -234,10 +234,21 @@ class PairingTests(TestCase):
                         **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
             tool = 'paired_phone__manage_invocation_trigger'
             if kind=='new':
-                self.assertEqual(catalog.call_tool(tool,args)['structuredContent']['status'],'approved')
+                approved = catalog.call_tool(tool,args)['structuredContent']
+                self.assertEqual(approved['status'],'approved')
+                self.assertIn('שמות הפעלה',approved['message'])
+                self.assertIn('רובי',approved['names'])
+                for saved in approved['names']:
+                    self.assertIn(saved,approved['message'])
+                self.assertEqual(catalog.call_tool(tool,args)['structuredContent']['reason'],'one')
                 self.assertIn('רובי',self.lists.saved_values(self.target,generation,'names'))
                 with self.assertRaises(ValueError):
                     catalog.call_tool(tool,dict(args,generation_stamp='0'*64))
+            elif kind=='edit':
+                removed = catalog.call_tool(tool,dict(args,operation='remove'))['structuredContent']
+                self.assertEqual(removed['status'],'approved')
+                self.assertNotIn('רובי',removed['message'])
+                self.assertEqual(removed['names'],list(self.lists.saved_values(self.target,generation,'names')))
             elif kind=='reaction':
                 with self.assertRaises(ValueError):
                     catalog.call_tool(tool,args)

@@ -225,6 +225,8 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'INVOKE:123@g.us')
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'')
             lists.edit(a, 'a', 'reactions', '🔔', False)
+            with self.assertRaisesRegex(ValueError,'last_reaction'):
+                lists.edit(a, 'a', 'reactions', '🧑‍💻', False)
             with closing(accounts.connect()) as db, db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})
 

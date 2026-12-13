@@ -7,7 +7,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 | Install on a new HA system | [Install the app, pair a phone and configure the private connection](docs/fresh-install.md) |
 | Set up a fresh Dot | [Copy the setup prompt and two task templates](docs/fresh-dot.md) · [Verify features](docs/fresh-dot.md#feature-acceptance) |
 | Set up Grok | [Connect the webhook and runtime](docs/grok-bot-install.md#start-here-on-a-new-grok-account) |
-| Add invocation names or emoji | [Owner commands and same-chat member approval](docs/invocation-triggers.md) |
+| Add or remove invocation names or emoji | [Owner commands and same-chat member approval](docs/invocation-triggers.md) |
 | Replace an existing bot | [Recover the saved installation](docs/fresh-install.md#replace-a-hosted-account) |
 | Fix a stalled switch or missing replies | [Diagnose by stage](docs/fresh-install.md#diagnose-the-last-successful-step) |
 

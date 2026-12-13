@@ -284,6 +284,28 @@ class HostedCatalog(unittest.TestCase):
         self.assertIn('🌻',lists.saved_values(ref,ref,'reactions'))
         self.invoke('person_a__invocation_finish',**start,cancel=True)
 
+    def test_owner_removal_lists_and_last_trigger(self):
+        from signal_lists import SignalLists
+        from trigger_policy import apply
+        ref = 'person-a'
+        lists = SignalLists(self.accounts,self.policy_fixture[1])
+        lists.edit(ref,ref,'reactions','🔔,🌻',True)
+        with closing(self.accounts.connect()) as db, db:
+            def remove(action, kind, value):
+                db.execute("INSERT INTO invocation_delivery(action,language) VALUES(?,'en')",(action,))
+                return apply(db,lists,ref,ref,CHAT[ref],'Assistant delete '+kind+' '+value,
+                             ['Assistant'],dict(operation='remove',kind=kind,value=value),action,None)
+            result = remove('first','reaction','🔔')
+            self.assertEqual(result['reactions'],['🌻'])
+            self.assertEqual(result['names'],['Assistant'])
+            self.assertIn('Approved.',result['message'])
+            self.assertIn('🌻',result['message'])
+            for kind,value in [('reaction','🌻'),('name','Assistant')]:
+                result = remove(kind,kind,value)
+                self.assertEqual(result['status'],'declined')
+                self.assertIn('Keep at least one',result['message'])
+                self.assertIn(value,result['message'])
+
     def test_dot_manage_triggers(self):
         from signal_lists import SignalLists
         routes, profiles, approvals, library = self.policy_fixture
@@ -310,10 +332,16 @@ class HostedCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.runtime.call_tool('person_a__manage_invocation_trigger',dict(fields,operation='add',kind='name',value='רובי'))
         self.assertEqual(edit('name','רו')['reason'],'short')
-        self.assertEqual(edit('name','רובי')['status'],'approved')
-        self.assertEqual(edit('name','רובי')['reason'],'duplicate')
         self.assertEqual(edit('name','Stranger')['reason'],'explicit')
-        self.assertEqual(edit('reaction','🔔')['status'],'approved')
+        lists.edit('person-b','person-b','reactions','🔔',True)
+        self.assertEqual(edit('reaction','🔔')['reason'],'duplicate')
+        result = edit('name','רובי')
+        self.assertEqual(result['status'],'approved')
+        self.assertEqual(result['names'],['Assistant','רובי'])
+        self.assertIn('Assistant, רובי',result['message'])
+        self.assertIn('🔔',result['message'])
+        self.assertEqual(edit('name','רובי')['reason'],'one')
+        self.assertEqual(edit('name','וגם')['reason'],'one')
         self.assertTrue(lists.replying('person-b'))
         self.assertEqual(set(lists.saved_values('person-b','person-b','names')),{'Assistant','רובי'})
         self.assertNotIn('רובי',lists.saved_values('person-a','person-a','names'))

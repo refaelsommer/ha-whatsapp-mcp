@@ -18,7 +18,7 @@ _lifecycle = {'👀','🤔','✅','❌'}
 def schema(common):
     return tool(TOOL, 'Add or remove one account-wide invocation name or reaction only on explicit current owner text. '
                 'Use exact accepted start fields and literal requested value. Names require three letters. '
-                'Report each approved or declined result and reason in the one final reply. For owner decisions use kind=request and value=the exact same-chat approval code. Members cannot call this tool.',
+                'One change per invocation. Keep the last name and last configured reaction. Return the localized message including saved lists in the one final reply. For owner decisions use kind=request and value=the exact same-chat approval code. Members cannot call this tool.',
                 {**common, 'operation':dict(type='string',enum=['add','remove','approve','decline']),
                  'kind':dict(type='string',enum=[*KINDS,"request"]), 'value':dict(type='string',maxLength=2048)})
 
@@ -56,8 +56,8 @@ def prepare(kind, raw, current, add, *, batch=False):
     else:
         if len(values)!=1 or not keys.issubset(existing):
             raise Declined('missing')
-        if kind=='names' and len(current)==1:
-            raise Declined('last')
+        if len(current)==1:
+            raise Declined('last' if kind=='names' else 'last_reaction')
         if values[0] not in current:
             values = [existing[key(kind,values[0])]]
     return values
@@ -70,28 +70,51 @@ def result(status, language, reason=None):
     return dict(status=status,reason=reason,message=message)
 
 
+def owner_result(db, lists, ref, lang, status, reason=None):
+    """Read saved values inside the edit transaction, before worker reload."""
+    from chat_payloads import MAX_TEXT_LENGTH
+    response = result(status, lang, reason)
+    response['names'] = list(lists.values(ref, 'names', db))
+    response['reactions'] = list(lists.values(ref, 'reactions', db))
+    for field in ('names', 'reactions'):
+        values = response[field]
+        if not values:
+            continue
+        line = translate('trigger.' + field, lang, values=', '.join(values))
+        if len(response['message']) + len(line) + 1 > MAX_TEXT_LENGTH - 96:
+            response['message'] += '\n' + translate('trigger.oversize', lang)
+            break
+        response['message'] += '\n' + line
+    return response
+
+
 def apply(db, lists, ref, generation, chat, text, names, args, action, verified_event):
     """Apply only during the verified owner lease, in the same transaction."""
     from owner_phone_policy import request_language
     from trigger_requests import command, decide
-    language = db.execute('SELECT language FROM invocation_delivery WHERE action=?',(action,)).fetchone()[0]
+    language, changed = db.execute('SELECT language,trigger_changed FROM invocation_delivery WHERE action=?',
+                                   (action,)).fetchone()
     lang = request_language(text,names,language or 'en')
     operation,kind,value = args['operation'],args['kind'],args['value'].strip()
     try:
+        if changed:
+            raise Declined('one')
         if operation in ('approve','decline') and kind=='request':
             value = decide(db,lists,ref,generation,chat,operation,value.upper(),command(text,names),verified_event)
-            if operation=='decline':
-                return result('declined',lang,'owner_declined')
+
         elif operation in ('add','remove') and kind in KINDS:
             # A quoted message, another chat, or a guessed spelling cannot supply the value.
             pattern = (r'\b(?:add|register|enable|include|הוסף|הוסיפי|להוסיף|תוסי[ףפ]י?|הוספת|ותוסיף|והוסף)\b'
-                       if operation=='add' else r'\b(?:delete|remove|disable|הסר|הסירי|מחק|למחוק|תמחק|להסיר|תסיר)\b')
+                       if operation=='add' else r'\b(?:delete|remove|disable|הסר|הסירי|מחק|מחקי|למחוק|תמחקי?|להסיר|תסירי?)\b')
             request = command(text,names) or text
             if not re.search(pattern,request,re.I) or value.casefold() not in request.casefold():
                 raise Declined('explicit')
             lists.change(db,ref,generation,KINDS[kind],value,operation=='add')
         else:
             raise Declined('decision')
-        return dict(result('approved',lang),value=value)
+        db.execute('UPDATE invocation_delivery SET trigger_changed=1 WHERE action=?', (action,))
+        if operation=='decline':
+            return owner_result(db, lists, ref, lang, 'declined', 'owner_declined')
+        return dict(owner_result(db, lists, ref, lang, 'approved'), value=value)
     except Declined as exc:
-        return result('declined',lang,exc.reason)
+        return owner_result(db, lists, ref, lang, 'declined', exc.reason)

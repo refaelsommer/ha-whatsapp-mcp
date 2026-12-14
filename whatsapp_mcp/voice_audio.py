@@ -10,7 +10,8 @@ from voice_transcription import PCM, PCM_BYTES_PER_SECOND, TranscriptionError, d
 
 
 CHUNK_BYTES = 96 * 1024
-LIMITS = (8192, 32768, 65536, CHUNK_BYTES)
+WIDE_CHUNK_BYTES = 192 * 1024
+LIMITS = (8192, 32768, 65536, CHUNK_BYTES, WIDE_CHUNK_BYTES)
 LIMIT_SCHEMA = dict(type='integer',enum=list(LIMITS),default=CHUNK_BYTES)
 MAX_CLIP_BYTES = 500 * 1024
 ENCODE_TIMEOUT_SECONDS = 30
@@ -60,11 +61,12 @@ def prepare(client, jid, mid, *, download_progress=None, encoded=None):
 
 # Decoded fixture at 16 kHz mono s16le. Keep identity and boundaries paired.
 CHECK_SHA256 = 'dc1bb8ae4f3b7d5012220c7fc66115363bc33c555c16249015e16e73ca5dab81'
+WIDE_CHECK_SHA256 = '2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5'
 CHECK_PCM_BYTES = 1121540
 
 
 CHECK = dict(name='check_audio_playback',
-             description='Return a short synthetic speech sample to check direct audio support. No WhatsApp access.',
+             description='Return a short synthetic speech sample to check direct audio support. Use byte_limit=196608 throughout for the wide fixture. No WhatsApp access.',
              inputSchema=dict(type='object', properties={'byte_offset':dict(type='integer',minimum=0),'byte_limit':LIMIT_SCHEMA}, additionalProperties=False),
              annotations=dict(readOnlyHint=True))
 
@@ -96,8 +98,10 @@ def sample(arguments):
     if not isinstance(arguments,dict) or arguments.keys() - {'byte_offset','byte_limit'}:
         raise ValueError('Invalid sample arguments')
     try:
-        raw = Path(__file__).with_name('audio_check.ogg').read_bytes()
-        if sha256(raw).hexdigest() != CHECK_SHA256:
+        wide = arguments.get('byte_limit') == WIDE_CHUNK_BYTES
+        filename = 'audio_check_wide.ogg' if wide else 'audio_check.ogg'
+        raw = Path(__file__).with_name(filename).read_bytes()
+        if sha256(raw).hexdigest() != (WIDE_CHECK_SHA256 if wide else CHECK_SHA256):
             raise ValueError('Audio fixture changed')
         data = chunk(PreparedClip(raw, 0, CHECK_PCM_BYTES), arguments.get('byte_offset',0),
                      arguments.get('byte_limit',CHUNK_BYTES))

@@ -51,6 +51,25 @@ def tone(container, codec, *, video=False, duration=1):
 
 
 class DirectVoiceTests(unittest.TestCase):
+    def test_wide_transport_and_default_fixture(self):
+        for limit, digest in [(98304, voice_audio.CHECK_SHA256), (196608, voice_audio.WIDE_CHECK_SHA256)]:
+            args = {} if limit == 98304 else {'byte_limit': limit}
+            first = voice_audio.sample(args)['structuredContent']
+            self.assertEqual(first['next_byte_offset'], limit)
+            last = voice_audio.sample(dict(args, byte_offset=limit))['structuredContent']
+            self.assertTrue(last['part_complete'])
+            raw = b''
+            for page in (first, last):
+                data = b64decode(page['audio_base64'], validate=True)
+                self.assertEqual(sha256(data).hexdigest(), page['chunk_sha256'])
+                raw += data
+            self.assertEqual(sha256(raw).hexdigest(), digest)
+            pcm = subprocess.check_output(['ffmpeg','-v','error','-i','pipe:0','-ar','16000',
+                                           '-ac','1','-f','s16le','pipe:1'], input=raw, timeout=10)
+            self.assertEqual(len(pcm), voice_audio.CHECK_PCM_BYTES)
+        with self.assertRaises(ValueError):
+            voice_audio.sample({'byte_limit': 196609})
+
     def decode(self, clip):
         pcm = subprocess.check_output([
             'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-f', 'ogg', '-i', 'pipe:0',

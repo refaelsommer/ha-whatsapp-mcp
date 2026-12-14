@@ -1,3 +1,7 @@
+## 0.0.248
+
+- Allow a verified Dot host to retrieve up to 192 KiB per audio page. The default stays at 96 KiB. Keep one offline model per owner invocation and avoid redundant checks during in-memory assembly. Preserve live checks before processing and releasing results.
+
 ## 0.0.247
 
 - Echo the validated part and digest on every accepted Dot audio report. Normalize the required robot prefix before owner finish validation on native and paired accounts.

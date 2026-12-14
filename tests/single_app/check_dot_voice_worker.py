@@ -27,8 +27,25 @@ def packets(clip, index, count):
 
 def delayed_child(pipe, *args):
     # Exceed the old local poll budget and the normal capacity of an IPC pipe.
+    seq, _, _ = pipe.recv()
     time.sleep(60)
-    pipe.send((None, 'fixture'*25000))
+    pipe.send((seq, None, 'fixture'*25000))
+    pipe.close()
+
+
+def synthetic_child(*args):
+    # Real spawned worker and protocol. Count model loads inside that process.
+    load = Mock(return_value=object())
+    def recognize(model, pcm, language):
+        assert model is load.return_value and pcm and language == 'en'
+        return str(load.call_count)
+    with patch.object(worker, '_load_model', load), patch.object(worker, '_recognize', recognize):
+        worker._child(*args)
+
+
+def stale_child(pipe, *args):
+    sequence, _, _ = pipe.recv()
+    pipe.send((sequence - 1, None, 'stale'))
     pipe.close()
 
 
@@ -39,6 +56,7 @@ class LocalWorker(unittest.TestCase):
 
     def setUp(self):
         self.session = worker.Session('/fixture', {})
+        self.addCleanup(self.session.close)
         self.infer_patch = patch.object(worker, "_infer", return_value="synthetic")
         self.fake = self.infer_patch.start()
         self.addCleanup(self.infer_patch.stop)
@@ -97,6 +115,22 @@ class LocalWorker(unittest.TestCase):
         self.assertEqual(self.session.samples, worker.RATE * 1176 // 10)
         with self.assertRaisesRegex(worker.Failure, 'closed'):
             self.session.process(packets(self.clip, 2, 20), authorize=lambda:True, lease_expires=time.time()+290)
+
+    def test_optional_large_page_limit(self):
+        from base64 import b64encode
+        from hashlib import sha256
+        def page(size):
+            data = bytes(size)
+            digest = sha256(data).hexdigest()
+            return dict(part=0, parts=1, byte_offset=0, byte_count=size, part_bytes=size,
+                        part_start_ms=0, part_end_ms=1000, mime_type='audio/ogg',
+                        part_sha256=digest, chunk_sha256=digest, part_complete=True,
+                        audio_base64=b64encode(data).decode('ascii'))
+        limit = 192 * 1024
+        data, _ = worker._assemble([page(limit)], 0, 1)
+        self.assertEqual(len(data), limit)
+        with self.assertRaisesRegex(worker.Failure, 'chunk'):
+            worker._assemble([page(limit + 1)], 0, 1)
 
     def test_bad_chunks(self):
         items = list(packets(self.clip, 0, 20))
@@ -192,6 +226,60 @@ class LocalWorker(unittest.TestCase):
                 session.process(packets(self.clip,0,20), authorize=lambda:True, lease_expires=time.time()+290)
         self.assertEqual(session.completed,0)
 
+    def test_one_spawn_one_load_and_cleanup(self):
+        self.infer_patch.stop()
+        check = Mock(return_value=True)
+        with patch.object(worker, '_child', synthetic_child), worker.Session('/fixture', {}, 'en') as session:
+            for i in range(20):
+                result = session.process(list(packets(self.clip, i, 20)), authorize=check,
+                                         lease_expires=time.time()+290)
+                self.assertEqual(result.text, '1')
+                if i == 0:
+                    child = session._recognizer.child
+                if i < 19:
+                    self.assertIs(child, session._recognizer.child)
+                    self.assertTrue(child.is_alive())
+            self.assertEqual(check.call_count, 40)
+            self.assertIsNone(session._recognizer.child)
+            self.assertIsNone(session._recognizer.pipe)
+            self.assertTrue(session._recognizer.closed)
+            with self.assertRaises(ValueError):
+                child.is_alive()  # Process handle was closed too.
+
+    def test_warm_child_revocation_and_explicit_stop(self):
+        self.infer_patch.stop()
+        with patch.object(worker, '_child', synthetic_child):
+            for stop in ('revocation', 'expired', 'close'):
+                with worker.Session('/fixture', {}, 'en') as session:
+                    session.process(packets(self.clip, 0, 2), authorize=lambda:True,
+                                    lease_expires=time.time()+290)
+                    if stop == 'close':
+                        session.close()
+                    else:
+                        with self.assertRaisesRegex(worker.Failure, 'authorization|lease_deadline'):
+                            session.process(packets(self.clip, 1, 2), authorize=lambda:False,
+                                            lease_expires=time.time()+(290 if stop == 'revocation' else -1))
+                    self.assertIsNone(session._recognizer.child)
+                    self.assertEqual(session._recognizer.sequence, 1)
+
+    def test_stale_reply_is_terminal(self):
+        self.infer_patch.stop()
+        with patch.object(worker, '_child', stale_child), self.assertRaisesRegex(worker.Failure, 'incomplete_frame'):
+            self.session.process(packets(self.clip, 0, 2), authorize=lambda:True, lease_expires=time.time()+290)
+        self.assertEqual(self.session.completed, 0)
+        self.assertIsNone(self.session._recognizer.child)
+
+    def test_unresponsive_child_deadline(self):
+        self.infer_patch.stop()
+        with patch.object(worker, '_child', delayed_child), self.assertRaisesRegex(worker.Failure, 'lease_deadline'):
+            job = self.session.submit(packets(self.clip, 0, 2), authorize=lambda:True,
+                                      lease_expires=time.time()+pipeline.REPORT_MARGIN+1)
+            job.poll(5)
+        self.assertTrue(self.session._lock.acquire(timeout=5))
+        self.session._lock.release()
+        self.assertIsNone(self.session._recognizer.child)
+        self.assertEqual(self.session.completed, 0)
+
     def test_delayed_large_frame(self):
         self.infer_patch.stop()
         clip = LocalWorker.long_clip = voice_audio._encode(b'\x00\x40' * (worker.RATE*60))
@@ -211,7 +299,7 @@ class LocalWorker(unittest.TestCase):
         ctx.Pipe.return_value = (reader, Mock())
         with patch.object(worker.multiprocessing, 'get_context', return_value=ctx):
             with self.assertRaisesRegex(worker.Failure, 'incomplete_frame'):
-                worker._infer(b'', '/fixture', {}, None, time.monotonic()+30)
+                self.session.process(packets(self.clip,0,20),authorize=lambda:True,lease_expires=time.time()+290)
         ctx.Process.return_value.terminate.assert_called_once()
         ctx.Process.return_value.kill.assert_called_once()
         reader.close.assert_called_once()

@@ -2,6 +2,14 @@
 
 **0.0.247 controller.** This requires a new server schema and a matching Dot controller. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures complete parts released to Dot. That accounts for the initial silence during preflight, download and encoding. A 100% transfer can precede recognition. Grok continues to receive paged text from HA Whisper.
 
+## Private session speedup
+
+From 0.0.248 install the worker and shared pipeline together. Use one private network-disabled Session across ordered parts of one invocation, never across events. Close it on every exit including cancellation or an uncertain receipt. The child checks the pinned model on load and discards audio and text after each exchange. The model stays warm within its lease. Keep the same model, beam and language settings.
+
+Only after the actual hosted connector and bridge verify both pages of `check_audio_playback(byte_limit=196608)` at offsets 0 and 196608, complete digest, decode and speech, use that limit on staged reads. This selects a separate synthetic fixture of 213220 bytes. The 98304 default and original synthetic sample remain available. Choose before private reads. Never retry an uncertain transfer with another size. Verify every offset and digest, even on one page.
+
+Submit only already released, ordered in-memory pages as a list or tuple. Lazy iterators still need authorization before iteration. Require exact online verification before decode, each retry and release. The last callback can serve as the pre-report check only when immediately followed by that report in the same execution with unchanged authorization, part and digest. Verify afresh after any intervening delay or yield. HA independently checks the report. Keep the pending handle across yields and service callbacks immediately. Record stage elapsed times without identifiers or media. Grok retains its HA transcription provider.
+
 ## Early status on Dot
 
 From 0.0.247, after an accepted owner start, check the live route, exact audio quote or direct audio reaction and explicit intent. For transcription or a translation that requires listening, make the first eligible audio call **before** attaching the private computer, loading the model or running the synthetic speech test. Use the same account-qualified `get_invocation_audio` with `progress_action="preflight"`, the original invocation fields and paired identity where applicable. Omit part, offsets, limits, digest and failure stage. Do not send notices for unrelated replies, ambiguous requests or mere mentions of audio.

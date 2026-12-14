@@ -1,5 +1,7 @@
 # Project rules
 
+For Dot 0.0.248, [verify the private session and optional larger audio pages](docs/voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+
 On .247 check [early Dot status](docs/voice-progress.md#early-status-on-dot) before private setup. Test no bytes, no lease extension, no duplicate send and one receipt through recognition.
 
 For [staged voice progress](docs/voice-progress.md) verify the request locale, signed notice, same-event part digests and Dot-local completion separately. Never count a transferred part as recognized. Keep expired Drive fixtures restricted. Reuse the [portable voice lifecycle](docs/voice-architecture.md) for bounded retries, lease-aware waits and partial results.

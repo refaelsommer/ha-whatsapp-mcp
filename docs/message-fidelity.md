@@ -1,5 +1,7 @@
 # Message fidelity for Dot
 
+For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 
 Keep account identity attached to every chat/message reference. Text, captions,
@@ -108,7 +110,7 @@ Decode complete parts with FFmpeg to signed little-endian mono PCM at 16 kHz. No
 
 **Transfer one part at a time**
 
-1. Start with `part=0` and `byte_offset=0`. Omit Grok’s `language` and `offset`. Optional `byte_limit` accepts 8192, 32768, 65536 or 98304 decoded bytes (default 98304).
+1. Start with `part=0` and `byte_offset=0`. Omit Grok’s `language` and `offset`. Optional `byte_limit` accepts 8192, 32768, 65536, 98304 or (from 0.0.248) 196608 decoded bytes (default 98304).
 2. Read `structuredContent.audio_base64` inside private code. Verify the expected part number, total parts, MIME type, byte offset, decoded `byte_count` and `chunk_sha256`. Append in order. Follow `next_byte_offset` within this part only.
 3. On `part_complete`, verify `part_bytes` and `part_sha256` before decoding the complete Ogg/Opus part. Transcribe locally in the spoken language. Follow `next_part` with `byte_offset=0`. Prepared audio expires after five minutes idle. No transcript cache is used.
 4. Preserve order across parts and flag gaps. Translate or summarize as requested. Follow [the common delivery rules](#poll-read-and-answer).

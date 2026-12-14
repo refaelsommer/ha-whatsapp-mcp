@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 
 If discovery fails on startup, check the protected HA catalog diagnostic and wait for the account workers to be available before refreshing hosted tools. See [catalog troubleshooting](invocation-triggers.md#discovery-troubleshooting).

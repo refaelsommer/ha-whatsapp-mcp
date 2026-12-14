@@ -6,7 +6,7 @@ on a command line. Create one Session per invocation. No messaging or HA calls h
 """
 from base64 import b64decode
 from voice_pipeline import (Attempt, Failure, Gap, MAX_LEASE_SECONDS, Part, Pending, Result,
-                            TranscriptionPipeline, authorized as _authorized,
+                            TranscriptionPipeline, authorize_assembly,
                             require as _require, remaining as _remaining)
 import errno
 from hashlib import sha256
@@ -23,7 +23,7 @@ MODEL_REVISION = '536b0662742c02347bc0e980a01041f333bce120'
 WEIGHTS = '3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671'
 MODEL_FILES = {'model.bin', 'config.json', 'vocabulary.txt', 'tokenizer.json'}
 MAX_PART = 500 * 1024
-MAX_CHUNK = 96 * 1024
+MAX_CHUNK = 192 * 1024
 RATE = 16000
 MAX_SECONDS = 2700
 MAX_PART_SECONDS = MAX_SECONDS // 20 + 2
@@ -92,96 +92,169 @@ def _decode(data, deadline):
     return pcm
 
 
-def _child(pipe, pcm, folder, hashes, language):
-    stage = 'model'
+def _load_model(folder, hashes):
+    os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
+    if version('faster-whisper') != '1.2.1' or set(hashes) != MODEL_FILES or hashes['model.bin'] != WEIGHTS:
+        raise Failure('model')
+    root = Path(folder)
+    if not root.is_absolute() or {p.name for p in root.iterdir()} != MODEL_FILES:
+        raise Failure('model')
+    for filename in MODEL_FILES:
+        path = root / filename
+        if path.is_symlink() or not path.is_file():
+            raise Failure('model')
+        digest = sha256()
+        with path.open('rb') as source:
+            for block in iter(lambda: source.read(1024 * 1024), b''):
+                digest.update(block)
+        if digest.hexdigest() != hashes[filename]:
+            raise Failure('model')
+    from faster_whisper import WhisperModel
+    return WhisperModel(str(root), device='cpu', compute_type='int8', cpu_threads=2,
+                         num_workers=1, local_files_only=True)
+
+
+def _recognize(model, pcm, language):
+    import numpy as np
+    audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768
+    # Remove only leading/trailing silence. Keep quiet gaps between speakers.
+    frame = RATE // 50
+    active = np.flatnonzero(np.maximum.reduceat(np.abs(audio), np.arange(0, len(audio), frame)) > 0.001)
+    if not active.size:
+        raise Failure('no_speech')
+    audio = audio[max(0, active[0]*frame - RATE//2):(active[-1]+1)*frame + RATE//2]
     try:
-        os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
-        if version('faster-whisper') != '1.2.1' or set(hashes) != MODEL_FILES or hashes['model.bin'] != WEIGHTS:
-            raise Failure(stage)
-        root = Path(folder)
-        if not root.is_absolute() or {p.name for p in root.iterdir()} != MODEL_FILES:
-            raise Failure(stage)
-        for filename in MODEL_FILES:
-            path = root / filename
-            if path.is_symlink() or not path.is_file():
-                raise Failure(stage)
-            digest = sha256()
-            with path.open('rb') as source:
-                for block in iter(lambda: source.read(1024 * 1024), b''):
-                    digest.update(block)
-            if digest.hexdigest() != hashes[filename]:
-                raise Failure(stage)
-        import numpy as np
-        from faster_whisper import WhisperModel
-        model = WhisperModel(str(root), device='cpu', compute_type='int8', cpu_threads=2,
-                             num_workers=1, local_files_only=True)
-        stage = 'recognition'
-        audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768
-        # Remove only leading/trailing silence. Keep quiet gaps between speakers.
-        frame = RATE // 50
-        active = np.flatnonzero(np.maximum.reduceat(np.abs(audio), np.arange(0, len(audio), frame)) > 0.001)
-        if not active.size:
-            stage = 'no_speech'
-            raise Failure(stage)
-        audio = audio[max(0, active[0]*frame - RATE//2):(active[-1]+1)*frame + RATE//2]
-        try:
-            segments, _ = model.transcribe(audio, language=language, beam_size=5,
-                                           condition_on_previous_text=False, vad_filter=False)
-            text = ' '.join(segment.text.strip() for segment in segments).strip()
-        except OSError as exc:
-            # Only a confirmed local resource error, never an ambiguous pipe failure.
-            if exc.errno == errno.EAGAIN:
-                stage = 'recognition_resource'
-            raise
-        pipe.send((None, text) if text else ('no_speech', ''))
-    except Exception:
-        pipe.send((stage, ''))
+        segments, _ = model.transcribe(audio, language=language, beam_size=5,
+                                       condition_on_previous_text=False, vad_filter=False)
+        text = ' '.join(segment.text.strip() for segment in segments).strip()
+    except OSError as exc:
+        # Only a confirmed local resource error, never an ambiguous pipe failure.
+        if exc.errno == errno.EAGAIN:
+            raise Failure('recognition_resource') from None
+        raise
+    _require(bool(text), 'no_speech')
+    return text
+
+
+def _child(pipe, folder, hashes, language):
+    """A single invocation owns this process. Retain no part or text between calls."""
+    model = None
+    wait = MAX_LEASE_SECONDS
+    try:
+        while pipe.poll(wait):
+            sequence, deadline, pcm = pipe.recv()
+            stage = 'model'
+            text = ''
+            try:
+                _remaining(deadline)
+                if model is None:
+                    model = _load_model(folder, hashes)
+                _remaining(deadline)
+                stage = 'recognition'
+                text = _recognize(model, pcm, language)
+                _remaining(deadline)
+                stage = None
+            except Failure as exc:
+                stage = str(exc)
+            except Exception:
+                pass  # Never send exception details or PCM to the controller.
+            pipe.send((sequence, stage, text if not stage else ''))
+            del pcm, text
+            if stage and stage != 'recognition_resource':
+                return
+            wait = _remaining(deadline)
+    except (Failure, EOFError, OSError):
+        pass
     finally:
         pipe.close()
 
 
-def _receive(reader, frame):
-    # One blocking reader preserves the entire framed result across controller yields.
+def _exchange(pipe, request, frame):
+    # Both writing PCM and reading the entire reply can block. One thread owns
+    # the exchange across all controller yields; never resend on a short poll.
     try:
-        frame.set_result(reader.recv())
-    except (EOFError, OSError, ValueError):
+        pipe.send(request)
+        frame.set_result(pipe.recv())
+    except Exception:
         frame.set_exception(Failure('incomplete_frame'))
 
 
-def _infer(pcm, folder, hashes, language, deadline):
-    _remaining(deadline)
-    ctx = multiprocessing.get_context('spawn')
-    reader, writer = ctx.Pipe(duplex=False)
-    child = ctx.Process(target=_child, args=(writer, pcm, folder, hashes, language))
-    pump = None
-    try:
-        child.start()
-        writer.close()
-        frame = Future()
-        pump = Thread(target=_receive, args=(reader, frame), daemon=True)
-        pump.start()
-        try:
-            error, text = frame.result(timeout=_remaining(deadline))
-        except TimeoutError:
-            raise Failure('lease_deadline') from None
-        _remaining(deadline)
-        if error:
-            raise Failure(error)
-        return text
-    finally:
-        writer.close()
-        if child.pid:
-            child.join(1)
-            if child.is_alive():
-                child.terminate()
-                child.join(1)
+class _Recognizer:
+    """One in-flight exchange. No pool, no shared mutable model across owners."""
+    def __init__(self, config):
+        self.config = config
+        self.child = self.pipe = None
+        self.sequence = 0
+        self.deadline = None
+        self.lock = Lock()
+        self.closed = False
+
+    def _stop(self, abort):
+        if self.pipe is not None:
+            self.pipe.close()
+            self.pipe = None
+        child, self.child = self.child, None
+        if child is not None:
+            if child.pid:
+                if not abort:
+                    child.join(1)
                 if child.is_alive():
-                    child.kill()
-                    child.join()
-            child.close()
-        if pump and pump.ident is not None:
+                    child.terminate()
+                    child.join(1)
+                    if child.is_alive():
+                        child.kill()
+                        child.join(1)
+            if not child.is_alive():
+                child.close()
+
+    def close(self, abort=True):
+        with self.lock:
+            self.closed = True
+            self._stop(abort)
+
+    def exchange(self, pcm, deadline):
+        frame = Future()
+        with self.lock:
+            _require(not self.closed, 'closed')
+            if self.child is not None:
+                try:
+                    _remaining(self.deadline)
+                except Failure:
+                    # The last result was collected. A later authorized part can
+                    # have a renewed lease after the idle child has retired.
+                    self._stop(True)
+            _remaining(deadline)
+            if self.child is None:
+                ctx = multiprocessing.get_context('spawn')
+                self.pipe, endpoint = ctx.Pipe(duplex=True)
+                try:
+                    self.child = ctx.Process(target=_child, args=(endpoint, *self.config), daemon=True)
+                    self.child.start()
+                finally:
+                    endpoint.close()
+            self.deadline = deadline
+            self.sequence += 1
+            request = (self.sequence, deadline, pcm)
+            pump = Thread(target=_exchange, args=(self.pipe, request, frame), daemon=True)
+            pump.start()
+        try:
+            sequence, error, text = frame.result(timeout=_remaining(deadline))
+            _remaining(deadline)
+            _require(sequence == self.sequence, 'incomplete_frame')
+            if error:
+                raise Failure(error)
+            return text
+        except TimeoutError:
+            self.close()
+            raise Failure('lease_deadline') from None
+        finally:
+            if not frame.done():
+                self.close()
             pump.join(1)
-        reader.close()
+
+
+def _infer(pcm, recognizer, deadline):
+    return recognizer.exchange(pcm, deadline)
 
 
 class Session:
@@ -192,11 +265,21 @@ class Session:
     """
     def __init__(self, model_dir, verified_hashes, language=None):
         _require(language in (None, 'he', 'en'), 'language')
-        self._config = model_dir, dict(verified_hashes), language
+        self._recognizer = _Recognizer((model_dir, dict(verified_hashes), language))
         self.pipeline = TranscriptionPipeline()
         self._decoded_samples = 0
         self.failed = False
         self._lock = Lock()
+
+    def close(self):
+        """Call on early stop, including a denied or unconfirmed report."""
+        self._recognizer.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     @property
     def completed(self):
@@ -211,13 +294,14 @@ class Session:
         return self.pipeline.gaps
 
     def submit(self, chunks, *, lease_expires, authorize):
-        deadline = self.pipeline.lease_deadline(lease_expires)
-        _require(callable(authorize), 'authorization')
-        _remaining(deadline)
         _require(self._lock.acquire(False), 'busy')
         try:
+            deadline = self.pipeline.lease_deadline(lease_expires)
+            _require(callable(authorize), 'authorization')
+            _remaining(deadline)
             return Pending(lambda: self._process(chunks, deadline, authorize), deadline)
         except BaseException:
+            self.close()
             self._lock.release()
             raise
 
@@ -227,9 +311,9 @@ class Session:
     def _process(self, chunks, deadline, authorize):
         try:
             index = self.completed + len(self.gaps)
-            _require(not self.failed and not self.pipeline.closed, 'closed')
+            _require(not self.failed and not self.pipeline.closed and not self._recognizer.closed, 'closed')
             self.failed = True
-            _authorized(authorize, deadline)
+            authorize_assembly(chunks, authorize, deadline)
             try:
                 data, part = _assemble(chunks, index, self.pipeline.total)
             except Failure:
@@ -248,14 +332,17 @@ class Session:
                         _require(self._decoded_samples + count <= RATE * MAX_SECONDS, 'duration')
                         self._decoded_samples += count
                     stage = 'recognition'
-                    return Attempt(_infer(pcm, *self._config, limit), len(pcm)//2)
+                    return Attempt(_infer(pcm, self._recognizer, limit), len(pcm)//2)
                 except Failure:
                     raise
                 except Exception:
                     raise Failure(stage) from None
 
             result = self.pipeline.process(part, attempt, authorize=authorize, deadline=deadline, local=True)
+            _require(not self._recognizer.closed, 'closed')
             self.failed = False
             return result
         finally:
+            if self.failed or self.pipeline.closed:
+                self._recognizer.close(abort=self.failed)
             self._lock.release()

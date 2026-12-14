@@ -96,6 +96,18 @@ def authorized(authorize, deadline):
     remaining(deadline)
 
 
+def authorize_assembly(chunks, authorize, deadline):
+    """Already released pages only need local integrity checks before process().
+
+    Iteration of a lazy source can fetch more media, so authorize it before
+    consuming anything. Never carry a grant across assembly. process() checks
+    again before decode/inference, each retry and release of a result or gap.
+    """
+    remaining(deadline)
+    if type(chunks) not in (list, tuple) or any(type(page) is not dict for page in chunks):
+        authorized(authorize, deadline)
+
+
 class TranscriptionPipeline:
     """Ordered session. Only a fully verified local part can opt into bounded recovery."""
     def __init__(self):

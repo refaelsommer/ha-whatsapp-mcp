@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+For Dot 0.0.248, [verify the private session and optional larger audio pages](../docs/voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+
 From 0.0.241 an enrolled owner can also invoke the responder in a DM or group with dashboard Write permission. MCP verifies the exact reply chat for each request. History, member and QR permissions remain separate.
 
 **History for new phones** · In 0.0.238, administrators using HA for both bots can [opt in to automatic history enrollment](../docs/context-handoff.md#automatic-history-for-linked-accounts). Keep the existing managed account list. Paired phones use their own self-chat only. Earlier WhatsApp messages are never imported by this setting.

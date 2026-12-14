@@ -300,9 +300,9 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value
         if part is not None:
-            # Only multi-page parts need intermediate edits. Keep recognition
+            # Keep the ready notice for a large part even on a single wide page. Keep recognition
             # coverage unchanged until a verified report. Never hold the job lock here.
-            if staged and progress_action == 'read' and notify and value['part_bytes'] > value['byte_count']:
+            if staged and progress_action == 'read' and notify and value['part_bytes'] > min(CHUNK_BYTES, value['byte_count']):
                 if not byte_offset or value['part_complete']:
                     notify(stage='part_ready' if value['part_complete'] else 'sending_part',
                            part=part+1, total=value['parts'], gaps=value['gaps'])

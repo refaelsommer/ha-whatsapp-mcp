@@ -1,5 +1,7 @@
 # Voice service boundaries
 
+For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+
 ## Existing implementation
 
 The transcription service is a set of functions and one shared job registry. [Startup](../whatsapp_mcp/run.py) calls [`ServicesProvider.create`](../whatsapp_mcp/services_provider.py), which builds [`Workers`](../whatsapp_mcp/workers.py). Each Workers instance owns one [`voice_service.VoiceJobs`](../whatsapp_mcp/voice_service.py) shared by its account routes. There is no separate `TranscribeService` class in this implementation.

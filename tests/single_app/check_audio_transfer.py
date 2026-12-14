@@ -13,7 +13,7 @@ from time import monotonic, sleep
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'whatsapp_mcp'))
 import audio_transfer as transfer
 from cloud_listener import CloudServer, Handler
 from named_chat_reads import ApprovedChatReads, CHAT_MEDIA

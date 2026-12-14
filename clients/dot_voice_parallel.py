@@ -96,11 +96,13 @@ class ParallelSession:
                 return 0
             return min(self.width - len(self._slots), (self.total or 20) - self.next_part)
 
-    def _start(self):
+    def _start(self, total):
         ctx = multiprocessing.get_context('spawn')
         with ExitStack() as peers:
             endpoints = []
-            for _ in range(self.width):
+            # The authenticated window remains unchanged on the wire. A
+            # verified shorter recording can never use its surplus lanes.
+            for _ in range(min(self.width, total)):
                 incoming, send = ctx.Pipe(duplex=False)
                 peers.enter_context(incoming)
                 self._pipes.append(send)
@@ -184,7 +186,7 @@ class ParallelSession:
                 require(part.start_ms == self._end_ms and
                         part.start_ms < part.end_ms <= worker.MAX_SECONDS * 1000, 'sequence')
                 if self._child is None:
-                    self._start()
+                    self._start(part.total)
                 slot = _Slot(part, deadline, authorize)
                 self._slots[part.index] = slot
                 self.next_part += 1

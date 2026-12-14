@@ -86,6 +86,24 @@ class Parallel(unittest.TestCase):
         session.submit(pages(session.next_part, total, session.width),
                        authorize=auth, lease_expires=time.time()+seconds)
 
+    def test_allocate_only_usable_lanes_without_changing_window(self):
+        for total in (1, 2, 3, 8, 9):
+            with self.subTest(total=total):
+                session = self.session('barrier', 8)
+                checks = [Mock(return_value=True) for _ in range(total)]
+                for index in range(total):
+                    while session.capacity:
+                        self.submit(session, total, checks[session.next_part])
+                    self.assertEqual(session.width, 8)
+                    self.assertEqual(len(session._pipes), 2 * min(total, 8))
+                    result = session.poll(5)
+                    self.assertEqual((result.part, result.text), (index, str(index)+'/1'))
+                    self.assertEqual(checks[index].call_count, 2)
+                    session.confirm(receipt(session, result))
+                self.assertTrue(session.done)
+                self.assertFalse(session._pipes)
+                self.assertIsNone(session._child)
+
     def test_six_real_threads_one_host_twenty_ordered_receipts(self):
         session = self.session('barrier', 6)
         checks = [Mock(return_value=True) for _ in range(20)]

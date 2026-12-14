@@ -87,3 +87,13 @@ Isolated candidate only. Invoke the same eight positional arguments as the short
 | 2 | Ready emission or later failure, including deliberate abort |
 
 The previous launcher returned 2 for every error. Never infer a historical cause from that number. No untrusted strings or exception details are emitted. A missing ready record still stops the run, regardless of exit status.
+
+### Pre-interpreter gate for a separate recovery candidate
+
+The r79 path used a venv symlink. A diagnostic on the retained cloud found a different resolved Python hash with the same path and a matching service manifest. The version string alone cannot identify the approved bytes. Do not refresh a digest from the changed installation. Recover an independently verified distribution and stage a separate private runtime with a regular executable, immutable dependency view and a separately verified manifest. Check the standard library and packages against their approved provenance. A regular executable alone does not attest its libraries.
+
+Verify launch-short.sh independently before use. The Linux host supplies absolute canonical paths and approved hashes from its private deployment binding. Launch without a login shell or inherited environment. Use only the matching reviewed short caller and original sealed service sources, separate from later long-worker candidates.
+
+    /usr/bin/env -i /bin/sh /absolute/launch-short.sh PYTHON PYTHON_SHA SHORT_PY_SHA BUNDLE MANIFEST_SHA DIRECTORY SHORT_PINS_SHA REHEARSE_PY_SHA UNIX_EXPIRY auto NONCE32HEX
+
+Exits 40–46 indicate argument count, executable path, Python digest, caller, helper, index or manifest failure respectively. Reject these before any audio. The ordinary inner checks still apply. Never silently replace a pin, modify an armed release or reuse a consumed attempt.

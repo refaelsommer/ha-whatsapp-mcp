@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Short-note startup candidate** · [Early preparation](../docs/voice-whole-note.md#early-preparation) is limited to a fresh, authorized owner request in the primary self-chat. A separate trusted handler must be bound and verified before use. Stock 0.0.249 lacks these controls. The previous pilot is closed.
+
 **Private voice notes** · The [whole-note candidate](../docs/voice-whole-note.md) needs a separately verified private Dot installation. Only use `whole=true` if the active read schema advertises it. The ordinary audio route and Grok provider are unchanged.
 
 Dot on 0.0.249 uses [one private session](../docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. The [parallel recognition option](../docs/voice-progress.md#parallel-recognition-candidate) can overlap recognition inside Dot. Keep the default until the actual private host passes verification.

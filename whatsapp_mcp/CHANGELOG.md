@@ -1,5 +1,6 @@
 ## Unreleased · whole voice notes
 
+- Add an optional path for a new, directly quoted owner note in Person A SELF. Confirm the original preparation notice, then reserve one bounded download while the trusted host gets ready. Support cancellation, prevent repeat downloads and label the current stage in English and Hebrew. Only a later authorized read can release bytes. The dispatch adapter and private model warmup are staged separately. No existing one-use test is rearmed.
 - Add an optional whole-recording read for up to two minutes on the existing authenticated audio route. Preserve compatible Opus packets when a decoded comparison passes. Require one recognition receipt even when transfer needs more than one page. No responder is switched by installing the server.
 
 ## 0.0.249

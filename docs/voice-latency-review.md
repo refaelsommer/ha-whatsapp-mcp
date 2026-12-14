@@ -1,5 +1,7 @@
 # WhatsApp voice latency review · 14 December 2026
 
+**Current finding.** [Synthetic dispatch and worker measurements](voice-performance.md#short-note-startup-evidence) confirm that the private model can warm before audio arrives. The largest observed delay was before the private program could run. Prioritize a trusted first-action handler over further model or segmentation tuning for short notes.
+
 **Updated after the design discussion.** All three trials are closed. [NOTE1 timing and next design questions](voice-performance.md#note1-owner-result--december-14) cover dispatch, host entry and model warmup. The owner selected the [whole-note approach](voice-whole-note.md) for short speech first. Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No change to the long route is part of the short trial.
 
 ## Baseline immediately before long recordings

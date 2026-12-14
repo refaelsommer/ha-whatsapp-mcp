@@ -2,6 +2,8 @@
 
 ## Optional whole recording
 
+The [early preparation candidate](voice-whole-note.md#early-preparation) makes the host responsible for prompt dispatch, the responder lease, final delivery and reconciliation. The existing HA job registry owns preparation, cancellation and bounded retention. The sealed, per-invocation recognizer owns model loading and decoding. A private worker can load weights while waiting for an authorized handoff. It cannot invoke account tools or request additional media.
+
 [Whole-note intake](voice-whole-note.md) keeps the same authorized owner route, worker job registry, part digest and report ledger. For an explicit staged whole read only, HA can return a single recording of up to 120 seconds. Compatible mono Opus is remuxed without source tags and compared sample for sample. If that check fails, HA encodes once from the validated PCM. Transport pages never select recognition boundaries. The private [entry](../clients/dot_voice_note.py) checks the envelope before passing the complete in-memory recording to [one recognizer](../clients/dot_voice_whole.py). Each worker is disposable, with no network, credentials, messages or account state. Host authentication and delivery stay outside it. The ordinary long-note policy is unchanged.
 
 For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.

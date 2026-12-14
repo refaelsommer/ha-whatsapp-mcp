@@ -16,11 +16,34 @@ The start round trip included 11.869 s before handler entry, 0.452 s through HA 
 
 The outer host applied a 90 s admission threshold with 78.208 s left. The [installed launcher](../clients/dot_voice_note.py) separately requires more than 75 s to start and the procedure requires more than 75 s before reading. Its 15 s cleanup reserve is within the fixed deadline. The original lease was still valid. Dropping the outer threshold alone would leave 3.208 s above the read gate, less than the ~10 s public check in the stock-format rehearsal. That comparison is illustrative, not a live measurement.
 
+## Short note startup evidence
+
+**Recommendation, December 14.** Prioritize the [trusted first-action handler](voice-whole-note.md#early-preparation). The two live intervals before the start call and between notice and host entry add up to **203.741 seconds**. The 69.253 seconds between start return and the notice must also be measured independently. There was no private model load in the failed trial. Shortening recognition alone cannot recover these intervals.
+
+### Managed private worker
+
+Commit `7d513a4c` passed a hosted PTY check on an isolated installation with the pinned service and model. The public check used fresh hosted pages and a separate local public child. The 11-second generated recording used the stock 24 kb/s mono Opus format, 34,071 bytes, one page, two terminal fragments and automatic language selection. The original read, both authorizations and report were simulated.
+
+| Stage | Measured time | Scope |
+| --- | ---: | --- |
+| Launch to public ready | 5.982 s | Actual sealed public proof and exit |
+| Read and first authorization | 2.000 s and 2.002 s | Injected waits, no live download |
+| Private model loading | 1.697 s | Started 7 ms after private fork and ready by 1.705 s |
+| First authorization from fork | 4.016 s | Model already ready for 2.311 s. Zero additional model wait |
+| Decode and recognition | 0.101 s and 3.857 s | Actual worker. First grant to recognition took 3.982 s |
+| Launch to verified result and exit | **13.994 s** | Correct known phrase. Excludes the owner wake and real connector or delivery |
+
+The intervals overlap. This single trial demonstrates that loading can be hidden during a wait for authorization. It does not establish the amount saved on WhatsApp. An independent cancellation after transfer and before the first grant produced zero verifications, reports or results and no remaining children. The harness used the scoped parent process ID check because the host lacked its expected process list file.
+
+### Local dispatch and server integration
+
+Commit `8422c318` connects a synthetic event to the actual dispatch code, temporary HA action journal, scoped tools, generated 11-second speech, FFmpeg, digest verification, progress edits and original finish. HTTP download, host confirmation, recognition and the WhatsApp provider were simulated. One local sample took 0 ms at millisecond resolution from event entry to calling start, 8 ms for start including 5 ms in the HA handler, 19 ms for the notice and 0 ms from notice return to initiating host setup. The in-memory download took 1 ms, preparation took 174 ms and its callbacks took 37 ms. The mock finish call took 418 ms, including 412 ms to simulated acceptance. The whole fixture took 776 ms. **Do not add this duration to the hosted result or treat it as a live forecast.**
+
+The trusted host reports bounded durations only. The start round trip minus HA time includes both directions and any unmeasured queueing. Never label it one-way bridge latency. The server logs aggregate worker download, preparation and callback milliseconds. The child exposes numeric model, handoff, decode and recognition intervals. The dispatcher checks the final digest, exit, receipt, reaction and lease release. Tests reject duplicate triggers, changed quotes, revoked or expired authority, late results and mode changes after restart.
+
 ### Before another trial
 
-1. Prove a fixed path from a fresh authenticated trigger to immediate start and private host entry. The installed program solves only the work after entry. Identify how a trusted host can invoke it without rebuilding the outer tool logic each time. Time dispatch, journal operations, environment selection and host entry separately. Compare repeated cold and warm synthetic wakes including authorization delays. A terminal-only benchmark cannot clear this gate.
-2. Test overlapping model warmup with authorized download and preparation. The [preflight operation](../whatsapp_mcp/voice_service.py) currently only posts a notice. The [private worker](../clients/dot_voice_whole.py) loads weights after receipt, authorization and decoding. A separate fresh private child could warm the model without any owner bytes while the approved source is prepared. Keep public and private processes separate, release no private bytes before both public proofs, and check current authority before recognition and delivery. Measure wall time, memory contention, cancellation and exit. No change to grants or timeouts is implied.
-3. Compare total request-to-reply latency, including the wake. Require a reviewed working path and distinct owner authorization before deployment or another live trial. Do not reuse any previous recording or marker.
+Prove that authenticated ingress actually invokes this prebound handler and selects the approved private host without waiting on a model turn. The current Slack subscription alone does not supply that binding. Compare repeated warm and cold synthetic events from ingress through the same-chat receipt. Include private host verification, the original one-use journal operation and bridge time. Release only after a separate review and owner authorization. No previous recording or marker may be reused.
 
 ## Whole note comparison · December 14
 

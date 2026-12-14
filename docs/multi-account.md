@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Short-note dispatch candidate
+
+The [new dispatch and warmup path](voice-whole-note.md#early-preparation) has [synthetic evidence](voice-performance.md#short-note-startup-evidence) only. There was no cutover. The active primary SELF pilot remains consumed. Neither Person B nor enrolled accounts advertise the candidate controls. The current assignments, permissions, other automations, long audio and Grok behavior are unchanged.
+
 ## December 14, 2026 · Whole-note pilot
 
 The [single-use compatibility trial](voice-whole-note.md#single-use-compatibility-trial-on-00249) is installed on Dot only, against the existing 0.0.249 server. Both synthetic speech inputs passed. Before and after the guarded change the queues were idle. Following release of the parent maintenance lock, native and MCP r81 matched. Both older trials were consumed, the new marker was unused, and no change was made to other routines, journal entries, assignments, grants, schedules, accounts or the long route. The subsequent [r81 owner attempt](voice-performance.md#note1-owner-result--december-14) consumed the marker and stopped before private launch. The failure receipt arrived about 306 seconds after the Slack notice. No transcript was generated. The server option for two-minute notes is branch-only. Grok keeps its own text provider.

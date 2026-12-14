@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+The recent short-note pilot is closed. [Faster startup](docs/voice-whole-note.md#early-preparation) is a development candidate. It overlaps server preparation with private host startup. The active Slack subscription still requires Dot to schedule the first tool call. See the [stage measurements](docs/voice-performance.md#short-note-startup-evidence).
+
 For the [private whole-note trial](docs/voice-whole-note.md), distinguish installed Dot code from the optional server change. Stock 0.0.249 can already return a single part for a very short note. Do not send the new `whole` argument to that version.
 
 Dot on 0.0.249 uses [one private session](docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. The [parallel recognition option](docs/voice-progress.md#parallel-recognition-candidate) requires separate hosted verification. Check the [startup lease and renewal key](docs/voice-progress.md#starting-under-the-original-owner-lease) for native and enrolled accounts.

@@ -103,6 +103,8 @@ Use the live account prefix from `list_accounts({})`. Verify the designated auto
 
 ## Optional local voice transcription
 
+The [early preparation candidate](voice-whole-note.md#early-preparation) is for isolated testing only. Keep it out of an ordinary installation. Do not import a previous trial marker or its private binding.
+
 **Dot.** Dot receives audio and transcribes inside its own runtime. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. Dot can use its own private Faster-Whisper. Do not call HA Whisper, a third-party service or an alternate archive route.
 
 **Grok.** [Configure the HA Whisper app](message-fidelity.md#grok-speech-recognition-in-home-assistant) with a multilingual model and verify private Wyoming connectivity. Grok receives text and handles any requested translation. Both paths require standing media access and a fresh authorized owner invocation.

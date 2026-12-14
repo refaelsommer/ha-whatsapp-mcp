@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+Keep [preparing short notes during host startup](voice-whole-note.md#early-preparation) disabled. It requires an authenticated event handler and a separately reviewed release. A native instruction to call start first does not guarantee immediate execution.
+
 Dot on 0.0.249 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. Leave parallel recognition off for a fresh install. The [0.0.249 setup and acceptance checks](voice-progress.md#parallel-recognition-candidate) require a matching private adapter and worker bundle.
 
 Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window. Pin the [sealed terminal environment](voice-progress.md#serialized-private-terminals) before starting the interpreter.

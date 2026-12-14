@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 14, 2026 · Short-note startup
+
+- [x] Verify immediate start in a local event handler, one background preparation per verified quote and model warmup in a separate sealed process with synthetic speech. See [timings and limits](voice-performance.md#short-note-startup-evidence).
+- [ ] Establish the [trusted ingress binding](voice-whole-note.md#early-preparation) with independent hosted dispatch and same-chat receipt evidence. Require separate approval before a live change. The consumed one-time trials stay closed.
+
 ## December 14, 2026 · Parallel recognition candidate
 
 - [x] Stage opt-in bounded part release, ordered reporting and isolated synthetic tests. See [performance evidence](voice-performance.md).

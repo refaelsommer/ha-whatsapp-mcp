@@ -37,3 +37,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Verify the installed private adapter, hosted controller and matching backup. Never replay a cancelled recording.
 - [ ] Separate owner test when available. Time a fresh authorized run through actual WhatsApp delivery and lease release. Do not wait for this test before starting the deferred lookup.
 - [x] Record [measured results](voice-performance.md#completed-hosted-trial-and-limits), deployment limits and unresolved issues. Track manual delivery separately and do not claim it from synthetic results.
+
+## Project lookup follow-up
+
+- [ ] Resolve the separate mixed project question. The hosted responder declined before contacting the target, including a narrower fixture check. No server permission denial or project flag was observed. A developer response obtained separately establishes a UI change and preview labels only. A local preview address does not establish a published link.
+- [x] Check the standalone artifact boundary. A filename and digest on another host do not transfer a file. The responder reported support for an explicitly shared, verified private attachment or Library reference. That would answer from a snapshot only. No attachment was transferred.
+- [ ] Verify the isolated coworker route independently. The separate candidate passed offline signed multi-question and member-policy checks. Group routing is disabled in production. Do not attach the primary owner's private project connector to the group.

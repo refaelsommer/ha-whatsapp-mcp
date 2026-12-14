@@ -1,0 +1,22 @@
+# Active goal · Fast transcription and two-way Codex project answers
+
+Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
+
+## Work assignments
+
+| Lane | Responsibility | Verification |
+| --- | --- | --- |
+| Project relay | Audit the responder's authorization, journal and Codex connector contract | One correlated answer back to the original authorized SELF chat and confirmed release |
+| Audio architecture | Benchmark a bounded window of independent parts with ordered delivery | Reordering, cancellation, missing parts and revocation tests |
+| Private recognition | Compare worker counts on identical synthetic audio on the actual approved private host | Throughput, memory, output quality, order and tail latency |
+| Independent testing | Test pacing, failure and authorization boundaries outside the implementation lane | No skipped checks, stale edits or sensitive logs |
+| Integration | Combine findings, maintain docs, run CI and coordinate host changes | Verified release, responder and backup parity, no interruption to active jobs |
+
+## Acceptance
+
+- [x] Confirm [project routing](dot-operating-guide.md#project-questions-through-codex) with an internal correlated send and read on an approved Codex thread. Verify Dot's native instructions and MCP backup match.
+- [ ] Prove a genuine owner request reaches an authorized project, returns the requested facts in the original WhatsApp chat, and releases its lease. Check project restrictions separately.
+- [x] Document the [audio baseline](voice-performance.md) including preflight and unexplained time outside HA.
+- [ ] Compare independent worker counts beyond two up to a safe plateau on the private host. Keep recognition quality, live checks, bounded recovery, truthful progress and cancellation.
+- [ ] Verify the best safe implementation with synthetic long recordings including the 45-minute boundary, then check deployment and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
+- [ ] Record measured results, deployment limits and unresolved issues. Keep the goal open until both end-to-end checks pass.

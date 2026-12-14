@@ -113,3 +113,13 @@ The owner prioritized an actual short personal SELF transcription and receipt. L
 - [x] Separate the hosted authority from the reusable [one-page terminal](../scripts/dot-voice-build/README.md#short-note-terminal-candidate). Verify the CLI with simulated service responses, including corrupted pages, lease reserve, refusal, unconfirmed close and incorrect receipt. Check the outer frame sequence and independent byte verification.
 - [ ] Prove the exact one-page candidate and caller in the managed cloud with a fresh public control, synthetic short input, and cancellation. Verify the active instruction and backup before requesting a genuine new owner test. Until then the short path is staged only.
 - [ ] Measure start, preflight, time to first scoped read, recognition, one original-chat finish, provider receipt and lease release on the new request. No synthetic run counts as delivery.
+
+### Queued after short release · December 14
+
+Do not begin further long-recording implementation until the short path is live and ready for the owner's personal test. The owner initiates all real tests. No replay.
+
+- [ ] Use the shared Transcribe Service. Keep one original session, one model shared between parts, bounded concurrency, and ordered assembly. Track processing, measured progress, completion and failure per part.
+- [ ] Await the same handle while it signals activity. A short poll timeout cannot resubmit work or fail the request. Bound actual stalls with a watchdog inside the authoritative lease and overall deadline. Retry only confirmed transient failures up to twice. Preserve each exhausted part and time range as a gap, continue only when authorized, and label the result partial.
+- [ ] Exercise slow active workers, real stalls, out-of-order completion, retry success and exhaustion. Verify long delivery with separate measured download and recognition progress in the request language.
+
+Short candidate da1b8201 passed 83 Node checks and four outer protocol tests locally. All five CI jobs passed, including packaged runs on both architectures. This is independent of hosted acceptance and activation.

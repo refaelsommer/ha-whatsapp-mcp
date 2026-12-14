@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import secrets
 import sys
-from threading import Thread
+from threading import Event, Thread
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
@@ -16,7 +16,6 @@ class CloudListener(unittest.TestCase):
     def test_start_boundaries(self):
         from unittest.mock import Mock, patch
         from cloud_listener import Handler
-        from threading import Event
         token = secrets.token_hex(32)
         entered, release = Event(), Event()
         catalog = Mock(context_sync=None)
@@ -61,7 +60,7 @@ class CloudListener(unittest.TestCase):
                     self.assertTrue(all(r['operation']==prefix+'__invocation_start' for r in rows))
                     self.assertNotIn('private-',str(rows))
                     self.assertNotIn(token,str(rows))
-            handler = Mock(trace_operation='person_a__invocation_start')
+            handler = Mock(trace_operation='person_a__invocation_start',trace_preflight=False)
             handler.write_response.side_effect = BrokenPipeError('private-failure')
             with self.assertRaises(BrokenPipeError):
                 Handler.respond(handler, 200, {'result':{}})
@@ -112,6 +111,25 @@ class CloudListener(unittest.TestCase):
             from unittest.mock import patch
             import voice_outcome
             server.dot = True
+            for name in voice_outcome.DIRECT:
+                for refusal in (False,True):
+                    catalog.call_tool.side_effect = ValueError('private-source') if refusal else None
+                    catalog.call_tool.return_value = {'structuredContent':{'state':'preflight','notice_confirmed':True}}
+                    written = Event()
+                    def observe(line, **kwargs):
+                        if json.loads(line)['stage']=='write_returned':
+                            written.set()
+                    with patch('builtins.print',side_effect=observe) as logs:
+                        call(name,progress_action='preflight',event_ref='private-source')
+                        self.assertTrue(written.wait(2))
+                    rows = [json.loads(c.args[0]) for c in logs.call_args_list]
+                    self.assertEqual([r['stage'] for r in rows], ['dispatch'] +
+                        ([] if refusal else ['catalog_returned','voice_result']) + ['response','write_returned'])
+                    self.assertEqual(rows[0]['voice_action'],'preflight')
+                    self.assertEqual(len({r['request_id'] for r in rows}),1)
+                    self.assertNotIn('private-source',str(rows))
+                    self.assertNotIn(token,str(rows))
+            catalog.call_tool.side_effect = None
             import base64, hashlib
             self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
             self.assertIn('error',call('check_audio_playback',byte_limit=999999))

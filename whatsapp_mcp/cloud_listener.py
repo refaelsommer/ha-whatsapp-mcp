@@ -99,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
         self.trace_started = time.monotonic_ns()
         self.trace_auth = 'unchecked'
         self.trace_operation = 'unknown'
+        self.trace_preflight = False
 
     def trace(self, stage, **fields):
         print(json.dumps(dict(event='mcp_request', utc=datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
@@ -130,10 +131,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.write_response(status, data)
         except OSError:
-            if self.trace_operation.endswith('__invocation_start'):
+            if self.trace_preflight or self.trace_operation.endswith('__invocation_start'):
                 self.trace('write_failed')
             raise
-        if self.trace_operation.endswith('__invocation_start'):
+        if self.trace_preflight or self.trace_operation.endswith('__invocation_start'):
             self.trace('write_returned')
 
     def write_response(self, status, data):
@@ -218,7 +219,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.trace_operation = params['name']
             if params.get('name') in ('automation_action','automation_lease','context_db_search'):
                 self.trace_operation = params['name']
-            if self.trace_operation.endswith(('__invocation_start','__invocation_finish')):
+            args = params.get('arguments')
+            self.trace_preflight = (self.trace_operation in voice_outcome.DIRECT and
+                                    isinstance(args, dict) and args.get('progress_action') == 'preflight')
+            if self.trace_preflight:
+                self.trace('dispatch', voice_action='preflight')
+            elif self.trace_operation.endswith(('__invocation_start','__invocation_finish')):
                 self.trace('dispatch')
         try:
             if method == 'initialize':
@@ -246,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not voice_outcome.allowed(params.get('name'), self.server.dot):
                     return error(-32602, 'Unsupported audio operation')
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
-                if self.trace_operation.endswith('__invocation_start'):
+                if self.trace_preflight or self.trace_operation.endswith('__invocation_start'):
                     self.trace('catalog_returned')
                 if self.trace_operation in voice_outcome.INVOCATION_TOOLS:
                     detail = result.get('structuredContent') or {}

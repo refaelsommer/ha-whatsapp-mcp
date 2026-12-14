@@ -19,7 +19,7 @@ from voice_pipeline import Failure
 
 class ControlDeadline(unittest.TestCase):
     def setUp(self):
-        self.now = monotonic()
+        self.now = int(monotonic())
         session = ParallelSession('unused', {}, 'en', width=8)
         self.addCleanup(session.close)
         self.link = _Link(None, None, session)

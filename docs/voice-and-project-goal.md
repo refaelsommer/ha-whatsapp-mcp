@@ -55,3 +55,6 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 - [x] Verify a fresh one-part request through the original reply receipt and lease release with the revision 75 startup rule.
 - [ ] Reduce the measured 248-second latency. Include pre-cell preparation in the benchmark and retain the fresh proof and original authorization. Long delivery remains a separate check.
+
+- [x] Verify orderly hosted termination and 20 ordered simulated receipts after the transport timeout adjustment. [Observed results](voice-performance.md#hosted-transport-follow-up) include an unresolved word-count discrepancy.
+- [ ] Compare the divergent clip to its reference and test the final combined controller on the private host before promotion. A reduced mock exchange count does not demonstrate improved live speed.

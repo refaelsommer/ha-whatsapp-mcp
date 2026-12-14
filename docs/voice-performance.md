@@ -167,3 +167,9 @@ The one-page fixture needed 6 physical exchanges versus 10 and the 20-part fixtu
 ### Separate prepared-worker measurement
 
 An isolated test of a prepared command reached the benchmark cell after 96.677 seconds including other queued work. From cell entry, the fresh public fetch and staging took 6.405 seconds. The separate sealed public and short synthetic processes then took 9.805 and 7.061 seconds. Their 23.271-second combined interval excludes the earlier queue, final provider polling and live authorization or delivery costs. The hosted caller cannot import a module from the private computer directly. Do not copy credentials into that computer to avoid the hosted boundary.
+
+### Hosted transport follow-up
+
+The isolated 20-minute 10-second generated test with the staged Node entry, 45-second physical budget and 80-second idle guard completed in 592.949 seconds. All 20 reports were accepted in order with matching digests, 40 reads, 40 verifications and no gaps. The median simulated read, verification and report delays were 1.901, 2.001 and 2.101 seconds. All 1,640 exchanges completed (p95 344 ms, maximum 8.006 seconds). Shutdown confirmed both child exits. A separate cancellation during a live terminal exchange waited for settlement and confirmed one stop and no reports.
+
+The 20 speech anchors passed but four normalized transcripts differed from the serial controls. One contained 342 words against the control's 234. Neither count establishes accuracy without the known reference. No promotion. This run predates the staged callback timing and Python deadline changes. It did not test WhatsApp or actual long-message delivery.

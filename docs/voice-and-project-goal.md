@@ -2,6 +2,11 @@
 
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 
+## Required order
+
+1. Finish the transcription work first. This includes hosted acceptance, active controller and MCP backup parity, the long and 45-minute checks, cancellation, ordered results, visible progress, translation, and a timed fresh authorized owner run through verified WhatsApp delivery and lease release. Keep the cancelled recording untouched.
+2. Only after all transcription checks pass, resolve the outstanding three-part project lookup recorded in the private companion. Until then, defer investigation, project contact, rule changes and lookup tests for that item. Keep the overall goal open. Verify the fix through the original authorized WhatsApp route with one correlated project answer, an accurate explanation for unavailable portions, a receipt and release. Preserve member and owner boundaries without hardcoded field or URL exceptions.
+
 ## Work assignments
 
 | Lane | Responsibility | Verification |

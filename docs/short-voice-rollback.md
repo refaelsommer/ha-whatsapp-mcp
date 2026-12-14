@@ -96,3 +96,25 @@ Keep the known public check in a separate child. Supply synthetic Ogg pages
 only in response to ready/next. Match both authorizations and the single
 recognition report by digest. Require done, closed and process exit before
 mock delivery. No live connector or secret belongs in this harness.
+
+### December 14 isolated managed Linux result
+
+PASS at ffdb469a. The existing sealed small model ran real inference. Each
+accepted note used one fresh prewarmed child, one recognition job, two mock
+verifications and one mock report. The public proof used its own child.
+
+| Input | Bytes / pages | Control | Mock transfer | Model | Decode | ASR | Grant to recognized | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 11 s | 34,071 / 1 | 5.034 s | 2 ms | 2.141 s | 97 ms | 3.846 s | 6.151 s | 11.231 s |
+| 300 s | 923,324 / 5 | 5.153 s | 19 ms | 1.524 s | 624 ms | 36.619 s | 38.769 s | 43.984 s |
+
+The short output “The green bus arrived at 7 o'clock.” matched after
+normalization. The longer English fixture contained approximately 151 seconds
+of speech distributed across 300 seconds. Reference and output each had 507
+words with six edits (1.183% word error rate). All seven anchors matched,
+including “The silver lantern waits by the garden gate” and “The golden apple
+marks the final line.” The 301-second case stopped on part_end_ms before any
+private grant, inference or report. All children were reaped. All 12 local
+regression tests passed. No separate warm/cold comparison, continuous five
+minutes of speech, Hebrew, real download, WhatsApp receipt or live latency
+was verified. Production remains unchanged.

@@ -279,3 +279,9 @@ At 22688457 the private cloud tested the hardened 17,050-byte peer in four other
 Two threads saved 1.684 seconds on average across the integrated synthetic worker and 1.523 seconds between the grant and next verification request, including bridge handling. Keep two threads for the staged single-part configuration. These results do not measure attachment, hosted controller assembly, HA calls or WhatsApp delivery. After a separate simulated revocation immediately after verified process exit, the peer withheld the result despite an earlier mock receipt.
 
 The trusted hosted caller must still validate commands, authority, deadlines and ordered receipts independently. A second local process cannot provide the caller's live authority. The observed host surface has no authenticated static template or version-pinned callable that binds those callbacks to the preinstalled peer. Do not promote by forwarding arbitrary requests or copying the controller into a new invocation.
+
+### Installed service launcher checks
+
+Commit c2bf5fcd uses the service runtime from 6f8140d2. The Linux test creates a private read-only Node copy with the same executable digest and defines clip boundaries in PCM bytes. The first fixture mistakenly passed 1,000 as an end byte offset for 32,000 bytes of PCM, so the duration check refused the result. No runtime integrity check was relaxed.
+
+All six service launch tests passed on Linux. They include one local audio transfer through the real Node/Python bridge with simulated model inference, a stop during a pending read, a corrupt digest, bad startup parameters, writable or redirected model weights and source tampering. Both packaged CI architectures also passed. Production still needs independent service verification on the selected host, a current authorized caller and confirmed reply delivery.

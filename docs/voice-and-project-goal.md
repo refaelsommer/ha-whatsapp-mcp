@@ -91,3 +91,4 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [ ] Hosted startup remains blocked on a verified way to bind a pinned controller to the original host's authorized callbacks. Keep the short-note candidate staged and the project lookup deferred.
 - [x] Package the supervised, pinned [on-demand private service](voice-progress.md#private-service-candidate) and a public-fixture-only entry. Keep the previous release intact.
 - [ ] Validate the Linux launch, actual hosted speech proof, independent cleanup and production caller integration before an active service switch.
+- [x] At c2bf5fcd all five CI jobs passed, including six Linux service tests and seven generated-audio bridge tests. Service tests use real processes, a private PTY, inherited network denial and FFmpeg with a synthetic model. See [launcher checks](voice-performance.md#installed-service-launcher-checks).

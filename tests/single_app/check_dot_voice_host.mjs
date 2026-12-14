@@ -341,3 +341,42 @@ test('a loaded page alone never supplies a stop cursor', async () => {
   await assert.rejects(f.run({receive() { f.dispatch({op:'failed',stage:'decode'}) }}),
     err => err.code === 'decode' && !err.stopped)
 })
+
+test('later page renewal cannot extend a pending part through its release reserve', async t => {
+  let ms = Date.now()
+  t.mock.method(Date, 'now', () => ms)
+  const f = fixture(2)
+  f.send('read')
+  await assert.rejects(f.run({
+    receive(id) {
+      if (id === 1) { ms += 200000; f.send('read', 1) }
+      if (id === 2) { ms += 76000; f.send('verify', 0) }
+    },
+  }), {code:'lease_deadline'})
+  assert.deepEqual(f.calls.map(c => c.progress_action), ['read','read'])
+})
+
+test('long work can outlive the initial lease, but never the one-hour job budget', async t => {
+  let ms = Date.now()
+  t.mock.method(Date, 'now', () => ms)
+  for (const [seconds, expected] of [[135, 20], [200, 17]]) {
+    const f = fixture(20)
+    f.send('read')
+    const work = f.run({
+      receive(id, reply) {
+        const part = Math.floor((id-1) / 4)
+        if (id % 4 === 1) f.send('verify', part)
+        if (id % 4 === 2) { ms += seconds * 1000; f.send('verify', part) }
+        if (id % 4 === 3) f.send('result', part, {text:'generated'})
+        if (id % 4 === 0) {
+          assert.equal(reply.completed, part+1)
+          if (part === 19) f.dispatch({op:'done',completed:20,gaps:0})
+          else f.send('read', part+1)
+        }
+      },
+    })
+    if (expected === 20) assert.equal((await work).completed, 20)
+    else await assert.rejects(work, {code:'lease_deadline'})
+    assert.equal(f.calls.filter(c => c.progress_action === 'recognized').length, expected)
+  }
+})

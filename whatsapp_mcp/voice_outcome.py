@@ -45,3 +45,20 @@ def outcome(value):
         if type(value.get(field)) is int and value[field] > 0:
             result[field] = value[field]
     return result
+
+
+def report_kind(arguments, result):
+    """Return only a fixed diagnostic label for a matched progress receipt."""
+    action = arguments.get('progress_action')
+    stage = result.get('stage')
+    if (type(arguments.get('part')) is not int or type(result.get('part')) is not int
+            or arguments['part'] != result['part'] or not arguments.get('part_sha256')
+            or result.get('part_sha256') != arguments['part_sha256']):
+        return 'unclassified'
+    if stage == 'recognition' and action in ('recognized', 'gap'):
+        return action
+    if stage == 'translate' and action == 'translating':
+        return 'translating'
+    if stage in ('stop', 'stop_transfer', 'stop_decode', 'stop_recognition') and action == 'stopped':
+        return 'stopped'
+    return 'unclassified'

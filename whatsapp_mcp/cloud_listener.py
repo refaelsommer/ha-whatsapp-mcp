@@ -249,7 +249,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'authorized':
                         self.trace('voice_result', state='authorized')
                     elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'reported':
-                        self.trace('voice_result', state='reported')
+                        self.trace('voice_result', state='reported',
+                                   report_kind=voice_outcome.report_kind(params.get('arguments') or {}, detail))
                     elif self.trace_operation in voice_outcome.DIRECT and 'audio_base64' in detail:
                         self.trace('voice_result', state='part_ready' if detail.get('part_complete') is True else 'page')
                     elif detail.get('state') == 'preflight':

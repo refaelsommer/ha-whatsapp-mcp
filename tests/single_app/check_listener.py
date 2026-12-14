@@ -92,6 +92,22 @@ class CloudListener(unittest.TestCase):
                 catalog.call_tool.assert_not_called()
                 server.dot = not server.dot
                 if server.dot:
+                    for action,stage,expected in (
+                            ('recognized','recognition','recognized'), ('gap','recognition','gap'),
+                            ('translating','translate','translating'), ('stopped','stop_decode','stopped'),
+                            ('private-fixture','recognition','unclassified'),
+                            ('recognized','private-fixture','unclassified')):
+                        digest = 'd' * 64
+                        result = dict(state='reported', stage=stage, part=0, part_sha256=digest)
+                        catalog.call_tool.return_value = dict(structuredContent=result)
+                        with patch('builtins.print') as trace:
+                            for part,echo in ((0,digest),(1,digest),(0,'a'*64)):
+                                call(name, progress_action=action, part=part, part_sha256=echo)
+                        rows = [json.loads(c.args[0]) for c in trace.call_args_list]
+                        self.assertEqual([r['report_kind'] for r in rows if r.get('stage')=='voice_result'],
+                                         [expected,'unclassified','unclassified'])
+                        for hidden in ('private-fixture',digest,'part_sha256'):
+                            self.assertNotIn(hidden,str(rows))
                     for body,expected in [
                             (dict(state='authorized'), 'authorized'),
                             (dict(state='reported'), 'reported'),

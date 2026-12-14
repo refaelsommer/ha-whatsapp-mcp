@@ -81,7 +81,13 @@ def _recognize(model, pcm, language, metrics=None):
     assert len(pcm) == 2 * RATE and language == 'en'
     return 'synthetic result'
 """)
-    node = Path(shutil.which('node')).resolve()
+    # Tool-cache binaries can be group writable. Install an isolated,
+    # non-writable copy exactly as required by the supervisor.
+    installed = Path(shutil.which('node')).resolve()
+    node = root / 'node'
+    shutil.copyfile(installed, node)
+    node.chmod(0o500)
+    assert file_hash(node) == file_hash(installed)
     media = Path(shutil.which('ffmpeg')).resolve()
     manifest = dict(version=1, python=pinned_executable(python, platform.python_version()),
                     node=pinned_executable(node, subprocess.check_output([node,'--version'],text=True).strip()),
@@ -119,6 +125,31 @@ class ServiceLaunch(unittest.TestCase):
             stdin=self.slave, stdout=self.slave, stderr=subprocess.PIPE)
         self.addCleanup(self.cleanup_process, self.proc)
 
+    def admission_diagnostic(self):
+        # Probe only the disposable test bundle. No worker, terminal, command
+        # traffic or private environment. Print only safe stage/line numbers.
+        code = '''
+from pathlib import Path
+import sys
+sys.path.insert(0,sys.argv[1])
+import dot_voice_service as s
+stage = 'seal'
+try:
+    s.seal()
+    stage = 'bundle'
+    s.check_bundle(sys.argv[2])
+    print('seal and bundle passed, inspect child startup')
+except BaseException as exc:
+    line = exc.__traceback__
+    while line:
+        if Path(line.tb_frame.f_code.co_filename).name=='dot_voice_service.py':
+            print(stage,line.tb_frame.f_code.co_name,line.tb_lineno,type(exc).__name__)
+        line = line.tb_next
+'''
+        probe = subprocess.run([self.python,'-I','-B','-c',code,self.directory,self.pin],
+            env={'LANG':'C.UTF-8','UCX_VFS_ENABLE':'n'},capture_output=True,text=True,timeout=15)
+        return probe.stdout[:200]
+
     @staticmethod
     def cleanup_process(proc):
         if proc.poll() is None:
@@ -135,7 +166,8 @@ class ServiceLaunch(unittest.TestCase):
                 self.buffer += os.read(self.master,32768)
                 self.assertLessEqual(len(self.buffer),65536)
             else:
-                self.assertIsNone(self.proc.poll(),'unexpected supervisor exit')
+                if self.proc.poll() is not None:
+                    self.fail('unexpected supervisor exit: '+self.admission_diagnostic())
         line, self.buffer = self.buffer.split(b'\n',1)
         self.assertLess(len(line),32768)
         return json.loads(line)

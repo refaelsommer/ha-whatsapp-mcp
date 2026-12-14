@@ -21,3 +21,30 @@ Extracted both historical app trees by commit with git archive. For 0.0.241 gene
 | 0.0.243 parts | 1 | 4 | 8 | 19 | 20 | 20 | 20 |
 
 No private audio, live tools or external recognizer were used. A native short-path restoration requires evidence linking a historical responder revision or supported built-in audio capability to a successful transcript. Check the exact native and portable versions separately. Before proposing any cutover, verify one-piece synthetic speech near both sides of five minutes, same-source reply and release, cancellation, changed quote and revoked scope. Keep account and permission checks intact. Native recognition and end-to-end delivery remain unverified.
+
+## Native input check and isolated one-note experiment
+
+On December 14 the hosted public playback check returned text metadata and structured
+base64. Two pages (196,608 + 16,612 bytes) matched all 213,220 bytes of the
+repository wide Ogg fixture. Dot independently verified both page digests and
+the file digest, then returned the assembled Ogg through the hosted audio helper.
+The runtime reported “audio content omitted because you do not support audio input”.
+This finding applies to the hosted responder. The separate voice-call frontend
+was outside this check. There is no evidence that rebooting would add this input.
+
+On branch codex/dot-native-short-note, prepare_single_note is an unregistered
+experiment. It uses the existing decoder and one bounded encode. The 1 MiB
+container budget covers 300 seconds of 24 kb/s audio and framing. Existing
+part limits and all tool routes remain unchanged.
+
+Run python3 -B tests/single_app/check_native_note.py with FFmpeg. Repeated
+public speech at 11, 299 and 300 seconds survived byte pagination and decoding
+with the expected sample count. The 301-second input was rejected. A simulated
+host checked one callback, original-chat delivery of mock text and language,
+missing recognition, cancellation, changed quote/chat, generation and lease.
+These checks do not exercise live authorization, actual language or transcript
+quality, or a delivery receipt. No Whisper fallback was used.
+
+Keep main and live instructions unchanged pending a supported audio input on
+the actual hosted responder and a blind full-speech test. No historical native
+or portable restoration candidate has been established.

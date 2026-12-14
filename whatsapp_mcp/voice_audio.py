@@ -19,7 +19,7 @@ ENCODE_TIMEOUT_SECONDS = 30
 OPUS_BITRATE = 24000
 
 
-def _encode(chunk):
+def _encode(chunk, *, max_bytes=MAX_CLIP_BYTES):
     identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
     try:
         clip = subprocess.check_output(
@@ -33,7 +33,7 @@ def _encode(chunk):
         raise TranscriptionError('AUDIO_ENCODE_TIMEOUT') from None
     except (OSError, subprocess.SubprocessError):
         raise TranscriptionError('AUDIO_ENCODE_FAILED') from None
-    if not clip.startswith(b'OggS') or len(clip) > MAX_CLIP_BYTES:
+    if not clip.startswith(b'OggS') or len(clip) > max_bytes:
         raise TranscriptionError('AUDIO_ENCODE_FAILED')
     return clip
 
@@ -45,6 +45,22 @@ class PreparedClip(bytes):
         clip.start_ms = start * 1000 // PCM_BYTES_PER_SECOND
         clip.end_ms = end * 1000 // PCM_BYTES_PER_SECOND
         return clip
+
+
+# Isolated candidate only. No live tool or responder selects this path.
+NOTE_SECONDS = 300
+NOTE_BYTES = 1024 * 1024  # 900 kB of CBR audio plus Ogg framing.
+
+
+def prepare_single_note(client, jid, mid, *, download_progress=None):
+    """Encode one complete authorized note. Never truncate or split for recognition."""
+    with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
+        if size > NOTE_SECONDS * PCM_BYTES_PER_SECOND:
+            raise TranscriptionError('AUDIO_TOO_LONG')
+        samples = pcm.read(size)
+        if len(samples) != size:
+            raise TranscriptionError('AUDIO_DECODE_FAILED')
+        return PreparedClip(_encode(samples, max_bytes=NOTE_BYTES), 0, size)
 
 
 def prepare(client, jid, mid, *, download_progress=None, encoded=None):

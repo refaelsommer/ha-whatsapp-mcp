@@ -241,6 +241,12 @@ class Handler(BaseHTTPRequestHandler):
                             result = dict(isError=False, structuredContent=safe, content=[
                                 dict(type='text', text=json.dumps(safe)),
                                 dict(type='text', text=read_failure_hint(params, safe))])
+                    elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'authorized':
+                        self.trace('voice_result', state='authorized')
+                    elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'reported':
+                        self.trace('voice_result', state='reported')
+                    elif self.trace_operation in voice_outcome.DIRECT and 'audio_base64' in detail:
+                        self.trace('voice_result', state='part_ready' if detail.get('part_complete') is True else 'page')
                     elif detail.get('state') == 'preflight':
                         self.trace('voice_result', state='preflight', notice_confirmed=detail.get('notice_confirmed') is True)
                     else:

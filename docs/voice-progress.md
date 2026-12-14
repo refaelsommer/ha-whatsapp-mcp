@@ -4,6 +4,8 @@
 
 ## Private session speedup
 
+Use the [timing and verification plan](voice-performance.md) for long runs. The HA `voice_result` trace separates `page`, `part_ready`, `authorized` and `reported` using fixed categories without audio, transcript or digests. Measure gaps from the previous response to the next request start. A gap includes time outside HA and requires separate private worker timings.
+
 From 0.0.248 install the worker and shared pipeline together. Use one private network-disabled Session across ordered parts of one invocation, never across events. Close it on every exit including cancellation or an uncertain receipt. The child checks the pinned model on load and discards audio and text after each exchange. The model stays warm within its lease. Keep the same model, beam and language settings.
 
 Only after the actual hosted connector and bridge verify both pages of `check_audio_playback(byte_limit=196608)` at offsets 0 and 196608, complete digest, decode and speech, use that limit on staged reads. This selects a separate synthetic fixture of 213220 bytes. The 98304 default and original synthetic sample remain available. Choose before private reads. Never retry an uncertain transfer with another size. Verify every offset and digest, even on one page.

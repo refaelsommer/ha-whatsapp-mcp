@@ -1,0 +1,48 @@
+# Measuring and improving Dot transcription speed
+
+This design covers the [staged owner workflow](voice-progress.md) and [service boundaries](voice-architecture.md). The 0.0.248 candidate changes transfer size and model reuse. The profiling and further optimizations below are proposals. Grok retains its separate HA recognition path.
+
+## Where the time goes
+
+A 1,176-second clip split into 20 parts averages 58.8 seconds of source audio per part. A pause near a boundary can change that length. At 24 kb/s a typical part contains about 176,400 encoded bytes plus container overhead. Page count depends on the actual byte size.
+
+In a limited 0.0.247 trace, seven calls per part spent about 15 seconds inside HA in each of two parts. The second part took 180.27 seconds between report responses. HA handled 14.56 seconds, the interval around inference lasted 124.49 seconds excluding the following request, and six other gaps added 41.21 seconds. The private host breakdown remains unknown. It can include scheduling, moving data, loading the model, inference, waiting for the controller to resume or a combination. It cannot be attributed to recognition alone. HA's ten-second pending poll interval applies to preparation. The wait for a ready result can return immediately.
+
+| Serial work per ordinary part | 0.0.247 observed pattern | 0.0.248 target |
+| --- | --- | --- |
+| Read encoded pages | 2 | 1 if the part fits and wide transport passed |
+| Verify authorization | 4 | 2 for in-memory pages and immediate reporting |
+| Report the result | 1 | 1 |
+| Load the private model | Once per part | Once per live session while the child stays healthy |
+
+At a hypothetical constant 2.1 seconds per RPC, 20 parts would still take **168 seconds inside HA alone** at four calls each. The .248 duration remains unmeasured. The mix of calls changes and a notice edit can take longer than a verification. For a 60-second end-to-end target, 80 sequential calls would have to average below 750 ms even with zero recognition and setup time. Recognition alone would need to sustain more than 19.6 audio seconds per wall second. Establish throughput on the actual private CPU before setting an ETA. An unrelated machine's application time does not establish the same workload, processor, acceleration, model, accuracy or delivery cost.
+
+## Fast path and measurements
+
+Use monotonic elapsed times within each host. Measure every interval between controller operations including yields, plus the elapsed time inside each remote call. Reconcile the invocation total against **non-overlapping** controller intervals. Record nested HA and recognizer durations separately. A call's elapsed time minus HA service time includes transport, queues and dispatch. Do not sum nested spans, subtract absolute timestamps across unsynchronized hosts or label an unexplained interval as CPU time.
+
+| Stage | Owner and measurement boundaries |
+| --- | --- |
+| Wake and acceptance | Record source-to-wake and wake-to-start separately when reliable. Time the accepted owner start, reaction, intent check, immediate preflight and first confirmed notice. Never wait for private setup to request that notice. |
+| Private setup | Time host attachment, manifest verification, network isolation and the synthetic phrase check. Keep this gate ahead of private reads. Use a separate live session after it passes. |
+| Source and preparation | On HA measure permission and source checks, actual download, format inspection, PCM decode, split and each Opus encode. Record time spent in notice edits and pending poll waits. [Preparation](../whatsapp_mcp/voice_audio.py) currently finishes the entire tuple before release. |
+| Transport | Measure hosted read start through response, checksum verification, secure bridge write, receiver acknowledgement and any controller resume delay. Record page counts and sizes. Negotiate 196608 bytes only after the full synthetic wide fixture survives the actual transport with matching hashes. Otherwise select 98304 up front. Never resend an uncertain read. |
+| Private recognition | Time assembly, live verification, local FFmpeg, child spawn, model integrity and load, and first through last segment. Measure both child process CPU time and elapsed wall time around **consumption of the segment iterator**. Count segments, retries, model loads, CPU quota and throttled time without recording content. Multiple threads can consume more CPU seconds than wall seconds. |
+| Return and progress | Time result ready to controller pickup, release verification, report RPC and confirmed edit separately. Keep one pending handle across yields. Report only after a current same-part verification. Reverify on delay, yield or uncertainty. Require the exact echoed part and digest before advancing. |
+| Translation and delivery | Time translation, reply construction, original finish, receipt, final reaction and release separately. Measure end-to-end through the receipt and disclose any later cleanup failure. Preserve explicit timestamped gaps and partial status. |
+
+Keep timing data ephemeral within one invocation. Export aggregate durations, counts and fixed stage codes only. Never export messages, audio, text, hashes of private media, credentials, route identifiers or event references. Leave an unobserved span marked unknown. For synthetic runs flag unexplained waits over one second and total unattributed time above 5% for investigation. These are diagnostic targets, never retry triggers or extensions of the lease.
+
+## Optimization order
+
+1. **Use the current bounded controller.** Keep one [private session](../clients/dot_voice_worker.py) per invocation, ordered pages in memory, and one uninterrupted hosted loop while the runtime permits. Service authorization callbacks immediately. Wait on the same handle instead of starting a model turn for each page or polling with fixed sleeps. Close the session on every exit. Keep the model private, offline and separate across invocations.
+2. **If scheduling dominates**, prioritize prompt wake-up on completion and eliminate controller round trips between a verified result and report. If CPU dominates, benchmark two threads against available effective cores on the same pinned model with identical beam, speech boundaries, language and quality controls. Separate real-time waiting from CPU throttling. Never silently reduce quality or send audio to a Mac, HA recognizer or third party.
+3. **If HA dominates**, profile [source verification](../whatsapp_mcp/paired_audio.py), [attachment checks](../whatsapp_mcp/voice_service.py) and [notice edits](../whatsapp_mcp/voice_progress.py). Even a verify call checks the source at selection, before work and before return. Each attachment query currently starts an [isolated reader](../whatsapp_mcp/archive_client.py). Consider a per-account reader under the same worker UID with bounded requests, fresh database reads, no permission cache and immediate invalidation on worker or generation change. Keep checks on both sides of work. Coalesce only superseded intermediate edits before reservation, with monotonic stages and one receipt. Never retry an uncertain write.
+4. **If preparation dominates**, benchmark producing the next encoded part on HA while Dot processes the first. This requires a new bounded producer and an ordered notice contract. Maintain independent preparation and recognition counters. Never release a subsequent part until HA accepts the previous report. Stop and discard pending data on cancellation, expiry or revoked access. Current [job ordering](../whatsapp_mcp/voice_stages.py) must remain intact.
+
+## Acceptance plan
+
+- Compare identical non-private natural speech on the same hosted environment, including a dense minute, a 20-part recording near 20 minutes and a 45-minute boundary case. Measure cold startup separately. Compare the old and candidate controller with the same input and settings. Record hardware quota and which calls used simulated receipts.
+- Report elapsed time divided by audio duration for recognition and end-to-end separately, time to first confirmed notice and first recognized part, median and slowest part, page and callback counts, and unexplained intervals. Compare at least three paired runs before making a typical-speed claim. An offline worker run provides no evidence of WhatsApp receipt time.
+- Require complete ordered coverage and no quality regression against the reference. Compare whole-recording and per-part word error, beginning and ending anchors, numbers and omissions. Use full sentences and include quiet speech. A successfully decoded file or a short clip with long silence cannot establish sustained throughput.
+- Verify delayed success, bounded transient retries, timestamped gaps, stale replies, tampering, expiry, revocation, cancellation, loss of the child and uncertain receipt. A real failure must never inflate progress. Verify a fresh authorized owner run separately, with no replay. Recognition progress counts completed parts only. Readiness, transfer, translation and final delivery are separate observations.

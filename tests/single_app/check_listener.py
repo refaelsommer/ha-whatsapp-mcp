@@ -55,6 +55,9 @@ class CloudListener(unittest.TestCase):
             import base64, hashlib
             self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
             self.assertIn('error',call('check_audio_playback',byte_limit=999999))
+            wide = call('check_audio_playback',byte_limit=196608)['result']['structuredContent']
+            self.assertEqual(wide['next_byte_offset'],196608)
+            self.assertEqual(len(base64.b64decode(wide['audio_base64'],validate=True)),196608)
             full = bytearray()
             while True:
                 result = call('check_audio_playback',byte_offset=len(full))['result']
@@ -80,6 +83,19 @@ class CloudListener(unittest.TestCase):
                 self.assertIn('error',call(name))
                 catalog.call_tool.assert_not_called()
                 server.dot = not server.dot
+                if server.dot:
+                    for body,expected in [
+                            (dict(state='authorized'), 'authorized'),
+                            (dict(state='reported'), 'reported'),
+                            (dict(audio_base64='private-fixture',part_complete=True), 'part_ready'),
+                            (dict(audio_base64='private-fixture',part_complete=False), 'page'),
+                            (dict(state='private-fixture'), 'ready')]:
+                        catalog.call_tool.return_value = dict(structuredContent=dict(body,part_sha256='private-fixture'))
+                        with patch('builtins.print') as trace:
+                            call(name)
+                        rows = [json.loads(c.args[0]) for c in trace.call_args_list]
+                        self.assertEqual([r['state'] for r in rows if r.get('stage') == 'voice_result'],[expected])
+                        self.assertNotIn('private-fixture',str(rows))
                 for code,stage in [('AUDIO_FORMAT_UNSUPPORTED','format'),
                                    ('AUDIO_SOURCE_UNAVAILABLE_AT_WORKER','download'),
                                    ('WHISPER_TIMEOUT','recognition'),('private-fixture','processing')]:

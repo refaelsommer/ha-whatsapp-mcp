@@ -420,7 +420,10 @@ class InvocationProviderTests(unittest.TestCase):
             with self.subTest(prefix=prefix):
                 self._exercise_owner_finish(prefix)
 
-    def _exercise_owner_finish(self, prefix):
+    def test_dense_note_single_original_reply(self):
+        self._exercise_owner_finish('person_a', dense=True)
+
+    def _exercise_owner_finish(self, prefix, dense=False):
         from datetime import datetime, timezone
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
@@ -570,6 +573,45 @@ class InvocationProviderTests(unittest.TestCase):
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
                 with self.assertRaises(ValueError):
                     catalog.call_tool(f'{prefix}__invocation_finish',dict(final,text='x'*4096))
+                if dense:
+                    from voice_service import VoiceJobs
+                    from voice_stages import Recognition
+                    from invocation_identity import require_active_owner
+                    from responder_context import grok_request
+                    import voice_window
+                    jobs, worker = VoiceJobs(), object()
+                    workers = SimpleNamespace(voice_jobs=jobs, running={ref:worker})
+                    catalog = CloudCatalog([bind(endpoint, dict(profile,token='a'*64),
+                        SimpleNamespace(accounts=accounts,root=root), library, workers=workers)])
+                    transcript = 'begin ' + 'א' * 6978 + ' end'
+                    final.update(text='🤖 ' + transcript, release_lease=True)
+                    def finish(**changes):
+                        return catalog.call_tool(f'{prefix}__invocation_finish', dict(final,**changes))
+                    with closing(accounts.connect()) as db, db:
+                        action_id = require_active_owner(db,ref,'generation','example',final)
+                        db.execute('UPDATE invocation_delivery SET audio_binding=? WHERE action=?',('a'*64,action_id))
+                    voice_window.renew(accounts,ref,'generation','example',dict(final,event_ref=event_ref))
+                    source = ('generation',chat,'quote','auto','staged',event_ref)
+                    tracker = jobs.reports[ref,source] = Recognition(worker,source,1)
+                    digest = '1'*64
+                    tracker.released(0,digest,True)
+                    with self.assertRaises(ValueError):
+                        finish()
+                    jobs.report(ref,worker,source,0,digest,'recognized')
+                    for changes in [dict(text='x'*8191), dict(queued=True), dict(executor_token='x'*48)]:
+                        with self.assertRaises(ValueError):
+                            finish(**changes)
+                    with grok_request(), self.assertRaises(ValueError):
+                        finish()
+                    self.assertFalse(jobs.whole_note_completed(ref,worker,'generation',chat,'different'))
+                    self.assertFalse(jobs.whole_note_completed(ref,object(),'generation',chat,event_ref))
+                    self.assertFalse(jobs.whole_note_completed(ref,worker,'generation','other',event_ref))
+                    result = finish()['structuredContent']
+                    self.assertTrue(result['lease_released'])
+                    self.assertEqual(result['receipt'],'sent')
+                    self.assertEqual([c.args[1] for c in send.call_args_list if c.args[0]=='send_message'],
+                                     [dict(recipient=chat,text=final['text'])])
+                    return
                 for first_dispatch in (True, False):
                     submitted = dict(final,text='  Final') if first_dispatch else dict(final,release_lease=True)
                     result = catalog.call_tool(f'{prefix}__invocation_finish',submitted)['structuredContent']

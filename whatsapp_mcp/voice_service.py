@@ -62,6 +62,17 @@ class VoiceJobs:
             del self.reports[key]
         return self.reports.get((slot, source))
 
+    def whole_note_completed(self, slot, worker, generation, chat, event):
+        """Only the living worker's single staged report for this invocation qualifies."""
+        with self.lock:
+            now = monotonic()
+            return any(ref == slot and len(source) == 6 and source[:2] == (generation, chat)
+                       and source[-2:] == ('staged', event) and report.source == source
+                       and worker is not None and report.worker is worker and report.expires > now
+                       and report.window == report.total == report.completed == 1
+                       and report.gaps == 0 and bool(report.final_digest)
+                       for (ref, source), report in self.reports.items())
+
     def verify_part(self, slot, worker, source, part, digest):
         with self.lock:
             tracker = self._tracker(slot, source)

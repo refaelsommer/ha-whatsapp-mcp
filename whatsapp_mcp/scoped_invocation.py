@@ -1,4 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
+from copy import deepcopy
 from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
 from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
@@ -27,6 +28,7 @@ from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
 from invocation_queue import retire_unreserved_ref
 
+MAX_NOTE_REPLY = 8192
 START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
@@ -269,7 +271,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     extra = [PARTICIPANT_TOOL, STATUS_TOOL]
     enrolled = ref in getattr(pairing, 'managed', {})
     native_audio = not enrolled and workers is not None and bool(profile.get("token"))
+    finish_tool = TOOLS[1]
     if native_audio:
+        finish_tool = deepcopy(finish_tool)
+        finish_tool['inputSchema']['properties']['text'].update(
+            maxLength=MAX_NOTE_REPLY,
+            description='4096 characters including the robot prefix. Up to 8192 only for a synchronous Dot reply after one fully recognized whole note.')
         extra.extend([paired_audio.schema(COMMON, native=True), paired_audio.direct_schema(COMMON)])
     if pairing and ref in pairing.sources:
         from owner_pairing import schema
@@ -355,7 +362,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
-        schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
+        schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0] if name == START else finish_tool)['inputSchema']
         # Native and enrolled owner replies must use identical text for size
         # validation, queue fingerprints, dispatch and managed history.
         if name == FINISH and isinstance(args, dict) and 'cancel' not in args and isinstance(args.get('text'), str):
@@ -465,6 +472,18 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
                 raise ValueError('Choose one final response or cancellation')
+            if len(args.get('text', '')) > MAX_TEXT_LENGTH:
+                if not native_audio or args.get('queued') or caller.get() != 'dot':
+                    raise ValueError('Extended reply requires a synchronous Dot note')
+                with closing(approvals.accounts.connect()) as db:
+                    action = require_active_owner(db, ref, generation, rules['automation'], args)
+                    row = db.execute('''SELECT w.event_ref FROM voice_windows w
+                        JOIN invocation_delivery d ON d.action=w.action
+                        WHERE w.action=? AND w.deadline>unixepoch() AND d.audio_binding IS NOT NULL''',
+                        (action,)).fetchone()
+                worker = workers.running.get(ref)
+                if not row or not workers.voice_jobs.whole_note_completed(ref, worker, generation, chat, row[0]):
+                    raise ValueError('Missing whole note recognition receipt')
             if args.get('queued'):
                 if args.get('cancel') or not profile.get('token'):
                     raise ValueError('Queued finish requires a text reply and configured worker')
@@ -529,7 +548,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     def discover():
         # HA owns the compound schemas. A worker cannot shadow an owner-only
         # operation or supply an alternative version of its input contract.
-        compound = [*TOOLS,PERMISSION_TOOL,*extra]
+        compound = [TOOLS[0],finish_tool,PERMISSION_TOOL,*extra]
         reserved = {entry['name'] for entry in compound}
         return [entry for entry in endpoint.list_tools() if entry['name'] not in reserved] + compound
 

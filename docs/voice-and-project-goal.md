@@ -58,3 +58,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 - [x] Verify orderly hosted termination and 20 ordered simulated receipts after the transport timeout adjustment. [Observed results](voice-performance.md#hosted-transport-follow-up) include an unresolved word-count discrepancy.
 - [ ] Compare the divergent clip to its reference and test the final combined controller on the private host before promotion. A reduced mock exchange count does not demonstrate improved live speed.
+
+### Short-note priority
+
+- [x] Confirm shorter launcher yield, single-session attestation and cancellation with the original worker. Verify revision 77 startup instructions and portable readback independently.
+- [ ] Measure a fresh owner-initiated short recording from wake through receipt and release. Separate pre-cell assembly from the remaining launch, proof, transfer and recognition time.
+- [ ] Keep the independent recognition candidate staged. Duration and ordering passed at 45 minutes, but a repeated marker failed on one synthetic seed. Further long quality work is deferred behind the short test.

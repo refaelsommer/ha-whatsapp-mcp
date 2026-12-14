@@ -807,3 +807,7 @@ The subsequent owner test verified one page, one reported part, the same-chat tr
 ### Enrolled renewal follow-up
 
 Revision 76 corrected the optional startup renewal key for an enrolled account. The native responder and portable instructions matched on readback. The prior voice bundle, assignment, schedules and grants were unchanged. Offline enrollment tests verified the registered key against HA and rejected the native substitute. The live short-note test used the original lease and did not exercise renewal. The staged Node transport remains outside production.
+
+### December 14 · Dot startup-only rollout
+
+Revision 77 uses a 1,500 ms initial launcher yield and at most two [same-session readiness drains](voice-progress.md#short-launcher-yield-candidate). Native and portable instructions matched. The enabled state, assignment, routes, model, prior physical protocol and archive stayed unchanged. The staged Node adapter and new decoder settings were not installed. With the original guarded runtime, the public and 11-second synthetic launches reached readiness in 1.714 and 1.707 seconds. The separate runs took 25.530 and 21.200 seconds, plus 2.832 seconds for fixture preparation. Synthetic receipts do not include WhatsApp delivery or time before the cell starts. Cancellation waited for actual settlement before one confirmed stop. A fresh live short-note measurement is outstanding.

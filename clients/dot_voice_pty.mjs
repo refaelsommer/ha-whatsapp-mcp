@@ -39,6 +39,15 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
   const reads = [], writes = [], ready = []
   let tail = '', queued = 0, received = 0, seq = 0
   let pump, wake, physical, closing, closed = false
+  let lastSettled = 0, started = 0, elapsed = 0
+
+  // Settlement describes ownership of the terminal, never success of a
+  // request. A drain shares its originating sequence. Only close() confirms
+  // that the trusted provider checked the process exits.
+  function ptyStatus() {
+    return {exchange_settled: !physical, last_settled_seq: lastSettled,
+      exchange_elapsed_ms: physical ? Math.max(0, Date.now() - started) : elapsed}
+  }
 
   async function digest(data) {
     // ASCII is the only physical alphabet, including escaped Unicode text.
@@ -58,6 +67,7 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
       // '?' drains the existing response. Never repeat an uncertain write.
       // The logical deadline can expire while the provider still owns stdin.
       // Register the actual exchange before entering any provider code.
+      started = Date.now()
       physical = Promise.resolve().then(() => {
         requireFrame(!closed)
         return exchange(sent ? '?\n' : request)
@@ -68,6 +78,8 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
       } catch {
         throw ptyProvider
       } finally {
+        lastSettled = seq
+        elapsed = Math.max(0, Date.now() - started)
         physical = undefined
       }
       requireFrame(!closed)
@@ -194,5 +206,5 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
     })
   }
 
-  return {readLine, writeLine, close}
+  return {readLine, writeLine, close, ptyStatus}
 }

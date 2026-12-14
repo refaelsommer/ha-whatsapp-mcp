@@ -10,7 +10,9 @@ import { createHash } from 'node:crypto'
 import { runVoiceHost } from './dot_voice_host.mjs'
 
 const WIRE = 32768, IN = 32000, OUT = 15000, LINE = 512 * 1024
-const IDLE_MS = 30000, MAX_MS = 3600000, IO_RETRY_MS = 5
+// Allow the hosted 45 s exchange, 30 s cleanup and 5 s scheduling margin.
+// The independent authorization and per-slot timers still stop private work.
+const IDLE_MS = 80000, MAX_MS = 3600000, IO_RETRY_MS = 5
 const MAX_REQUESTS = 16
 const codes = new Set(['transport', 'cleanup', 'protocol', 'denied', 'decode',
   'recognition', 'integrity', 'authorization', 'lease_deadline', 'receipt',

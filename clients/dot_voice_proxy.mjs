@@ -1,16 +1,28 @@
 // Hosted side of one invocation. Only the trusted caller knows the account,
 // source and lease credentials. The sealed controller has no ambient tools.
-export async function runVoiceProxy({call, leaseExpires, width, readLine, writeLine, close, signal}) {
+export async function runVoiceProxy({call, leaseExpires, width, readLine, writeLine, close, ptyStatus, signal}) {
   const page = 196608, slots = new Map(), busy = new Set(), receipts = [], ranges = []
   const fields = 'state window lease_expires retry_after_seconds error_code part parts part_sha256 part_complete part_start_ms part_end_ms next_part byte_offset next_byte_offset byte_count part_bytes chunk_sha256 mime_type audio_base64 stage completed gaps progress_percent failure_stage'.split(' ')
-  const cap = Date.now() + 3600000
+  const began = Date.now(), cap = began + 3600000
   let timer, resolve, reject, stopped = false, expiry = 0, seq = 0, part = 0, offset = 0, total, gaps = 0
   const done = new Promise((yes,no) => {resolve=yes; reject=no})
   const own = new WeakSet()
   function error(code, substage) {
     const e=Object.assign(new Error(code), {code,substage,accepted_parts:receipts.length})
+    const now=Date.now()
+    e.elapsed_ms=Math.max(0,now-began)
+    if (slots.size) e.oldest_slot_remaining_ms=Math.max(0,
+      Math.floor(Math.min(...Array.from(slots.values(),s=>s.until))-now))
     own.add(e)
     return e
+  }
+  function settlement(e) {
+    try {
+      const s=ptyStatus?.()
+      if (typeof s?.exchange_settled==='boolean') e.exchange_settled=s.exchange_settled
+      for (const key of ['last_settled_seq','exchange_elapsed_ms'])
+        if (Number.isSafeInteger(s?.[key]) && s[key]>=0) e[key]=s[key]
+    } catch { /* Optional diagnostics never change the terminal result. */ }
   }
   function check(ok,code='integrity'){ if (!ok) throw error(code) }
   function fail(e) {
@@ -23,9 +35,12 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
     check(!stopped && !signal?.aborted,'cancelled')
     if (expiry) check(Math.min(cap,expiry*1000,...Array.from(slots.values(),s=>s.until))>Date.now()+15000,'lease_deadline')
   }
+  function validateExpiry(t,now) {
+    check(Number.isFinite(t) && t*1000 > now+15000 && t*1000 <= now+301000,'lease_deadline')
+  }
   function arm(t) {
     const now = Date.now()
-    check(Number.isFinite(t) && t*1000 > now+15000 && t*1000 <= now+301000,'lease_deadline')
+    validateExpiry(t,now)
     expiry = Math.max(expiry,t)
     const wait = Math.min(cap, expiry*1000, ...Array.from(slots.values(),s=>s.until)) - 15000 - now
     check(wait>0,'lease_deadline')
@@ -61,6 +76,7 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
     if (!r || r.isError || r.error || r.state==='failed' ||
         r.error_code && !(read && r.state==='processing' && r.error_code==='TRANSCRIPTION_PREPARING'))
       throw error(r?.error_code?'denied':'transport',op)
+    if (!verify) validateExpiry(r.lease_expires,Date.now())
     if (read) {
       check(r.window===width)
       if (r.state!=='processing') {
@@ -139,6 +155,7 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
     try { stage=e?.substage } catch {}
     fail(error('transport',['pty_timeout','pty_provider','pty_digest','pty_frame','pty_closed'].includes(stage)?stage:'bridge'))
   }
+  let primary
   try {
     check(Number.isInteger(width)&&width>=2&&width<=8)
     live()
@@ -146,10 +163,37 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
     arm(leaseExpires)
     pump().catch(safeFail)
     return await done
+  } catch (e) {
+    primary=own.has(e)?e:error('transport','bridge')
+    throw primary
   } finally {
     stopped=true
     clearTimeout(timer)
     signal?.removeEventListener('abort',cancel)
-    try { await close() } catch { throw error('cleanup') }
+    try {
+      await close()
+      if (primary) {
+        primary.cleanup_confirmed=true
+        settlement(primary)
+      }
+    } catch (cause) {
+      // Suppress partial text and stop requests on uncertain cleanup. Keep
+      // the original failure watermark and timing separate from settlement.
+      let stage
+      try { stage=cause?.substage } catch {}
+      const cleanup=['pty_cleanup_timeout','pty_cleanup_provider'].includes(stage)?stage:'bridge_cleanup'
+      const e=error('cleanup',primary?primary.substage:cleanup)
+      e.cleanup_substage=cleanup
+      e.cleanup_confirmed=false
+      if (primary) {
+        e.primary_code=primary.code
+        e.accepted_parts=primary.accepted_parts
+        e.elapsed_ms=primary.elapsed_ms
+        if (primary.oldest_slot_remaining_ms!==undefined)
+          e.oldest_slot_remaining_ms=primary.oldest_slot_remaining_ms
+      }
+      settlement(e)
+      throw e
+    }
   }
 }

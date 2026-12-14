@@ -15,23 +15,28 @@ const nodeHost = fileURLToPath(new URL('../../clients/dot_voice_node.mjs', impor
 const width = 8, pageSize = 196608, parts = 20
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const expiry = () => Math.floor(Date.now()/1000) + 250
-const clips = Array.from({length:parts}, (_, part) =>
+const longClips = Array.from({length:parts}, (_, part) =>
   Buffer.alloc(part % 10 === 0 ? pageSize + 31302 : 320 + part, part + 1))
-const ids = clips.map(digest)
+const ids = longClips.map(digest)
 const text = part => 'תמלול ' + (part + 1)
-const identity = part => ({part, part_sha256:ids[part]})
-
-function page(part, offset) {
-  const bytes = clips[part].subarray(offset, offset + pageSize)
-  const end = offset + bytes.length, complete = end === clips[part].length
-  return {...identity(part), parts, window:width, lease_expires:expiry(), mime_type:'audio/ogg',
-    part_start_ms:part*60500, part_end_ms:(part+1)*60500,
-    part_bytes:clips[part].length, part_complete:complete, byte_offset:offset,
-    byte_count:bytes.length, chunk_sha256:digest(bytes), audio_base64:bytes.toString('base64'),
-    ...(!complete ? {next_byte_offset:end} : part+1 < parts ? {next_part:part+1} : {})}
-}
 
 function session(t, mode) {
+  const short = mode === 'short'
+  const parts = short ? 1 : 20
+  const duration = short ? 11000 : 60500
+  const clips = short ? [Buffer.alloc(34000, 1)] : longClips
+  const ids = clips.map(digest)
+  const identity = part => ({part, part_sha256:ids[part]})
+  function page(part, offset) {
+    const bytes = clips[part].subarray(offset, offset + pageSize)
+    const end = offset + bytes.length, complete = end === clips[part].length
+    return {...identity(part), parts, window:width, lease_expires:expiry(), mime_type:'audio/ogg',
+      part_start_ms:part*duration, part_end_ms:(part+1)*duration,
+      part_bytes:clips[part].length, part_complete:complete, byte_offset:offset,
+      byte_count:bytes.length, chunk_sha256:digest(bytes), audio_base64:bytes.toString('base64'),
+      ...(!complete ? {next_byte_offset:end} : part+1 < parts ? {next_part:part+1} : {})}
+  }
+
   const leaseExpires = expiry()
   const child = spawn(process.execPath, [nodeHost, String(width), String(leaseExpires)],
     {stdio:['pipe','pipe','pipe','pipe','pipe']})
@@ -52,13 +57,18 @@ function session(t, mode) {
   let unblock, held = false, overlap = false
   const delayed = new Promise(resolve => { unblock = resolve })
   child.stderr.on('data', data => { stderr += data.length })
+  let slow=false
   const io = createVoicePTY({
-    hash:sha256,
+    hash:sha256, timeoutMs:45000, cleanupTimeoutMs:30000,
     async exchange(raw) {
       assert.equal(++active, 1)
       try {
         assert.ok(raw.endsWith('\n') && raw.length <= 32768)
         child.stdin.write(raw)
+        if (short && active && process.env.DOT_TEST_SLOW === '1' && calls.length === 0 && !slow) {
+          slow=true
+          await new Promise(resolve=>setTimeout(resolve,32500))
+        }
         const response = await terminal.next()
         assert.equal(response.done, false)
         return response.value + '\n'
@@ -102,7 +112,7 @@ function session(t, mode) {
     reports.push(part)
     current++
     return {state:'reported', stage:'recognition', ...identity(part), completed:current,
-      progress_percent:current*5, gaps:0, lease_expires:expiry()}
+      progress_percent:current*100/parts, gaps:0, lease_expires:expiry()}
   }
 
   function send(fields) {
@@ -162,7 +172,7 @@ function session(t, mode) {
       assert.equal(receipt.state,'reported')
       assert.equal(receipt.part,part)
       assert.equal(receipt.part_sha256,ids[part])
-      assert.equal(receipt.progress_percent,(part+1)*5)
+      assert.equal(receipt.progress_percent,(part+1)*100/parts)
       if (nextRead) {
         assert.ok(overlap && held)
         unblock()
@@ -198,7 +208,7 @@ test('private Node bridge carries wide pages, verifies twice per part and return
     assert.equal(f.calls.filter(op => op==='verify').length,40)
     assert.equal(value.completed,parts)
     assert.equal(value.gaps,0)
-    assert.deepEqual(value.results.map(item => item.text), clips.map((_, i) => text(i)))
+    assert.deepEqual(value.results.map(item => item.text), longClips.map((_, i) => text(i)))
     assert.equal(value.last_part_sha256,ids[19])
   })
 
@@ -214,3 +224,13 @@ for (const [mode,code] of [['revoke','denied'],['cancel','cancelled'],['receipt'
       assert.deepEqual(f.reports,[])
     })
 }
+
+test('11-second single-page note closes after one exact receipt', {timeout:55000}, async t => {
+  const f = session(t, 'short')
+  const outcome = await f.run()
+  await f.checkExit()
+  assert.deepEqual(f.calls, ['read','verify','verify','recognized'])
+  assert.deepEqual(f.reports, [0])
+  assert.equal(outcome.completed, 1)
+  assert.equal(outcome.results[0].text, text(0))
+})

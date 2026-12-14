@@ -43,3 +43,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [ ] Resolve the separate mixed project question. The hosted responder declined before contacting the target, including a narrower fixture check. No server permission denial or project flag was observed. A developer response obtained separately establishes a UI change and preview labels only. A local preview address does not establish a published link.
 - [x] Check the standalone artifact boundary. A filename and digest on another host do not transfer a file. The responder reported support for an explicitly shared, verified private attachment or Library reference. That would answer from a snapshot only. No attachment was transferred.
 - [ ] Verify the isolated coworker route independently. The separate candidate passed offline signed multi-question and member-policy checks. Group routing is disabled in production. Do not attach the primary owner's private project connector to the group.
+
+### December 14 follow-up
+
+- [x] Identify the short-note pre-read failure and cover the original 222-second budget, text and structured renewal replies, stale epochs and uncertain renewal outcomes.
+- [x] Exercise a single complete page through the staged controller with synthetic authorization, a 32.5-second delayed terminal response and one receipt.
+- [ ] Verify hosted startup changes independently and check native and portable parity. Repeat the dense hosted test with isolated resources before promoting any new transport. See [measured limits](voice-performance.md#short-note-renewal-and-staged-transport).

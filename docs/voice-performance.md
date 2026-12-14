@@ -23,9 +23,20 @@ In one interrupted 0.0.248 run, preflight to first private read took 68.22 secon
 
 **Overlap preparation first.** In .248, `voice_audio.prepare` encodes every part before `VoiceJobs.read` releases the first. A future two-slot producer can encode the next part on HA during private recognition of the current one, after the full source and decoded duration are verified. Keep only two encoded parts queued, apply backpressure and wake on cancellation. Preserve ordered release, the private preflight before media reads and one monotonic notice. This can shorten startup. It cannot remove the long interval inside Dot.
 
-**Benchmark two private operations separately.** Today `Recognition.waiting` blocks the next release, `VoiceJobs.verify_part` checks one digest, `Session.submit` holds one lock and `TranscriptionPipeline.process` advances one cursor. Launching 20 tasks violates those contracts. A future opt-in window of two would require separate release and commit cursors, two independently verified part records under the same invocation, and a bounded reorder buffer. First overlap transfer and decoding of the next part with one recognizer. Only benchmark two simultaneous recognitions if effective CPU and memory permit. Use one shared lifecycle for ordered commits. Recheck each exact part before work and again at commit, accept only the next contiguous result or an explicit authorized gap, and withhold further releases until its report is confirmed. Discard buffered work on denial, expiry, cancellation or uncertain outcome. Never manufacture a renewal for speculative work.
+**Candidate 0.0.249** adds independent release and commit cursors for a window of 2–8 parts. The [private session](../clients/dot_voice_parallel.py) shares one model within one invocation. It bounds outstanding results, verifies each exact part before processing and again at ordered release, and requires a matching server receipt before freeing capacity. A slow head can block subsequent commits. Service authorization callbacks independently while polling. Stop on expiry, cancellation or uncertain outcomes. No lease or grant carries over to another request.
 
-Two slots bound raw encoded data to 1,000 KiB and signed 16 kHz mono PCM to about 8.4 MiB, excluding base64, model weights, working tensors and IPC copies. Measure peak resident memory and CPU throttling. Keep each operation within its verified five-minute lease and 15-second reporting margin, with the one-hour source deadline authoritative. Compare one slot, overlap and two recognizers on the same dense 20-part fixture under equal CPU quota. Include out-of-order completion, revocation while buffered and a slow first part. Adopt concurrency only if end-to-end time improves without worse accuracy, gaps, tail latency or missed deadlines.
+An initial private-host trial used the same eight synthetic clips totaling 75.47 seconds. Outputs matched the sequential control after ordering. This measured local processing with a shared model, outside the live WhatsApp path.
+
+| Workers × threads | Wall seconds | Peak MiB |
+| --- | ---: | ---: |
+| 1 × 2 | 37.30 | 595 |
+| 2 × 1 | 52.02 | 1,012 |
+| 3 × 1 | 34.43 | 1,159 |
+| 4 × 1 | 27.64 | 1,515 |
+| 6 × 1 | 20.94 | 1,589 |
+| 8 × 1 | 20.28 | 1,770 |
+
+Eight saved 0.66 seconds over six at a cost of 181 MiB. Eight clips cannot distinguish higher concurrency. Repeat with dense speech and measure the actual controller before selecting a production width. Keep each slot within its verified five-minute lease and 15-second reporting margin. Never push a deadline forward on a pending or ambiguous response.
 
 ## Preparation and timing candidate
 
@@ -64,7 +75,7 @@ Keep timing data ephemeral within one invocation. Export aggregate durations, co
 1. **Use the current bounded controller.** Keep one [private session](../clients/dot_voice_worker.py) per invocation, ordered pages in memory, and one uninterrupted hosted loop while the runtime permits. Service authorization callbacks immediately. Wait on the same handle instead of starting a model turn for each page or polling with fixed sleeps. Close the session on every exit. Keep the model private, offline and separate across invocations.
 2. **If scheduling dominates**, prioritize prompt wake-up on completion and eliminate controller round trips between a verified result and report. If CPU dominates, benchmark two threads against available effective cores on the same pinned model with identical beam, speech boundaries, language and quality controls. Separate real-time waiting from CPU throttling. Never silently reduce quality or send audio to a Mac, HA recognizer or third party.
 3. **If HA dominates**, profile [source verification](../whatsapp_mcp/paired_audio.py), [attachment checks](../whatsapp_mcp/voice_service.py) and [notice edits](../whatsapp_mcp/voice_progress.py). Even a verify call checks the source at selection, before work and before return. Each attachment query currently starts an [isolated reader](../whatsapp_mcp/archive_client.py). Consider a per-account reader under the same worker UID with bounded requests, fresh database reads, no permission cache and immediate invalidation on worker or generation change. Keep checks on both sides of work. Coalesce only superseded intermediate edits before reservation, with monotonic stages and one receipt. Never retry an uncertain write.
-4. **If preparation dominates**, benchmark producing the next encoded part on HA while Dot processes the first. This requires a new bounded producer and an ordered notice contract. Maintain independent preparation and recognition counters. Never release a subsequent part until HA accepts the previous report. Stop and discard pending data on cancellation, expiry or revoked access. Current [job ordering](../whatsapp_mcp/voice_stages.py) must remain intact.
+4. **If preparation dominates**, benchmark producing the next encoded part on HA while Dot processes the first. This requires a new bounded producer and an ordered notice contract. Maintain independent preparation and recognition counters. Limit releases to the negotiated window. Only the next contiguous report may advance the commit cursor. Stop and discard pending data on cancellation, expiry or revoked access. Current [job ordering](../whatsapp_mcp/voice_stages.py) must remain intact.
 
 ## Acceptance plan
 

@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 14, 2026 · Parallel recognition candidate
+
+- [x] Stage opt-in bounded part release, ordered reporting and isolated synthetic tests. See [performance evidence](voice-performance.md).
+- [ ] Verify the packaged release, private hosted controller and backup together, then measure a fresh owner run through delivery. Leave cancelled sources closed.
+
 ## December 14, 2026 · Private audio throughput
 
 - [x] Deployed 0.0.248 after both packaged architectures and worker tests passed. Existing settings and responder assignment retained.

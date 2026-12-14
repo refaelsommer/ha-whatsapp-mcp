@@ -1,6 +1,6 @@
 # Set up Dot for WhatsApp
 
-For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+Dot 0.0.248 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time. Leave parallel recognition off for a fresh install. The [0.0.249 setup and acceptance checks](voice-progress.md#parallel-recognition-candidate) require a matching private adapter and worker bundle.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 
@@ -119,11 +119,15 @@ epoch, lease_expires and this chat's checkpoint and revision. Renew only the
 current owned lease before expiry as needed. Do not extend source freshness.
 Follow the current grant. Do not use owner tools for members.
 
-For 0.0.246 first follow [the staged controller setup](voice-progress.md).
-Install the pinned worker and shared pipeline on the private Dot computer.
-Verify the hosted progress_action schema and synthetic speech before use.
+For an explicit staged transcription request with an authorized audio quote
+or direct audio reaction, use the accepted account's get_invocation_audio.
+Send progress_action=preflight once before private setup. Check the hosted
+schema, pinned private worker and synthetic speech before any recording read.
+Default to serial reads. Only on a verified parallel installation, pass the
+same tested window on every read and omit it on all other operations.
 Keep the same handle when a worker response is late. Require fresh verify
-before local attempts and reports. Wait for reported before advancing.
+before local attempts and ordered release. Confirm each report's part,
+digest and counts before advancing. Close the session on every exit.
 
 For legacy owner audio on 0.0.245 use only the current account's get_invocation_audio.
 Verify the private Dot computer and offline model before reading the audio.

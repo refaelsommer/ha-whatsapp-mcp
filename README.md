@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-For Dot 0.0.248, [verify the private session and optional larger audio pages](docs/voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+Dot 0.0.248 uses [one private session](docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time. The [0.0.249 parallel recognition candidate](docs/voice-progress.md#parallel-recognition-candidate) requires separate hosted verification.
 
 Link up to ten phones in one Home Assistant app. Start with one phone and one self-chat. Add automated replies, extra accounts and shared history only when you need them.
 

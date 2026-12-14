@@ -15,10 +15,12 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 ## Acceptance
 
 - [x] Confirm [project routing](dot-operating-guide.md#project-questions-through-codex) with an internal correlated send and read on an approved Codex thread. Verify Dot's native instructions and MCP backup match.
+- [x] Confirm a genuine primary owner SELF request reached the correct project. The first request finished with a localized fallback, receipt and lease release before the correlated answer was observed. A fallback does not prove relay success.
 - [ ] Prove a genuine owner request reaches an authorized project, returns the requested facts in the original WhatsApp chat, and releases its lease. Check project restrictions separately.
 - [x] Document the [audio baseline](voice-performance.md) including preflight and unexplained time outside HA.
 - [x] Exercise an [offline ordering prototype](../tests/single_app/check_voice_window_prototype.py) with 1, 2, 3, 4, 6, 8 and 9 slots. This simulates ordering and cancellation only. It does not measure speech processing speed.
 - [x] Verify the candidate pacing and optional numeric timings offline. Keep live deployment and private host parity as a separate gate.
 - [ ] Compare independent worker counts beyond two up to a safe plateau on the private host. Keep recognition quality, live checks, bounded recovery, truthful progress and cancellation.
+- [x] Verify synthetic ordered transfer for 1,176 and 2,700 seconds with real FFmpeg and simulated recognition reports. Verify the private bridge separately with stub speech, including revocation while buffered.
 - [ ] Verify the best safe implementation with synthetic long recordings including the 45-minute boundary, then check deployment and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
 - [ ] Record measured results, deployment limits and unresolved issues. Keep the goal open until both end-to-end checks pass.

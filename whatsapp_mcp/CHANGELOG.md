@@ -1,3 +1,8 @@
+## 0.0.249
+
+- Support a bounded window of up to eight verified parts for compatible offline Dot workers. The default remains one part. Only ordered, verified recognition reports or explicit gaps advance the job.
+- Reduce redundant download and splitting edits while preserving the initial notice, phase changes and actual recognition counts. Grok retains its separate provider.
+
 ## 0.0.248
 
 - Allow a verified Dot host to retrieve up to 192 KiB per audio page. The default stays at 96 KiB. Keep one offline model per owner invocation and avoid redundant checks during in-memory assembly. Preserve live checks before processing and releasing results.

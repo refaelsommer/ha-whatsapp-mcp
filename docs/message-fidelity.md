@@ -1,6 +1,6 @@
 # Message fidelity for Dot
 
-For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
+Dot 0.0.248 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time. The [0.0.249 candidate](voice-progress.md#parallel-recognition-candidate) allows multiple complete parts to await recognition. Each page and result retains its own integrity and access checks.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 
@@ -108,11 +108,11 @@ The tested private Dot setup uses Faster-Whisper 1.2.1 and multilingual `Systran
 
 Decode complete parts with FFmpeg to signed little-endian mono PCM at 16 kHz. Normalize to float32 by dividing by 32,768. For speech following long silence the tested setup used 20 ms energy frames with 500 ms padding, CPU int8 with two threads, beam size 5 and `condition_on_previous_text=False`. Preserve speech boundaries and order. The tiny model hallucinated during silence and misheard the test sentence. Never copy encoded audio through a model response. Delete temporary media on success or failure. Keep only the trusted tools and verified model for reuse.
 
-**Transfer one part at a time**
+**Serial transfer on 0.0.248**
 
-1. Start with `part=0` and `byte_offset=0`. Omit Grok’s `language` and `offset`. Optional `byte_limit` accepts 8192, 32768, 65536, 98304 or (from 0.0.248) 196608 decoded bytes (default 98304).
+1. After [preflight](voice-progress.md#early-status-on-dot), use `progress_action="read"` on every page. Start with `part=0` and `byte_offset=0`. Omit Grok’s `language` and `offset`. Optional `byte_limit` accepts 8192, 32768, 65536, 98304 or (from 0.0.248) 196608 decoded bytes (default 98304).
 2. Read `structuredContent.audio_base64` inside private code. Verify the expected part number, total parts, MIME type, byte offset, decoded `byte_count` and `chunk_sha256`. Append in order. Follow `next_byte_offset` within this part only.
-3. On `part_complete`, verify `part_bytes` and `part_sha256` before decoding the complete Ogg/Opus part. Transcribe locally in the spoken language. Follow `next_part` with `byte_offset=0`. Prepared audio expires after five minutes idle. No transcript cache is used.
+3. On `part_complete`, verify `part_bytes` and `part_sha256` before decoding the complete Ogg/Opus part. Transcribe locally in the spoken language. After [verifying the ordered report](voice-progress.md#controller-contract), follow `next_part` with `byte_offset=0`. Prepared audio expires after five minutes idle. No transcript cache is used.
 4. Preserve order across parts and flag gaps. Translate or summarize as requested. Follow [the common delivery rules](#poll-read-and-answer).
 
 From 0.0.245, the Dot route accepts verified single-stream Ogg, M4A/MP4 audio, AAC (ADTS), MP3, PCM WAV, WebM audio, FLAC and AMR within the [codec allowlist](../whatsapp_mcp/voice_format.py). A missing or generic media label is acceptable only if the header selects a known container and the private probe confirms exactly one supported audio stream. A video or embedded cover-art stream fails this check. The original quote, visibility, grant, event, account and lease restrictions still apply. HA normalizes the recording into Ogg/Opus parts without running speech recognition.

@@ -36,7 +36,20 @@ An initial private-host trial used the same eight synthetic clips totaling 75.47
 | 6 × 1 | 20.94 | 1,589 |
 | 8 × 1 | 20.28 | 1,770 |
 
-Eight saved 0.66 seconds over six at a cost of 181 MiB. Eight clips cannot distinguish higher concurrency. Repeat with dense speech and measure the actual controller before selecting a production width. Keep each slot within its verified five-minute lease and 15-second reporting margin. Never push a deadline forward on a pending or ambiguous response.
+Eight saved 0.66 seconds over six at a cost of 181 MiB. Eight clips cannot distinguish higher concurrency. The longer comparison below is also limited to synthetic audio. Keep each slot within its verified five-minute lease and 15-second reporting margin. Never push a deadline forward on a pending or ambiguous response.
+
+### Second comparison and staged controller
+
+On eight longer generated clips totaling 129.055 seconds, six workers took 30.299 seconds and eight took 22.910 seconds. Ordered text matched. The candidate used eight slots for a second comparison of 20 generated parts totaling 151.9 seconds, with eight parts spanning multiple wide pages.
+
+| Controller | Wall seconds | CPU seconds | Peak child MiB |
+| --- | ---: | ---: | ---: |
+| Serial, two threads | 91.425 | 189.904 | 602.5 |
+| Eight workers, one thread each | 47.400 | 300.088 | 2,273.8 |
+
+This is a 1.93× throughput increase on the private CPU at nearly four times the peak child memory. The ordered outputs matched exactly. Six later parts sometimes waited behind the first unfinished part. All 40 callbacks were simulated locally, so these timings exclude live HA authorization, notice edits and final delivery. Cancellation and invalid receipt tests stopped without reporting. A shutdown warning in the combined fault harness still needs isolation. On a separate 60.605-second sample an event-driven loop eliminated 216 polls but wall time remained essentially unchanged (26.830 versus 26.636 seconds).
+
+Do not extrapolate these short runs to a sustained lecture. Verify dense long speech, authorization deadlines, first-use setup and shutdown independently. The packaged tests for 1,176 and 2,700 seconds cover audio processing and ordered reports with synthetic data. A full decoder run with simulated recognition verified 18,816,000 and 43,200,000 samples respectively. Neither test establishes long speech accuracy.
 
 ## Preparation and timing candidate
 

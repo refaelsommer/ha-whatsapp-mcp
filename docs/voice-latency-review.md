@@ -2,6 +2,18 @@
 
 **Decision for discussion after the short test.** Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No architecture change is approved by this review.
 
+## Baseline immediately before long recordings
+
+The comparison window is December 9–13 before the December 13 21:17 Israel change in commit `7ab46d3e`. Its immediate parent `78fbd2c9` was 0.0.241. The separate December 6 fixture is too early for this comparison.
+
+- The [contemporaneous guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/78fbd2c9/docs/dot-operating-guide.md) directed ordinary supported Hebrew and English requests to the account-qualified transcription endpoint. The [implementation](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/78fbd2c9/whatsapp_mcp/voice_transcription.py) decoded the original attachment once, allowed up to 300 seconds, and submitted the complete PCM to one HA recognition call. Repeated authorized requests could return cached text within four hours. The [documented limits](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/78fbd2c9/docs/message-fidelity.md) included a 2 MiB encoded worker response ceiling. The new paired reply-only path did not support this operation.
+- A separate older direct-media option used scoped access and cloud-local recognition, with a 64 KiB inline base64 fallback. This cap cannot be translated into a fixed duration independent of codec and bitrate. A small earlier fixture does not establish how the owner's one- or two-minute messages were processed.
+- The [hosted acceptance records](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/78fbd2c9/docs/hosted-permission-checks.md) separate a verified Grok result from Dot's configured behavior. The presence of a tool or an instruction is insufficient to attribute a specific successful Dot request to that recognizer.
+
+The independent archive review found a December 8 responder rule specifying HA Whisper followed by AI cleanup. No available sanitized record linked a successful December 9–13 request to all three of duration, provider and reply time. Treat the owner's experience as the baseline to recover. The historical rule explains a simpler design but does not prove which engine served those notes.
+
+**Alternative worth comparing first.** Keep the simple interface from that release. A short request should submit one original authorized recording to a private Dot recognizer, get one transcript and send one verified reply. Retain validity checks inside the service, avoid re-encoding compatible Opus, avoid a progress job for short audio if the owner prefers, and route longer work to a separate scheduling policy only when warranted. This is a proposal. Do not restore the old HA recognizer for Dot, reuse broad media permissions, or infer that a single authenticated call already exists on the current host.
+
 ## What the owner is waiting for
 
 Start timing at the owner's **reply requesting transcription**. The gap between sending the audio and asking for its transcription is human time. End at a confirmed same-chat transcript reply. Measure time to first visible progress separately. A provider receipt establishes submission, not the instant a device displayed the message. Record the device display time separately if offered.

@@ -399,3 +399,9 @@ Both passed with a fresh two-page public proof, six ordered events, 14 physical 
 ### r79 first owner attempt · December 14
 
 The actual one-time attempt consumed its marker and returned a failure receipt with the final reaction and lease release. No private audio was read. A same-budget diagnostic reproduced a pre-ready sealed attestation refusal. Two independent hash checks found a changed Python executable behind the original venv symlink. The version label had stayed the same. The previous generic exit cannot identify the original failing predicate. See the [latency investigation and proposed comparison](voice-latency-review.md). No long-worker rollout is part of this fix.
+
+### Isolated short launcher recovery · December 14
+
+A separate install of the same Python version used a regular executable from the [Astral release](https://github.com/astral-sh/python-build-standalone/releases/expanded_assets/20261211), with the asset checked against published checksums and the [version registry](https://github.com/astral-sh/versions). The runtime inventory covers regular files and symlinks. The 25 pinned dependencies were installed offline from verified wheels. The pre-interpreter check at `5825ed21` and bounded startup diagnostics at `e89a6d03` preserve the existing model and service. The cause of the earlier binary change is unknown.
+
+At approximately 132 seconds remaining on a simulated lease, two independent automatic-language launches reached ready at 6.715 and 1.712 seconds. Public proof arrived at 27.976 and 22.952 seconds from launch. Both verified two public pages, digest and phrase, closed the public child, stopped before private input and left no process. Neither measured WhatsApp latency or verified a live transcript.

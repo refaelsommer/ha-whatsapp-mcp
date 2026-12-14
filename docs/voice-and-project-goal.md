@@ -131,8 +131,8 @@ Short candidate da1b8201 passed 83 Node checks and four outer protocol tests loc
 - [x] Verify 20-part ordering and signed bilingual notices including gaps, translation handoff and all-gap rejection using synthetic inputs.
 - [ ] Validate the candidate on the sealed cloud independently of the owner's test, calibrate the activity limit, and resolve the outstanding 45-minute marker comparison before any long-path promotion. Keep the r79 service pinned to its original package.
 
-All five CI checks passed for the isolated long worker at 745e28ac after aligning the deadline fixtures with real slot status. Further long-path work is queued pending owner acceptance of the short trial. At the latest readback r79 remained armed without a consumed marker or a new delivery receipt. Do not send another readiness alert or consume the test on the owner's behalf.
+All five CI checks passed for the isolated long worker at 745e28ac after aligning the deadline fixtures with real slot status. Further long-path work is queued pending owner acceptance of the short trial. At the pre-trial readback r79 remained armed without a consumed marker or a new delivery receipt. Do not send another readiness alert or consume the test on the owner's behalf.
 
 ### Short trial update · December 14
 
-The primary r79 attempt was consumed. Its verified receipt was a failure message before private audio. Keep the marker intact. The isolated startup diagnostics and pre-interpreter checks passed CI. Verify a separate replacement runtime against public speech before any fresh admission. After the owner's next test stop for review of the [research and plan](voice-latency-review.md) before additional architecture changes.
+The primary r79 attempt was consumed. Its verified receipt was a failure message before private audio. Keep the marker intact. The isolated startup diagnostics and pre-interpreter checks passed CI. The [separate runtime passed two public checks](voice-performance.md#isolated-short-launcher-recovery--december-14). After the owner's next test stop for review of the [research and plan](voice-latency-review.md) before additional architecture changes.

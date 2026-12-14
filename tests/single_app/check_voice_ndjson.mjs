@@ -1,0 +1,100 @@
+// Parent stdin/stdout carry synthetic service calls. The child is the private worker.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { runVoiceHost } from '../../clients/dot_voice_host.mjs'
+
+const [python, script, mode] = process.argv.slice(2)
+const worker = spawn(python, [script, '--worker', mode], { stdio: ['pipe', 'pipe', 'inherit'] })
+const exited = once(worker, 'exit')
+const source = createInterface({ input: worker.stdout })[Symbol.asyncIterator]()
+const replies = createInterface({ input: process.stdin })
+let nextId = 0
+const pending = new Map()
+replies.on('line', line => {
+  const { id, value } = JSON.parse(line)
+  const resolve = pending.get(id)
+  pending.delete(id)
+  resolve(value)
+})
+
+// Hold the eighth part's first page until report 0 is in flight, then let
+// its continuation reach the host before the report receipt comes back.
+let pageReady, reportStarted, continuation
+const waiting = new Promise(resolve => { pageReady = resolve })
+const release = new Promise(resolve => { reportStarted = resolve })
+const observed = new Promise(resolve => { continuation = resolve })
+
+async function call(args) {
+  const id = ++nextId
+  const value = await new Promise(resolve => {
+    pending.set(id, resolve)
+    process.stdout.write(JSON.stringify({ id, args }) + '\n')
+  })
+  if (mode === 'overlap') {
+    if (args.progress_action === 'verify' && args.part === 6) await waiting
+    if (args.progress_action === 'read' && args.part === 7 && args.byte_offset === 0) {
+      pageReady()
+      await release
+    }
+    if (args.progress_action === 'recognized' && args.part === 0) {
+      reportStarted()
+      await observed
+    }
+  }
+  return value
+}
+
+async function close() {
+  worker.stdin.end()
+  await exited
+}
+
+try {
+  const work = runVoiceHost({
+    call, close, leaseExpires: Date.now() / 1000 + 240, signal: AbortSignal.timeout(40000), width: 8,
+    readLine: async () => {
+      const line = (await source.next()).value
+      if (line && mode === 'overlap') {
+        const frame = JSON.parse(line)
+        if (frame.op === 'read' && frame.part === 7 && frame.byte_offset === 196608) continuation()
+      }
+      return line
+    },
+    writeLine: async line => {
+      if (!worker.stdin.write(line)) await once(worker.stdin, 'drain')
+    },
+  })
+  if (mode === 'wrong-receipt' || mode === 'revoke') {
+    await assert.rejects(work, err => {
+      assert.equal(err.code, mode === 'revoke' ? 'denied' : 'receipt')
+      assert.equal(err.partial, undefined)
+      return true
+    })
+  } else {
+    const result = await work
+    assert.equal(result.completed, 19)
+    assert.equal(result.gaps, 1)
+    assert.equal(result.results.length, 20)
+    let start = 0
+    for (const [index, part] of result.results.entries()) {
+      const seconds = index === 7 ? 71 : index || 70
+      assert.equal(part.part, index)
+      assert.equal(part.start_ms, start)
+      start += seconds * 1000
+      assert.equal(part.end_ms, start)
+      if (index === 1) {
+        assert.equal(part.failure_stage, 'recognition')
+        assert.equal(part.text, undefined)
+      } else {
+        assert.equal(part.text, String(seconds * 16000))
+      }
+    }
+  }
+  assert.equal((await exited)[0], 0)
+} finally {
+  replies.close()
+  process.stdin.pause()
+  if (!worker.stdin.writableEnded) await close()
+}

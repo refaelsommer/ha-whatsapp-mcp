@@ -136,3 +136,7 @@ All five CI checks passed for the isolated long worker at 745e28ac after alignin
 ### Short trial update · December 14
 
 The primary r79 attempt was consumed. Its verified receipt was a failure message before private audio. Keep the marker intact. The isolated startup diagnostics and pre-interpreter checks passed CI. The [separate runtime passed two public checks](voice-performance.md#isolated-short-launcher-recovery--december-14). After the owner's next test stop for review of the [research and plan](voice-latency-review.md) before additional architecture changes.
+
+### December 14 · recovered short trial
+
+The first primary SELF attempt ended before private audio and remains consumed. Dot and MCP r80 matched after the maintenance lease was released. Queues were empty before and after. Assignments, pins, scopes and the existing journal were preserved. The [SHORT2 override](dot-short-self.md#december-14--active-r80-override) was unused at readback. One fresh owner test is ready. Actual transcript delivery and end-to-end latency are unverified. Pause implementation after the test for the [design review](voice-latency-review.md).

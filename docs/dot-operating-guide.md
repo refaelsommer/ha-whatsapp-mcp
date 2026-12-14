@@ -1579,4 +1579,4 @@ For audio, follow [the startup lease check](voice-progress.md#starting-under-the
 
 For enrolled audio, [bind any necessary renewal to the registered responder](voice-progress.md#resolve-the-renewal-key-from-the-accepted-route). The key of the native task receiving a wake can differ from the automation owning the accepted lease.
 
-For the one-use primary SELF short-note acceptance only, follow [Short SELF v1](dot-short-self.md). The current responder and backup were verified at r79. Keep the release marker in the original lane. Never reuse a consumed attempt or extend it to another source. See [acceptance status](voice-and-project-goal.md).
+For the one-use primary SELF short-note acceptance only, follow [Short SELF v1](dot-short-self.md). The current responder and backup were verified at r80. Apply only the SHORT2 override. SHORT1 is retired. Keep the release marker in the original lane. Never reuse a consumed attempt or extend it to another source. See [acceptance status](voice-and-project-goal.md).

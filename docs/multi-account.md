@@ -817,3 +817,7 @@ December 14, 2026 — Dot responder revision 78 and portable MCP backup matched 
 ### December 14, 2026 · One-use short SELF acceptance
 
 Dot r79 and its MCP portable copy were independently checked after the maintenance lease was released. The original assignment, grants, accounts, triggers, schedules, checkpoints, prior journal and unrelated instructions were preserved. Only the new primary SELF [SHORT1 procedure](dot-short-self.md) is armed. The deployment did not consume it. The [hosted synthetic checks](voice-performance.md#one-page-terminal-acceptance--december-14) and five CI jobs at e6d33b0c passed. A new owner-originated request, actual audio authorization, transcription, final provider receipt and lease release remain unverified.
+
+### December 14 · recovered short trial
+
+The first primary SELF attempt ended before private audio and remains consumed. Dot and MCP r80 matched after the maintenance lease was released. Queues were empty before and after. Assignments, pins, scopes and the existing journal were preserved. The [SHORT2 override](dot-short-self.md#december-14--active-r80-override) was unused at readback. One fresh owner test is ready. Actual transcript delivery and end-to-end latency are unverified. Pause implementation after the test for the [design review](voice-latency-review.md).

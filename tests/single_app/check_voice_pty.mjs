@@ -130,13 +130,70 @@ test('closing during a request drops unsent bytes and waits for the active excha
   assert.equal(closed, 1)
 })
 
+test('timed-out physical exchange settles before termination, including partial drains', async () => {
+  for (const drain of [false, true]) {
+    const events = []
+    let calls = 0
+    const io = createVoicePTY({
+      hash: sha256, timeoutMs: 40,
+      async exchange(raw) {
+        if (++calls === 1 && drain) return '{'
+        assert.equal(raw === '?\n', drain)
+        await new Promise(resolve => setTimeout(resolve, 170))
+        events.push('settled')
+        if (drain) throw Error('private provider error')
+        return packet(1, 'late\n')
+      },
+      terminate() { events.push('terminated') },
+    })
+    await assert.rejects(io.readLine(), transport)
+    await Promise.all([io.close(), io.close()])
+    assert.deepEqual(events, ['settled', 'terminated'])
+    assert.equal(calls, drain ? 2 : 1)
+  }
+})
+
+test('cleanup expiry never overlaps a stuck exchange; late settlement triggers one reap', async () => {
+  const started = deferred(), resume = deferred(), reaped = deferred()
+  let calls = 0, closed = 0
+  const io = createVoicePTY({
+    hash: sha256, timeoutMs: 20, cleanupTimeoutMs: 35,
+    async exchange() {
+      calls++
+      started.resolve()
+      await resume.promise
+      throw Error('private provider error')
+    },
+    terminate() {
+      closed++
+      reaped.resolve()
+      throw Error('private cleanup error')
+    },
+  })
+  const pending = assert.rejects(io.readLine(), transport)
+  await started.promise
+  const closing = io.close()
+  await pending
+  await assert.rejects(closing, {message: 'cleanup'})
+  assert.equal(closed, 0)
+  resume.resolve()
+  await reaped.promise
+  await assert.rejects(io.close(), {message: 'cleanup'})
+  assert.equal(calls, 1)
+  assert.equal(closed, 1)
+})
+
 test('transport and reaping failures stay bounded and keep provider text private', async () => {
-  for (const operation of [() => new Promise(() => {}), () => { throw Error('sensitive') }]) {
+  for (const slow of [true, false]) {
     let calls = 0, closed = 0
     const io = createVoicePTY({
-      hash: sha256, timeoutMs: 30,
-      exchange() { calls++; return operation() },
-      terminate() { closed++; return operation() },
+      hash: sha256, timeoutMs: 30, cleanupTimeoutMs: 35,
+      exchange() { calls++; throw Error('sensitive') },
+      async terminate() {
+        closed++
+        if (slow) await new Promise(resolve => setTimeout(resolve, 70))
+        throw Error('sensitive')
+      },
     })
     await assert.rejects(io.readLine(), {message: 'transport'})
     await assert.rejects(io.close(), {message: 'cleanup'})
@@ -160,4 +217,18 @@ test('quoted input falls back to smaller physical fragments', async () => {
   await io.writeLine(text)
   assert.equal(input, text)
   await io.close()
+})
+
+test('a never-settling exchange reports cleanup uncertainty without a competing write', async () => {
+  let calls = 0, closed = 0
+  const io = createVoicePTY({
+    hash: sha256, timeoutMs: 20, cleanupTimeoutMs: 25,
+    exchange() { calls++; return new Promise(() => {}) },
+    terminate() { closed++ },
+  })
+  await assert.rejects(io.readLine(), transport)
+  await assert.rejects(io.close(), {code: 'cleanup'})
+  await assert.rejects(io.writeLine('{}\n'), transport)
+  assert.equal(calls, 1)
+  assert.equal(closed, 0)
 })

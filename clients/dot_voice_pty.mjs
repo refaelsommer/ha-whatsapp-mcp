@@ -14,10 +14,10 @@ function requireFrame(ok) {
   if (!ok) throw failure()
 }
 
-export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000,
+export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cleanupTimeoutMs = 30000,
   setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout}) {
   requireFrame([exchange, terminate, hash, setTimer, clearTimer].every(f => typeof f === 'function') &&
-    Number.isSafeInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 60000)
+    [timeoutMs, cleanupTimeoutMs].every(ms => Number.isSafeInteger(ms) && ms > 0 && ms <= 60000))
 
   // Keep a single budget for a physical request and all reads of its response.
   async function bounded(operation, timeout) {
@@ -34,7 +34,7 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000,
 
   const reads = [], writes = [], ready = []
   let tail = '', queued = 0, received = 0, seq = 0
-  let pump, wake, closing, closed = false
+  let pump, wake, physical, closing, closed = false
 
   async function digest(data) {
     // ASCII is the only physical alphabet, including escaped Unicode text.
@@ -50,7 +50,19 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000,
     do {
       requireFrame(!closed)
       // '?' drains the existing response. Never repeat an uncertain write.
-      const piece = await exchange(sent ? '?\n' : request)
+      // The logical deadline can expire while the provider still owns stdin.
+      // Register the actual exchange before entering any provider code.
+      physical = Promise.resolve().then(() => {
+        requireFrame(!closed)
+        return exchange(sent ? '?\n' : request)
+      })
+      let piece
+      try {
+        piece = await physical
+      } finally {
+        physical = undefined
+      }
+      requireFrame(!closed)
       sent = true
       requireFrame(validData(piece) && response.length + piece.length <= PHYSICAL)
       response += piece
@@ -124,9 +136,14 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000,
     for (const item of [...reads, ...writes]) item.reject(failure())
     reads.length = writes.length = ready.length = 0
     tail = ''
-    // Await the one bounded exchange before asking the launcher to reap.
-    closing = Promise.resolve(pump).then(() => bounded(terminate, timeoutMs))
-      .catch(() => { throw failure('cleanup') })
+    // A logical timeout never grants a second writer access to the session.
+    // On cleanup timeout the caller sees failure, but the one reap remains
+    // chained to the real exchange, even if it settles much later.
+    const idle = physical?.catch(() => {})
+    closing = bounded(async () => {
+      await idle
+      await terminate()
+    }, cleanupTimeoutMs).catch(() => { throw failure('cleanup') })
     closing.catch(() => {}) // A failed pump can close before the host's finally.
     return closing
   }

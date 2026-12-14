@@ -133,3 +133,5 @@ const outcome = await runVoiceHost({
 ```
 
 The caller supplies the verified bindings above. Keep the outcome private for translation and the single authorized finish. Record phase timings independently and verify the actual hosted path before requesting a fresh owner test.
+
+**Physical timeout handling.** A logical timeout stops admission immediately. The original terminal exchange still owns the session until its actual promise settles. Chain one termination to that settlement, including a failed drain. A separate 30-second cleanup budget bounds the wait. If the budget expires, report uncertain cleanup and keep the single deferred termination. Never send a competing stop, repeat the write or assume that the worker exited. Confirm exit on the actual session. The Python terminal peer also stops after 30 seconds without a valid request.

@@ -40,4 +40,8 @@ Use a fresh private directory in the approved Linux cloud. The launcher is an on
 
     python -I -B scripts/dot-voice-build/stage-service.py NEW_ABSOLUTE_DIRECTORY PRIVATE_DEPENDENCIES_JSON DEPENDENCIES_SHA256 RELEASE_PINS_SHA256
 
-The release pin is the independently verified SHA-256 of service-pins.json. The parent directory must be private (0700). The output is a new manifest digest. Verify it independently before using the [service protocol](../../docs/voice-progress.md#private-service-candidate). The staging tool copies only the eight checked sources. It does not fetch packages or copy model weights, select the active configuration, or replace an existing directory. Rollback retains the previous bundle and its authenticated manifest unchanged.
+The release pin is the independently verified SHA-256 of service-pins.json. The parent directory must be private (0700). The output is a new manifest digest. Verify it independently before using the [service protocol](../../docs/voice-progress.md#private-service-candidate). The staging tool copies only the sources in the pinned release. It does not fetch packages or copy model weights, select the active configuration, or replace an existing directory. Rollback retains the previous bundle and its authenticated manifest unchanged.
+
+### Optional relay candidate
+
+The [relay trial](../../docs/voice-progress.md#installed-relay-trial) adds three pinned modules to the original eight. Use this revision's installer, release digest and full eleven-file list together in a new directory. The earlier eight-file installation remains independently usable with its original launcher. Do not mix revisions. The entry point defaults to fixed-v1. Select relay-v1 explicitly before starting a separate synthetic run. Its readiness includes a third child and its close record includes the peer exit code.

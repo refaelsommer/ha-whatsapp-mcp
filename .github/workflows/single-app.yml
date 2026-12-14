@@ -52,6 +52,7 @@ jobs:
           node tests/single_app/check_voice_public.mjs
           node tests/single_app/check_voice_courier.mjs
           node tests/single_app/check_voice_authority.mjs
+          node tests/single_app/check_voice_relay.mjs
           node scripts/dot-voice-build/check-fixed.mjs
           python3 tests/single_app/check_voice_service_stage.py
           DOT_TEST_RPC=1 node tests/single_app/check_voice_node.mjs

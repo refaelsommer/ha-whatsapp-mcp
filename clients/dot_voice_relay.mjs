@@ -64,12 +64,18 @@ function enqueue(id,command) {
 }
 // voiceAuthority calls this synchronously once after it validates each
 // command. Never let either the controller or the terminal choose a route.
-let dispatch
+let dispatch,refusal
 const authority=voiceAuthority({width,leaseExpires,current,signal:cancel.signal,
   call:()=>{const task=dispatch;dispatch=undefined;return enqueue(task.id,task.command)}})
 function request(id,command) {
   dispatch={id,command}
-  try { return authority.request(id,command) }
+  try {
+    const task=authority.request(id,command)
+    // A rejected command closes authority synchronously. Preserve the
+    // original reason if the courier sees the closed gate before rejection.
+    task.catch(error=>{refusal??=error})
+    return task
+  }
   finally { dispatch=undefined }
 }
 function publish(value) {
@@ -115,8 +121,11 @@ async function run() {
   const job=runVoiceCourier({exchange,terminate,hash,request,signal:cancel.signal,
     live:authority.live,finish:authority.finish}).then(
     outcome=>publish({op:'done',outcome}),
-    error=>publish({op:'failed',code:error.code||'transport',
-      accepted_parts:error.accepted_parts??0,partial:error.partial,stopped:error.stopped}))
+    error=>{
+      const reason=error.code==='lease_deadline' && refusal ? refusal : error
+      publish({op:'failed',code:reason.code||'transport',accepted_parts:reason.accepted_parts??0,
+        partial:reason.partial,stopped:reason.stopped,substage:reason.substage})
+    })
   try {
     for(;;) {
       const line=await outer()

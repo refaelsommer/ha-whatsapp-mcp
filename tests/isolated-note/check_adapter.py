@@ -1,5 +1,8 @@
 """Offline format regression only. No inference, service or credential access."""
 from hashlib import sha256
+import base64
+import json
+from unittest.mock import Mock
 from pathlib import Path
 import shutil
 import sys
@@ -22,6 +25,44 @@ class Contract(unittest.TestCase):
             digest, name = row.split()
             base = ROOT / 'whatsapp_mcp' if name.endswith('.ogg') else Path(note.__file__).parent
             self.assertEqual(sha256((base / name).read_bytes()).hexdigest(), digest)
+
+    def test_single_reply_frames(self):
+        digest = '1'*64
+        for text in ('a'*6988, 'א'*6988, 'a'+'😀'*8189):
+            with self.subTest(length=len(text)):
+                port = note.Port('a'*32, int(time.time())+300)
+                frames, output = [], bytearray()
+
+                def send(fd, raw):
+                    self.assertEqual(fd, 1)
+                    self.assertLessEqual(len(raw), 15000)
+                    item = json.loads(raw)
+                    frames.append(item)
+                    if item['state'] == 'text_block':
+                        self.assertEqual(item['byte_offset'], len(output))
+                        output.extend(base64.b64decode(item['data'], validate=True))
+
+                def ack(*args):
+                    port.seq += 1
+                    return dict(text_sha256=sha256(text.encode()).hexdigest(),next_byte_offset=len(output))
+
+                with patch.object(note, 'write', send), patch.object(port, 'receive', ack):
+                    note.deliver(port, None, digest, text)
+                final = frames[-1]
+                self.assertTrue(final['closed'])
+                self.assertEqual(final['state'], 'done')
+                self.assertEqual(final['part_sha256'], digest)
+                if output:
+                    self.assertEqual(len(output), final['total'])
+                    self.assertEqual(sha256(output).hexdigest(), final['text_sha256'])
+                    self.assertEqual(output.decode(), text)
+                else:
+                    self.assertEqual(final['text'], text)
+        port = Mock()
+        port.receive.return_value = dict(text_sha256='0'*64, next_byte_offset=0)
+        with self.assertRaises(note.Refused):
+            note.deliver(port, None, digest, 'א'*6988)
+        self.assertEqual(port.emit.call_count, 1)
 
     def test_boundaries(self):
         for seconds in (11, 300, 420, 421):

@@ -13,7 +13,11 @@ Staged only. Keep 0.0.251 and the current responder live pending joint acceptanc
 
 ### Linked-device reply evidence
 
-[Worker acceptance](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49419928878) exercised both the pinned MCP handler and the quoted linked-device client using 8,192 Unicode characters. Each preserved all text and the intended destination up to a simulated network boundary. The [linked-device library](https://pkg.go.dev/go.mau.fi/whatsmeow#Client.SendMessage) gives no guaranteed remote text ceiling. The 8,192 bound is a local candidate policy. Reply text must also fit the existing sealed adapter's 15,000-byte escaped JSON frame. A long non-ASCII result may reach this boundary first.
+[Worker acceptance](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49419928878) exercised both the pinned MCP handler and the quoted linked-device client using 8,192 Unicode characters. Each preserved all text and the intended destination up to a simulated network boundary. The [linked-device library](https://pkg.go.dev/go.mau.fi/whatsmeow#Client.SendMessage) gives no guaranteed remote text ceiling. The 8,192 bound is a local candidate policy. The escaped JSON for 6,988 Hebrew letters alone uses 41,931 bytes. The updated isolated app index `67c8b257ab98705ba1259e66d3ce0379786651d285b1d8ff8cb52f6add68c395` requires new hosted validation. The earlier recognition measurements apply to the preceding index.
+
+### Complete transcript handoff
+
+Keep the previous `done.text` frame for small results. For a large escaped result, after the recognized report accept only sequential `text_block` frames from the original session with the exact nonce, sequence, part digest, stable total (1–32,760 bytes), and stable text SHA-256. Decode canonical base64 `data` into memory. Require the exact next byte offset, 9,600 decoded bytes except the final remainder, and the original live authority throughout. Return only `text_sha256` and `next_byte_offset` through the existing sequenced input. The final `done` must have matching total and both digests, closed=true, and no text field. Check whole SHA-256, strict UTF-8 and at most 8,190 transcript characters before the robot prefix. Require verified exit. Send only one original-chat finish. Never forward individual blocks or release partial text. Discard on loss, mismatched confirmation or expiry. The same 15,000-byte terminal frame bound applies. Local synthetic frames passed at 6,988 Hebrew letters and 8,190 mixed characters including astral code points.
 
 ## Whole voice notes
 

@@ -2,6 +2,8 @@
 
 ## Seven-minute candidate · 0.0.252
 
+The revised [complete transcript handoff](voice-progress.md#complete-transcript-handoff) requires a separate hosted check before any coordinated release. Local wire fragments still produce one reply.
+
 Staged only. Keep 0.0.251 and the current responder live pending joint acceptance. For an ordinary authorized Dot note, use the existing staged window of one and 196,608-byte invocation pages. Require one complete Ogg/Opus stream and one recognition through 420,000 ms. Maintain 1 MiB through 300 seconds and allow up to 1,310,720 bytes above 300 through 420 seconds. The existing 24 kb/s encoder produced 1,292,563 bytes at 420 s and failed the old 1 MiB guard. No change to bitrate, public proof, original 300 s lease, two authorizations, report, cleanup or same-chat finish. Longer input retains the existing separate path. Original file retrieval has its own independent 5 MiB pages.
 
 - [x] Synthetic preparation, exact decoding, mocked recognition and delivery, 11/300/420 s success and 421 s routing and rejection. Run `python3 -B tests/single_app/check_native_note.py` and `python3 -B tests/isolated-note/check_adapter.py`.

@@ -1,6 +1,6 @@
 # Recording progress on Dot
 
-**Live baseline · 0.0.248.** Dot processes one part at a time. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
+**Server baseline · 0.0.249.** Dot processes one part at a time until the private controller opts in. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
 
 ## Private session speedup
 
@@ -14,7 +14,11 @@ Submit only already released, ordered in-memory pages as a list or tuple. Lazy i
 
 ## Parallel recognition candidate
 
-**0.0.249 is pending hosted verification.** Keep the serial procedure below on 0.0.248 and omit `window`. The candidate still prepares the entire recording before releasing part 0. Its [preparation edits](voice-performance.md#preparation-and-timing-candidate) preserve the first and last measured download and splitting updates. Intermediate edits wait at least three seconds after the preceding edit finishes in that stage. Access checks still run on skipped updates.
+**0.0.249 requires hosted verification before parallel use.** Keep the serial procedure below on 0.0.248 and omit `window`. The candidate still prepares the entire recording before releasing part 0. Its [preparation edits](voice-performance.md#preparation-and-timing-candidate) preserve the first and last measured download and splitting updates. Intermediate edits wait at least three seconds after the preceding edit finishes in that stage. Access checks still run on skipped updates.
+
+After the first authorized preflight, overlap independent synthetic fixture reads with private host attachment and bundle verification when the host supports it. Keep fresh checks on every invocation. Collect the ready head before filling more slots. Service callbacks independently throughout page reads and polling. An outstanding part retains its own deadline even when later calls renew the lease.
+
+The updated private helper tracks FFmpeg children per invocation. Close the session on cancellation, expiry or loss of authority so active decoders are killed and reaped. In a multipart parallel session a confirmed no-speech result is a timestamped recognition gap. Continue only after an exact gap receipt. Exclude the gap from the recognized percentage and identify the missing interval in the final reply. Never claim a transcript if no part produced speech. A single silent part with no other parts remains terminal.
 
 For the optional parallel path, use the same [preflight](#early-status-on-dot), source, lease and [controller checks](#controller-contract) with these changes.
 

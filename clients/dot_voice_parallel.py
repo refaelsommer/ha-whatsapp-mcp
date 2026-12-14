@@ -68,6 +68,7 @@ class ParallelSession:
         self._clock = TranscriptionPipeline()
         self._condition = Condition()
         self._checks = Lock()
+        self._decoders = worker._Decoders()
         self._slots = {}
         self._pipes = []
         self._child = None
@@ -140,6 +141,7 @@ class ParallelSession:
             self._failure = self._failure or reason
             self._slots.clear()
             self._condition.notify_all()
+            self._decoders.close()
             child, self._child = self._child, None
             if child and child.pid and reason and child.is_alive():
                 child.terminate()
@@ -225,7 +227,7 @@ class ParallelSession:
         def attempt(deadline):
             nonlocal pcm, sequence, recognized
             if pcm is None:
-                pcm = worker._decode(data, deadline)
+                pcm = worker._decode(data, deadline, self._decoders)
                 count = len(pcm) // 2
                 require(abs(count * 1000 / worker.RATE - (part.end_ms - part.start_ms)) <= 1, 'duration')
                 with self._condition:
@@ -250,7 +252,7 @@ class ParallelSession:
 
         try:
             result = process_one(part, attempt, authorize=check,
-                                 deadline=slot.deadline, local=True)
+                                 deadline=slot.deadline, local=True, allow_silence=True)
             if isinstance(result, Gap):
                 # A gap has no private text. Recheck at its ordered report too.
                 authorized(release_check, slot.deadline)

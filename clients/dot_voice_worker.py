@@ -108,16 +108,54 @@ def _assemble(chunks, index, total):
     return bytes(data), Part(index, total, start, end, digest)
 
 
-def _decode(data, deadline):
+class _Decoders:
+    """All ffmpeg children for one invocation, including parallel decode lanes."""
+    def __init__(self):
+        self._lock = Lock()
+        self._children = set()
+        self._closed = False
+
+    def close(self):
+        # Serialize closure with spawn and registration. Kill every lane before
+        # waiting for any one of them. The I/O threads own the pipe descriptors.
+        with self._lock:
+            self._closed = True
+            for child in self._children:
+                child.kill()
+            for child in self._children:
+                child.wait()
+
+    def run(self, command, data, deadline):
+        with self._lock:
+            _require(not self._closed, 'closed')
+            _remaining(deadline)
+            child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, cwd='/', env={'PATH': os.environ['PATH']})
+            self._children.add(child)
+        try:
+            with child:
+                try:
+                    output, _ = child.communicate(data, timeout=min(DECODE_TIMEOUT, _remaining(deadline)))
+                finally:
+                    if child.returncode is None:
+                        child.kill()
+                _require(child.returncode == 0, 'decode')
+                return output
+        finally:
+            with self._lock:
+                self._children.discard(child)
+                _require(not self._closed, 'closed')
+
+
+def _decode(data, deadline, decoders):
     _require(data.startswith(b'OggS') and b'OpusHead' in data[:100], 'decode')
     try:
-        pcm = subprocess.check_output([
+        pcm = decoders.run([
             'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-protocol_whitelist', 'pipe',
             '-max_alloc', '67108864', '-threads', '1', '-f', 'ogg', '-i', 'pipe:0',
             '-map', '0:a:0', '-ar', str(RATE), '-ac', '1', '-t', str(MAX_PART_SECONDS + 1),
             '-fs', str((MAX_PART_SECONDS + 1) * RATE * 2), '-f', 's16le', 'pipe:1'],
-            input=data, stderr=subprocess.DEVNULL, timeout=min(DECODE_TIMEOUT, _remaining(deadline)),
-            cwd='/', env={'PATH': os.environ['PATH']})
+            data, deadline)
     except subprocess.TimeoutExpired:
         _remaining(deadline)
         raise Failure('decode_timeout') from None
@@ -206,7 +244,7 @@ def _child(incoming, outgoing, folder, hashes, language, timing, *, model=None):
                 pass  # Never send exception details or PCM to the controller.
             outgoing.send((sequence, stage, text if not stage else '', metrics))
             del pcm, text
-            if stage and stage != 'recognition_resource':
+            if stage and stage != 'recognition_resource' and not (shared and stage == 'no_speech'):
                 return
             wait = MAX_LEASE_SECONDS if shared else _remaining(deadline)
     except (Failure, EOFError, OSError):
@@ -330,6 +368,7 @@ class Session:
         self._timing = timing is True
         self.last_timing = None
         self._recognizer = _Recognizer((model_dir, dict(verified_hashes), language, self._timing))
+        self._decoders = _Decoders()
         self.pipeline = TranscriptionPipeline()
         self._decoded_samples = 0
         self.failed = False
@@ -337,6 +376,7 @@ class Session:
 
     def close(self):
         """Call on early stop, including a denied or unconfirmed report."""
+        self._decoders.close()
         self._recognizer.close()
 
     def __enter__(self):
@@ -398,7 +438,7 @@ class Session:
                 stage = 'decode'
                 try:
                     if pcm is None:
-                        pcm = _measure(metrics, 'decode', _decode, data, limit)
+                        pcm = _measure(metrics, 'decode', _decode, data, limit, self._decoders)
                         count = len(pcm) // 2
                         _require(abs(count*1000/RATE-(part.end_ms-part.start_ms)) <= 1, 'duration')
                         _require(self._decoded_samples + count <= RATE * MAX_SECONDS, 'duration')
@@ -417,6 +457,7 @@ class Session:
             return result
         finally:
             if self.failed or self.pipeline.closed:
+                self._decoders.close()
                 self._recognizer.close(abort=self.failed)
             if metrics is not None:
                 self._recognizer.metrics = None

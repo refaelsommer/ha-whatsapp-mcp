@@ -136,6 +136,14 @@ jobs:
           -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
           single-app-check /tests/single_app/check_dot_voice_parallel.py
 
+      - name: Check cancellation and reaping during active audio decode
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/clients/dot_voice_worker.py:/clients/dot_voice_worker.py:ro"
+          -v "$PWD/clients/dot_voice_parallel.py:/clients/dot_voice_parallel.py:ro"
+          -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
+          single-app-check /tests/single_app/check_voice_cancel_decode.py
+
       - name: Verify ordered transfer through the 45-minute boundary
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single

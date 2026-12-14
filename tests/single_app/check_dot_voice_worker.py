@@ -154,7 +154,7 @@ class LocalWorker(unittest.TestCase):
         self.fake.assert_not_called()
 
     def test_decode_timeout(self):
-        with patch.object(subprocess, 'check_output', side_effect=subprocess.TimeoutExpired('ffmpeg', 30)) as decode, patch.object(pipeline,'sleep'):
+        with patch.object(subprocess, 'Popen', side_effect=subprocess.TimeoutExpired('ffmpeg', 30)) as decode, patch.object(pipeline,'sleep'):
             gap = self.session.process(packets(self.clip,0,20),authorize=lambda:True,lease_expires=time.time()+290)
             self.assertEqual(decode.call_count,3)
             self.assertEqual(gap.stage,'decode_timeout')

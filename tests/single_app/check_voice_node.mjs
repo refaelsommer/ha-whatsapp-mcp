@@ -57,7 +57,7 @@ function session(t, mode) {
   let unblock, held = false, overlap = false
   const delayed = new Promise(resolve => { unblock = resolve })
   child.stderr.on('data', data => { stderr += data.length })
-  let slow=false
+  let slow=false, emptyReplies=0, exchanges=0
   const io = createVoicePTY({
     hash:sha256, timeoutMs:45000, cleanupTimeoutMs:30000,
     async exchange(raw) {
@@ -71,6 +71,9 @@ function session(t, mode) {
         }
         const response = await terminal.next()
         assert.equal(response.done, false)
+        if (process.env.DOT_TEST_RTT === '1') await new Promise(resolve=>setTimeout(resolve,300))
+        exchanges++
+        if (JSON.parse(response.value).data === '') emptyReplies++
         return response.value + '\n'
       } finally { active-- }
     },
@@ -188,7 +191,7 @@ function session(t, mode) {
       ])
       return outcome
     },
-    calls, received, reports,
+    calls, received, reports, counts:()=>({emptyReplies,exchanges}),
     async checkExit() {
       assert.deepEqual(await exited,[0,null])
       assert.equal(stops,1)
@@ -206,6 +209,8 @@ test('private Node bridge carries wide pages, verifies twice per part and return
     assert.deepEqual(f.reports, Array.from({length:parts}, (_, i) => i))
     assert.equal(f.calls.filter(op => op==='read').length,22)
     assert.equal(f.calls.filter(op => op==='verify').length,40)
+    t.diagnostic(JSON.stringify(f.counts()))
+    assert.ok(f.counts().exchanges < 140)
     assert.equal(value.completed,parts)
     assert.equal(value.gaps,0)
     assert.deepEqual(value.results.map(item => item.text), longClips.map((_, i) => text(i)))
@@ -231,6 +236,8 @@ test('11-second single-page note closes after one exact receipt', {timeout:55000
   await f.checkExit()
   assert.deepEqual(f.calls, ['read','verify','verify','recognized'])
   assert.deepEqual(f.reports, [0])
+  t.diagnostic(JSON.stringify(f.counts()))
+  assert.ok(f.counts().exchanges <= 8)
   assert.equal(outcome.completed, 1)
   assert.equal(outcome.results[0].text, text(0))
 })

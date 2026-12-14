@@ -14,6 +14,9 @@ const WIRE = 32768, IN = 32000, OUT = 15000, LINE = 512 * 1024
 // The independent authorization and per-slot timers still stop private work.
 const IDLE_MS = 80000, MAX_MS = 3600000, IO_RETRY_MS = 5
 const MAX_REQUESTS = 16
+// Only wait when the worker owns the next move. A ready frame wakes the
+// exchange immediately. Keep the cap below a typical hosted round trip.
+const WORKER_TURN_MS = 200
 const codes = new Set(['transport', 'cleanup', 'protocol', 'denied', 'decode',
   'recognition', 'integrity', 'authorization', 'lease_deadline', 'receipt',
   'cancelled', 'processing', 'timers'])
@@ -76,12 +79,26 @@ function reader(fd, limit) {
 const pending = new Map()
 const cancel = new AbortController()
 let outgoing = '', incoming = '', id = 0, closed = false, terminal = false
+let wake
+function waitForWorker() {
+  if (outgoing || incoming || pending.size || terminal || closed) return
+  return new Promise(resolve => {
+    wake = () => {
+      clearTimeout(timer)
+      wake = undefined
+      resolve()
+    }
+    const timer = setTimeout(wake, WORKER_TURN_MS)
+  })
+}
+
 function call(args) {
   requireValid(!closed && pending.size < MAX_REQUESTS)
   const key = ++id
   const next = ascii({id:key, args})
   requireValid(outgoing.length + next.length <= LINE)
   outgoing += next
+  wake?.()
   return new Promise((resolve, reject) => pending.set(key, {resolve, reject}))
 }
 
@@ -138,6 +155,7 @@ async function controller(width, leaseExpires) {
       substage:'bridge_frame', accepted_parts:failure.accepted_parts})
   }
   terminal = true
+  wake?.()
 }
 
 function quit(code) {
@@ -173,6 +191,9 @@ async function main() {
       requireValid(!terminal && !closed)
       accept(request.data)
     }
+    // Include the next callback or final result in this reply when ready.
+    // Never wait on a partial input frame or an outstanding hosted RPC.
+    await waitForWorker()
     // One response per sequence. A partial physical read is drained by '?'
     // on the same session and must never cause a second write.
     const data = outgoing.slice(0, OUT)

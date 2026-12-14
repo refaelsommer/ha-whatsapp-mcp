@@ -157,3 +157,9 @@ The first verified revision 75 owner test returned the same-chat transcript, com
 | Recognition report to verified finish | 15.6 |
 
 Only one part and one page were needed. The 44.7 seconds included three authorization checks and reporting. No inference-only measurement was recorded. The hosted cell measured 54.626 seconds from entry to first page including public proof, private launch and the read. This leaves about 114 seconds before cell entry after the notice. It includes orchestration and assembly, with no separate assembly timer. The public fixture worker took 10.735 seconds and private readiness took 10.210 seconds within the cell. No competing dense benchmark was running. Measure the entire interval again with the proposed preinstalled entry before claiming a speedup.
+
+### Staged terminal response timing
+
+With a synthetic worker and simulated authorization, the Node entry previously sent an empty response even when a callback would be ready on the next event loop turn. When only the worker can progress, the candidate now wakes the current response on the first callback or terminal result, within 200 ms. Partial input, pending hosted calls and ready output bypass that wait. Keep one terminal owner and all original deadlines.
+
+The one-page fixture needed 6 physical exchanges versus 10 and the 20-part fixture needed 104 versus 183 on the local controller harness. With 300 ms of simulated response latency per exchange, one short test took 1.963 seconds versus 3.353 seconds using the previous Node entry. To repeat, run `DOT_TEST_RTT=1 node --test --test-name-pattern=11-second tests/single_app/check_voice_node.mjs`. This excludes live setup, ASR, HA and WhatsApp. The test does not establish a faster hosted run.

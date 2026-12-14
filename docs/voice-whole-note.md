@@ -1,6 +1,6 @@
 # Whole voice notes · candidate
 
-The [one-use stock 0.0.249 proposal](dot-note2-self.md) has a separate reference handler, `createStockNoteDispatch`. It uses the installed short worker and the ordinary staged schema. Do not mix it with the early preparation protocol or reactivate a consumed test.
+The [r82 one-use stock 0.0.249 procedure](dot-note2-self.md) was [installed and checked](multi-account.md#r82-short-note-cutover). Its separate offline reference handler is `createStockNoteDispatch`. It uses the installed short worker and the ordinary staged schema. Do not mix it with the early preparation protocol or reactivate a consumed test.
 
 For short speech, use a single authenticated recording and one private recognition call. No public endpoint, new credential, live grant, or permanent listener. Install the program once in the managed private cloud. Use a new isolated supervisor for each invocation. Separate, network-denied public and private children each load the pinned model once. No model or media is shared between recordings. The terminal runs no Node controller or scheduling loop. The retained service still checks the pinned Node version during installation attestation.
 

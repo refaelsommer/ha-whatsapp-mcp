@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## r82 short note cutover
+
+December 14, 2026 · The [reviewed stock procedure](dot-note2-self.md) at `89650a96` was installed for one new 10–11 second primary owner SELF quote. The first maintenance attempt stopped before either write when a prerequisite could not be reconfirmed. The lease was released and the unchanged r81 state reconciled. After fresh checks the portable and native copies were each saved once under the exclusive parent guard. Both matched after release with expiry zero. HA stayed on 0.0.249. The later readback confirmed idle queues, no outstanding actions, prior markers still consumed and the new marker unused. The assignment, three pins, grants, schedules, other accounts and long route were preserved.
+
+This is readiness evidence only. The hosted connector also intermittently returned errors on metadata calls. Measure the original owner's real invocation separately, confirm the actual same-chat transcript receipt and release, and never repeat a request with an uncertain result. No automatic pilot renewal or fallback.
+
 ## December 14, 2026 · Stock compatibility review
 
 HA reported 0.0.249 installed. The primary connector advertises staged reads, verification, reporting and same-lane finish with release. Its schema omits the candidate early controls. Portable r81 and assignment revision 32 were present with Dot enabled and three pins. An [ordinary request](voice-performance.md#ordinary-short-request-on-december-14) reached preflight but the expected private installation was unavailable. The [single-note proposal](dot-note2-self.md) leaves HA, the ordinary route, the other accounts, shared chats and grants untouched. No rollout or owner acceptance is implied by the offline checks.

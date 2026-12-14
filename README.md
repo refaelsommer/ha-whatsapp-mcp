@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-The recent short-note pilot is closed. The [one-use proposal for the installed server](docs/dot-note2-self.md) needs a separate cutover. [Earlier server preparation](docs/voice-whole-note.md#early-preparation) is a development candidate. It overlaps server preparation with private host startup. The active Slack subscription still requires Dot to schedule the first tool call. See the [stage measurements](docs/voice-performance.md#short-note-startup-evidence).
+Dot r82 was [verified for one short owner SELF trial](docs/multi-account.md#r82-short-note-cutover). A saved revision does not prove live delivery. Never replay or reuse a consumed trial. [Earlier server preparation](docs/voice-whole-note.md#early-preparation) is a development candidate. It overlaps server preparation with private host startup. The active Slack subscription still requires Dot to schedule the first tool call. See the [stage measurements](docs/voice-performance.md#short-note-startup-evidence).
 
 For the [private whole-note trial](docs/voice-whole-note.md), distinguish installed Dot code from the optional server change. Stock 0.0.249 can already return a single part for a very short note. Do not send the new `whole` argument to that version.
 

@@ -13,7 +13,7 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Join actual HA preparation to the actual sealed recognizer and verify the expected speech, same-lane mock finish, release and process exit in [one isolated trial](voice-performance.md#combined-synthetic-check).
 - [x] Check the separate [stock single-note option](dot-note2-self.md) against the 0.0.249 source and temporary action journal, without newer server controls. Verify no reuse from a different parent, no private handoff on invalid proof, no extra page and no duplicate finish.
 - [x] Match the exact short worker installation and runtime inventory against the reviewed pins. Verify the inactive native and portable proposal and the rollback target. All five CI jobs passed at `89650a96`.
-- [ ] Obtain separate authorization for one fresh primary SELF trial. Check native and portable parity, unused admission and idle lanes after the maintenance guard is released. Keep prior selectors closed.
+- [x] Verify [r82 activation for one fresh primary SELF trial](multi-account.md#r82-short-note-cutover), native and portable parity, unused admission and idle lanes after the maintenance guard was released. Prior selectors remain closed.
 - [ ] Bind a real trusted event source directly to the reviewed handler and prove startup and handoff timing with synthetic traffic. The current native Slack subscription does not guarantee this. No deployment, rearming or owner trial without separate authorization.
 - [ ] Verify a real same-chat transcript, receipt and release in a future approved trial.
 - [ ] Verify the optional server read separately before enabling longer short notes.

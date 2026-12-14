@@ -1,5 +1,7 @@
 # Measuring and improving Dot transcription speed
 
+**December 14** · [r82 readiness](multi-account.md#r82-short-note-cutover) was checked separately from speech recognition and delivery. No end-to-end speed claim follows from the installation or the synthetic results.
+
 ## Ordinary short request on December 14
 
 At 20:08 Israel time the ordinary SELF route on r81 could not locate the exact r74 private manifest. The request stopped before worker launch and private audio access. The failure reply, completion reaction and lease release were confirmed. No transcription time was recorded.

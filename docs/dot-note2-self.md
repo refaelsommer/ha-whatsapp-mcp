@@ -1,6 +1,6 @@
 # One short SELF recording on 0.0.249
 
-**Proposal only.** No test is open. This change requires separate owner authorization and verified installation. It leaves all other requests on their existing routes. The [development dispatcher with server preparation](voice-whole-note.md#early-preparation) is a different option. Do not deploy any HA changes for this trial.
+**[Installed as r82](multi-account.md#r82-short-note-cutover)** · The reviewed release text is preserved at commit `89650a96`. Read the actual journal for consumption status. One attempt only. It leaves all other requests on their existing routes. The [development dispatcher with server preparation](voice-whole-note.md#early-preparation) is a different option. Do not deploy any HA changes for this trial.
 
 ## Native voice delta
 

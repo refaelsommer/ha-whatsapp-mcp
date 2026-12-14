@@ -82,3 +82,4 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Isolate r78 pre-media source comparison failure and reproduce exact span sensitivity offline. Which live span differed remains unknown.
 - [x] Exercise the optional [fixed-command controller](voice-progress.md#fixed-commands-for-a-preinstalled-controller-offline-candidate) with one and twenty parts, fragmented replies, cancellation, revoked authority and incorrect receipts locally.
 - [ ] Prove a supported deterministic hosted binding, sealed recognition, cancellation and measured short-note startup before promotion. Retain r78 and separate long-duration quality checks pending that evidence.
+- [x] Reproduce the exact fixed peer in sealed Dot Cloud with local simulated calls. Both wide and short speech controls, cancellation and denial passed. [Hosted binding remains blocked](voice-performance.md#2026-12-14--short-note-startup-and-fixed-commands). No live speedup or rollout.

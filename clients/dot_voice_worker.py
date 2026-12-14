@@ -136,13 +136,13 @@ def _recognize(model, pcm, language):
     return text
 
 
-def _child(pipe, folder, hashes, language):
+def _child(incoming, outgoing, folder, hashes, language):
     """A single invocation owns this process. Retain no part or text between calls."""
     model = None
     wait = MAX_LEASE_SECONDS
     try:
-        while pipe.poll(wait):
-            sequence, deadline, pcm = pipe.recv()
+        while incoming.poll(wait):
+            sequence, deadline, pcm = incoming.recv()
             stage = 'model'
             text = ''
             try:
@@ -158,7 +158,7 @@ def _child(pipe, folder, hashes, language):
                 stage = str(exc)
             except Exception:
                 pass  # Never send exception details or PCM to the controller.
-            pipe.send((sequence, stage, text if not stage else ''))
+            outgoing.send((sequence, stage, text if not stage else ''))
             del pcm, text
             if stage and stage != 'recognition_resource':
                 return
@@ -166,15 +166,16 @@ def _child(pipe, folder, hashes, language):
     except (Failure, EOFError, OSError):
         pass
     finally:
-        pipe.close()
+        incoming.close()
+        outgoing.close()
 
 
-def _exchange(pipe, request, frame):
+def _exchange(outgoing, incoming, request, frame):
     # Both writing PCM and reading the entire reply can block. One thread owns
     # the exchange across all controller yields; never resend on a short poll.
     try:
-        pipe.send(request)
-        frame.set_result(pipe.recv())
+        outgoing.send(request)
+        frame.set_result(incoming.recv())
     except Exception:
         frame.set_exception(Failure('incomplete_frame'))
 
@@ -183,16 +184,17 @@ class _Recognizer:
     """One in-flight exchange. No pool, no shared mutable model across owners."""
     def __init__(self, config):
         self.config = config
-        self.child = self.pipe = None
+        self.child = self.outgoing = self.incoming = None
         self.sequence = 0
         self.deadline = None
         self.lock = Lock()
         self.closed = False
 
     def _stop(self, abort):
-        if self.pipe is not None:
-            self.pipe.close()
-            self.pipe = None
+        for endpoint in (self.outgoing, self.incoming):
+            if endpoint is not None:
+                endpoint.close()
+        self.outgoing = self.incoming = None
         child, self.child = self.child, None
         if child is not None:
             if child.pid:
@@ -226,16 +228,21 @@ class _Recognizer:
             _remaining(deadline)
             if self.child is None:
                 ctx = multiprocessing.get_context('spawn')
-                self.pipe, endpoint = ctx.Pipe(duplex=True)
+                # The sealed private host denies socketpair, including duplex Pipe.
+                reader, self.outgoing = ctx.Pipe(duplex=False)
                 try:
-                    self.child = ctx.Process(target=_child, args=(endpoint, *self.config), daemon=True)
-                    self.child.start()
+                    self.incoming, writer = ctx.Pipe(duplex=False)
+                    try:
+                        self.child = ctx.Process(target=_child, args=(reader, writer, *self.config), daemon=True)
+                        self.child.start()
+                    finally:
+                        writer.close()
                 finally:
-                    endpoint.close()
+                    reader.close()
             self.deadline = deadline
             self.sequence += 1
             request = (self.sequence, deadline, pcm)
-            pump = Thread(target=_exchange, args=(self.pipe, request, frame), daemon=True)
+            pump = Thread(target=_exchange, args=(self.outgoing, self.incoming, request, frame), daemon=True)
             pump.start()
         try:
             sequence, error, text = frame.result(timeout=_remaining(deadline))

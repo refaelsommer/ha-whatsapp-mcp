@@ -25,12 +25,13 @@ def packets(clip, index, count):
         yield item
 
 
-def delayed_child(pipe, *args):
+def delayed_child(reader, writer, *args):
     # Exceed the old local poll budget and the normal capacity of an IPC pipe.
-    seq, _, _ = pipe.recv()
+    seq, _, _ = reader.recv()
     time.sleep(60)
-    pipe.send((seq, None, 'fixture'*25000))
-    pipe.close()
+    writer.send((seq, None, 'fixture'*25000))
+    reader.close()
+    writer.close()
 
 
 def synthetic_child(*args):
@@ -43,10 +44,11 @@ def synthetic_child(*args):
         worker._child(*args)
 
 
-def stale_child(pipe, *args):
-    sequence, _, _ = pipe.recv()
-    pipe.send((sequence - 1, None, 'stale'))
-    pipe.close()
+def stale_child(reader, writer, *args):
+    sequence, _, _ = reader.recv()
+    writer.send((sequence - 1, None, 'stale'))
+    reader.close()
+    writer.close()
 
 
 class LocalWorker(unittest.TestCase):
@@ -229,7 +231,7 @@ class LocalWorker(unittest.TestCase):
     def test_one_spawn_one_load_and_cleanup(self):
         self.infer_patch.stop()
         check = Mock(return_value=True)
-        with patch.object(worker, '_child', synthetic_child), worker.Session('/fixture', {}, 'en') as session:
+        with patch('socket.socketpair', side_effect=PermissionError), patch.object(worker, '_child', synthetic_child), worker.Session('/fixture', {}, 'en') as session:
             for i in range(20):
                 result = session.process(list(packets(self.clip, i, 20)), authorize=check,
                                          lease_expires=time.time()+290)
@@ -241,7 +243,8 @@ class LocalWorker(unittest.TestCase):
                     self.assertTrue(child.is_alive())
             self.assertEqual(check.call_count, 40)
             self.assertIsNone(session._recognizer.child)
-            self.assertIsNone(session._recognizer.pipe)
+            self.assertIsNone(session._recognizer.incoming)
+            self.assertIsNone(session._recognizer.outgoing)
             self.assertTrue(session._recognizer.closed)
             with self.assertRaises(ValueError):
                 child.is_alive()  # Process handle was closed too.
@@ -296,13 +299,18 @@ class LocalWorker(unittest.TestCase):
         ctx = Mock()
         reader = Mock()
         reader.recv.side_effect = EOFError()
-        ctx.Pipe.return_value = (reader, Mock())
+        incoming, outgoing, writer = Mock(), Mock(), Mock()
+        ctx.Pipe.side_effect = [(incoming, outgoing), (reader, writer)]
         with patch.object(worker.multiprocessing, 'get_context', return_value=ctx):
             with self.assertRaisesRegex(worker.Failure, 'incomplete_frame'):
                 self.session.process(packets(self.clip,0,20),authorize=lambda:True,lease_expires=time.time()+290)
         ctx.Process.return_value.terminate.assert_called_once()
         ctx.Process.return_value.kill.assert_called_once()
-        reader.close.assert_called_once()
+        self.assertEqual(ctx.Pipe.call_count, 2)
+        for c in ctx.Pipe.call_args_list:
+            self.assertEqual(c.kwargs, {'duplex':False})
+        for endpoint in (incoming, outgoing, reader, writer):
+            endpoint.close.assert_called_once()
 
 
 

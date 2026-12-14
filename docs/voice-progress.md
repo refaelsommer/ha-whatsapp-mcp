@@ -117,6 +117,8 @@ Check the adapter with generated speech before activation. Exercise the same dup
 
 ### Serialized private terminals
 
+**Launcher requirement for the sealed Dot cloud.** Pin `UCX_VFS_ENABLE=n` in the private process environment before Python starts and before importing any native dependency. Verify the setting in the guarded entry point and retain it for child processes. Record the setting and the verified launcher digest in the private restore manifest. The UCX virtual filesystem can otherwise attempt a socket during recognition and emit a diagnostic into the terminal. Keep the socket denial in force. Keep native stderr out of the protocol stream without recording private output. Treat unexpected wire text as a failed frame. Never strip warnings and continue after losing framing. Test actual model import and speech in addition to terminal startup.
+
 On a hosted runner with a single serialized terminal API, use the [terminal pump](../clients/dot_voice_pty.mjs) and [Python peer](../clients/dot_voice_pty.py). A concurrent empty terminal read can hold up every subsequent write.
 
 * Have the trusted launcher disable echo and line editing before any data, attest the pinned private runtime, then call `dot_voice_pty.serve(session)` in the guarded entry point. Require a raw terminal private to one process. Disable tracing and persistent terminal capture. Keep the helper outside HA.

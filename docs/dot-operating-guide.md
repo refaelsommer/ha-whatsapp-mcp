@@ -2,7 +2,7 @@
 
 Dot on 0.0.249 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. For the [parallel recognition option](voice-progress.md#parallel-recognition-candidate), keep one controller and report in order even when later parts finish first.
 
-Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window.
+Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window. Pin the [sealed terminal environment](voice-progress.md#serialized-private-terminals) before starting the interpreter.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 

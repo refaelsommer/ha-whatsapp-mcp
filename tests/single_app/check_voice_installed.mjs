@@ -49,7 +49,7 @@ function trial(fault='') {
     }
   }
   const stats={fetches:[],launches:[],stops:[],frames:0,polls:0,calls:[],renewals:0,events:[]}
-  const run=()=>runInstalledVoice({
+  const options={
     manifest,accepted:{epoch:1,lease_expires},deadline,width:8,language:'he',
     now:()=>Date.now(),current:()=>current,signal:controller.signal,
     nonce:()=>String(++nonceCount).padStart(32,'0'),
@@ -135,8 +135,8 @@ function trial(fault='') {
       return {session_id,output:line({seq:seq+(fault==='sequence'?1:0),data,
         sha256:fault==='frame'?bad:hash(data)})}
     }
-  })
-  return {run,stats,result}
+  }
+  return {run:()=>runInstalledVoice(options),options,stats,result}
 }
 
 test('fresh wide control exits before the one-page relay and one ordered recognition receipt',async()=>{
@@ -190,4 +190,108 @@ test('delivery is one shot even after loss of scope, expiry or an uncertain fini
     assert.throws(()=>finish(consume),/already_consumed/)
     assert.equal(calls,['success','uncertain'].includes(mode)?1:0)
   }
+})
+
+import {bindVoiceWake} from '../../clients/dot_voice_wake.mjs'
+
+function hosted(prefix,fault='') {
+  const {options:o,stats}=trial(fault)
+  const paired=prefix==='paired_phone__'
+  const account_ref=paired?'person-c':prefix==='person_a__'?'person-a':'person-b'
+  const generation_stamp='a'.repeat(64),executor_token='z'.repeat(40)
+  const chat_jid='10000000000@s.whatsapp.net',event_ref='a'.repeat(32),message_id='SOURCE_1'
+  const route={prefix,account_ref,generation_stamp,revision:1,executor_token}
+  const scope={intent:true,account_ref,generation_stamp,chat_jid,message_id,event_ref,audio_id:'QUOTE_2'}
+  const accepted={...o.accepted,account_ref,chat_jid,chat_id:chat_jid,caller_kind:'owner',
+    state:'preparing',message_id,event_ref,trigger_kind:'new',
+    reply_to:{status:'available',media_type:'audio',message_id:'QUOTE_2'},
+    ...(paired?{generation_stamp,owner_reply_scope:'approved_chat'}:{})}
+  let wake,active=true,submitted=0
+  const order=[]
+  const fetched=new Promise(r=>{wake=r})
+  const tools={snapshot:async()=>assert.fail(),renew:o.renew,
+    [prefix+'get_invocation_audio']:async request=>{
+      const {progress_action:action,...rest}=request
+      order.push(action)
+      const original={message_id,chat_jid,event_ref,executor_token,epoch:1,
+        ...(paired?{account_ref,generation_stamp}:{})}
+      for(const [k,v] of Object.entries(original)){
+        assert.equal(rest[k]===v,true)
+        delete rest[k]
+      }
+      if(action==='preflight') {
+        if(fault==='denied')return {isError:true,structuredContent:{state:'failed',
+          error_code:'READ_NOT_GRANTED',failed_stage:'authorization',info:'discard'}}
+        assert.deepEqual(rest,{})
+        return {structuredContent:{state:'preflight',notice_confirmed:true}}
+      }
+      if(action==='translating') {
+        assert.deepEqual(rest,identity)
+        assert.equal(stats.stops.length,2)
+        return {structuredContent:{state:'reported',...identity,stage:'translate',
+          completed:1,gaps:0,progress_percent:null,lease_expires:o.accepted.lease_expires,
+          ...(fault==='translation'?{part_sha256:bad}:{})}}
+      }
+      return {structuredContent:await o.call({progress_action:action,...rest})}
+    }}
+  const run=bindVoiceWake({accepted,scope,route,tools,manifest,deadline:o.deadline,language:'he',
+    current:()=>active&&o.current(),signal:o.signal,translate:true,
+    async attest(){
+      order.push('attest')
+      await fetched
+      order.push('attested')
+      return {...o,verified:fault!=='host',unbase64:s=>Buffer.from(s,'base64')}
+    },
+    async fixture(args){
+      order.push('public')
+      wake()
+      return o.fixture(args)
+    },
+    async render(result,{translate}){
+      assert.ok(translate)
+      assert.equal(result.completed,1)
+      order.push('render')
+      if(fault==='render')active=false
+      return fault==='prefix'?'invalid':'🤖 synthetic'
+    },
+    async finish(text) {
+      order.push('finish')
+      submitted++
+      assert.equal(text,'🤖 synthetic')
+      active=false
+      return {receipt:'synthetic',reactions:{'✅':'accepted'},action_state:'complete',
+        lease_released:fault!=='uncertain'}
+    }})
+  return {run,stats,order,submitted:()=>submitted}
+}
+for(const prefix of ['person_a__','person_b__','paired_phone__']){
+  test(prefix+'overlaps public acquisition with attestation and binds one exact finish',{timeout:2000},async()=>{
+    const h=hosted(prefix)
+    const ok=await h.run()
+    assert.equal(ok.delivered,true)
+    assert.equal(ok.notice_confirmed,true)
+    assert.equal(ok.completed,1)
+    assert.deepEqual(h.order,['preflight','attest','public','attested','public','read','verify',
+      'verify','recognized','translating','render','finish'])
+    await assert.rejects(h.run(),/already_consumed/)
+    assert.equal(h.submitted(),1)
+    assert.ok(!JSON.stringify(ok).includes('synthetic'))
+  })
+}
+for(const f of ['host','translation','revoke','render','prefix','uncertain']){
+  test('combined wake fails closed on '+f,{timeout:2000},async()=>{
+    const h=hosted('person_a__',f)
+    await assert.rejects(h.run())
+    await assert.rejects(h.run(),/already_consumed/)
+    if(f==='host')assert.deepEqual(h.stats.launches,[])
+    assert.equal(h.submitted(),f==='uncertain'?1:0)
+  })
+}
+
+test('preflight refusal returns only safe details before starting either prerequisite',async()=>{
+  const h=hosted('paired_phone__','denied')
+  await assert.rejects(h.run(),e=>e.error_code==='READ_NOT_GRANTED' &&
+    e.failed_stage==='authorization' && !('info' in e))
+  assert.deepEqual(h.order,['preflight'])
+  assert.equal(h.submitted(),0)
 })

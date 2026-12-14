@@ -21,7 +21,7 @@ class Authorization(unittest.TestCase):
             steps.append('verify')
             return True
 
-        def decode(data, deadline):
+        def decode(data, deadline, decoders):
             steps.append('decode')
             return b'\0' * 32000
 

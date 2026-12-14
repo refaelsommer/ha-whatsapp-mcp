@@ -789,3 +789,9 @@ On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed l
 [SQLite handoff](context-handoff.md) now gates a default responder change in the local candidate. The synthetic server and worker tests verified switching in both directions, failed transfers and cancellation. Live Grok and Dot acceptance remains pending. No live cutover or scope change.
 
 December 13 · Supervisor installed 0.0.201 after [worker and packaged CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49048680868). Supervisor readback reported started. The shared catalog exposed all five control tools, Settings retained Grok and an empty slot, and unauthenticated HTTPS access to the binary route was refused. No production switch or data transfer. Hosted controller acceptance is pending.
+
+### December 14, 2026 · Parallel audio server
+
+The 0.0.249 upgrade requested a backup after the queue and switch checks cleared. Supervisor returned started with unchanged options. The assignment remained on Dot. The connector refresh succeeded. Private worker activation and a new end-to-end recording with confirmed reply and release are separate acceptance steps.
+
+December 14 follow-up · The [long hosted synthetic test](voice-performance.md#completed-hosted-trial-and-limits) completed. After idle checks the active private responder and MCP backup were verified at revision 74 with matching instructions and restore manifest reference. Assignment, pins, schedules and grants were preserved. HA readback confirmed 0.0.249 started. Fresh owner delivery remains unmeasured.

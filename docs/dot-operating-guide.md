@@ -1,6 +1,8 @@
 # Dot operating guide — Person A and Person B
 
-Dot 0.0.248 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time. For the [0.0.249 candidate](voice-progress.md#parallel-recognition-candidate), keep one controller and report in order even when later parts finish first.
+Dot on 0.0.249 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. For the [parallel recognition option](voice-progress.md#parallel-recognition-candidate), keep one controller and report in order even when later parts finish first.
+
+Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window. Pin the [sealed terminal environment](voice-progress.md#serialized-private-terminals) before starting the interpreter.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
 
@@ -1566,3 +1568,7 @@ From 0.0.241 follow the [MCP owner reply decision](owner-phone-pairing.md#replie
 On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref` returns the verified current SELF owner’s `source_text` and `trigger_kind` (`new` or `edit`) even without managed history. A reaction is separate and cannot authorize pairing. Never retry start or search other accounts to fill missing text.
 
 [Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit owner text request. The candidate supports approved chats. Only the invoking account’s verified SELF chat gets the QR. Every other origin gets a short notice after confirmed delivery. Never send a link or use another account. Enrollment is disabled until privately configured. With `include_enrolled` enabled, use `paired_phone__pair_owner_phone` only in the verified enrolled owner’s SELF with the same accepted invocation and current directory account reference and generation stamp. Never substitute another account. Never ask for a target number or slot in this mode. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.
+
+### Parallel recording cleanup
+
+For the [0.0.249 private controller](voice-progress.md#parallel-recognition-candidate), install the matched worker and parallel helper, verify cancellation during decoding and retain explicit timestamped no-speech gaps. Pin the tested bundle and keep the ordinary serial path until hosted verification.

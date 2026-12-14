@@ -2,6 +2,11 @@
 
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 
+## Required order
+
+1. Finish the transcription work first. This includes hosted acceptance, active controller and MCP backup parity, the long and 45-minute checks, cancellation, ordered results, synthetic progress and translation checks. The owner will test real WhatsApp delivery later. That manual test does not block the next step. Keep the cancelled recording untouched.
+2. After the automated transcription checks and deployment verification pass, resolve the outstanding three-part project lookup recorded in the private companion. Until then, defer investigation, project contact, rule changes and lookup tests for that item. Keep the overall goal open. Verify the fix through the original authorized WhatsApp route with one correlated project answer, an accurate explanation for unavailable portions, a receipt and release. Preserve member and owner boundaries without hardcoded field or URL exceptions.
+
 ## Work assignments
 
 | Lane | Responsibility | Verification |
@@ -28,5 +33,10 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Measure sustained speech and memory on the private host. Verify cancellation and invalid receipt cleanup with the revised host lock. See [long trials](voice-performance.md#long-synthetic-runs-on-the-private-host).
 - [x] Verify synthetic ordered transfer for 1,176 and 2,700 seconds with real FFmpeg and simulated recognition reports. Run the full private bridge with stub speech on both synthetic durations. Six slots processed 18,816,000 samples over 20 pages and eight slots processed 43,200,000 samples over 60 pages. Both returned 20 ordered reports and 40 checks. Revocation while buffered passed separately. These checks measure transport and decode coverage only.
 - [x] Verify 21 minutes of continuous synthetic speech and the sparse 45-minute boundary offline.
-- [ ] Check deployment and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
-- [ ] Record measured results, deployment limits and unresolved issues. Keep the goal open until both end-to-end checks pass.
+- [x] Verify 0.0.249 on HA and discovery of the window on all three hosted routes. The exact private helper passed the wide generated speech check and a separate 12-part test with a silent gap and simulated callbacks. Active decoding cancellation reaped the test child.
+- [x] Exercise the duplex controller against the HA service offline with real generated Opus and simulated speech recognition. Hold the first progress receipt while the eighth part continues downloading. Reject a changed receipt without a duplicate report.
+- [x] Recheck the serialized terminal protocol using anonymous pipes with 60 wide/partial pages at exactly 45 minutes, real FFmpeg and simulated recognition. All 20 reports were accepted in order. Separate raw terminal tests cover echo rejection, checksums, sequence and fragmentation.
+- [x] Verify the translation handoff after ordered reports in the cross-language controller tests. Confirm full and partial counts, exact final part and digest, one translation stage and no handoff on revoked access or a bad receipt. Separate English and Hebrew notice fixtures check the request language and one edited notice. These tests do not assess translation quality.
+- [x] Verify the installed private adapter, hosted controller and matching backup. Never replay a cancelled recording.
+- [ ] Separate owner test when available. Time a fresh authorized run through actual WhatsApp delivery and lease release. Do not wait for this test before starting the deferred lookup.
+- [x] Record [measured results](voice-performance.md#completed-hosted-trial-and-limits), deployment limits and unresolved issues. Track manual delivery separately and do not claim it from synthetic results.

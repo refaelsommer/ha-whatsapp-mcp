@@ -16,11 +16,11 @@ The transcription service is a set of functions and one shared job registry. [St
 
 See [deployed behavior](message-fidelity.md#transcribe-a-voice-note) and the [staged progress protocol](voice-progress.md). In 0.0.246, `VoiceJobs.report` validates ordered Dot reports through `voice_stages.Recognition`. HA can verify the released digest and sequence. Dot attests to recognition. Only the original invocation finish and its receipt establish delivery.
 
-## Bounded concurrency in the 0.0.249 candidate
+## Bounded concurrency in 0.0.249
 
 HA owns the release window and per-part digest ledger. Only a matching contiguous report moves the commit cursor. The [parallel session](../clients/dot_voice_parallel.py) runs on Dot and has no network or WhatsApp authority. It reuses the same `voice_pipeline.process_one` attempt, authorization and gap policy as the serial path. Its shared child belongs to one invocation. Close it and discard outstanding results on cancellation or uncertainty. Grok continues to use its own provider.
 
-The host bridge must service authorization requests independently of `poll()`. The poll timeout limits waiting for computation. Once the next result is ready, release waits for fresh authorization within the slot deadline. Blocking the only callback handler in that poll could stall until expiry. Bind each callback to the exact part and digest and enforce a bounded RPC timeout. The [bridge test](../tests/single_app/check_voice_parallel_bridge.py) exercises this separation and shutdown during an outstanding authorization. See [the negotiated protocol](voice-progress.md#parallel-recognition-candidate).
+The [duplex controller](voice-progress.md#private-duplex-controller) must service authorization requests independently of `poll()`. The poll timeout limits waiting for computation. Once the next result is ready, release waits for fresh authorization within the slot deadline. Blocking the only callback handler in that poll could stall until expiry. Bind each callback to the exact part and digest and enforce a bounded RPC timeout. The [bridge test](../tests/single_app/check_voice_parallel_bridge.py) exercises this separation and shutdown during an outstanding authorization. See [the negotiated protocol](voice-progress.md#parallel-recognition-candidate).
 
 ## Shared lifecycle in 0.0.246
 

@@ -37,6 +37,8 @@ def synthetic_host(endpoints, folder, hashes, language):
             raise Failure('recognition_resource')
         if folder == 'gap' and marker == 1:
             raise Failure('recognition_resource')
+        if folder == 'silent' and marker == 0:
+            raise Failure('no_speech')
         if folder == 'hang':
             time.sleep(90)
         if folder == 'large':
@@ -70,7 +72,7 @@ class Parallel(unittest.TestCase):
         patcher = patch.object(parallel, '_host', synthetic_host)
         patcher.start()
         self.addCleanup(patcher.stop)
-        decode = patch.object(worker, '_decode', side_effect=lambda data, deadline: data[:1]*(2*worker.RATE))
+        decode = patch.object(worker, '_decode', side_effect=lambda data, deadline, decoders: data[:1]*(2*worker.RATE))
         self.decode_patch = decode
         self.decoder = decode.start()
         self.addCleanup(decode.stop)
@@ -199,6 +201,27 @@ class Parallel(unittest.TestCase):
                 session.confirm(receipt(session,result))
             self.assertEqual(session.completed, 3 if mode=='transient' else 2)
         self.assertEqual(self.decoder.call_count,6)
+
+    def test_silent_head_does_not_close_lane_or_count_as_recognized(self):
+        session = self.session('silent')
+        for i in range(4):
+            while session.capacity:
+                self.submit(session, 4)
+            result = session.poll(5)
+            if i == 0:
+                self.assertIsInstance(result, Gap)
+                self.assertEqual((result.stage, result.start_ms, result.end_ms), ('no_speech', 0, 1000))
+            else:
+                self.assertEqual(result.text, f'{i}/1')
+            session.confirm(receipt(session, result))
+        self.assertEqual((session.completed, session.gaps), (3, 1))
+        self.assertTrue(session.done)
+
+    def test_only_part_no_speech_still_fails(self):
+        session = self.session('silent')
+        self.submit(session, 1)
+        with self.assertRaisesRegex(Failure, 'no_speech'):
+            session.poll(5)
 
     def test_unknown_or_wrong_receipt_stops_window(self):
         for change in (None, {'part':False}, {'part_sha256':'bad'}, {'stage':'translate'},

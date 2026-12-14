@@ -1,6 +1,6 @@
 # Recording progress on Dot
 
-**Live baseline · 0.0.248.** Dot processes one part at a time. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
+**Server baseline · 0.0.249.** Dot processes one part at a time until the private controller opts in. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
 
 ## Private session speedup
 
@@ -14,7 +14,11 @@ Submit only already released, ordered in-memory pages as a list or tuple. Lazy i
 
 ## Parallel recognition candidate
 
-**0.0.249 is pending hosted verification.** Keep the serial procedure below on 0.0.248 and omit `window`. The candidate still prepares the entire recording before releasing part 0. Its [preparation edits](voice-performance.md#preparation-and-timing-candidate) preserve the first and last measured download and splitting updates. Intermediate edits wait at least three seconds after the preceding edit finishes in that stage. Access checks still run on skipped updates.
+**0.0.249 requires hosted verification before parallel use.** Keep the serial procedure below on 0.0.248 and omit `window`. The candidate still prepares the entire recording before releasing part 0. Its [preparation edits](voice-performance.md#preparation-and-timing-candidate) preserve the first and last measured download and splitting updates. Intermediate edits wait at least three seconds after the preceding edit finishes in that stage. Access checks still run on skipped updates.
+
+After the first authorized preflight, overlap independent synthetic fixture reads with private host attachment and bundle verification when the host supports it. Keep fresh checks on every invocation. Collect the ready head before filling more slots. Service callbacks independently throughout page reads and polling. An outstanding part retains its own deadline even when later calls renew the lease.
+
+The updated private helper tracks FFmpeg children per invocation. Close the session on cancellation, expiry or loss of authority so active decoders are killed and reaped. In a multipart parallel session a confirmed no-speech result is a timestamped recognition gap. Continue only after an exact gap receipt. Exclude the gap from the recognized percentage and identify the missing interval in the final reply. Never claim a transcript if no part produced speech. A single silent part with no other parts remains terminal.
 
 For the optional parallel path, use the same [preflight](#early-status-on-dot), source, lease and [controller checks](#controller-contract) with these changes.
 
@@ -99,3 +103,39 @@ A 56-second controller wait expired during a genuine run before a valid third pa
 ## Reproduce the offline progress check
 
 Run `python3 tests/single_app/check_dot_voice_worker.py StagedRecording` with FFmpeg installed. The 19-minute 36-second fixture passes through the service, chunk verification, private helper decoder and signed notice renderer. The test simulates recognition and WhatsApp receipts. It injects two transient failures on the third part and verifies 20 completed parts, a single edited receipt, a separate 0–100% recognition counter and a Hebrew translation status for English audio. This checks sequencing and recovery. Use the separate spoken fixture to check recognition accuracy and a fresh authorized request to check WhatsApp delivery.
+
+## Private duplex controller
+
+The optional parallel setup uses two components outside Home Assistant. Keep the matching versions together with the verified model, worker and pipeline in the private installation manifest. Record the local launcher's digest separately. An instruction backup alone cannot restore these files.
+
+1. On the hosted connector side, bind [runVoiceHost](../clients/dot_voice_host.mjs) to one accepted invocation. Supply the exact original lease expiry in UTC seconds, an abort signal, a private duplex adapter and a call function that adds the original verified account and invocation fields. The call must return the normalized HA object for that operation. Never pass the account identity, event reference or credentials to the subprocess. Only a confirmed processing response with a retry interval allows polling the same read.
+2. After the preflight and private checks, the existing offline launcher creates one [ParallelSession](../clients/dot_voice_parallel.py) with the verified model path, file digests and spoken language. Use the tested width on both sides. Call [run(session)](../clients/dot_voice_bridge.py) once with private input and output pipes from a guarded main entry point. The launcher must enforce offline execution for spawned children too. Do not use an interactive shell, unverified code, public storage, debug logging or a general-purpose command endpoint.
+3. The adapter provides async readLine(), writeLine(line) and close(). Use pipes or a verified raw, non-echoing private stream. Preserve partial UTF-8 frames across yields. An incomplete read must not block later writes. Allow only one request stream per process. Each newline-delimited JSON frame is at most 512 KiB. The worker emits numbered read, verify, result and gap frames and ends with done or failed. The host pairs each response by integer id, including replies arriving out of order. Only read receives a window. Actual audio pages and recognized text stay in the private stream. Never expose raw frames in logs, tool output or a model prompt.
+4. Await the controller once. Keep the returned ordered text only for the authorized response, honoring gaps and timestamps. A confirmed recognition receipt advances the cursor. It does not prove final WhatsApp delivery. Translation, any stopped report, invocation finish, reaction and lease release remain the caller's responsibility. On uncertainty close the process, discard unconfirmed work and reconcile the exact receipt. Never launch a second controller to find out what happened.
+
+Check the adapter with generated speech before activation. Exercise the same duplex transport under delayed fetches, callbacks during polling, mixed silence and speech, rejected receipts, stream loss and cancellation. CI uses real codecs with simulated recognition and account access. It cannot verify a connector's private terminal behavior, effective host seal, tool timeouts or WhatsApp delivery.
+
+### Serialized private terminals
+
+**Launcher requirement for the sealed Dot cloud.** Pin `UCX_VFS_ENABLE=n` in the private process environment before Python starts and before importing any native dependency. Verify the setting in the guarded entry point and retain it for child processes. Record the setting and the verified launcher digest in the private restore manifest. The UCX virtual filesystem can otherwise attempt a socket during recognition and emit a diagnostic into the terminal. Keep the socket denial in force. Keep native stderr out of the protocol stream without recording private output. Treat unexpected wire text as a failed frame. Never strip warnings and continue after losing framing. Test actual model import and speech in addition to terminal startup.
+
+On a hosted runner with a single serialized terminal API, use the [terminal pump](../clients/dot_voice_pty.mjs) and [Python peer](../clients/dot_voice_pty.py). A concurrent empty terminal read can hold up every subsequent write.
+
+* Have the trusted launcher disable echo and line editing before any data, attest the pinned private runtime, then call `dot_voice_pty.serve(session)` in the guarded entry point. Require a raw terminal private to one process. Disable tracing and persistent terminal capture. Keep the helper outside HA.
+* Supply reviewed declarations of the host module and pump in the same running cell. Hosts without module loading can use the two verified files in that order with the top-level export keywords removed. Never evaluate retrieved text. Bind only the private process and exact account-qualified audio operation. The implementation uses typed arrays and timers without Node or browser APIs.
+* The adapter's exchange writes one nonempty physical line to the verified session, then returns the raw output fragment without terminal decoration. Reject a changed session, provider error, truncation or uncertain outcome. Inject a terminate operation that sends the stop line (an exclamation mark followed by LF), checks process exit and uses the launcher’s scoped cleanup on uncertainty. A timer alone does not prove cleanup.
+* Each physical exchange has one sequence number and SHA-256 over its ASCII data. Ordinary input carries up to 32,000 characters. Heavily escaped input and all output use at most 15,000 characters per fragment. Both directions cap physical frames at 32 KiB. Logical lines are capped at 512 KiB. Empty payload pings are nonempty wire requests. A question mark followed by LF drains an incomplete response without resubmission. Keep the same running cell across yields and wait on that cell. On cell loss do not reopen, restart or resume from saved private data.
+* Feed only numeric timing fields to diagnostics. Never serialize an exception object, which can contain a partial transcript or digest. Use a stopped report only when the original authorization remains current, the exact earliest unresolved part is verified and the controller explicitly returned the stopped arguments. Never guess or repeat a late or uncertain report.
+
+```js
+const io = createVoicePTY({
+  exchange, terminate, hash: sha256, timeoutMs: 25000, cleanupTimeoutMs: 30000
+})
+const outcome = await runVoiceHost({
+  ...io, call, leaseExpires, width: 8, signal, timing
+})
+```
+
+The caller supplies the verified bindings above. Keep the outcome private for translation and the single authorized finish. Record phase timings independently and verify the actual hosted path before requesting a fresh owner test.
+
+**Physical timeout handling.** The hosted example allows 25 seconds for a physical exchange including drains. A synthetic hosted write took 12.559 seconds under load, which exceeded the default 10 seconds. This is a maximum wait, never an added delay or lease extension. Keep the independent per-part deadline and reserve, terminal inactivity bound and overall shutdown budget. Pin the verified values in the private restore manifest. A logical timeout stops admission immediately. The original terminal exchange still owns the session until its actual promise settles. Chain one termination to that settlement, including a failed drain. A separate 30-second cleanup budget bounds the wait. If the budget expires, report uncertain cleanup and keep the single deferred termination. Never send a competing stop, repeat the write or assume that the worker exited. Confirm exit on the actual session. The Python terminal peer also stops after 30 seconds without a valid request.

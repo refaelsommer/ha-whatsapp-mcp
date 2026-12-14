@@ -7,7 +7,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Verify one recording with 11, 60 and 120 seconds of generated speech and independently validate the stock single-part contract.
 - [x] Verify [real hosted recognition and cleanup](voice-performance.md#stock-format-hosted-trial) with synthetic speech and cancellation before the private grant.
 - [x] Confirm r81 and its matching backup with one unused primary SELF admission after release of the maintenance lease.
-- [ ] Verify a real same-chat transcript, receipt and release from the owner trial.
+- [x] Reconcile the [r81 failure before private launch](voice-performance.md#note1-owner-result--december-14). The marker is consumed. The failure reply and release were verified.
+- [ ] Review immediate invocation start and a fixed handoff, then benchmark safe overlap of download and model warmup. No new deployment or owner trial without separate authorization.
+- [ ] Verify a real same-chat transcript, receipt and release in a future approved trial.
 - [ ] Verify the optional server read separately before enabling longer short notes.
 
 ## Required order

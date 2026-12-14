@@ -1,5 +1,27 @@
 # Measuring and improving Dot transcription speed
 
+## NOTE1 owner result · December 14
+
+The r81 trial was consumed. It stopped before process launch, private read, decoding, model loading or speech recognition. The only final receipt was a failure reply. The final reaction, no remaining process and original lease release were confirmed. No transcript, retry or new admission.
+
+| Milestone | Step, seconds | Elapsed from Slack receipt, seconds |
+| --- | ---: | ---: |
+| Dot attempted invocation start | 52.068 | 52.068 |
+| Start returned | 12.719 | 64.787 |
+| Preparation notice confirmed | 69.253 | 134.040 |
+| Host code began | 151.673 | 285.713 |
+| Failure receipt | ~20.357 | ~306.070 |
+
+The start round trip included 11.869 s before handler entry, 0.452 s through HA typing acceptance and 0.398 s on return. The trace cannot apportion the pre-handler time or the 151.673 s between notice and entry any further. It does not measure the earlier device-to-Slack interval.
+
+The outer host applied a 90 s admission threshold with 78.208 s left. The [installed launcher](../clients/dot_voice_note.py) separately requires more than 75 s to start and the procedure requires more than 75 s before reading. Its 15 s cleanup reserve is within the fixed deadline. The original lease was still valid. Dropping the outer threshold alone would leave 3.208 s above the read gate, less than the ~10 s public check in the stock-format rehearsal. That comparison is illustrative, not a live measurement.
+
+### Before another trial
+
+1. Prove a fixed path from a fresh authenticated trigger to immediate start and private host entry. The installed program solves only the work after entry. Identify how a trusted host can invoke it without rebuilding the outer tool logic each time. Time dispatch, journal operations, environment selection and host entry separately. Compare repeated cold and warm synthetic wakes including authorization delays. A terminal-only benchmark cannot clear this gate.
+2. Test overlapping model warmup with authorized download and preparation. The [preflight operation](../whatsapp_mcp/voice_service.py) currently only posts a notice. The [private worker](../clients/dot_voice_whole.py) loads weights after receipt, authorization and decoding. A separate fresh private child could warm the model without any owner bytes while the approved source is prepared. Keep public and private processes separate, release no private bytes before both public proofs, and check current authority before recognition and delivery. Measure wall time, memory contention, cancellation and exit. No change to grants or timeouts is implied.
+3. Compare total request-to-reply latency, including the wake. Require a reviewed working path and distinct owner authorization before deployment or another live trial. Do not reuse any previous recording or marker.
+
 ## Whole note comparison · December 14
 
 Local preparation only. Three alternating runs per length with generated 16 kb/s mono Opus, FFmpeg 9.0.1 and a synthetic worker. Timings are medians. The new path kept identical decoded samples on these inputs.

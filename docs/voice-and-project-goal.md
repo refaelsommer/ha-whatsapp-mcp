@@ -64,3 +64,10 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Confirm shorter launcher yield, single-session attestation and cancellation with the original worker. Verify revision 77 startup instructions and portable readback independently.
 - [ ] Measure a fresh owner-initiated short recording from wake through receipt and release. Separate pre-cell assembly from the remaining launch, proof, transfer and recognition time.
 - [ ] Keep the independent recognition candidate staged. Duration and ordering passed at 45 minutes, but a repeated marker failed on one synthetic seed. Further long quality work is deferred behind the short test.
+
+### Admission and short-note transport follow-up
+
+- [x] Reconcile the fresh r77 attempt without replay. No admission receipt or started action was observed. The existing listener cannot confirm whether the request arrived. [Staged diagnostics](voice-performance.md#start-admission-diagnostics) distinguish dispatch, catalog return and local HTTP write.
+- [x] Check the compact declarations independently. No reliable runtime gain or trusted hosted injection was established. Keep the compact build offline.
+- [x] Remove redundant [single-part terminal polling](voice-performance.md#suppressing-idle-terminal-exchanges) in the staged Node proxy. With delayed simulated services the exchange count fell from 31 to 6. Lease reserve, abort and late-response checks each confirmed no second submission. A slow RPC can delay observation of a worker-side error by up to 20 seconds before reading resumes.
+- [ ] Verify the revised private worker under actual hosted scheduling and keep that result distinct from an owner-initiated WhatsApp timing measurement.

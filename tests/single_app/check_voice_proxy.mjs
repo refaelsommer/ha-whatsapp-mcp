@@ -75,3 +75,28 @@ test('a pending first read needs no terminal poll and a late reply cannot resume
   await new Promise(r=>setImmediate(r))
   assert.deepEqual([calls,reads,writes],[1,1,0])
 })
+
+for (const expired of [true,false]) {
+  test(expired ? 'lease reserve interrupts a quiet first read' :
+    'quiet budget resumes the reader without resubmitting the pending RPC', {timeout:30000},async()=>{
+    let calls=0,reads=0,writes=0,release
+    const pending=new Promise(r=>{release=r})
+    const began=Date.now()
+    const result=probe({},{
+      leaseExpires:expired ? began/1000+15.5 : leaseExpires(),
+      readLine:async()=>{
+        if (++reads===1) return JSON.stringify({id:1,args:read})
+        return JSON.stringify({op:'failed',code:'integrity'})
+      },
+      writeLine(){writes++},
+      call(){calls++;return pending}
+    })
+    await assert.rejects(result,{code:expired?'lease_deadline':'integrity',cleanup_confirmed:true})
+    const elapsed=Date.now()-began
+    if (expired) assert.ok(elapsed<5000)
+    else assert.ok(elapsed>=19900)
+    release({state:'processing',window:8,lease_expires:leaseExpires(),retry_after_seconds:1})
+    await new Promise(r=>setImmediate(r))
+    assert.deepEqual([calls,reads,writes],[1,expired?1:2,0])
+  })
+}

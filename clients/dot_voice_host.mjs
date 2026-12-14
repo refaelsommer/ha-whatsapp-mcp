@@ -4,8 +4,9 @@
  * call(args, {signal}) injects the original fence, returning only the HA result.
  * The duplex adapter preserves incomplete UTF-8 lines, disables echo and logs,
  * writes the supplied newline and always kills/reaps its child on close().
- * Supply hash(Uint8Array) -> hex and unbase64(string) -> Uint8Array when
- * WebCrypto or atob are unavailable. Optional timing({metric_ms: number})
+ * No Web or Node APIs required except timers. Inject setTimer and clearTimer
+ * where needed. hash(Uint8Array) -> hex and unbase64(string) -> Uint8Array
+ * may override private JS defaults. Optional timing({metric_ms: number})
  * receives durations only. signal aborts the loop, including pending I/O.
  */
 const WINDOW_MAX = 8, PAGE = 192 * 1024, MAX_PART = 500 * 1024
@@ -27,7 +28,16 @@ const SERVER_CODES = new Set(('READ_NOT_GRANTED AUDIO_SOURCE_UNAVAILABLE ACCOUNT
 const clock = () => globalThis.performance?.now?.() ?? Date.now()
 const integer = Number.isSafeInteger
 const hex = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x)
-const size = s => new TextEncoder().encode(s).length
+function size(s) {
+  // Count each unpaired surrogate as a replacement character, as UTF-8 does.
+  let bytes = 0
+  for (let i = 0; i < s.length; i++) {
+    const code = s.codePointAt(i)
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    if (code >= 0x10000) i++
+  }
+  return bytes
+}
 const same = (value, fields) => Object.keys(fields).every(k => value[k] === fields[k])
 const select = (value, fields) => Object.fromEntries(fields.map(k => [k, value[k]]))
 const PAGE_KEYS = ['window', 'lease_expires', 'mime_type', 'byte_offset', 'byte_count',
@@ -43,13 +53,80 @@ class VoiceError extends Error {
 function check(valid, code = 'protocol') {
   if (!valid) throw new VoiceError(code)
 }
-async function sha256(bytes) {
-  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+// FIPS 180-4 SHA-256 for bounded in-memory pages and complete parts.
+// MAX_PART * 8 fits in the low 32 bits of the final 64-bit length field.
+const K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+]
+const rotate = (word, n) => (word >>> n) | (word << (32 - n))
+export function sha256(bytes) {
+  const length = bytes.length
+  check(length <= MAX_PART, 'integrity')
+  const padded = new Uint8Array(Math.ceil((length + 9) / 64) * 64)
+  padded.set(bytes)
+  padded[length] = 0x80
+  for (let i = 0; i < 4; i++) padded[padded.length - 1 - i] = (length * 8) >>> (8 * i)
+  const state = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+    0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]
+  const words = new Array(64)
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) {
+      const j = off + 4*i
+      words[i] = (padded[j]<<24) | (padded[j+1]<<16) | (padded[j+2]<<8) | padded[j+3]
+    }
+    for (let i = 16; i < 64; i++) {
+      const x = words[i-15], y = words[i-2]
+      const s0 = rotate(x,7) ^ rotate(x,18) ^ (x >>> 3)
+      const s1 = rotate(y,17) ^ rotate(y,19) ^ (y >>> 10)
+      words[i] = (words[i-16] + s0 + words[i-7] + s1) | 0
+    }
+    let [a,b,c,d,e,f,g,h] = state
+    for (let i = 0; i < 64; i++) {
+      const sum1 = rotate(e,6) ^ rotate(e,11) ^ rotate(e,25)
+      const sum0 = rotate(a,2) ^ rotate(a,13) ^ rotate(a,22)
+      const t1 = (h + sum1 + ((e & f) ^ (~e & g)) + K[i] + words[i]) | 0
+      const t2 = (sum0 + ((a & b) ^ (a & c) ^ (b & c))) | 0
+      h = g
+      g = f
+      f = e
+      e = (d + t1) | 0
+      d = c
+      c = b
+      b = a
+      a = (t1 + t2) | 0
+    }
+    const block = [a,b,c,d,e,f,g,h]
+    for (let i = 0; i < 8; i++) state[i] = (state[i] + block[i]) >>> 0
+  }
+  padded.fill(0)
+  return state.map(x => x.toString(16).padStart(8, '0')).join('')
 }
+
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 function decode(encoded) {
-  const raw = atob(encoded)
-  return Uint8Array.from(raw, ch => ch.charCodeAt(0))
+  check(encoded.length <= 4 * Math.ceil(PAGE / 3) && encoded.length % 4 === 0, 'integrity')
+  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0
+  const out = new Uint8Array(encoded.length / 4 * 3 - padding)
+  let bits = 0, count = 0, cursor = 0
+  for (let i = 0; i < encoded.length - padding; i++) {
+    const value = alphabet.indexOf(encoded[i])
+    check(value >= 0, 'integrity')
+    bits = (bits << 6) | value
+    count += 6
+    if (count >= 8) {
+      count -= 8
+      out[cursor++] = bits >>> count
+    }
+  }
+  check(cursor === out.length && (bits & ((1 << count) - 1)) === 0, 'integrity')
+  return out
 }
 
 /** A page's digest must pass before a continuation can be requested. */
@@ -89,7 +166,8 @@ async function acceptPage(page, cursor, width, hash, unbase64) {
 }
 
 export async function runVoiceHost({call, readLine, writeLine, close, leaseExpires,
-  signal, width = WINDOW_MAX, hash = sha256, unbase64 = decode, timing}) {
+  signal, width = WINDOW_MAX, hash = sha256, unbase64 = decode, timing,
+  setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout}) {
   const controller = globalThis.AbortController ? new AbortController() : null
   let stopped = false
   function stop() {
@@ -128,8 +206,8 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     expiry = Math.max(expiry, lease)
     deadline = Math.min(cap, expiry * 1000, ...Array.from(slots.values(), s => s.until)) - RESERVE_MS
     live()
-    clearTimeout(timer)
-    timer = setTimeout(() => fail(new VoiceError('lease_deadline')), deadline - now)
+    if (timer !== undefined) clearTimer(timer)
+    timer = setTimer(() => fail(new VoiceError('lease_deadline')), deadline - now)
   }
   async function rpc(args) {
     live()
@@ -186,7 +264,7 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
       if (value.state === 'processing') {
         const delay = value.retry_after_seconds * 1000
         check(Date.now() + delay < deadline, 'lease_deadline')
-        await new Promise(r => { pendingTimer = setTimeout(r, delay) })
+        await new Promise(r => { pendingTimer = setTimer(r, delay) })
         continue
       }
       const reply = await acceptPage(value, cursor, width, hash, unbase64)
@@ -261,7 +339,16 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
       check(frame && typeof frame === 'object')
       if (frame.op === 'failed') {
         const error = new VoiceError(FAILURES.has(frame.stage) ? frame.stage : 'transport')
-        if (LOCAL.has(error.code) && completed && !reporting) error.partial = snapshot()
+        if (LOCAL.has(error.code) && !reporting) {
+          if (completed) error.partial = snapshot()
+          // HA stops at the earliest uncommitted slot regardless of which
+          // concurrent decoder failed. Exclude partial or unverified pages.
+          const head = slots.get(results.length)
+          if (head?.verified && !head.busy) {
+            error.stopped = {progress_action:'stopped', part:results.length,
+              part_sha256:head.digest, failure_stage:error.code}
+          }
+        }
         throw error
       }
       if (frame.op === 'done') {
@@ -281,14 +368,15 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
   try {
     signal?.addEventListener('abort', cancel, {once: true})
     check(integer(width) && width >= 2 && width <= WINDOW_MAX)
+    check(typeof setTimer === 'function' && typeof clearTimer === 'function', 'timers')
     arm()
     pump().catch(fail)
     return await done
   } finally {
     stop()
     signal?.removeEventListener('abort', cancel)
-    clearTimeout(timer)
-    clearTimeout(pendingTimer)
+    if (timer !== undefined) clearTimer(timer)
+    if (pendingTimer !== undefined) clearTimer(pendingTimer)
     cursor.bytes = undefined
     slots.clear()
     try { await close() } catch { throw new VoiceError('cleanup') }

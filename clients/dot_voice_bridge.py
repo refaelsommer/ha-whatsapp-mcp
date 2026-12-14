@@ -44,7 +44,7 @@ class _Link:
         self.reader = Thread(target=self._receive, daemon=True)
 
     def _write(self, data):
-        frame = memoryview((json.dumps(data, ensure_ascii=False, allow_nan=False,
+        frame = memoryview((json.dumps(data, ensure_ascii=True, allow_nan=False,
                                        separators=(',', ':')) + '\n').encode())
         require(len(frame) <= FRAME_LIMIT, 'result_size')
         end = monotonic() + WRITE_LIMIT

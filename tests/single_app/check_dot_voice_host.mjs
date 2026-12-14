@@ -1,8 +1,10 @@
 // Synthetic host protocol only. No credentials, recordings or live RPCs.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { runVoiceHost } from '../../clients/dot_voice_host.mjs'
+import { createHash, webcrypto } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { runVoiceHost, sha256 } from '../../clients/dot_voice_host.mjs'
 
 const wide = 196608
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -245,4 +247,97 @@ test('no web AbortController, injected hashing and decoder, timing callbacks can
   assert.deepEqual(metrics.flatMap(Object.keys),
     ['read_ms','verify_ms','verify_ms','verify_to_result_ms','report_ms'])
   assert.ok(metrics.flatMap(Object.values).every(Number.isFinite))
+})
+
+const source = readFileSync(new URL('../../clients/dot_voice_host.mjs', import.meta.url), 'utf8')
+// Bare VM supplies only ECMAScript builtins, matching restricted Code Mode.
+const bare = runInNewContext(source.replace(/^export /gm, '') +
+  '\n;({runVoiceHost, size, decode, sha256})')
+test('plain JavaScript helpers match Node and WebCrypto across padding and page boundaries', async () => {
+  for (const length of [0,1,2,3,4,55,56,57,63,64,65,119,120,12345,wide-1,wide,wide+1,512000]) {
+    const bytes = Buffer.alloc(length)
+    for (let i = 0; i < length; i++) bytes[i] = (i*131+255) % 256
+    const check = Buffer.from(await webcrypto.subtle.digest('SHA-256', bytes)).toString('hex')
+    assert.equal(sha256(bytes), digest(bytes))
+    assert.equal(bare.sha256(bytes), check)
+    if (length <= wide) assert.deepEqual(Buffer.from(bare.decode(bytes.toString('base64'))), bytes)
+  }
+  for (const text of ['','ascii','🤖 עברית','\ud83d','\ud83d\ud83d\ude00','א'.repeat(65537)]) {
+    assert.equal(bare.size(text), Buffer.byteLength(text,'utf8'))
+  }
+  for (const token of ['AA','AAa=','AB==','A=AA','A===','💬AA','AA\n=','____']) {
+    assert.throws(() => bare.decode(token), {code:'integrity'})
+  }
+})
+
+test('restricted host executes the whole loop with injected timers only', async () => {
+  const bytes = Buffer.from('whatsapp synthetic audio')
+  const part_sha256 = digest(bytes)
+  const identity = {part:0, part_sha256}
+  let index = 0, closed = false
+  const lines = [
+    {id:1,op:'read',part:0,byte_offset:0},
+    {id:2,op:'verify',...identity}, {id:3,op:'verify',...identity},
+    {id:4,op:'result',...identity,text:'🤖 שלום'},
+    {op:'done',completed:1,gaps:0},
+  ]
+  let emit
+  const ready = []
+  function publish() {
+    const frame = JSON.stringify(lines[index++])
+    if (emit) { emit(frame); emit = undefined }
+    else ready.push(frame)
+  }
+  publish()
+  const r = await bare.runVoiceHost({
+    leaseExpires:now()+200, setTimer:setTimeout, clearTimer:clearTimeout,
+    call:async ({progress_action: action}) => {
+      if (action === 'read') return {...identity,parts:1,window:8,mime_type:'audio/ogg',
+        part_start_ms:0,part_end_ms:1000,byte_offset:0,byte_count:bytes.length,part_bytes:bytes.length,
+        part_complete:true,chunk_sha256:part_sha256,audio_base64:bytes.toString('base64'),lease_expires:now()+240}
+      if (action === 'verify') return {...identity,state:'authorized'}
+      return {...identity,state:'reported',stage:'recognition',completed:1,gaps:0,
+        progress_percent:100,lease_expires:now()+240}
+    },
+    readLine:async () => ready.length ? ready.shift() : new Promise(r => { emit = r }),
+    writeLine:async () => publish(),
+    close:async () => { closed = true },
+  })
+  assert.equal(r.results[0].text,'🤖 שלום')
+  assert.ok(closed)
+  await assert.rejects(bare.runVoiceHost({leaseExpires:now()+200,close:async () => {}}), {code:'timers'})
+})
+
+test('only conclusive local failure gives the verified unresolved head as a stop cursor', async () => {
+  for (const stage of ['decode','recognition','authorization','lease_deadline','transport','integrity','receipt','cancelled']) {
+    const f = fixture(3)
+    f.send('read')
+    await assert.rejects(f.run({
+      receive(id) {
+        if (id === 1 || id === 2) f.send('verify')
+        if (id === 3) f.send('result',0,{text:'done'})
+        if (id === 4) f.send('read',1)
+        if (id === 5) f.send('verify',1)
+        if (id === 6) f.send('read',2)
+        if (id === 7) f.send('verify',2)
+        if (id === 8) f.dispatch({op:'failed',stage})
+      },
+    }), err => {
+      assert.equal(err.code,stage)
+      if (stage === 'decode' || stage === 'recognition') {
+        assert.deepEqual(err.stopped,{progress_action:'stopped',part:1,
+          part_sha256:f.ids[1],failure_stage:stage})
+        assert.equal(err.partial.results.length,1)
+      } else assert.equal(err.stopped, undefined)
+      return true
+    })
+    assert.ok(!f.calls.some(c => c.progress_action === 'stopped'))
+  }
+})
+
+test('a loaded page alone never supplies a stop cursor', async () => {
+  const f = fixture()
+  f.send('read')
+  await assert.rejects(f.run({receive() { f.dispatch({op:'failed',stage:'decode'}) }}),
+    err => err.code === 'decode' && !err.stopped)
 })

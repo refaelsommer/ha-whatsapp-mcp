@@ -38,7 +38,7 @@ def model_host(endpoints, folder, hashes, language):
             gate.wait()
         if index == 1:
             raise Failure('no_speech')
-        return str(samples)
+        return 'קול ' + str(samples)
 
     with patch.object(worker, '_load_model', return_value=object()), \
             patch.object(worker, '_recognize', recognize):
@@ -49,7 +49,12 @@ def run_worker(mode):
     import dot_voice_bridge
     with patch.object(parallel, '_host', model_host), \
             parallel.ParallelSession(mode, {}, 'en', width=WIDTH) as session:
-        if dot_voice_bridge.run(session) != (mode not in ('wrong-receipt', 'revoke')):
+        if mode.startswith('pty'):
+            from dot_voice_pty import serve
+            ok = serve(session)
+        else:
+            ok = dot_voice_bridge.run(session) == (mode not in ('wrong-receipt', 'revoke'))
+        if not ok:
             raise SystemExit(1)
 
 
@@ -112,7 +117,7 @@ class VoiceNDJSON(unittest.TestCase):
                     value = self.request(request['args'])
                     if mode == 'revoke' and value.get('state') == 'reported':
                         self.access.return_value = 'READ_NOT_GRANTED'
-                    if mode == 'wrong-receipt' and value.get('state') == 'reported':
+                    if mode.endswith('wrong-receipt') and value.get('state') == 'reported':
                         value['part_sha256'] = '0' * 64
                     proc.stdin.write(json.dumps(dict(id=request['id'], value=value)) + '\n')
                     proc.stdin.flush()
@@ -133,6 +138,12 @@ class VoiceNDJSON(unittest.TestCase):
         self.assertFalse(self.jobs.current)
         self.assertEqual([c.args[0] for c in self.notify.call_args_list
                           if c.kwargs['stage'] == 'recognition'], [0, 5, *range(5, 100, 5)])
+
+    def test_serialized_terminal_transport(self):
+        self.assertEqual(len(self.exercise('pty')), 20)
+
+    def test_terminal_cancellation_after_bad_receipt(self):
+        self.assertEqual(self.exercise('pty-wrong-receipt'), [('recognized', 0)])
 
     def test_wide_continuation_during_slow_report(self):
         self.assertEqual(len(self.exercise('overlap')), 20)

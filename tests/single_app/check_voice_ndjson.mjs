@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
-import { runVoiceHost } from '../../clients/dot_voice_host.mjs'
+import { createVoicePTY } from '../../clients/dot_voice_pty.mjs'
+import { runVoiceHost, sha256 } from '../../clients/dot_voice_host.mjs'
 
 const [python, script, mode] = process.argv.slice(2)
 const worker = spawn(python, [script, '--worker', mode], { stdio: ['pipe', 'pipe', 'inherit'] })
@@ -46,27 +47,37 @@ async function call(args) {
   return value
 }
 
+const terminal = mode.startsWith('pty')
 async function close() {
-  worker.stdin.end()
+  worker.stdin.end(terminal ? '!\n' : undefined)
   await exited
 }
 
+async function writeLine(line) {
+  if (!worker.stdin.write(line)) await once(worker.stdin, 'drain')
+}
+
+const io = terminal ? createVoicePTY({
+  hash: sha256, terminate: close,
+  async exchange(raw) {
+    await writeLine(raw)
+    return (await source.next()).value + '\n'
+  },
+}) : { readLine: async () => (await source.next()).value, writeLine, close }
+
 try {
   const work = runVoiceHost({
-    call, close, leaseExpires: Date.now() / 1000 + 240, signal: AbortSignal.timeout(40000), width: 8,
+    call, ...io, leaseExpires: Date.now() / 1000 + 240, signal: AbortSignal.timeout(40000), width: 8,
     readLine: async () => {
-      const line = (await source.next()).value
+      const line = await io.readLine()
       if (line && mode === 'overlap') {
         const frame = JSON.parse(line)
         if (frame.op === 'read' && frame.part === 7 && frame.byte_offset === 196608) continuation()
       }
       return line
     },
-    writeLine: async line => {
-      if (!worker.stdin.write(line)) await once(worker.stdin, 'drain')
-    },
   })
-  if (mode === 'wrong-receipt' || mode === 'revoke') {
+  if (mode.endsWith('wrong-receipt') || mode === 'revoke') {
     await assert.rejects(work, err => {
       assert.equal(err.code, mode === 'revoke' ? 'denied' : 'receipt')
       assert.equal(err.partial, undefined)
@@ -88,7 +99,7 @@ try {
         assert.equal(part.failure_stage, 'recognition')
         assert.equal(part.text, undefined)
       } else {
-        assert.equal(part.text, String(seconds * 16000))
+        assert.equal(part.text, 'קול ' + seconds * 16000)
       }
     }
   }

@@ -1,0 +1,163 @@
+// No actual terminal, network, credentials, recording or model required.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { sha256 } from '../../clients/dot_voice_host.mjs'
+import { createVoicePTY } from '../../clients/dot_voice_pty.mjs'
+
+const digest = s => createHash('sha256').update(s, 'ascii').digest('hex')
+const packet = (seq, data) => JSON.stringify({seq, data, sha256: digest(data)}) + '\n'
+const transport = {code: 'transport'}
+function deferred() {
+  let resolve
+  const promise = new Promise(r => { resolve = r })
+  return {promise, resolve}
+}
+
+test('wide page, concurrent control frames and escaped Hebrew in a restricted JS context', async () => {
+  const code = readFileSync(new URL('../../clients/dot_voice_pty.mjs', import.meta.url), 'utf8')
+  const create = runInNewContext(code.replace('export function', 'function') + '\ncreateVoicePTY')
+  let seq = 0, input = '', active = 0, closed = 0
+  const first = '{"id":1,"reply":{"audio_base64":"' + 'A'.repeat(262144) + '"}}\n'
+  const second = '{"id":2,"reply":{"state":"authorized"}}\n'
+  const text = '{"text":"' + '\\u05d0'.repeat(5700) + '"}\n'
+  const notice = '{"op":"done"}\n'
+  let outgoing = text + notice
+  const io = create({
+    hash: sha256, setTimer: setTimeout, clearTimer: clearTimeout,
+    terminate() { closed++; assert.equal(active, 0) },
+    async exchange(line) {
+      assert.equal(++active, 1)
+      assert.ok(line.endsWith('\n') && line.length <= 32768)
+      const request = JSON.parse(line)
+      assert.equal(request.seq, ++seq)
+      assert.equal(request.sha256, digest(request.data))
+      assert.ok(request.data.length <= 32000)
+      input += request.data
+      const fragment = outgoing.slice(0, 14999)
+      outgoing = outgoing.slice(fragment.length)
+      await Promise.resolve()
+      active--
+      return packet(seq, fragment)
+    },
+  })
+  const [a, b] = await Promise.all([io.readLine(), io.readLine(), io.writeLine(first), io.writeLine(second)])
+  assert.equal(a, text)
+  assert.equal(JSON.parse(a).text, 'א'.repeat(5700))
+  assert.equal(b, notice)
+  assert.equal(input, first + second)
+  assert.equal(seq, 11) // one idle request, 9 page fragments and one control
+  await Promise.all([io.close(), io.close()])
+  assert.equal(closed, 1)
+})
+
+test('one pending read allows a queued write without a second exchange or an empty call', async () => {
+  const started = deferred(), resume = deferred()
+  const sent = []
+  const io = createVoicePTY({
+    hash: sha256, terminate() {},
+    async exchange(raw) {
+      const {seq, data} = JSON.parse(raw)
+      sent.push(data)
+      if (seq === 1) {
+        started.resolve()
+        await resume.promise
+      }
+      return packet(seq, data ? '{}\n' : '')
+    },
+  })
+  const received = io.readLine()
+  await started.promise
+  const sentLine = io.writeLine('{"id":7}\n')
+  assert.deepEqual(sent, [''])
+  resume.resolve()
+  assert.equal(await received, '{}\n')
+  await sentLine
+  await io.close()
+  assert.deepEqual(sent, ['', '{"id":7}\n'])
+})
+
+test('incomplete physical response drains the same frame without repeating a write', async () => {
+  const response = packet(1, '{"op":"read"}\n')
+  const fragments = ['', response.slice(0, 8), response.slice(8, -1), '\n']
+  let calls = 0
+  const io = createVoicePTY({
+    hash: sha256, terminate() {},
+    exchange(raw) {
+      assert.equal(raw, calls++ === 0 ? packet(1, '{}\n') : '?\n')
+      return fragments.shift()
+    },
+  })
+  await io.writeLine('{}\n')
+  assert.equal(await io.readLine(), '{"op":"read"}\n')
+  await io.close()
+  assert.equal(calls, 4)
+})
+
+test('tampered, malformed, out-of-order, non-ASCII and oversized frames stop and reap', async () => {
+  for (const output of [packet(2, ''), packet(1, 'x').replace('"x"', '"y"'), packet(1, 'א'),
+    packet(1, 'a'.repeat(15001)), 'x'.repeat(32769), 'not JSON\n', packet(1, '') + packet(1, '')]) {
+    let closed = 0, calls = 0
+    const io = createVoicePTY({
+      hash: sha256, exchange() { calls++; return output }, terminate() { closed++ },
+    })
+    await assert.rejects(io.readLine(), transport)
+    await assert.rejects(io.writeLine('{}\n'), transport)
+    await io.close()
+    assert.equal(closed, 1)
+    assert.equal(calls, 1)
+  }
+})
+
+test('closing during a request drops unsent bytes and waits for the active exchange', async () => {
+  const started = deferred(), resume = deferred()
+  let calls = 0, closed = 0
+  const io = createVoicePTY({
+    hash: sha256, terminate() { closed++ },
+    async exchange() { calls++; started.resolve(); await resume.promise; return packet(1, '') },
+  })
+  const pending = Promise.all([assert.rejects(io.readLine(), transport),
+    assert.rejects(io.writeLine('{}\n'), transport)])
+  await started.promise
+  const closing = io.close()
+  await pending
+  assert.equal(closed, 0)
+  resume.resolve()
+  await closing
+  assert.equal(calls, 1)
+  assert.equal(closed, 1)
+})
+
+test('transport and reaping failures stay bounded and keep provider text private', async () => {
+  for (const operation of [() => new Promise(() => {}), () => { throw Error('sensitive') }]) {
+    let calls = 0, closed = 0
+    const io = createVoicePTY({
+      hash: sha256, timeoutMs: 30,
+      exchange() { calls++; return operation() },
+      terminate() { closed++; return operation() },
+    })
+    await assert.rejects(io.readLine(), {message: 'transport'})
+    await assert.rejects(io.close(), {message: 'cleanup'})
+    assert.equal(calls, 1)
+    assert.equal(closed, 1)
+  }
+})
+
+test('quoted input falls back to smaller physical fragments', async () => {
+  const text = JSON.stringify({text: '"'.repeat(32768)}) + '\n'
+  let input = ''
+  const io = createVoicePTY({
+    hash: sha256, terminate() {},
+    exchange(raw) {
+      assert.ok(raw.length <= 32768)
+      const {seq, data} = JSON.parse(raw)
+      input += data
+      return packet(seq, '')
+    },
+  })
+  await io.writeLine(text)
+  assert.equal(input, text)
+  await io.close()
+})

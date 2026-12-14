@@ -114,3 +114,22 @@ The optional parallel setup uses two components outside Home Assistant. Keep the
 4. Await the controller once. Keep the returned ordered text only for the authorized response, honoring gaps and timestamps. A confirmed recognition receipt advances the cursor. It does not prove final WhatsApp delivery. Translation, any stopped report, invocation finish, reaction and lease release remain the caller's responsibility. On uncertainty close the process, discard unconfirmed work and reconcile the exact receipt. Never launch a second controller to find out what happened.
 
 Check the adapter with generated speech before activation. Exercise the same duplex transport under delayed fetches, callbacks during polling, mixed silence and speech, rejected receipts, stream loss and cancellation. CI uses real codecs with simulated recognition and account access. It cannot verify a connector's private terminal behavior, effective host seal, tool timeouts or WhatsApp delivery.
+
+### Serialized private terminals
+
+On a hosted runner with a single serialized terminal API, use the [terminal pump](../clients/dot_voice_pty.mjs) and [Python peer](../clients/dot_voice_pty.py). A concurrent empty terminal read can hold up every subsequent write.
+
+* Have the trusted launcher disable echo and line editing before any data, attest the pinned private runtime, then call `dot_voice_pty.serve(session)` in the guarded entry point. Require a raw terminal private to one process. Disable tracing and persistent terminal capture. Keep the helper outside HA.
+* Supply reviewed declarations of the host module and pump in the same running cell. Hosts without module loading can use the two verified files in that order with the top-level export keywords removed. Never evaluate retrieved text. Bind only the private process and exact account-qualified audio operation. The implementation uses typed arrays and timers without Node or browser APIs.
+* The adapter's exchange writes one nonempty physical line to the verified session, then returns the raw output fragment without terminal decoration. Reject a changed session, provider error, truncation or uncertain outcome. Inject a terminate operation that sends the stop line (an exclamation mark followed by LF), checks process exit and uses the launcher’s scoped cleanup on uncertainty. A timer alone does not prove cleanup.
+* Each physical exchange has one sequence number and SHA-256 over its ASCII data. Ordinary input carries up to 32,000 characters. Heavily escaped input and all output use at most 15,000 characters per fragment. Both directions cap physical frames at 32 KiB. Logical lines are capped at 512 KiB. Empty payload pings are nonempty wire requests. A question mark followed by LF drains an incomplete response without resubmission. Keep the same running cell across yields and wait on that cell. On cell loss do not reopen, restart or resume from saved private data.
+* Feed only numeric timing fields to diagnostics. Never serialize an exception object, which can contain a partial transcript or digest. Use a stopped report only when the original authorization remains current, the exact earliest unresolved part is verified and the controller explicitly returned the stopped arguments. Never guess or repeat a late or uncertain report.
+
+```js
+const io = createVoicePTY({ exchange, terminate, hash: sha256 })
+const outcome = await runVoiceHost({
+  ...io, call, leaseExpires, width: 8, signal, timing
+})
+```
+
+The caller supplies the verified bindings above. Keep the outcome private for translation and the single authorized finish. Record phase timings independently and verify the actual hosted path before requesting a fresh owner test.

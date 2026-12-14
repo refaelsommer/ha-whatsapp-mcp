@@ -102,19 +102,32 @@ def respond(caller, **reply):
     send(caller.stdin.fileno(), json.dumps(reply, separators=(',', ':')) + '\n')
 
 
-def session(caller, script, pin, mode, number, nonces):
+def session(caller, script, pin, mode, number, nonces, *, language='en', callback=None, expiry=None):
     global stage
+    require(language in ('en', 'he', 'auto'))
+
+    def next_request():
+        while True:
+            args = request(caller)
+            if callback is None or args.get('op') in ('launch', 'exchange'):
+                return args
+            # Only the trusted embedding may handle non-terminal operations.
+            # It owns validation of their schema and authorization.
+            respond(caller, **callback(args))
+
     stage = mode + '_launch'
-    args = request(caller)
+    args = next_request()
     require(set(args) == {'op', 'mode', 'nonce', 'language', 'width', 'lease_expires', 'deadline'}
-            and args['op'] == 'launch' and args['mode'] == mode and args['language'] == 'en'
+            and args['op'] == 'launch' and args['mode'] == mode and args['language'] == language
             and type(args['width']) is int and args['width'] == 8)
     nonce, lease, deadline = args['nonce'], args['lease_expires'], args['deadline']
     require(re.fullmatch('[a-f0-9]{32}', nonce) and nonce not in nonces)
     nonces.add(nonce)
     require(type(lease) is int and type(deadline) is int
             and time() + 15 < lease <= time() + 301 and lease <= deadline <= time() + 3600)
-    command = [sys.executable, '-I', '-B', script, pin, 'en', '8', str(lease),
+    if expiry is not None:
+        require(type(expiry) is int and lease == deadline == expiry)
+    command = [sys.executable, '-I', '-B', script, pin, language, '8', str(lease),
                str(deadline), nonce, mode]
     master, slave = os.openpty()
     try:
@@ -128,13 +141,13 @@ def session(caller, script, pin, mode, number, nonces):
     try:
         line = receive(master, FRAME)
         require(json.loads(line, object_pairs_hook=unique) ==
-                dict(state='ready', nonce=nonce, manifest=pin, language='en', width=8,
+                dict(state='ready', nonce=nonce, manifest=pin, language=language, width=8,
                      lease_expires=lease, deadline=deadline, mode=mode))
         require(not termios.tcgetattr(master)[3] & (termios.ECHO | termios.ICANON))
         respond(caller, session_id=number, output=line)
         stage = mode + '_exchange'
         while True:
-            data = request(caller)
+            data = next_request()
             require(set(data) == {'op','session_id','chars'} and data['op'] == 'exchange'
                     and type(data['session_id']) is int and data['session_id'] == number)
             chars = data['chars']
@@ -171,14 +184,12 @@ def metrics(caller):
     return data
 
 
-def rehearse(argv):
-    global stage
+def prepare(root, pin, directory, source_pin, entry, pinfile='service-caller-pins.json'):
+    """Seal the process, verify the service and return pinned caller paths."""
     require(sys.platform == 'linux' and sys.flags.isolated and sys.flags.dont_write_bytecode)
     require(set(os.environ) <= set(ENV) | {'LC_CTYPE'} and all(os.getenv(k) == v for k,v in ENV.items()))
     resource.setrlimit(resource.RLIMIT_CORE, (0,0))
     os.closerange(3, os.sysconf('SC_OPEN_MAX'))
-    folder, pin, source, source_pin, wide, short = argv
-    root, directory = Path(folder), Path(source)
     manifest = index(root / 'manifest.json', pin)
     name = 'dot_voice_service.py'
     script = pinned(root / name, manifest['files'][name])
@@ -188,13 +199,23 @@ def rehearse(argv):
     service = runpy.run_path(str(script))
     service['seal']()
     require(service['check_bundle'](pin) == manifest)
-    files = index(directory / 'service-caller-pins.json', source_pin)
-    entry = 'dot_voice_rehearse.mjs'
+    require(re.fullmatch('[a-z_0-9-]+[.]json', pinfile))
+    files = index(directory / pinfile, source_pin)
     require(entry in files and len(files) <= 32)
     allowed = []
     for filename, digest in files.items():
         require(re.fullmatch('dot_voice_[a-z_0-9]+[.]mjs', filename))
         allowed.append(pinned(directory / filename, digest))
+    require(all(not set('*?,[]') & set(str(p)) for p in allowed))
+    return service, script, node, allowed
+
+
+def rehearse(argv):
+    global stage
+    folder, pin, source, source_pin, wide, short = argv
+    root, directory = Path(folder), Path(source)
+    entry = 'dot_voice_rehearse.mjs'
+    service, script, node, allowed = prepare(root, pin, directory, source_pin, entry)
     for path, (length, digest) in ((wide, PUBLIC), (short, SHORT)):
         allowed.append(pinned(Path(path), digest, length))
     require(all(not set('*?,[]') & set(str(p)) for p in allowed))

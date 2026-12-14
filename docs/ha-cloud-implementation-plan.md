@@ -3,7 +3,9 @@
 ## December 15, 2026 · Ordinary Dot voice notes
 
 - [x] Implement [single-note preparation](voice-progress.md#whole-voice-notes) for up to 300 seconds on the default staged path.
-- [ ] Verify 0.0.250 installation, native and portable responder parity and an owner-initiated WhatsApp receipt separately.
+- [x] All five [release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49403616066) passed for 86b7b7a4. Supervisor installed 0.0.250 with backup requested. App status started, update complete and queue empty on independent readback.
+- [ ] Verify enabled native and portable responder parity for regular requests. The post-install readback still showed the prior portable configuration.
+- [ ] Confirm an owner-initiated same-chat transcript and release. No provider switch is included.
 
 ## December 14, 2026 · Parallel recognition candidate
 

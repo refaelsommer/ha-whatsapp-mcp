@@ -1,5 +1,7 @@
 # Project rules
 
+For recording transfer changes, test the shared listener and the production Grok runtime separately with `check_audio_transfer`. Keep the discovery-only catalog and member permissions unchanged. Record each responder’s hosted result, instruction readback and corresponding MCP backup verification separately. Preserve assignment and paused state. The 800 MiB file limit does not extend transcription duration.
+
 For [original audio retrieval](docs/message-fidelity.md#retrieve-an-original-recording) in 0.0.251, keep the exact approved alias, account generation, worker and message. Check visibility and authorization on every page. Test 192 KiB inline, 5 MiB pages and rejection above that size, 800 MiB and one byte over, expiry, digest checks and revocation. Verify hosted page capacity independently for Dot and Grok.
 
 In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.

@@ -3,7 +3,11 @@
 ## December 15, 2026 · Approved recording retrieval
 
 - [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](multi-account.md#audio-page-size-measurements) and over-limit rejection.
-- [ ] Confirm installed version, hosted discovery, and separate Dot and Grok page-size checks. Verify authorized Person A delivery separately. Person B live acceptance remains waived.
+- [x] All five [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49414859349) passed at `cab89e5e`, including both packaged architectures. HA reported 0.0.251 started, update complete and queues idle after installation. Local synthetic HTTP transfer verified 838,860,800 bytes in 160 pages in 9.268 s.
+- [x] Sent both responders the 800 MiB limit, 5 MiB page procedure, synthetic check and MCP backup instructions. No assignment change.
+- [ ] Dot hosted page verification, instruction readback and MCP backup.
+- [ ] Grok hosted page verification, instruction readback and MCP backup.
+- [ ] Authorized Person A real recording transfer remains unverified. Person B live acceptance remains waived.
 
 ## December 15, 2026 · Ordinary Dot voice notes
 

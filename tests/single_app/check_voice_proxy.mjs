@@ -1,0 +1,42 @@
+// No network, audio, secrets or live messages. Challenge the credential boundary.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {runVoiceProxy} from '../../clients/dot_voice_proxy.mjs'
+
+const read={part:0,progress_action:'read',byte_offset:0,byte_limit:196608,window:8}
+const leaseExpires=()=>Math.floor(Date.now()/1000)+290
+async function probe(message, options={}) {
+  let sent=false,closed=0
+  try {
+    return await runVoiceProxy({leaseExpires:leaseExpires(),width:8,
+      readLine:async()=>{ if(sent) return new Promise(()=>{})
+        sent=true; return JSON.stringify(message) },
+      writeLine:()=>{},close(){closed++},...options})
+  } finally {assert.equal(closed,1)}
+}
+
+test('child cannot select source, bind credentials or issue writes',async()=>{
+  let calls=0
+  for(const change of [{account_ref:'forged'}, {executor_token:'forged'}, {chat_jid:'other'},
+    {window:9}, {byte_limit:0}, {part:1}, {progress_action:'preflight'}, {progress_action:'stopped'},
+    {progress_action:'recognized'}, {progress_action:'translating'}, {progress_action:'verify'}]){
+    await assert.rejects(probe({id:1,args:{...read,...change}},{call:()=>{calls++}}),
+      e=>['integrity','authorization'].includes(e.code)&&!e.partial)
+  }
+  assert.equal(calls,0)
+})
+
+test('no release from a premature final, unauthorized data or arbitrary provider error',async()=>{
+  await assert.rejects(probe({op:'done',outcome:{results:[]}}),{code:'receipt'})
+  await assert.rejects(probe({id:1,args:read},{call(){throw Error('private')}}),
+    e=>e.code==='transport'&&e.substage==='mcp_read'&&!JSON.stringify(e).includes('private'))
+  await assert.rejects(probe({}, {readLine(){throw Object.assign(Error('private'),
+    {code:'transport',accepted_parts:0,substage:'private'})}}),e=>e.substage==='bridge'&&!String(e).includes('private'))
+})
+
+test('expired launch never starts a call', async()=>{
+  let calls=0
+  await assert.rejects(probe({id:1,args:read},{leaseExpires:leaseExpires()-280,call(){calls++}}),
+    {code:'lease_deadline'})
+  assert.equal(calls,0)
+})

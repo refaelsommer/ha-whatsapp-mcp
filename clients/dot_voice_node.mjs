@@ -1,0 +1,184 @@
+/**
+ * One invocation per process. The attested supervisor owns the raw no-echo
+ * terminal, network seal, child deadlines and final reaping. fd3/fd4 are the
+ * inherited nonblocking read/write ends of two pipes to dot_voice_bridge.run.
+ * The supervisor sets O_NONBLOCK on Node's ends only, before exec.
+ * Only the hosted proxy can bind MCP calls. Never pass credentials here.
+ */
+import { closeSync, read, write } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { runVoiceHost } from './dot_voice_host.mjs'
+
+const WIRE = 32768, IN = 32000, OUT = 15000, LINE = 512 * 1024
+const IDLE_MS = 30000, MAX_MS = 3600000, IO_RETRY_MS = 5
+const MAX_REQUESTS = 16
+const codes = new Set(['transport', 'cleanup', 'protocol', 'denied', 'decode',
+  'recognition', 'integrity', 'authorization', 'lease_deadline', 'receipt',
+  'cancelled', 'processing', 'timers'])
+const stages = new Set(['mcp_read', 'mcp_verify', 'mcp_report', 'bridge_read',
+  'bridge_write', 'bridge_frame', 'bridge_cleanup', 'controller', 'worker_transport'])
+const digest = data => createHash('sha256').update(data).digest('hex')
+const ascii = obj => JSON.stringify(obj).replace(/[^\x20-\x7e]/g,
+  ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0')) + '\n'
+function requireValid(ok) {
+  if (!ok) throw new Error('protocol')
+}
+
+// fs calls operate on supervisor-supplied descriptors only. An inherited
+// nonblocking descriptor may not be ready yet. Retry only that syscall when
+// no byte moved, never a request with an uncertain outcome.
+function transfer(operation, fd, buffer, offset = 0) {
+  return new Promise((resolve, reject) => {
+    function start() {
+      if (closed && (fd === 3 || fd === 4)) {
+        reject(new Error('cancelled'))
+        return
+      }
+      operation(fd, buffer, offset, buffer.length - offset, null, (err, count) => {
+        if (err?.code === 'EAGAIN' || err?.code === 'EWOULDBLOCK') {
+          setTimeout(start, IO_RETRY_MS)
+        } else if (err || !count) reject(new Error('transport'))
+        else resolve(count)
+      })
+    }
+    start()
+  })
+}
+
+async function send(fd, line, limit) {
+  requireValid(typeof line === 'string' && line.length <= limit && /^[ -~]+\n$/.test(line))
+  const bytes = Buffer.from(line, 'ascii')
+  let offset = 0
+  while (offset < bytes.length) offset += await transfer(write, fd, bytes, offset)
+}
+
+function reader(fd, limit) {
+  const bytes = Buffer.alloc(16384)
+  let tail = ''
+  return async () => {
+    while (!tail.includes('\n')) {
+      const count = await transfer(read, fd, bytes)
+      const piece = bytes.toString('latin1', 0, count)
+      requireValid(!/[^ -~\n]/.test(piece))
+      tail += piece
+      requireValid(tail.length < limit || tail.indexOf('\n') >= 0)
+    }
+    const end = tail.indexOf('\n') + 1
+    requireValid(end > 1 && end <= limit)
+    const line = tail.slice(0, end)
+    tail = tail.slice(end)
+    return line
+  }
+}
+
+const pending = new Map()
+const cancel = new AbortController()
+let outgoing = '', incoming = '', id = 0, closed = false, terminal = false
+function call(args) {
+  requireValid(!closed && pending.size < MAX_REQUESTS)
+  const key = ++id
+  const next = ascii({id:key, args})
+  requireValid(outgoing.length + next.length <= LINE)
+  outgoing += next
+  return new Promise((resolve, reject) => pending.set(key, {resolve, reject}))
+}
+
+function accept(data) {
+  incoming += data
+  requireValid(incoming.length <= LINE)
+  const end = incoming.indexOf('\n')
+  if (end < 0) return
+  requireValid(end === incoming.length - 1)
+  const value = JSON.parse(incoming)
+  requireValid(value && Object.keys(value).length === 2 &&
+    Number.isSafeInteger(value.id) && pending.has(value.id) &&
+    value.reply && typeof value.reply === 'object' && !Array.isArray(value.reply))
+  const task = pending.get(value.id)
+  incoming = ''
+  pending.delete(value.id)
+  task.resolve(value.reply)
+}
+
+function close() {
+  if (closed) return
+  closed = true
+  for (const task of pending.values()) task.reject(new Error('cancelled'))
+  pending.clear()
+  incoming = ''
+  outgoing = ''
+  // Closing the input lets the worker stop a pending read and exit. The
+  // supervisor independently requires actual worker exit before success.
+  try { closeSync(4) } finally { closeSync(3) }
+}
+
+async function controller(width, leaseExpires) {
+  try {
+    const outcome = await runVoiceHost({width, leaseExpires, call, signal:cancel.signal,
+      readLine:reader(3, LINE), writeLine:line => send(4, line, LINE), close, hash:digest})
+    const frame = ascii({op:'done', outcome})
+    if (frame.length > LINE) {
+      outgoing = ascii({op:'failed', code:'transport', substage:'bridge_frame',
+        accepted_parts:outcome.results.length})
+    } else outgoing = frame
+  } catch (e) {
+    const failure = {op:'failed', code:codes.has(e?.code) ? e.code : 'transport',
+      substage:stages.has(e?.substage) ? e.substage : 'controller',
+      accepted_parts:Number.isInteger(e?.accepted_parts) && e.accepted_parts >= 0 &&
+        e.accepted_parts <= 20 ? e.accepted_parts : 0}
+    // Preserve only the host's verified partials from conclusive local failures.
+    // The proxy rechecks receipts and scope before exposing any text.
+    if (failure.code === 'decode' || failure.code === 'recognition') {
+      if (e.partial) failure.partial = e.partial
+      if (e.stopped) failure.stopped = e.stopped
+    }
+    const frame = ascii(failure)
+    outgoing = frame.length <= LINE ? frame : ascii({op:'failed', code:'transport',
+      substage:'bridge_frame', accepted_parts:failure.accepted_parts})
+  }
+  terminal = true
+}
+
+function quit(code) {
+  cancel.abort()
+  try { close() } catch { code = 1 }
+  process.exit(code)
+}
+
+async function main() {
+  const [width, expiry] = process.argv.slice(2)
+  requireValid(process.argv.length === 4 && /^[2-8]$/.test(width) &&
+    /^\d{1,12}(?:\.\d{1,9})?$/.test(expiry))
+  const next = reader(0, WIRE)
+  const idle = setTimeout(() => quit(1), IDLE_MS)
+  setTimeout(() => quit(1), MAX_MS)
+  const job = controller(Number(width), Number(expiry))
+  let sequence = 0
+  for (;;) {
+    const line = await next()
+    if (line === '!\n') {
+      cancel.abort()
+      await job
+      quit(0)
+    }
+    if (line === '?\n') continue
+    const request = JSON.parse(line)
+    requireValid(request && Object.keys(request).length === 3 &&
+      request.seq === ++sequence && typeof request.data === 'string' &&
+      request.data.length <= IN && !/[^ -~\n]/.test(request.data) &&
+      request.sha256 === digest(request.data))
+    idle.refresh()
+    if (request.data) {
+      requireValid(!terminal && !closed)
+      accept(request.data)
+    }
+    // One response per sequence. A partial physical read is drained by '?'
+    // on the same session and must never cause a second write.
+    const data = outgoing.slice(0, OUT)
+    outgoing = outgoing.slice(data.length)
+    await send(1, ascii({seq:sequence, data, sha256:digest(data)}), WIRE)
+  }
+}
+
+process.on('uncaughtException', () => quit(1))
+process.on('unhandledRejection', () => quit(1))
+main().catch(() => quit(1))

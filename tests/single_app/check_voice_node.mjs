@@ -1,0 +1,212 @@
+// A real Node controller, a synthetic Python-side peer and a synthetic HA caller.
+// No credentials, model, WhatsApp connection or private media are used.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { sha256 } from '../../clients/dot_voice_host.mjs'
+import { createVoicePTY } from '../../clients/dot_voice_pty.mjs'
+import { runVoiceProxy } from '../../clients/dot_voice_proxy.mjs'
+
+const nodeHost = fileURLToPath(new URL('../../clients/dot_voice_node.mjs', import.meta.url))
+const width = 8, pageSize = 196608, parts = 20
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const expiry = () => Math.floor(Date.now()/1000) + 250
+const clips = Array.from({length:parts}, (_, part) =>
+  Buffer.alloc(part % 10 === 0 ? pageSize + 31302 : 320 + part, part + 1))
+const ids = clips.map(digest)
+const text = part => 'תמלול ' + (part + 1)
+const identity = part => ({part, part_sha256:ids[part]})
+
+function page(part, offset) {
+  const bytes = clips[part].subarray(offset, offset + pageSize)
+  const end = offset + bytes.length, complete = end === clips[part].length
+  return {...identity(part), parts, window:width, lease_expires:expiry(), mime_type:'audio/ogg',
+    part_start_ms:part*60500, part_end_ms:(part+1)*60500,
+    part_bytes:clips[part].length, part_complete:complete, byte_offset:offset,
+    byte_count:bytes.length, chunk_sha256:digest(bytes), audio_base64:bytes.toString('base64'),
+    ...(!complete ? {next_byte_offset:end} : part+1 < parts ? {next_part:part+1} : {})}
+}
+
+function session(t, mode) {
+  const leaseExpires = expiry()
+  const child = spawn(process.execPath, [nodeHost, String(width), String(leaseExpires)],
+    {stdio:['pipe','pipe','pipe','pipe','pipe']})
+  const exited = once(child,'exit')
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    await exited
+  })
+  const terminal = createInterface({input:child.stdout})[Symbol.asyncIterator]()
+  const worker = createInterface({input:child.stdio[4]})[Symbol.asyncIterator]()
+  const abort = new AbortController()
+  const received = [], calls = [], reports = []
+  let stderr = 0, stops = 0, active = 0, seq = 0, current = 0
+  let unblock, held = false, overlap = false
+  const delayed = new Promise(resolve => { unblock = resolve })
+  child.stderr.on('data', data => { stderr += data.length })
+  const io = createVoicePTY({
+    hash:sha256,
+    async exchange(raw) {
+      assert.equal(++active, 1)
+      try {
+        assert.ok(raw.endsWith('\n') && raw.length <= 32768)
+        child.stdin.write(raw)
+        const response = await terminal.next()
+        assert.equal(response.done, false)
+        return response.value + '\n'
+      } finally { active-- }
+    },
+    async terminate() {
+      assert.equal(++stops, 1)
+      assert.equal(active, 0)
+      child.stdin.end('!\n')
+      assert.deepEqual(await exited, [0,null])
+    },
+  })
+
+  async function call(args) {
+    const {part, progress_action:action} = args
+    calls.push(action)
+    if (mode === 'success' && action === 'read' && part === 1) {
+      assert.equal(current,0)
+      held = true
+      await delayed
+      held = false
+    } else assert.equal(part, current)
+    if (action === 'read') {
+      assert.deepEqual(args, {part, byte_offset:args.byte_offset,
+        byte_limit:pageSize, window:width, progress_action:'read'})
+      return page(part, args.byte_offset)
+    }
+    assert.deepEqual(args, {...identity(part), progress_action:action})
+    if (action === 'verify') {
+      if (held && part === 0) overlap = true
+      if (mode === 'revoke') return {error_code:'READ_NOT_GRANTED'}
+      if (mode === 'cancel') {
+        abort.abort()
+        return new Promise(() => {})
+      }
+      return {state:'authorized', ...identity(part)}
+    }
+    assert.equal(action,'recognized')
+    if (mode === 'receipt') return {state:'reported', stage:'recognition', ...identity(part),
+      part_sha256:ids[part+1], completed:1, progress_percent:5, gaps:0, lease_expires:expiry()}
+    reports.push(part)
+    current++
+    return {state:'reported', stage:'recognition', ...identity(part), completed:current,
+      progress_percent:current*5, gaps:0, lease_expires:expiry()}
+  }
+
+  function send(fields) {
+    const line = JSON.stringify(fields).replace(/[^\x00-\x7f]/g,
+      c => '\\u' + c.charCodeAt(0).toString(16).padStart(4,'0')) + '\n'
+    child.stdio[3].write(line)
+  }
+
+  async function receive(op, id) {
+    const line = await worker.next()
+    assert.equal(line.done, false)
+    const frame = JSON.parse(line.value)
+    assert.equal(frame.id, id)
+    received.push(op)
+    return frame.reply
+  }
+
+  function request(op, args) {
+    const id = ++seq
+    send({id, op, ...args})
+    return receive(op, id)
+  }
+
+  async function runWorker() {
+    let nextRead
+    for (let part=0; part<parts; part++) {
+      let offset = 0
+      do {
+        const reply = nextRead
+          ? await receive('read', nextRead)
+          : await request('read',{part, byte_offset:offset})
+        nextRead = undefined
+        const bytes = Buffer.from(reply.audio_base64, 'base64')
+        assert.equal(reply.part_sha256, ids[part])
+        assert.equal(reply.chunk_sha256, digest(bytes))
+        assert.ok(bytes.equals(clips[part].subarray(offset, offset+pageSize)))
+        offset += bytes.length
+        assert.equal(reply.part_complete, offset === clips[part].length)
+      } while (offset < clips[part].length)
+      if (mode === 'revoke' || mode === 'cancel') {
+        send({op:'verify',id:++seq,...identity(part)})
+        return
+      }
+      // Hold part 1's read until both part 0 authorizations reach the
+      // worker, then unblock it only once report 0 has been acknowledged.
+      if (part === 0 && mode === 'success') {
+        nextRead = ++seq
+        send({op:'read', id:nextRead, part:1, byte_offset:0})
+      }
+      for (let check=0; check<2; check++)
+        assert.deepEqual(await request('verify',identity(part)),{state:'authorized',...identity(part)})
+      if (mode === 'receipt') {
+        send({op:'result',id:++seq,...identity(part), text:text(part)})
+        return
+      }
+      const receipt = await request('result',{...identity(part), text:text(part)})
+      assert.equal(receipt.state,'reported')
+      assert.equal(receipt.part,part)
+      assert.equal(receipt.part_sha256,ids[part])
+      assert.equal(receipt.progress_percent,(part+1)*5)
+      if (nextRead) {
+        assert.ok(overlap && held)
+        unblock()
+      }
+    }
+    send({op:'done',completed:parts,gaps:0})
+  }
+
+  return {
+    run: async () => {
+      const [outcome] = await Promise.all([
+        runVoiceProxy({...io,call,leaseExpires,width,signal:abort.signal}), runWorker(),
+      ])
+      return outcome
+    },
+    calls, received, reports,
+    async checkExit() {
+      assert.deepEqual(await exited,[0,null])
+      assert.equal(stops,1)
+      assert.equal(stderr,0)
+      assert.equal((await worker.next()).done, true)
+    },
+  }
+}
+
+test('private Node bridge carries wide pages, verifies twice per part and returns 20 ordered results',
+  {timeout:30000}, async t => {
+    const f = session(t,'success')
+    const value = await f.run()
+    await f.checkExit()
+    assert.deepEqual(f.reports, Array.from({length:parts}, (_, i) => i))
+    assert.equal(f.calls.filter(op => op==='read').length,22)
+    assert.equal(f.calls.filter(op => op==='verify').length,40)
+    assert.equal(value.completed,parts)
+    assert.equal(value.gaps,0)
+    assert.deepEqual(value.results.map(item => item.text), clips.map((_, i) => text(i)))
+    assert.equal(value.last_part_sha256,ids[19])
+  })
+
+for (const [mode,code] of [['revoke','denied'],['cancel','cancelled'],['receipt','receipt']]) {
+  test('private Node bridge stops on ' + mode + ' without releasing text',
+    {timeout:10000}, async t => {
+      const f = session(t,mode)
+      await assert.rejects(f.run(), err => err.code === code && err.partial === undefined)
+      await f.checkExit()
+      assert.deepEqual(f.calls,mode === 'receipt' ? ['read','read','verify','verify','recognized'] :
+        ['read','read','verify'])
+      assert.deepEqual(f.received,mode === 'receipt' ? ['read','read','verify','verify'] : ['read','read'])
+      assert.deepEqual(f.reports,[])
+    })
+}

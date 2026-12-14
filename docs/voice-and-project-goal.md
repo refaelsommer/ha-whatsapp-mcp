@@ -22,7 +22,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Exercise an [offline ordering prototype](../tests/single_app/check_voice_window_prototype.py) with 1, 2, 3, 4, 6, 8 and 9 slots. This simulates ordering and cancellation only. It does not measure speech processing speed.
 - [x] Verify the candidate pacing and optional numeric timings offline. Keep live deployment and private host parity as a separate gate.
 - [x] Compare 1, 2, 3, 4, 6 and 8 workers on matched synthetic speech. Recheck 6 and 8 on longer clips. Eight was fastest within the supported window. See [measured costs](voice-performance.md#second-comparison-and-staged-controller).
-- [ ] Validate sustained speech and safe memory and shutdown behavior before activating the private controller.
+- [x] Measure sustained speech and memory on the private host. Verify cancellation and invalid receipt cleanup with the revised host lock. See [long trials](voice-performance.md#long-synthetic-runs-on-the-private-host).
 - [x] Verify synthetic ordered transfer for 1,176 and 2,700 seconds with real FFmpeg and simulated recognition reports. Run the full private bridge with stub speech on both synthetic durations. Six slots processed 18,816,000 samples over 20 pages and eight slots processed 43,200,000 samples over 60 pages. Both returned 20 ordered reports and 40 checks. Revocation while buffered passed separately. These checks measure transport and decode coverage only.
-- [ ] Verify the best safe implementation with synthetic long recordings including the 45-minute boundary, then check deployment and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
+- [x] Verify 21 minutes of continuous synthetic speech and the sparse 45-minute boundary offline.
+- [ ] Check deployment and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
 - [ ] Record measured results, deployment limits and unresolved issues. Keep the goal open until both end-to-end checks pass.

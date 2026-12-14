@@ -47,9 +47,20 @@ On eight longer generated clips totaling 129.055 seconds, six workers took 30.29
 | Serial, two threads | 91.425 | 189.904 | 602.5 |
 | Eight workers, one thread each | 47.400 | 300.088 | 2,273.8 |
 
-This is a 1.93× throughput increase on the private CPU at nearly four times the peak child memory. The ordered outputs matched exactly. Six later parts sometimes waited behind the first unfinished part. All 40 callbacks were simulated locally, so these timings exclude live HA authorization, notice edits and final delivery. Cancellation and invalid receipt tests stopped without reporting. A shutdown warning in the combined fault harness still needs isolation. On a separate 60.605-second sample an event-driven loop eliminated 216 polls but wall time remained essentially unchanged (26.830 versus 26.636 seconds).
+This is a 1.93× throughput increase on the private CPU at nearly four times the peak child memory. The ordered outputs matched exactly. Six later parts sometimes waited behind the first unfinished part. All 40 callbacks were simulated locally, so these timings exclude live HA authorization, notice edits and final delivery. Cancellation and invalid receipt tests stopped without reporting. The private host traced a shutdown warning to the default tqdm multiprocessing lock. Using a process-local threading.RLock before loading the model eliminated semaphore registration in cancellation and invalid-receipt trials. A short 20-part comparison retained identical text. On a separate 60.605-second sample an event-driven loop eliminated 216 polls but wall time remained essentially unchanged (26.830 versus 26.636 seconds).
 
 Do not extrapolate these short runs to a sustained lecture. Verify dense long speech, authorization deadlines, first-use setup and shutdown independently. The packaged tests for 1,176 and 2,700 seconds cover audio processing and ordered reports with synthetic data. A full decoder run with simulated recognition verified 18,816,000 and 43,200,000 samples respectively. Neither test establishes long speech accuracy.
+
+### Long synthetic runs on the private host
+
+December 14, 2026. Eight workers recognized 20 ordered parts with zero gaps in each trial. All page and part hashes passed. Each trial used 40 simulated authorization checks and no lease renewal.
+
+| Generated audio | Pages | First report | Wall time | Peak child RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Continuous speech, 21 min 50.14 s | 49 | 35.506 s | 99.012 s | 2,375 MiB |
+| Speech anchors and deliberate silence, 45 min | 60 | 9.755 s | 21.070 s | 2,262.8 MiB |
+
+Mean normalized word similarity was 0.9779 for continuous speech. The boundary fixture tested length with sparse speech. Neither duration measures hosted transfers, real grant checks, translation or WhatsApp delivery. Both long trials preceded the lock change. Repeat the preflight on the exact private bundle before live use. Retain fresh authorization and measure runtime attachment and proof time separately.
 
 ## Preparation and timing candidate
 

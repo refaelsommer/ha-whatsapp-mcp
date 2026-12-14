@@ -111,7 +111,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 The owner prioritized an actual short personal SELF transcription and receipt. Long trials are independent of this acceptance. Keep the original recordings closed.
 
 - [x] Separate the hosted authority from the reusable [one-page terminal](../scripts/dot-voice-build/README.md#short-note-terminal-candidate). Verify the CLI with simulated service responses, including corrupted pages, lease reserve, refusal, unconfirmed close and incorrect receipt. Check the outer frame sequence and independent byte verification.
-- [ ] Prove the exact one-page candidate and caller in the managed cloud with a fresh public control, synthetic short input, and cancellation. Verify the active instruction and backup before requesting a genuine new owner test. Until then the short path is staged only.
+- [x] Prove the exact one-page candidate and caller in the managed cloud with a fresh public control, synthetic short input, and cancellation. See [hosted measurements](voice-performance.md#one-page-terminal-acceptance--december-14).
+- [x] Active r79 and matching portable copy verified after release of the maintenance lease. One primary SELF attempt is ready under the [one-time protocol](dot-short-self.md). No consumption was recorded during maintenance. This is readiness, not a verified live transcript.
 - [ ] Measure start, preflight, time to first scoped read, recognition, one original-chat finish, provider receipt and lease release on the new request. No synthetic run counts as delivery.
 
 ### Queued after short release · December 14

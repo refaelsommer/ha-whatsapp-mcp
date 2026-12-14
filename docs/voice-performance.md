@@ -384,3 +384,14 @@ The cell took 24.333 seconds. Inside the runner, public proof took 5.598 seconds
 Using the same retained synthetic installation on December 14, the 1.452 s local pin check overlapped 1.451 s of the 4.128 s public sample fetch. The measured staging step took 0.582 s, runner 20.643 s and cleanup 7.376 s. The whole successful cell took 32.730 s. Both anchors matched and mock delivery was refused on revocation.
 
 The total from coordination notice to confirmed cleanup was 270.335 s, including 237.605 s before that successful cell. The desktop was initially selected, reattachment took 4.120 s and the first preparation attempt used an incorrect path for the retained dependency index. It stopped before staging or running the service. Only the corrected attempt launched the rehearsal. This differs from the already-attached warm trial and does not establish a speedup. The [connected caller](voice-progress.md#connected-owner-caller-candidate) uses explicit private paths and requires host verification before launching the service.
+
+### One-page terminal acceptance · December 14
+
+The [personal SELF test procedure](dot-short-self.md) uses a fixed sequence of ordinary hosted tool calls. The installed controller stays pinned. No executable V8 module registration is assumed. The first test harness dropped digits when comparing a synthetic phrase. Its combined assertion failed. The corrected harness checked closure, identity and phrase separately and normalized standalone 7 to seven for scoring only. It did not change transcription output.
+
+| da1b8201 caller and 83529014 service | Ready | Public proof closed | Launch to verified cleanup | Entire hosted cell |
+| --- | ---: | ---: | ---: | ---: |
+| English, 11 s generated note | 1.713 s | 16.350 s | 25.112 s | 28.365 s |
+| Automatic language, same English input | 1.717 s | 16.633 s | 30.447 s | 33.029 s |
+
+Both passed with a fresh two-page public proof, six ordered events, 14 physical data writes, one simulated read, two simulated authorization checks and one simulated recognition receipt. The terminal exited cleanly. The auto trial also verified that withdrawing permission after closure prevented delivery. The separate abort at the read boundary returned no text or reports and left no process. These measurements exclude WhatsApp admission, time before cell submission, live RPC latency and final delivery. They do not establish Hebrew accuracy. Two additional local regressions cover multi-frame 38,000 and 196,608 byte pages. All five CI jobs passed at 55b6e957.

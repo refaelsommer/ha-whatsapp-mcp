@@ -74,3 +74,5 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 - [x] Correlate a later admitted owner request. The notice and synthetic speech check succeeded. Roughly 183 seconds elapsed from the preflight reply to the retained cell. The remaining lease then required renewal. A missing local callback stopped the request without submitting renewal or reading the recording. The failure reply and release were confirmed.
 - [ ] Prove the [startup renewal binding](voice-progress.md#bind-startup-renewal-before-public-proof) with hosted synthetic checks, independent configuration readback and a fresh authorized owner run. Verify that the responder never substitutes a different route or repeats an uncertain submission.
+- [x] Verify revision 78 in the active responder and matching MCP backup. All 23 hosted synthetic binding cases passed. The assignment, routes, pins, worker manifest and enabled state stayed unchanged. HA was not redeployed.
+- [ ] Measure the next genuine short request separately. Record a renewal only if the remaining budget actually requires one. Do not force a delay, fabricate a wake or replay a previous source.

@@ -189,8 +189,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             paired_request = (owner_context and event_ref and event[0] in ('new','edit','reaction')
                               and paired_reply_scope(chat))
             audio_request = native_audio and owner_context and event_ref and event[0] in ('new','edit','reaction')
+            early_note = audio_request and voice_args and paired_audio.early_request(voice_args)
             include_quote = include_verified_source.get() or paired_request or audio_request
-            if include_verified_source.get() or managed_source or (paired_request and event[0]!='reaction'):
+            if early_note or include_verified_source.get() or managed_source or (paired_request and event[0]!='reaction'):
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -200,6 +201,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 # A server-selected attachment only, in this same worker and chat.
                 request.update(operation='verify_voice_attachment', attachment_id=voice_attachment)
             verified = archive_query(request)
+            if early_note:
+                # Only for the bound audio call. Never consult quoted text for consent.
+                verified['note_intent'] = paired_audio.note_intent(verified.get('source_text'), names)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
                 if paired_request:
@@ -277,7 +281,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     enrolled = ref in getattr(pairing, 'managed', {})
     native_audio = not enrolled and workers is not None and bool(profile.get("token"))
     if native_audio:
-        extra.extend([paired_audio.schema(COMMON, native=True), paired_audio.direct_schema(COMMON)])
+        extra.extend([paired_audio.schema(COMMON, native=True),
+                      paired_audio.direct_schema(COMMON, short_self=ref == 'person-a')])
     if pairing and ref in pairing.sources:
         from owner_pairing import schema
         pairing_tool = schema(COMMON, automatic=pairing.automatic)

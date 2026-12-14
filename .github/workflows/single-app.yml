@@ -9,6 +9,7 @@ on:
       - 'docs/fresh-dot.md'
       - 'clients/context*'
       - 'clients/dot_voice_note.py'
+      - 'clients/dot_voice_dispatch.mjs'
       - 'clients/dot_voice_whole.py'
       - 'clients/dot_voice_worker.py'
       - 'clients/dot_voice_parallel.py'
@@ -67,6 +68,7 @@ jobs:
           node tests/single_app/check_voice_terminal.mjs
           node --check clients/dot_voice_rehearse.mjs
           node tests/single_app/check_voice_short.mjs
+          node tests/single_app/check_voice_dispatch.mjs
           python3 tests/single_app/check_voice_short_port.py
           python3 tests/single_app/check_short_startup.py
           python3 tests/single_app/check_voice_short_once.py
@@ -83,6 +85,7 @@ jobs:
           python3 tests/single_app/check_voice_service_launch.py
           python3 tests/single_app/check_voice_whole.py
           python3 tests/single_app/check_voice_note.py
+          python3 tests/single_app/check_voice_early_scope.py
           python3 tests/single_app/check_voice_ndjson.py
   owner-catalog:
     runs-on: ubuntu-24.04
@@ -112,6 +115,7 @@ jobs:
       - run: python3 tests/single_app/check_voice_pipeline.py
       - run: python3 tests/single_app/check_voice_jobs.py
       - run: python3 tests/single_app/check_voice_whole_route.py
+      - run: python3 tests/single_app/check_voice_early_prepare.py
       - run: python3 tests/single_app/check_voice_long_progress.py
       - run: python3 tests/single_app/check_voice_window_schema.py
       - run: python3 tests/single_app/check_voice_archive.py

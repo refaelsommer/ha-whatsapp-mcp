@@ -3,6 +3,8 @@ from contextlib import closing
 from hashlib import sha256
 import json
 import re
+import subprocess
+import archive_client
 from voice_audio import LIMIT_SCHEMA, CHUNK_BYTES, WHOLE_MAX_SECONDS
 from voice_stages import MAX_WINDOW_PARTS
 
@@ -16,9 +18,10 @@ from responder_context import caller
 
 
 DIRECT_TOOL = 'get_invocation_audio'
+NOTE_CONTROLS = ('prepare_note', 'cancel_note')
 
 
-def direct_schema(common):
+def direct_schema(common, *, short_self=False):
     entry = tool(DIRECT_TOOL,
         'Retrieve the exact owner quote or direct reaction audio as playable Ogg/Opus, no speech recognition. '
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
@@ -54,6 +57,17 @@ def direct_schema(common):
                     'part 0 and window 1. Follow next_byte_offset until part_complete. The response '
                     'omits window. Verify before recognition and again before reporting the full digest. '
                     'Omit whole on all other operations. Never switch modes within a job.')
+    if short_self:
+        entry['inputSchema']['properties']['progress_action']['enum'].extend(NOTE_CONTROLS)
+        entry['inputSchema']['properties']['early_note'] = dict(type='boolean', enum=[True],
+            description='Only for an accepted prepare_note. Include on every whole=true read, '
+                        'verify and recognized for part 0. Never switch modes.')
+        entry['description'] += (
+            ' For a fresh native SELF owner explicitly requesting transcription of one quoted short note, '
+            'after confirmed preflight, prepare_note reserves bounded server preparation without returning '
+            'bytes or renewing. Require state=note_accepted. Verify the host before reading. '
+            'Cancel with cancel_note under the original authorization. Both controls omit part, ranges, '
+            'digest, window, whole and early_note. Never retry an uncertain call.')
     entry['annotations'] = {'readOnlyHint': False}
     return entry
 
@@ -95,18 +109,44 @@ def audio_source(verified, event_ref, kind):
     return mid, sha256(json.dumps(binding,separators=(',',':')).encode()).hexdigest()
 
 
+def early_request(args):
+    return args.get('progress_action') in NOTE_CONTROLS or args.get('early_note') is True
+
+
+def note_intent(text, names):
+    """A small affirmative subset for speculative preparation. Other requests stay ordinary."""
+    if not isinstance(text, str) or len(text) > 256:
+        return False
+    text = ' '.join(text.casefold().split())
+    for name in sorted((n.strip().casefold() for n in names if n.strip()), key=len, reverse=True):
+        if text.startswith(name) and text[len(name):len(name)+1] in (' ', ',', ':'):
+            text = text[len(name):].lstrip(' ,:')
+            break
+    return bool(re.fullmatch(
+        r'(?:(?:please )?transcribe (?:the|this) (?:short )?(?:recording|voice note|voice message|audio)'
+        r'|(?:בבקשה )?תמלל (?:לי )?את (?:ההקלטה|ההודעה הקולית)(?: הקצרה| הזאת)?)'
+        r'(?: please| בבקשה)?[.!?]?', text))
+
+
 def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token, *, direct=False):
     from voice_service import transcribe_authorized
-    from voice_progress import make_voice_progress, trace_notice
-    entry = direct_schema(common) if direct else schema(common,native=not enrolled)
+    from voice_progress import make_voice_progress, note_claimed, trace_notice
+    short_self = ref == 'person-a' and not enrolled and caller.get() == 'dot'
+    entry = direct_schema(common, short_self=short_self) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     progress_action = args.get('progress_action')
+    early = early_request(args)
+    if early and not (direct and short_self):
+        raise ValueError('Invalid early note route')
+    if 'early_note' in args and not (args['early_note'] is True and args.get('part') == 0 and (
+            progress_action == 'read' and args.get('whole') is True or progress_action in ('verify', 'recognized'))):
+        raise ValueError('Invalid early note request')
     if 'whole' in args and (not direct or progress_action != 'read'
                             or args.get('part', 0) != 0 or args.get('window', 1) != 1):
         raise ValueError('Invalid whole audio request')
     if 'window' in args and (not direct or progress_action != 'read' or not 1 <= args['window'] <= MAX_WINDOW_PARTS):
         raise ValueError('Invalid audio window')
-    if progress_action == 'preflight' and any(field in args for field in ('part','byte_offset','byte_limit')):
+    if progress_action in ('preflight', *NOTE_CONTROLS) and any(field in args for field in ('part','byte_offset','byte_limit')):
         raise ValueError('Unexpected preflight arguments')
     if progress_action == 'gap' and args.get('failure_stage') not in ('decode', 'recognition'):
         raise ValueError('Invalid audio gap')
@@ -124,7 +164,7 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
             or (enrolled and scope[chat]['automation'] != 'owner-phone-' + ref)):
         raise ValueError('Invalid enrolled audio invocation')
 
-    def fence():
+    def fence(*, with_expiry=False):
         with closing(accounts.connect()) as db:
             db.execute('BEGIN')
             key = scope[chat]['automation']
@@ -140,6 +180,19 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
             if (not row or not row[2] or awaiting_activation(db)
                     or action != invocation_action_key(ref,generation,chat,source,row[:2])):
                 raise ValueError('Active enrolled audio invocation required')
+            if early and row[0] != 'new':
+                raise ValueError('Fresh owner note required')
+            if not early and short_self and note_claimed(db,ref,generation,chat,source,event_ref):
+                raise ValueError('Note already reserved')
+            if with_expiry:
+                # Same transaction as require_active_owner. Never accept a client deadline.
+                lease = db.execute("""SELECT r.expires FROM invocation_delivery d
+                    JOIN automation_runtime r ON r.key=d.automation AND r.epoch=d.epoch
+                    WHERE d.action=? AND d.epoch=? AND r.expires>unixepoch()""",
+                    (action,args['epoch'])).fetchone()
+                if not lease:
+                    raise ValueError('Missing note lease')
+                return action, args['epoch'], lease[0]
             return row
 
     def selection(attachment=None):
@@ -151,12 +204,17 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         if not verified.get('verified'):
             return None
         mid, digest = audio_source(verified, event_ref, kind)
+        if early and (verified.get('note_intent') is not True or mid == source):
+            return None
         if digest == binding and fence() == (kind, stamp, binding, language):
             return (mid, language), verified.get('voice_attachment_kind')
 
     try:
+        if early and archive_client.paired_identity(workers.storage, ref) != chat:
+            return dict(error_code='AUDIO_SOURCE_UNAVAILABLE')
         first = selection()
-    except ValueError:
+        note_scope = fence(with_expiry=True) if early and first else None
+    except (ValueError, OSError, subprocess.SubprocessError):
         first = None
     if not first:
         return dict(error_code='AUDIO_SOURCE_UNAVAILABLE')
@@ -193,13 +251,15 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         trace_notice('fixture_restricted')
         notify = None
     else:
-        notify = make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
+        notify = make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access,
+                                     direct=direct, **({'early_note': True} if early else {}))
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
                                  alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,
                                  byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
                                  failure_stage=args.get("failure_stage"),
+                                 **({'note_scope': note_scope} if early else {}),
                                  **({'checked_media': checked_media} if direct and progress_action else {}),
                                  **({'whole': True} if 'whole' in args else {}),
                                  **({'window': args['window']} if 'window' in args else {}))

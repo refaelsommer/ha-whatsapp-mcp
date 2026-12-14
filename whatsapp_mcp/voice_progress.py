@@ -47,7 +47,36 @@ def _reserve(accounts, ref, generation, job, step):
         return (receipt,)
 
 
-def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access, *, direct=False):
+def _job(ref, generation, chat, source_id, event_ref):
+    binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
+    return 'media_' + sha256(binding.encode()).hexdigest()[:32]
+
+
+def note_claimed(db, ref, generation, chat, source_id, event_ref):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='voice_notices'").fetchone():
+        return False
+    return db.execute('SELECT 1 FROM voice_notices WHERE job=? AND generation=? AND step>=?',
+                      (_job(ref,generation,chat,source_id,event_ref),generation,stages.NOTE_BASE)).fetchone() == (1,)
+
+
+def _claim_note(accounts, ref, generation, job):
+    """Advance only this confirmed preflight. No network operation under the lock."""
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        if not account_is_current(db, ref, generation) or not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='voice_notices'").fetchone():
+            return False
+        row = db.execute('SELECT receipt FROM voice_notices WHERE job=? AND generation=? AND step=? AND reserved=0',
+                         (job, generation, stages.PREFLIGHT)).fetchone()
+        if not row or not valid_receipt(row[0]):
+            return False
+        db.execute('UPDATE voice_notices SET step=?,updated=unixepoch() WHERE job=?',
+                   (stages.NOTE_BASE + stages.START, job))
+        return True
+
+
+def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access, *,
+                        direct=False, early_note=False):
     """Internal invocation callback only. Standalone archive reads never opt in."""
     if (not callable(check_access) or not valid_receipt(source_id)
             or not isinstance(event_ref,str) or not re.fullmatch('[0-9a-f]{32}',event_ref)
@@ -56,16 +85,19 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             or not isinstance(provider.reaction_key,str) or not re.fullmatch('[0-9a-f]{64}',provider.reaction_key)):
         trace_notice('ineligible')
         return None
-    binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
-    job = 'media_' + sha256(binding.encode()).hexdigest()[:32]
+    job = _job(ref, generation, chat, source_id, event_ref)
 
     def notify(percent=None, *, stage=None, part=None, total=None, gaps=0):
         if stage is not None:
             if not direct or (stage == 'download' and percent == 0):
                 return
+            if stage == 'note_claim':
+                return early_note and check_access() is None and _claim_note(accounts, ref, generation, job)
             step, key, coverage = stages.notice(stage, percent, part, total, gaps=gaps)
             if gaps and stage == 'translate':
                 key = 'voice.stage.translate_partial'
+            if early_note:
+                step += stages.NOTE_BASE
             return dispatch(step, key, coverage, part=part, total=total, gaps=gaps)
         if percent is not None and (type(percent) is not int or not 0 <= percent <= 100):
             return

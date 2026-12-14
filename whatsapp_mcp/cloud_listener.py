@@ -266,6 +266,9 @@ class Handler(BaseHTTPRequestHandler):
                                 dict(type='text', text=read_failure_hint(params, safe))])
                     elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'authorized':
                         self.trace('voice_result', state='authorized')
+                    elif self.trace_operation == 'person_a__get_invocation_audio' and detail.get('state') in (
+                            'note_accepted', 'note_cancelled'):
+                        self.trace('voice_result', state=detail['state'])
                     elif self.trace_operation in voice_outcome.DIRECT and detail.get('state') == 'reported':
                         self.trace('voice_result', state='reported',
                                    report_kind=voice_outcome.report_kind(params.get('arguments') or {}, detail))

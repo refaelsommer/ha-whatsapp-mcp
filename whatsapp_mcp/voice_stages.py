@@ -16,11 +16,17 @@ SPLIT = PREPARE + 1
 RECOGNIZE = SPLIT + 101
 TRANSLATE = RECOGNIZE + 101
 STOP = TRANSLATE + 1
+# The retained notice row also prevents an early note from being reopened
+# through another mode after a service restart. Preserve the ordinary steps.
+NOTE_BASE = STOP + 1
+NOTE_STEPS = {'note_download': DOWNLOAD, 'note_prepare': PREPARE, 'note_ready': SPLIT}
 
 
 def notice(stage, percent, part, total, *, gaps=0):
     if stage == 'preflight':
         return PREFLIGHT, 'voice.stage.preflight', None
+    if stage in NOTE_STEPS:
+        return NOTE_STEPS[stage], 'voice.stage.' + stage, None
     if stage in ('sending_part', 'part_ready'):
         # At most 20 parts, so adjacent completion steps are at least five apart.
         if not (type(total) is int and type(part) is int and type(gaps) is int

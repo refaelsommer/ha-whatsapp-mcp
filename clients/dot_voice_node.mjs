@@ -5,7 +5,7 @@
  * The supervisor sets O_NONBLOCK on Node's ends only, before exec.
  * Only the hosted proxy can bind MCP calls. Never pass credentials here.
  */
-import { closeSync, read, write } from 'node:fs'
+import { closeSync, read, write, writeSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { runVoiceHost } from './dot_voice_host.mjs'
 
@@ -190,14 +190,50 @@ function quit(code) {
   process.exit(code)
 }
 
+async function proofLoop(next, idle, width, leaseExpires) {
+  const {publicIntake}=await import('./dot_voice_public.mjs')
+  const proof=publicIntake()
+  let job, result, delivered=false
+  for (;;) {
+    const line=await next()
+    if (line==='!\n') {
+      cancel.abort()
+      await job
+      quit(0)
+    }
+    if (line==='?\n') continue
+    idle.refresh()
+    requireValid(!delivered && Date.now()+15000<leaseExpires*1000)
+    if (!job) {
+      const ack=proof.push(line.slice(0,-1))
+      await send(1,ascii(ack),WIRE)
+      if (ack.complete) {
+        job=proof.prove({width,leaseExpires,signal:cancel.signal,
+          readLine:reader(3,LINE),writeLine:line=>send(4,line,LINE),close})
+          .then(value=>{result=value},()=>{result={state:'public_failed'}})
+      }
+    } else {
+      requireValid(line==='P\n')
+      if (!result) await Promise.race([job,new Promise(resolve=>setTimeout(resolve,200))])
+      delivered=!!result
+      await send(1,ascii(result||{state:'pending'}),WIRE)
+    }
+  }
+}
+
 async function main() {
   const [width, expiry, mode] = process.argv.slice(2)
-  requireValid((process.argv.length === 4 || (process.argv.length === 5 && mode === 'fixed-v1')) &&
+  requireValid((process.argv.length === 4 || (process.argv.length === 5 && ['fixed-v1','public-v1'].includes(mode))) &&
     /^[2-8]$/.test(width) &&
     /^\d{1,12}(?:\.\d{1,9})?$/.test(expiry))
   const next = reader(0, WIRE)
   const idle = setTimeout(() => quit(1), IDLE_MS)
   setTimeout(() => quit(1), MAX_MS)
+  if (process.env.DOT_VOICE_READY==='1') {
+    requireValid(writeSync(5,'R')===1)
+    closeSync(5)
+  }
+  if (mode==='public-v1') return proofLoop(next,idle,Number(width),Number(expiry))
   const job = controller(Number(width), Number(expiry), mode === 'fixed-v1')
   let sequence = 0
   for (;;) {

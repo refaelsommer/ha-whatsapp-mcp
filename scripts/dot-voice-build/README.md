@@ -33,3 +33,11 @@ Run `node --disallow-code-generation-from-strings check-spans.mjs` to independen
 ### Fixed-command candidate
 
 Run `node scripts/dot-voice-build/check-fixed.mjs` offline. It builds an exclusive temporary static declaration from pinned sources, checks its reflected digest before use, verifies SHA-256 and a denied synthetic read under disabled string code generation, then removes the file. To review the declaration separately pass a fresh output filename to `node scripts/dot-voice-build/fixed.mjs`. Never paste a reconstructed approximation or execute tool-returned text. Production needs an authenticated static binding or equivalent reviewed host capability. The generated peer excludes launch, current authorization, startup/renewal binding and provider adapters. The Node controller must also be independently pinned in the clean supervisor.
+
+### Install an isolated candidate
+
+Use a fresh private directory in the approved Linux cloud. The launcher is an on-demand service, one process group for each proof or recording. It is never network listening. Authenticate the checkout and stage script first. Separately authenticate a private dependency JSON containing only the previously approved python and node entries (absolute path, version, sha256), ffmpeg entry (path and sha256), model_dir and model (the four filename-to-SHA256 entries). Do not make new pins from an untrusted machine. Never commit the private manifest.
+
+    python -I -B scripts/dot-voice-build/stage-service.py NEW_ABSOLUTE_DIRECTORY PRIVATE_DEPENDENCIES_JSON DEPENDENCIES_SHA256 RELEASE_PINS_SHA256
+
+The release pin is the independently verified SHA-256 of service-pins.json. The parent directory must be private (0700). The output is a new manifest digest. Verify it independently before using the [service protocol](../../docs/voice-progress.md#private-service-candidate). The staging tool copies only the eight checked sources. It does not fetch packages or copy model weights, select the active configuration, or replace an existing directory. Rollback retains the previous bundle and its authenticated manifest unchanged.

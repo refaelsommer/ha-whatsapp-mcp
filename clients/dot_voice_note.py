@@ -2,7 +2,8 @@
 
 The retained host owns start, fresh public checks, scope and all RPCs. This
 supervisor checks the projected wire data independently before recognition.
-Only one anonymous result pipe crosses each disposable recognizer boundary.
+Each disposable recognizer uses two directed anonymous pipes. The private
+child starts with no recording and receives one frame after authorization.
 """
 import base64
 from hashlib import sha256
@@ -13,6 +14,7 @@ import re
 import resource
 import select
 import signal
+from struct import Struct
 import sys
 import termios
 from time import monotonic, time
@@ -21,10 +23,13 @@ import tty
 PUBLIC_SHA = '2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5'
 ANCHOR = 'fe5e6363a56ebef074bdf3c2250f94e3add4c296320b210ea4985c4854461c4f'
 PAGE = 196608
+MAX_BYTES = 500 * 1024
+HEADER = Struct('!I32s')  # Duration (ms), raw SHA-256. EOF bounds the media.
 FRAME = 32000
 MAX_REPLY = 15000
 RESERVE = 15
 MIN_START = 75
+CHILD_TIMINGS = {'warm_start_ms', 'model_ready_ms', 'model_ms', 'decode_ms', 'recognition_ms'}
 PAGE_FIELDS = frozenset('part parts part_start_ms part_end_ms mime_type byte_offset byte_count '
                         'part_bytes part_complete part_sha256 chunk_sha256 audio_base64 '
                         'lease_expires gaps'.split())
@@ -60,7 +65,7 @@ class Note:
         same(page, part=0, parts=1, part_start_ms=0, byte_offset=offset, gaps=0,
              mime_type='audio/ogg')
         fresh(page)  # A new server expiry never changes the process deadline.
-        for key, maximum in [('part_bytes', 500 * 1024), ('part_end_ms', 120000)]:
+        for key, maximum in [('part_bytes', MAX_BYTES), ('part_end_ms', 120000)]:
             check(type(page.get(key)) is int and 0 < page[key] <= maximum, key)
         digest = page.get('part_sha256')
         check(type(digest) is str and re.fullmatch('[a-f0-9]{64}', digest), 'part_sha256')
@@ -117,21 +122,57 @@ def write(fd, data):
         data = data[sent:]
 
 
-def run_child(service, config, data, duration, digest, language, end):
-    """Fork before importing any inference libraries. Reap before using a result."""
+def elapsed(start):
+    return int((monotonic() - start) * 1000)
+
+
+def send_note(fd, response, data, end):
+    """Bound the handoff even when the child is busy or blocked in model load."""
+    os.set_blocking(fd, False)
+    pending = memoryview(data)
+    while pending:
+        ready, writable, _ = select.select([0, response], [fd], [], max(0, end-monotonic()))
+        check(0 not in ready, 'cancelled')
+        check(monotonic() < end, 'deadline')
+        if response in ready:
+            break  # Early worker failure. Collect its category and exit status.
+        check(fd in writable, 'deadline')
+        try:
+            count = os.write(fd, pending)
+        except BrokenPipeError:
+            break
+        check(count > 0, 'write')
+        pending = pending[count:]
+    return not pending
+
+
+def run_child(service, config, language, end, acquire, *, warm=False):
+    """Fork before media acquisition and library import. Reap before release."""
+    check(monotonic() < end, 'deadline')
     parent = os.getpid()
     read_fd, send_fd = os.pipe()
+    input_fd, output_fd = os.pipe()
+    start = monotonic()
     pid = os.fork()
     if pid == 0:
         try:
-            service.child(parent, {0:2, 1:2, 2:2, 3:send_fd})
-            from dot_voice_whole import recognize
+            service.child(parent, {0:2, 1:2, 2:2, 3:send_fd, 4:input_fd})
+            from dot_voice_whole import recognize, warm_model
             from voice_pipeline import Failure
             metrics = {}
             try:
-                result = recognize(data, duration_ms=duration, digest=digest, deadline=end,
+                model = None
+                if warm:
+                    metrics['warm_start_ms'] = elapsed(start)
+                    model = warm_model(config['model_dir'], config['model'], end, metrics)
+                    metrics['model_ready_ms'] = elapsed(start)
+                with os.fdopen(4, 'rb') as source:
+                    duration, digest = HEADER.unpack(source.read(HEADER.size))
+                    data = source.read(MAX_BYTES + 1)
+                result = recognize(data, duration_ms=duration, digest=digest.hex(), deadline=end,
                                    model_dir=config['model_dir'], model_hashes=config['model'],
-                                   ffmpeg=config['ffmpeg']['path'], language=language, timings=metrics)
+                                   ffmpeg=config['ffmpeg']['path'], language=language, timings=metrics,
+                                   warmed=model)
                 write(3, wire(dict(text=result.text, metrics=metrics)))
             except Failure as exc:
                 code = str(exc)
@@ -143,7 +184,14 @@ def run_child(service, config, data, duration, digest, language, end):
         except BaseException:
             os._exit(3)
     os.close(send_fd)
+    os.close(input_fd)
     try:
+        with os.fdopen(output_fd, 'wb', buffering=0) as target:
+            data, duration, digest = acquire()
+            submitted = elapsed(start)
+            payload = HEADER.pack(duration, bytes.fromhex(digest)) + data
+            sent = send_note(target.fileno(), read_fd, payload, end)
+            del payload, data
         buf = bytearray()
         while True:
             ready, _, _ = select.select([read_fd, 0], [], [], max(0, end-monotonic()))
@@ -161,6 +209,17 @@ def run_child(service, config, data, duration, digest, language, end):
         result = json.loads(buf)
         if status == 2:
             raise Refused(result['error'])
+        check(sent, 'handoff')
+        check(monotonic() < end, 'deadline')
+        if warm:
+            metrics = result['metrics']
+            check(type(metrics) is dict and set(metrics) == CHILD_TIMINGS and
+                  all(type(v) is int and 0 <= v <= 301000 for v in metrics.values()), 'timing')
+            ready = metrics['model_ready_ms']
+            check(metrics['warm_start_ms'] <= ready, 'timing')
+            # These are offsets from one fork. Neither wait is added to model_ms.
+            metrics.update(authorized_ms=submitted, wait_ms=max(0, submitted-ready),
+                           model_wait_ms=max(0, ready-submitted))
         return result
     finally:
         os.close(read_fd)
@@ -221,20 +280,26 @@ class Port:
 def operate(port, service, config, pin, language):
     sample = Path(__file__).with_name('audio_check_wide.ogg')
     service.verify(sample, PUBLIC_SHA)
-    proof = run_child(service, config, sample.read_bytes(), 35048, PUBLIC_SHA, 'en', port.end)
+    proof = run_child(service, config, 'en', port.end, lambda: (sample.read_bytes(), 35048, PUBLIC_SHA))
     anchor = canonical(proof['text'])
     check(anchor == ANCHOR, 'public_anchor')
-    port.emit('ready', manifest=pin, language=language, lease_expires=port.expiry,
-              public_closed=True, public_sha256=PUBLIC_SHA, phrase_sha256=anchor)
     note = Note()
-    while not note.add(port.receive(service.unique)):
-        port.emit('next', byte_offset=len(note.data))
-    port.emit('verify', part_sha256=note.digest, byte_count=note.size)
-    authorization(port.receive(service.unique), note.digest)
+
+    def acquire():
+        port.emit('ready', manifest=pin, language=language, lease_expires=port.expiry,
+                  public_closed=True, public_sha256=PUBLIC_SHA, phrase_sha256=anchor)
+        while not note.add(port.receive(service.unique)):
+            port.emit('next', byte_offset=len(note.data))
+        port.emit('verify', part_sha256=note.digest, byte_count=note.size)
+        authorization(port.receive(service.unique), note.digest)
+        port.guard()
+        return note.data, note.duration, note.digest
+
     port.guard()
-    private = run_child(service, config, bytes(note.data), note.duration, note.digest,
-                        language, port.end)
-    note.data.clear()
+    try:
+        private = run_child(service, config, language, port.end, acquire, warm=True)
+    finally:
+        note.data.clear()
     text = private['text']
     check(type(text) is str and text.strip() and not re.search(r'[\x00-\x08\x0b-\x1f\x7f]', text),
           'result_text')

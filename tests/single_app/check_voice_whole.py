@@ -56,6 +56,36 @@ class WholeNote(unittest.TestCase):
         self.assertIs(model, self.load.return_value)
         self.assertEqual((len(pcm), language), (1121540, 'en'))
 
+    def test_warmed_engine_reused_once_after_input_validation(self):
+        timings = {}
+        model = whole.warm_model('/fixture', {}, self.args['deadline'], timings)
+        self.assertEqual(set(timings), {'model_ms'})
+        self.infer.assert_not_called()
+        with patch.object(whole, '_decode') as decode:
+            self.fails('integrity', warmed=model, digest='0' * 64)
+            self.fails('lease_deadline', warmed=model, deadline=monotonic()-1)
+            decode.assert_not_called()
+        self.assertEqual(self.recognize(warmed=model, timings=timings).samples, 560770)
+        self.assertEqual(set(timings), {'model_ms', 'decode_ms', 'recognition_ms'})
+        self.load.assert_called_once()
+        self.infer.assert_called_once()
+        self.assertIs(self.infer.call_args.args[0], model)
+
+    def test_warm_load_failure_and_late_result_are_terminal(self):
+        self.load.return_value = None
+        with self.assertRaisesRegex(Failure, '^model$'):
+            whole.warm_model('/fixture', {}, self.args['deadline'], {})
+        now = monotonic()
+        with patch('voice_pipeline.monotonic', return_value=now) as clock:
+            def slow_load(*args):
+                clock.return_value = now + 62
+                return object()
+            self.load.side_effect = slow_load
+            with self.assertRaisesRegex(Failure, '^lease_deadline$'):
+                whole.warm_model('/fixture', {}, self.args['deadline'], {})
+        self.assertEqual(self.load.call_count, 2)
+        self.infer.assert_not_called()
+
     def test_short_auto_and_two_minute_boundary(self):
         for seconds, language in [(11, 'auto'), (120, 'he')]:
             with self.subTest(seconds=seconds):

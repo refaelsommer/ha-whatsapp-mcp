@@ -56,9 +56,38 @@ def _decode(data, ffmpeg, deadline):
         raise Failure('decode_timeout') from None
 
 
+def _run(stage, operation, deadline, timings, *args):
+    remaining(deadline)
+    started = perf_counter_ns()
+    try:
+        value = operation(*args)
+    except Failure:
+        raise
+    except Exception:
+        raise Failure(stage) from None
+    finally:
+        if timings is not None:
+            timings[stage + '_ms'] = (perf_counter_ns() - started) // 1_000_000
+    remaining(deadline)
+    return value
+
+
+def warm_model(model_dir, model_hashes, deadline, timings):
+    """Load once inside this job's sealed child, independently of any media."""
+    require(type(deadline) in (int, float) and remaining(deadline) <= MAX_LEASE_SECONDS,
+            'lease_deadline')
+    model = _run('model', worker._load_model, deadline, timings, model_dir, model_hashes)
+    require(model is not None, 'model')
+    return model
+
+
 def recognize(data: bytes, *, digest: str, duration_ms: int, model_dir, model_hashes,
-              ffmpeg: str, deadline: float, language='auto', timings=None) -> Result:
-    """Verify one complete note. Deadline is monotonic, net of cleanup reserve."""
+              ffmpeg: str, deadline: float, language='auto', timings=None, warmed=None) -> Result:
+    """Verify one complete note. Deadline is monotonic, net of cleanup reserve.
+
+    Only the disposable child may supply its own local warm_model result.
+    The cold path still validates input and decodes before loading the model.
+    """
     require(type(deadline) in (int, float) and remaining(deadline) <= MAX_LEASE_SECONDS,
             'lease_deadline')
     require(type(data) is bytes and 0 < len(data) <= MAX_BYTES, 'size')
@@ -67,27 +96,13 @@ def recognize(data: bytes, *, digest: str, duration_ms: int, model_dir, model_ha
     require(language in ('auto', 'en', 'he'), 'language')
     require(type(ffmpeg) is str and os.path.isabs(ffmpeg), 'decoder_path')
 
-    def run(stage, operation, *args):
-        remaining(deadline)
-        started = perf_counter_ns()
-        try:
-            value = operation(*args)
-        except Failure:
-            raise
-        except Exception:
-            raise Failure(stage) from None
-        finally:
-            if timings is not None:
-                timings[stage + '_ms'] = (perf_counter_ns() - started) // 1_000_000
-        remaining(deadline)
-        return value
-
-    pcm = run('decode', _decode, data, ffmpeg, deadline)
+    pcm = _run('decode', _decode, deadline, timings, data, ffmpeg, deadline)
     samples = len(pcm) // 2
     require(0 < len(pcm) <= MAX_SECONDS * PCM_BYTES_PER_SECOND and len(pcm) % 2 == 0
             and abs(samples * 1000 - duration_ms * worker.RATE) <= worker.RATE, 'duration')
-    model = run('model', worker._load_model, model_dir, model_hashes)
-    text = run('recognition', worker._recognize, model, pcm, None if language == 'auto' else language)
+    model = warmed if warmed is not None else warm_model(model_dir, model_hashes, deadline, timings)
+    text = _run('recognition', worker._recognize, deadline, timings, model, pcm,
+                None if language == 'auto' else language)
     require(type(text) is str and text.strip(), 'no_speech')
     require(len(text.encode('utf-8')) <= MAX_RESULT_BYTES, 'result_size')
     remaining(deadline)

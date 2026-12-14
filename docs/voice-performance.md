@@ -285,3 +285,40 @@ The trusted hosted caller must still validate commands, authority, deadlines and
 Commit c2bf5fcd uses the service runtime from 6f8140d2. The Linux test creates a private read-only Node copy with the same executable digest and defines clip boundaries in PCM bytes. The first fixture mistakenly passed 1,000 as an end byte offset for 32,000 bytes of PCM, so the duration check refused the result. No runtime integrity check was relaxed.
 
 All six service launch tests passed on Linux. They include one local audio transfer through the real Node/Python bridge with simulated model inference, a stop during a pending read, a corrupt digest, bad startup parameters, writable or redirected model weights and source tampering. Both packaged CI architectures also passed. Production still needs independent service verification on the selected host, a current authorized caller and confirmed reply delivery.
+
+### Private service trial on Dot Cloud
+
+All five jobs passed at 9d5d5f0b. The seventh Linux launcher test feeds the official two-page synthetic sample through ten acknowledged fragments and the actual decoder, substitutes inference and checks the resulting phrase digest and final process exit.
+
+On December 14 the same runtime from 6f8140d2 was staged separately on the approved cloud. The installer rejected a model directory containing an extra entry. The existing verified four-file view with identical model digests passed. Active files, automation and its MCP backup remained unchanged. The candidate keeps files installed between jobs. Each job starts an isolated process that shares one model across its parts and exits. The public check uses a separate process.
+
+| Measurement | Seconds | Coverage |
+| --- | ---: | --- |
+| Fresh hosted public sample fetch | 7.105 | Two pages, 213,220 bytes, both page hashes and full hash |
+| Hosted service ready | 1.713 | First call with 1,500 ms yield |
+| Hosted terminal upload | 11.204 | Ten acknowledged fragments |
+| Recognition through proof | 6.296 | Two checks, one report, expected phrase digest |
+| Hosted close | 0.110 | Confirmed clean exit |
+| Public check including fetch | 26.428 | Sum of fetch and 19.323 s launch through exit |
+| Separate 11 s generated sample | 5.379 | Local cloud terminal including 0.678 s to ready and 4.330 s recognition with pipe handling |
+| Separate cancellation | 0.655 | Pending synthetic read, zero reports and confirmed interrupted worker exit |
+
+The short sample used simulated authority callbacks without hosted terminal round trips. The public result cannot authorize a private read. Neither measurement includes WhatsApp dispatch or delivery. A production caller must independently enforce the original owner, account, source, lease, ordered checks and receipt, without constructing the full controller by hand.
+
+The subsequent hosted fixed-v1 trial used the same installed bundle and 13,978-byte generated sample. The retained cell verified all ten frames, one simulated read, two checks, one ordered report and the independent expected phrase. One stop confirmed all processes exited successfully. No drain or resend was needed.
+
+| Hosted short trial | Seconds |
+| --- | ---: |
+| Coordination request received to cell entry | 82.509 |
+| Cell preparation | 0.169 |
+| Launch to ready | 1.709 |
+| Launch to first read, including readiness | 2.758 |
+| Page to first check | 1.119 |
+| First to second check | 5.245 |
+| Second check to report | 1.047 |
+| Report to terminal proof | 2.095 |
+| Close | 0.146 |
+| Launch to exit | 12.411 |
+| Whole cell | 12.580 |
+
+The initial interval includes test-specific approval, context checks, environment transition and coordination. Timing does not isolate each contribution. The 12.411 s result excludes the separate public check, actual MCP authorization, translation and WhatsApp delivery. The synthetic sequence has a known single page. It cannot replace a live caller that validates variable responses and current access.

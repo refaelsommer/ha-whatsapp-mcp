@@ -19,7 +19,8 @@ class MemberProjectRoute(TestCase):
     def setUp(self):
         self.projects = Mock()
         self.reviewer = Mock(return_value=True)
-        self.request = dict(event_ref='a'*32, policy_token='b'*64, kind='status', language='en')
+        self.reviewer.approve_question.return_value = True
+        self.request = dict(event_ref='a'*32, policy_token='b'*64, language='en')
         self.projects.lookup.return_value = dict(state='ready', text='Approved public release')
 
     def test_only_injected_reviewed_dot_principal(self):
@@ -31,6 +32,9 @@ class MemberProjectRoute(TestCase):
         grok = cloud.principals[b'Bearer ' + b'g'*40]
         self.assertNotIn(contract.PROJECT_NAME, contract.TOOL_NAMES)
         for disabled in (grok, MemberResponder(accounts, 'dot', review_answer=self.reviewer),
+                         MemberResponder(accounts, 'dot', review_answer=lambda *_: True, projects=self.projects),
+                         MemberResponder(accounts, 'dot', review_answer=SimpleNamespace(approve_question=Mock()),
+                                         projects=self.projects),
                          MemberResponder(accounts, 'dot', projects=self.projects)):
             self.assertEqual({t['name'] for t in disabled.list_tools()}, contract.TOOL_NAMES)
             with self.assertRaises(ValueError):
@@ -42,27 +46,27 @@ class MemberProjectRoute(TestCase):
         self.assertFalse(schema['additionalProperties'])
         self.assertEqual(set(schema['properties']), set(self.request))
         self.assertEqual(set(schema['required']), set(self.request))
-        schema['properties']['kind']['enum'].append('private')
+        schema['properties']['language']['enum'].append('fr')
         with self.assertRaises(ValueError):
-            dot.call_tool(contract.PROJECT_NAME, dict(self.request, kind='private'))
+            dot.call_tool(contract.PROJECT_NAME, dict(self.request, language='fr'))
 
     def test_exact_arguments_and_reviewed_output_only(self):
         dot = MemberResponder(None, 'dot', review_answer=self.reviewer, projects=self.projects)
         missing = [{k:v for k,v in self.request.items() if k != field} for field in self.request]
-        invalid_fields = [dict(event_ref='a'*31), dict(policy_token='X'*64), dict(kind='write'),
+        invalid_fields = [dict(event_ref='a'*31), dict(policy_token='X'*64), dict(kind='status'),
+                          dict(question='question'), dict(source='question'),
                           dict(language='fr'), dict(chat='other'), dict(project='other'),
                           dict(thread_id='other'), dict(text='question')]
         for invalid in [None, {}] + missing + [dict(self.request, **change) for change in invalid_fields]:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 dot.call_tool(contract.PROJECT_NAME, invalid)
         self.projects.lookup.assert_not_called()
-        for kind in ('status','fields','link'):
-            for language in ('en','he'):
-                request = dict(self.request, kind=kind, language=language)
-                result = dot.call_tool(contract.PROJECT_NAME, request)
-                self.projects.lookup.assert_called_with(dot, request)
-                self.assertEqual(result['structuredContent'], self.projects.lookup.return_value)
-                self.assertEqual(json.loads(result['content'][0]['text']), result['structuredContent'])
+        for language in ('en','he'):
+            request = dict(self.request, language=language)
+            result = dot.call_tool(contract.PROJECT_NAME, request)
+            self.projects.lookup.assert_called_with(dot, request)
+            self.assertEqual(result['structuredContent'], self.projects.lookup.return_value)
+            self.assertEqual(json.loads(result['content'][0]['text']), result['structuredContent'])
         for output in (None, dict(state='pending'), dict(state='ready', text=' '),
                        dict(state='ready', text='x'*3001), dict(state='ready', text='OK', hidden='not public')):
             self.projects.lookup.return_value = output
@@ -105,6 +109,7 @@ class MemberProjectFinish(TestCase):
         self.catalog = SimpleNamespace(endpoints={self.ref:endpoint})
         self.reader = Mock(return_value='What is the status?')
         self.reviewer = Mock(return_value=True)
+        self.reviewer.approve_question.return_value = True
         self.projects = Mock()
         self.dot = MemberResponder(self.accounts, 'dot', self.catalog, self.reader,
                                    self.reviewer, projects=self.projects)
@@ -153,14 +158,16 @@ class MemberProjectFinish(TestCase):
 
     def prepare_project(self):
         broker = Mock(endpoint_digest='a'*64, return_value='Released')
-        binding = Binding(self.ref, 'gen', self.chat, self.grant, 1, 1, 0, 'example', ('status',), 0)
+        binding = Binding(self.ref, 'gen', self.chat, 'example', 0)
         projects = MemberProjects((binding,), broker)
         dot = MemberResponder(self.accounts, 'dot', self.catalog, self.reader, self.reviewer, projects=projects)
-        request = dict(event_ref=self.event, policy_token=self.answer['policy_token'], kind='status', language='en')
+        request = dict(event_ref=self.event, policy_token=self.answer['policy_token'], language='en')
         result = dot.call_tool(contract.PROJECT_NAME, request)
         self.assertEqual(result['structuredContent'], dict(state='ready', text='Released'))
-        self.assertEqual(self.reviewer.call_count, 2)
+        self.reviewer.approve_question.assert_called_once()
+        self.reviewer.assert_called_once()
         broker.assert_called_once()
+        self.assertEqual(broker.call_args.args[2:], (self.reader.return_value, 'en'))
         self.assertFalse(self.sent)
         return dot
 

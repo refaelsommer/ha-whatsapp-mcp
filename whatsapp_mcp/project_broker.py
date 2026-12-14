@@ -1,4 +1,4 @@
-"""One authenticated read of a fixed project fact. No messages or user-supplied URLs.
+"""Send one authorized source question to the project's configured destination.
 
 The companion checks its configured project after verify_request and reserves
 the correlation before dispatch. A valid MAC is not a replay journal. Neither
@@ -22,15 +22,15 @@ from member_contract import MAX_ANSWER_CHARS
 
 
 SIGNATURE_HEADER = 'X-Project-Signature'
-MAX_REQUEST_BYTES = 2048
-MAX_RESPONSE_BYTES = 32768
+MAX_QUESTION_CHARS = 8192
+MAX_REQUEST_BYTES = MAX_RESPONSE_BYTES = 64 * 1024
 MAX_SKEW_SECONDS = 60
 TIMEOUT_SECONDS = 45
 _PROJECT = re.compile(r'[a-z][a-z0-9_-]{0,63}')
 _REFERENCE = re.compile(r'[a-f0-9]{32}')
-_BINDINGS = ('project', 'correlation', 'kind', 'language', 'nonce')
-_REQUEST = frozenset((*_BINDINGS, 'timestamp'))
-_RESPONSE = _REQUEST | {'state', 'answer'}
+_BINDINGS = ('project', 'correlation', 'language', 'nonce')
+_REQUEST = frozenset((*_BINDINGS, 'timestamp', 'question'))
+_RESPONSE = frozenset((*_BINDINGS, 'timestamp', 'question_sha256', 'state', 'answer'))
 _REQUEST_DOMAIN = b'project-broker-v1:request\n'
 _RESPONSE_DOMAIN = b'project-broker-v1:response\n'
 
@@ -67,9 +67,18 @@ def _validate(value, fields):
     _require(type(value) is dict and value.keys() == fields)
     _require(all(type(value[k]) is str for k in _BINDINGS))
     _require(_PROJECT.fullmatch(value['project']) and _REFERENCE.fullmatch(value['correlation'])
-             and _REFERENCE.fullmatch(value['nonce']) and value['kind'] in ('status','fields','link','overview')
+             and _REFERENCE.fullmatch(value['nonce'])
              and value['language'] in ('en','he') and type(value['timestamp']) is int
              and abs(int(time()) - value['timestamp']) <= MAX_SKEW_SECONDS)
+
+
+def _request_digest(request):
+    """Hash the source itself, preserving whitespace, case and Unicode normalization."""
+    _validate(request, _REQUEST)
+    text = request['question']
+    _require(type(text) is str and 0 < len(text) <= MAX_QUESTION_CHARS and text.strip()
+             and not re.search(r'[\ud800-\udfff]', text))
+    return sha256(text.encode('utf-8')).hexdigest()
 
 
 def _answer(text):
@@ -81,14 +90,16 @@ def _answer(text):
 def verify_request(raw, signature, secret):
     """Verify the MAC on original bytes before parsing a fresh, closed envelope."""
     value = _open(raw, signature, secret, _REQUEST_DOMAIN, MAX_REQUEST_BYTES)
-    _validate(value, _REQUEST)
+    _request_digest(value)
     return value
 
 
 def sign_response(request, answer, secret):
     """Return UTF-8 bytes and a direction-specific MAC for a verified final only."""
-    _validate(request, _REQUEST)
-    raw = _encode(dict(request, timestamp=int(time()), state='final', answer=_answer(answer)))
+    digest = _request_digest(request)
+    reply = {key: request[key] for key in _BINDINGS}
+    raw = _encode(dict(reply, timestamp=int(time()), question_sha256=digest,
+                       state='final', answer=_answer(answer)))
     _require(len(raw) <= MAX_RESPONSE_BYTES)
     return raw, _mac(_RESPONSE_DOMAIN, raw, secret)
 
@@ -134,10 +145,10 @@ class ProjectBroker:
         except ValueError:
             raise ValueError('Invalid project broker configuration') from None
 
-    def __call__(self, project, correlation, kind, language):
-        request = dict(project=project, correlation=correlation, kind=kind, language=language,
+    def __call__(self, project, correlation, question, language):
+        request = dict(project=project, correlation=correlation, question=question, language=language,
                        timestamp=int(time()), nonce=secrets.token_hex(16))
-        _validate(request, _REQUEST)
+        digest = _request_digest(request)
         route = self._routes.get(project)
         _require(route is not None)
         body = _encode(request)
@@ -156,7 +167,9 @@ class ProjectBroker:
             result = _open(raw, signature, route.secret, _RESPONSE_DOMAIN, MAX_RESPONSE_BYTES)
             _validate(request, _REQUEST)
             _validate(result, _RESPONSE)
-            _require(result['state'] == 'final' and all(hmac.compare_digest(request[k], result[k]) for k in _BINDINGS))
+            _require(result['state'] == 'final' and type(result['question_sha256']) is str
+                     and hmac.compare_digest(result['question_sha256'], digest)
+                     and all(hmac.compare_digest(request[k], result[k]) for k in _BINDINGS))
             return _answer(result['answer'])
         except Exception:
             # Errors can contain URLs, provider data or raw header values.

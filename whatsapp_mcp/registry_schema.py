@@ -86,13 +86,29 @@ def _install_member_invocations(db):
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
                 owner TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
                 rule_revision INTEGER NOT NULL, proof_hash TEXT NOT NULL)""")
+    # The ordinary policy token covers source text. Pin the default revision
+    # at the same moment, without extending old proofs across an upgrade.
+    db.execute("""CREATE TABLE IF NOT EXISTS member_policy_default_reads (
+                event_ref TEXT PRIMARY KEY REFERENCES member_policy_reads(event_ref) ON DELETE CASCADE,
+                revision INTEGER NOT NULL)""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS member_policy_default_pin AFTER INSERT ON member_policy_reads
+                BEGIN
+                    INSERT OR REPLACE INTO member_policy_default_reads(event_ref,revision)
+                    SELECT NEW.event_ref,coalesce(d.revision,0) FROM member_invocations i
+                    LEFT JOIN member_defaults d ON d.generation=i.generation WHERE i.ref=NEW.event_ref;
+                END""")
     # Never cascade from a policy read or grant. Rotation and revocation must
     # leave the original event fenced against a second external dispatch.
     db.execute("""CREATE TABLE IF NOT EXISTS member_project_requests (
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
-                correlation TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, language TEXT NOT NULL,
+                correlation TEXT NOT NULL UNIQUE, language TEXT NOT NULL,
                 claim_hash TEXT NOT NULL, answer_hash TEXT,
                 state TEXT NOT NULL CHECK(state IN ('reserved','uncertain','rejected','ready','consumed')))""")
+    if 'kind' in {r[1] for r in db.execute('PRAGMA table_info(member_project_requests)')}:
+        # Keep prior event reservations. Results from the old selector contract
+        # cannot authorize a new release or a second dispatch.
+        db.execute("UPDATE member_project_requests SET state='rejected' WHERE state IN ('ready','reserved')")
+        db.execute('ALTER TABLE member_project_requests DROP COLUMN kind')
     # Pin/default changes also cover saved credentials and responder switches made
     # between wakes. A prepared (unsent) job can transfer; a dispatched one cannot.
     owner_sql = """coalesce((SELECT selection FROM automation_assignments

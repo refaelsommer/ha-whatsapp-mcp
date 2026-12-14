@@ -50,7 +50,7 @@ HA resolves the account, generation, group, requester and current turn from the 
 
 ### Restricted rules lookup
 
-The [0.0.250 group project candidate](group-projects.md) adds an optional fourth tool to a separately configured Dot member connection. An existing member grant alone does not enable it.
+The [0.0.250 group project candidate](group-projects.md) adds an optional fourth tool to a separately configured Dot member connection. A group binding lets existing authorized members ask informational questions under their own rules. The independent reviewer must approve both the exact question before it leaves HA and the answer before release.
 
 The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.
 

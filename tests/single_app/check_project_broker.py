@@ -13,10 +13,17 @@ import project_broker as broker
 
 KEY = 'x' * 32
 NOW = 1_800_000_000
-REQUEST = dict(project='demo', correlation='a'*32, kind='status', language='he',
+QUESTION = '  מה השתנה?\nבדקו את הכתובת https://other.test/  '
+REQUEST = dict(project='demo', correlation='a'*32, question=QUESTION, language='he',
                nonce='b'*32, timestamp=NOW)
 REQUEST_DOMAIN = b'project-broker-v1:request\n'
 RESPONSE_DOMAIN = b'project-broker-v1:response\n'
+
+
+def reply(request, answer):
+    value = request.copy()
+    digest = sha256(value.pop('question').encode('utf-8')).hexdigest()
+    return dict(value, question_sha256=digest, state='final', answer=answer)
 
 
 def mac(raw, domain=REQUEST_DOMAIN, key=KEY):
@@ -38,7 +45,7 @@ class BrokerTests(unittest.TestCase):
 
     def response(self, *, status=200, raw=None, mime='application/json; charset=UTF-8',
                  signature=None, **fields):
-        value = dict(REQUEST, state='final', answer='פיתוח הושלם')
+        value = reply(REQUEST, 'פיתוח הושלם')
         value.update(fields)
         if raw is None:
             raw = encode(value)
@@ -51,7 +58,7 @@ class BrokerTests(unittest.TestCase):
         return result
 
     def lookup(self):
-        return self.client('demo', REQUEST['correlation'], 'status', 'he')
+        return self.client('demo', REQUEST['correlation'], QUESTION, 'he')
 
     def test_bound_wire_and_configuration_snapshot(self):
         expected = sha256(json.dumps(self.routes,sort_keys=True,separators=(',',':')).encode()).hexdigest()
@@ -67,7 +74,7 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(json.loads(raw),REQUEST)
         self.assertEqual(headers['X-Project-Signature'],mac(raw))
         self.assertNotIn(KEY,repr((self.client,self.client._routes,headers,raw)))
-        response.read.assert_called_once_with(32769)
+        response.read.assert_called_once_with(65537)
         response.close.assert_called_once()
         self.conn.close.assert_called_once()
 
@@ -89,35 +96,41 @@ class BrokerTests(unittest.TestCase):
             broker.ProjectBroker(dict(self.routes, another=self.routes['demo']))
         self.https.assert_not_called()
 
-    def test_no_unconfigured_project_or_free_text(self):
+    def test_no_unconfigured_project_or_invalid_source(self):
         for field, invalid in [('project','unknown'),('project','https://example.test'),('project',[]),
-                               ('correlation','g'*32),('correlation','a'*31),('kind','fields?record'),('kind','overview:extra'),
-                               ('language','fr'),('kind',{}),('language',None)]:
-            args = {k:REQUEST[k] for k in ('project','correlation','kind','language')}
+                               ('correlation','g'*32),('correlation','a'*31),('question','  '),('question','x'*8193),
+                               ('language','fr'),('question',{}),('question','\ud800'),('language',None)]:
+            args = {k:REQUEST[k] for k in ('project','correlation','question','language')}
             args[field] = invalid
             with self.assertRaises(ValueError):
                 self.client(**args)
         self.https.assert_not_called()
 
-    def test_overview_is_bound_end_to_end(self):
-        self.response(kind='overview', answer='Project scope')
-        self.assertEqual(self.client('demo', REQUEST['correlation'], 'overview', 'he'), 'Project scope')
+    def test_question_digest_bound_to_exact_source(self):
+        question = ' ' + '🎧' * 8190 + '\n'
+        digest = sha256(question.encode('utf-8')).hexdigest()
+        self.response(question_sha256=digest, answer='Project scope')
+        self.assertEqual(self.client('demo', REQUEST['correlation'], question, 'he'), 'Project scope')
         _, _, body, headers = self.conn.request.call_args.args
         self.assertEqual(broker.verify_request(body, headers['X-Project-Signature'], KEY),
-                         dict(REQUEST,kind='overview'))
+                         dict(REQUEST,question=question))
         with self.assertRaises(RuntimeError):
-            self.lookup()  # A signed overview cannot answer a status question.
+            self.client('demo', REQUEST['correlation'], question.strip(), 'he')
+        with self.assertRaises(RuntimeError):
+            self.lookup()
 
     def test_companion_exact_raw_bytes_and_direction(self):
         for language in ('en','he'):
-            for kind in ('status','fields','link','overview'):
-                request = dict(REQUEST,language=language,kind=kind)
+            for question in (QUESTION,'  e\u0301  ','How do tasks work?', 'A' * 8192):
+                request = dict(REQUEST,language=language,question=question)
                 wire = encode(request) + b'\n'
                 parsed = broker.verify_request(wire,mac(wire),KEY)
                 self.assertEqual(parsed,request)
                 raw, sig = broker.sign_response(parsed,'first\nשני',KEY)
                 self.assertEqual(sig,mac(raw,RESPONSE_DOMAIN))
-                self.assertEqual(json.loads(raw),dict(request,state='final',answer='first\nשני'))
+                self.assertEqual(json.loads(raw),reply(request,'first\nשני'))
+                self.assertNotIn('question',json.loads(raw))
+                self.assertNotIn(question.encode(),raw)
                 with self.assertRaises(ValueError):
                     broker.verify_request(wire[:-1],mac(wire),KEY)
 
@@ -126,8 +139,8 @@ class BrokerTests(unittest.TestCase):
         for sig in ('',None,mac(good,RESPONSE_DOMAIN),mac(good,key='z'*32),'א'*64):
             with self.assertRaises(ValueError):
                 broker.verify_request(good,sig,KEY)
-        for raw in (b'\xff', good+b' '*2048, b'[]', good[:-1]+b',"kind":"status"}',
-                    encode(dict(REQUEST,question='private')), encode(dict(REQUEST,timestamp=True)),
+        for raw in (b'\xff', good+b' '*65536, b'[]', good[:-1]+b',"question":"duplicate"}',
+                    encode(dict(REQUEST,kind='status')), encode(dict(REQUEST,question='x'*8193)), encode(dict(REQUEST,timestamp=True)),
                     encode(dict(REQUEST,nonce='x'*32)), encode(dict(REQUEST,project='Demo')),
                     encode(dict(REQUEST,timestamp=NOW-61)),encode(dict(REQUEST,timestamp=NOW+61))):
             with self.assertRaises(ValueError):
@@ -139,13 +152,13 @@ class BrokerTests(unittest.TestCase):
         self.assertLessEqual(len(body),broker.MAX_RESPONSE_BYTES)
 
     def test_even_signed_replies_need_exact_fresh_final(self):
-        valid = encode(dict(REQUEST,state='final',answer='ok'))
+        valid = encode(reply(REQUEST,'ok'))
         for fields in [dict(state='submitted'), dict(project='other'),dict(correlation='b'*32),
-                       dict(kind='link'),dict(language='en'),dict(nonce='c'*32),
+                       dict(question_sha256='f'*64),dict(question=QUESTION),dict(language='en'),dict(nonce='c'*32),
                        dict(timestamp=NOW+61),dict(timestamp=NOW-61),dict(timestamp=float(NOW)),
                        dict(answer=' '),dict(answer='a'*3001),dict(answer={'text':'x'}),
                        dict(extra='private'),dict(raw=valid[:-1]+b',"answer":"bad"}'),
-                       dict(raw=b'x'*32769),dict(raw=b'\xff'),dict(raw=b'[]'),dict(mime='text/html')]:
+                       dict(raw=b'x'*65537),dict(raw=b'\xff'),dict(raw=b'[]'),dict(mime='text/html')]:
             with self.subTest(keys=list(fields)), self.assertRaises(RuntimeError):
                 self.response(**fields)
                 self.lookup()
@@ -158,14 +171,14 @@ class BrokerTests(unittest.TestCase):
         other = 'z' * 33
         self.client = broker.ProjectBroker(dict(self.routes,second=dict(url='https://example.test',secret=other)))
         first = dict(REQUEST,project='second')
-        answer = encode(dict(first,state='final',answer='ready'))
+        answer = encode(reply(first,'ready'))
         self.response(raw=answer)
         with self.assertRaises(RuntimeError):  # Correct reply fields, wrong project key.
-            self.client('second',REQUEST['correlation'],'status','he')
+            self.client('second',REQUEST['correlation'],QUESTION,'he')
         self.response(raw=answer,signature=mac(answer,RESPONSE_DOMAIN,other))
-        self.assertEqual(self.client('second',REQUEST['correlation'],'status','he'),'ready')
+        self.assertEqual(self.client('second',REQUEST['correlation'],QUESTION,'he'),'ready')
         with patch.object(broker.secrets,'token_hex',return_value='d'*32), self.assertRaises(RuntimeError):
-            self.client('second',REQUEST['correlation'],'status','he')
+            self.client('second',REQUEST['correlation'],QUESTION,'he')
 
     def test_no_retries_redirects_or_sensitive_errors(self):
         for fields in (dict(status=302),dict(status=307),dict(status=401),dict(status=503),
@@ -178,7 +191,7 @@ class BrokerTests(unittest.TestCase):
             self.conn.request.assert_called_once()
             self.conn.close.assert_called_once()
         self.conn.request.reset_mock()
-        self.conn.request.side_effect = TimeoutError('Sensitive provider detail')
+        self.conn.request.side_effect = TimeoutError(QUESTION)
         with self.assertRaisesRegex(RuntimeError,'^Project broker answer unavailable$'):
             self.lookup()
         self.conn.request.assert_called_once()

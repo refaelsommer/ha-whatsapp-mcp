@@ -61,9 +61,9 @@ class ServicesProvider:
                 raise ValueError
             bindings = []
             for item in grants:
-                if type(item) is not dict or type(item['kinds']) is not list:
+                if type(item) is not dict:
                     raise ValueError
-                bindings.append(Binding(**dict(item, kinds=tuple(item['kinds']))))
+                bindings.append(Binding(**item))
             if {b.project for b in bindings} != set(routes):
                 raise ValueError
             return MemberProjects(tuple(bindings), broker)

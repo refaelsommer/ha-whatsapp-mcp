@@ -6,8 +6,6 @@ RULES_NAME = 'member_invocation_rules'
 FINISH_NAME = 'member_invocation_finish'
 CONTEXT_NAME = 'member_invocation_context'
 PROJECT_NAME = 'member_project_lookup'
-PROJECT_FACTS = ('status', 'fields', 'link')
-PROJECT_KINDS = (*PROJECT_FACTS, 'overview')
 
 EVENT_REF_BYTES = 16
 POLICY_TOKEN_BYTES = 32
@@ -48,14 +46,13 @@ CONTEXT = {
 PROJECT = {
     'name': PROJECT_NAME,
     'description': 'Look up an owner-approved project answer for this verified group question only. '
-                   'Use the current rules and policy token. Request overview once only when the question '
-                   'asks for status, fields and link together and all three are authorized. '
+                   'For an informational question permitted by the current rules, call once with the current policy token. '
+                   'HA supplies the exact verified source to the approved project. '
                    'For a ready answer, pass the exact text '
                    'to member_invocation_finish on this event. Never select another source or destination.',
     'inputSchema': {'type':'object', 'additionalProperties':False,
-                    'required':['event_ref','policy_token','kind','language'],
+                    'required':['event_ref','policy_token','language'],
                     'properties':{'event_ref':REF, 'policy_token':FINISH['inputSchema']['properties']['policy_token'],
-                                  'kind':{'type':'string','enum':list(PROJECT_KINDS)},
                                   'language':{'type':'string','enum':['en','he']}}}}
 
 

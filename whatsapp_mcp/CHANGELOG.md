@@ -1,6 +1,6 @@
 ## 0.0.250
 
-- Add optional read-only project questions to the isolated Dot group responder. Existing approved members need an explicit project binding and current review. The group can request status, field names, the approved link or all three together when permitted. No member text or chat identifiers are forwarded to Codex.
+- Add optional read-only project questions to the isolated Dot group responder. The group binding selects its project. Existing MCP rules govern each question and answer. Only the independently reviewed question reaches the project. No extra chat history, account or sender identifiers are attached.
 
 ## 0.0.249
 

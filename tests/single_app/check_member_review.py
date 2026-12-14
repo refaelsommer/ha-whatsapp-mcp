@@ -7,7 +7,7 @@ from threading import Thread
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
-from member_review import FIELDS, MemberReview
+from member_review import FIELDS, QUESTION_FIELDS, MemberReview
 
 
 class Reply(BaseHTTPRequestHandler):
@@ -45,6 +45,14 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual([m['role'] for m in body['messages']],['system','user'])
                 self.assertIn('Public release dates only',body['messages'][0]['content'])
                 self.assertNotIn('The release is tomorrow',body['messages'][0]['content'])
+                self.assertFalse(review.approve_question(policy,'מתי הגרסה יוצאת?'))
+                questions = dict.fromkeys(QUESTION_FIELDS,True)
+                reply['content'] = json.dumps(questions)
+                self.assertTrue(review.approve_question(policy,'מתי הגרסה יוצאת?'))
+                self.assertFalse(check())
+                for field in QUESTION_FIELDS:
+                    reply['content'] = json.dumps(dict(questions, **{field:False}))
+                    self.assertFalse(review.approve_question(policy,'מתי הגרסה יוצאת?'))
                 for field in FIELDS:
                     reply['content'] = json.dumps(dict(verdict,**{field:False}))
                     self.assertFalse(check(),field)

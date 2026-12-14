@@ -12,7 +12,8 @@ import signal
 import sqlite3
 import subprocess
 import sys
-from tempfile import TemporaryFile
+from selectors import DefaultSelector, EVENT_READ, EVENT_WRITE
+from time import monotonic
 from threading import Lock
 import uuid
 
@@ -22,9 +23,38 @@ from config_json import unique_fields
 
 MAX_EVENTS_BYTES = 256 * 1024
 CLI_TIMEOUT = 35
+
+
 def require(condition):
     if not condition:
         raise ValueError('Project request unavailable')
+
+
+def _exchange(process, prompt, deadline):
+    """Keep both pipes moving under one wall-time and output budget."""
+    output = bytearray()
+    pending = memoryview(prompt)
+    with DefaultSelector() as io:
+        for stream, events in ((process.stdin, EVENT_WRITE), (process.stdout, EVENT_READ)):
+            os.set_blocking(stream.fileno(), False)
+            io.register(stream, events)
+        while io.get_map():
+            remaining = deadline - monotonic()
+            require(remaining > 0)
+            for key, mask in io.select(remaining):
+                if mask & EVENT_WRITE:
+                    pending = pending[os.write(key.fd, pending):]
+                    if not pending:
+                        io.unregister(key.fd)
+                        process.stdin.close()
+                else:
+                    data = os.read(key.fd, min(65536, MAX_EVENTS_BYTES + 1 - len(output)))
+                    if not data:
+                        io.unregister(key.fd)
+                    output.extend(data)
+                    require(len(output) <= MAX_EVENTS_BYTES)
+    require(process.wait(timeout=max(0, deadline - monotonic())) == 0)
+    return output
 
 
 class Relay:
@@ -50,23 +80,20 @@ class Relay:
         user = pwd.getpwuid(self.workspace.stat().st_uid)
         require(user.pw_uid not in (0, os.geteuid()))
         env = dict(HOME=user.pw_dir, USER=user.pw_name, PATH='/usr/bin:/bin', LANG='C.UTF-8')
-        with TemporaryFile() as stream:
-            with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=stream,
-                                  stderr=subprocess.DEVNULL, cwd=self.workspace,
-                                  start_new_session=True, env=env, user=user.pw_uid,
-                                  group=user.pw_gid, extra_groups=[]) as process:
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, cwd=self.workspace,
+                              start_new_session=True, env=env, user=user.pw_uid,
+                              group=user.pw_gid, extra_groups=[]) as process:
+            try:
+                raw = _exchange(process, prompt.encode(), monotonic() + CLI_TIMEOUT)
+            except BaseException:
                 try:
-                    process.communicate(prompt.encode(), timeout=CLI_TIMEOUT)
-                except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    process.wait()
-                    raise ValueError('Project reply timed out') from None
-                require(process.returncode == 0 and stream.tell() <= MAX_EVENTS_BYTES)
-            stream.seek(0)
-            return [json.loads(line, object_pairs_hook=unique_fields) for line in stream]
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                raise
+        return [json.loads(line, object_pairs_hook=unique_fields) for line in raw.splitlines()]
 
     def dispatch(self, request):
         ref = request['correlation']

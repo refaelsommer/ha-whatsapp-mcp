@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**Candidate only.** [Local transcription progress](docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
+
 **0.0.251** supports [approved original recording downloads](docs/message-fidelity.md#retrieve-an-original-recording) up to **800 MiB**. Dot and Grok should verify 5 MiB pages on their respective connections using the synthetic probe. The file limit is independent of transcription duration. See [deployment and client verification](docs/multi-account.md#december-15-2026--approved-recording-retrieval).
 
 In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.

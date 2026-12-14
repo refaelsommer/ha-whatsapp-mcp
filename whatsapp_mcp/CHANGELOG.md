@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add invocation_audio_progress for externally transcribed owner audio with one localized signed notice, measured 5% steps and finalization after confirmed delivery.
+
 ## 0.0.251
 
 - Retrieve original audio up to 800 MiB through approved chat media. The default and maximum page is 5 MiB with a synthetic check_audio_transfer probe, per-page and full SHA-256 checks, and a 120-second idle timeout. Existing permissions and voice transcription routes stay unchanged.

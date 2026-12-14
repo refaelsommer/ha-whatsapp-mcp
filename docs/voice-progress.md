@@ -1,5 +1,19 @@
 # Recording progress on Dot
 
+## Local transcription progress
+
+**Candidate only.** Wait for release and hosted discovery. For one verified owner audio request processed by a local engine, the caller can report measured progress without starting recognition in HA. Use only the same account's `person_a__invocation_audio_progress`, `person_b__invocation_audio_progress`, or registered `paired_phone__invocation_audio_progress`. Do not mix this path with HA recognition, staged Dot notices, Drive progress or separate sends and edits.
+
+Copy the accepted invocation's `chat_jid`, `message_id` (invocation, not recording), `event_ref`, `executor_token` and `epoch`. The paired route also requires the verified current assignment's `account_ref` and `generation_stamp`. Add only `stage` and `percent`. No free text, recipient, recording identifier or notice receipt is accepted.
+
+1. Call `downloading` at 0. Use verified bytes received divided by total bytes, rounded down to a multiple of five. Skip unobserved intermediate values. Send 100 only after full validation.
+2. Call `transcribing` at 0, then report completed segment time over duration in the same increments. Send 100 only after the job completes. Do not fabricate progress from elapsed time.
+3. HA chooses the stored request language. One quoted notice shows “🤖 Downloading… 0%” or “🤖 מוריד… 0%”, followed by in-place edits such as “🤖 Transcribing… 35%” or “🤖 מתמלל… 35%”. The server validates current owner scope, audio binding, media visibility, Read access, notice capability and lease. Reporting neither reads audio bytes nor extends the lease.
+4. Success returns `ok=true` with `state=updated`, `duplicate` or `throttled`. The last two produce no message. Intermediate edits are limited to one every three seconds. Stage endpoints and finalization are exempt. Skip suppressed intermediate steps and do not retry uncertain writes. Stop on scope loss. If notice support is unavailable, continue only already authorized work. Never start another recognizer to get progress.
+5. Use the original `invocation_finish` exactly once. After confirmed delivery HA attempts one signed edit of the progress receipt to “Processing ended.” in the request language before releasing the lease. A failed edit must never repeat the reply. Reconcile uncertain finishes through the existing receipt procedure. No automatic deletion or success indication on an abandoned invocation.
+
+Refusal codes include `AUDIO_SOURCE_UNAVAILABLE`, `READ_NOT_GRANTED`, `AUDIO_NOTICE_UNAVAILABLE`, `AUDIO_PROGRESS_INVALID` and `AUDIO_NOTICE_UNCONFIRMED`. A stale account, wrong quote or expired lease cannot authorize another progress send.
+
 ## Whole voice notes
 
 From 0.0.250, reply directly to an audio note with the usual invocation and transcription request in an approved owner chat. No test code is needed. Confirm the actual active responder supports this procedure before testing.

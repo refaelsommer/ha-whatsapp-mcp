@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 15, 2026 · Local transcription progress candidate
+
+- [x] Implement [account-qualified progress](voice-progress.md#local-transcription-progress). Synthetic coverage includes both native accounts, enrolled routes, scope loss, duplicate and throttled updates, both languages, one signed receipt and queued finish.
+- [ ] Release, refresh hosted catalogs, confirm matching responder instructions and MCP backups. Verify one approved Person A invocation separately. Person B live acceptance remains waived.
+
 ## December 15, 2026 · Approved recording retrieval
 
 - [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](multi-account.md#audio-page-size-measurements) and over-limit rejection.

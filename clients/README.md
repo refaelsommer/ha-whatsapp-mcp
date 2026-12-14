@@ -1,5 +1,7 @@
 # Private responder adapters
 
+**Candidate only.** [Local transcription progress](../docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
+
 For [approved recording downloads](../docs/message-fidelity.md#retrieve-an-original-recording) in 0.0.251, use the existing authorized account and alias. Verify 5 MiB pages with the synthetic probe on each connector. An 800 MiB recording needs 160 full pages at that size. Stream verified bytes to temporary storage. Do not pass pages to independent transcription jobs. Keep the previous verified size if a larger probe fails. Confirm the responder instructions and their corresponding MCP backup separately after updates.
 
 **Optional in 0.0.220.** With the [HA reader for both responders](../docs/context-handoff.md#ha-reader-for-both-responders), the external worker handles the initial approved Grok export. After the first managed return, disable all local history reads and writes, including member helper calls. HA validates and serves the selected file and creates subsequent Grok snapshots. Never select a stale local database after a missing binding or failed acknowledgment. The external procedures below apply only to installations retaining external storage.

@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Short recording startup
+
+Dot revision 75 and its MCP backup matched after an idle check. Only startup instructions changed. An 11.0065-second generated recording ran through the existing sealed worker in 8.328 seconds using one page, no extra lease renewal, two simulated checks and a simulated recognition receipt. Both processes exited cleanly. This excludes cloud attachment and WhatsApp delivery. A fresh owner request remains the live check. The separate preinstalled Node controller is still staged. See [startup policy](voice-progress.md#starting-under-the-original-owner-lease).
+
 ## December 14, 2026 · Parallel recognition candidate
 
 - [x] Stage opt-in bounded part release, ordered reporting and isolated synthetic tests. See [performance evidence](voice-performance.md).

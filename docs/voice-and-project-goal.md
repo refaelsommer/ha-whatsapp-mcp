@@ -48,4 +48,5 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 - [x] Identify the short-note pre-read failure and cover the original 222-second budget, text and structured renewal replies, stale epochs and uncertain renewal outcomes.
 - [x] Exercise a single complete page through the staged controller with synthetic authorization, a 32.5-second delayed terminal response and one receipt.
-- [ ] Verify hosted startup changes independently and check native and portable parity. Repeat the dense hosted test with isolated resources before promoting any new transport. See [measured limits](voice-performance.md#short-note-renewal-and-staged-transport).
+- [x] Verify short-note startup independently and check native and portable parity at revision 75.
+- [ ] Repeat the dense hosted test with isolated resources before promoting any new transport. See [measured limits](voice-performance.md#short-note-renewal-and-staged-transport).

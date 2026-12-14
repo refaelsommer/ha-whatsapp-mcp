@@ -66,6 +66,7 @@ jobs:
           node --check clients/dot_voice_rehearse.mjs
           node tests/single_app/check_voice_short.mjs
           python3 tests/single_app/check_voice_short_port.py
+          python3 tests/single_app/check_voice_short_once.py
           node scripts/dot-voice-build/check-fixed.mjs
           python3 tests/single_app/check_voice_service_stage.py
           DOT_TEST_RPC=1 node tests/single_app/check_voice_node.mjs

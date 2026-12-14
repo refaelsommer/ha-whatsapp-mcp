@@ -28,3 +28,7 @@ Use the original invocation executor and epoch for automation_action reserve wit
 ## Maintenance fence
 
 Precheck unchanged revision, assignment, empty queues and no outstanding actions. Prepare all edits before claiming. Claim only the parent personal-whatsapp-assistant automation_lease with epoch 0 and a fresh private executor. Require a positive epoch and enough unexpired time. This excludes active lanes and prevents new admission during the short update. Compare native context version and portable revision immediately before each write and verify after. No blind retries, resets, switches or checkpoint edits. Release the exact parent epoch and token in finally, verify expires 0. Recheck idle state, active copies and pins. If authority or timing is uncertain, stop and reconcile. Never hold this lease for a user test.
+
+## Read-only acceptance check
+
+In the authenticated original lane, correlate the unique marker to its parent using the existing action-key derivation. The child key equals `sub.` followed by SHA-256 of the UTF-8 parent action key concatenated with `|short1-r79`. Require one matching parent. A receipt on a later message cannot satisfy this check. A matched parent receipt proves a reply only. Confirm separately that the reply contained the real transcript, that the check reaction was accepted and that the original lease was released. Keep journal fields private. No marker means there is no recorded consumption in that snapshot. Do not infer a missing message or retry it.

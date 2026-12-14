@@ -1,5 +1,6 @@
 """Exercise the existing lane journal and maintenance lease, no external calls."""
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -38,6 +39,8 @@ class SingleUse(unittest.TestCase):
                                   executor_token=admin)['expires'],0)
             evidence = {'short1_release':'r79-da1b8201'}
             reads = []
+            def child_key(parent):
+                return "sub." + sha256((parent + "|short1-r79").encode()).hexdigest()
             for source, token in [('first','a'*40), ('second','b'*40)]:
                 job = admit(source, token)
                 self.assertEqual(job['runtime_key'],lane)
@@ -59,12 +62,22 @@ class SingleUse(unittest.TestCase):
                     self.assertTrue(child('reserve')['may_execute'])
                     self.assertFalse(child('reserve')['may_execute'])
                     self.assertEqual(child('complete')['state'],'complete')
-                    self.assertEqual([x['state'] for x in markers()], ['complete'])
+                    self.assertEqual(markers(), [dict(action_key=child_key(job['action_key']),
+                                                       state='complete', evidence=evidence)])
                     reads.append(source)
-                lib.finish_invocation_action(key,a,'genA',chat,source,token,epoch,{'fixture':True},
+                lib.finish_invocation_action(key,a,'genA',chat,source,token,epoch,{'receipt':'fixture-'+source},
                                              job['checkpoint_revision'],job['checkpoint'],release=True)
                 lib = AutomationLibrary(accounts, [a])
             self.assertEqual(reads,['first'])
+            # Both messages have receipts. Only the original parent attested by
+            # the salted child may be attributed to this one-time attempt.
+            journal = call('checkpoint_get')['invocation_lanes'][lane]['actions']
+            marker, = [x for x in journal if x['evidence'] == evidence]
+            parents = [x for x in journal if x['action_key'].startswith('invoke.')]
+            self.assertEqual(len(parents), 2)
+            linked, = [x for x in parents if child_key(x['action_key']) == marker['action_key']]
+            self.assertEqual(linked['state'], 'complete')
+            self.assertEqual(linked['evidence'], {'receipt':'fixture-first'})
 
 
 if __name__=='__main__':

@@ -2,6 +2,8 @@
 
 In 0.0.250, [ordinary Dot transcription](voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged. The 0.0.252 candidate extends this to seven minutes only after coordinated HA and Dot activation.
 
+**0.0.252 candidate only.** Confirm the advertised native finish schema and active server before relying on longer text. After one verified whole note, use one synchronous original-chat finish within 8,192 characters including the robot prefix. Require the same active owner execution, successful recognition receipt, no gaps, current worker and clean local exit. Ordinary, queued and Grok finishes remain at 4,096. Never truncate to fit, create a second send or infer acceptance from a reaction. Reconcile uncertain delivery before any further action.
+
 Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window. Pin the [sealed terminal environment](voice-progress.md#serialized-private-terminals) before starting the interpreter.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.

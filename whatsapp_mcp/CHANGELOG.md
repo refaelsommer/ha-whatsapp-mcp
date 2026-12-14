@@ -1,5 +1,7 @@
 ## 0.0.252 candidate
 
+- Allow one synchronous native Dot owner reply through 8,192 characters after a verified whole-note report. Live network acceptance remains unverified.
+
 - Keep ordinary staged Dot notes whole through seven minutes with the matching adapter. Requires coordinated rollout. Preserve the five-minute byte guard for shorter notes.
 
 ## 0.0.251

@@ -1,10 +1,13 @@
-"""Discovery and payload limits for the three authorized-member tools."""
+"""Discovery and payload limits for restricted member responders."""
 from copy import deepcopy
 import re
 
 RULES_NAME = 'member_invocation_rules'
 FINISH_NAME = 'member_invocation_finish'
 CONTEXT_NAME = 'member_invocation_context'
+PROJECT_NAME = 'member_project_lookup'
+PROJECT_FACTS = ('status', 'fields', 'link')
+PROJECT_KINDS = (*PROJECT_FACTS, 'overview')
 
 EVENT_REF_BYTES = 16
 POLICY_TOKEN_BYTES = 32
@@ -42,6 +45,20 @@ CONTEXT = {
     'annotations':{'readOnlyHint':True}}
 
 
+PROJECT = {
+    'name': PROJECT_NAME,
+    'description': 'Look up an owner-approved project answer for this verified group question only. '
+                   'Use the current rules and policy token. Request overview once only when the question '
+                   'asks for status, fields and link together and all three are authorized. '
+                   'For a ready answer, pass the exact text '
+                   'to member_invocation_finish on this event. Never select another source or destination.',
+    'inputSchema': {'type':'object', 'additionalProperties':False,
+                    'required':['event_ref','policy_token','kind','language'],
+                    'properties':{'event_ref':REF, 'policy_token':FINISH['inputSchema']['properties']['policy_token'],
+                                  'kind':{'type':'string','enum':list(PROJECT_KINDS)},
+                                  'language':{'type':'string','enum':['en','he']}}}}
+
+
 def valid_event_ref(value):
     return isinstance(value, str) and re.fullmatch(EVENT_PATTERN, value) is not None
 
@@ -50,5 +67,8 @@ TOOLS = (RULES, CONTEXT, FINISH)
 TOOL_NAMES = frozenset(tool['name'] for tool in TOOLS)
 
 
-def list_tools():
-    return [deepcopy(tool) for tool in TOOLS]
+def list_tools(*, projects=False):
+    entries = [deepcopy(tool) for tool in TOOLS]
+    if projects:
+        entries.append(deepcopy(PROJECT))
+    return entries

@@ -203,6 +203,8 @@ An assistant with the account's full Drive transfer tools can call `person_a__dr
 
 ### Authorized Users candidate
 
+The [optional 0.0.250 project relay](../docs/group-projects.md) lets a separately configured Dot member responder request approved software facts for a specific group. Leave `member_projects` unset until setup and verification are complete.
+
 In the account’s **Authorized Users** tab, choose **Add**, select a chat and member,
 then enter chat topics and optional member-specific rules. Review MCP requests in
 **Pending** or the bell. Use **Approved** to edit rules or revoke a grant.

@@ -86,6 +86,13 @@ def _install_member_invocations(db):
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
                 owner TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
                 rule_revision INTEGER NOT NULL, proof_hash TEXT NOT NULL)""")
+    # Never cascade from a policy read or grant. Rotation and revocation must
+    # leave the original event fenced against a second external dispatch.
+    db.execute("""CREATE TABLE IF NOT EXISTS member_project_requests (
+                event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
+                correlation TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, language TEXT NOT NULL,
+                claim_hash TEXT NOT NULL, answer_hash TEXT,
+                state TEXT NOT NULL CHECK(state IN ('reserved','uncertain','rejected','ready','consumed')))""")
     # Pin/default changes also cover saved credentials and responder switches made
     # between wakes. A prepared (unsent) job can transfer; a dispatched one cannot.
     owner_sql = """coalesce((SELECT selection FROM automation_assignments

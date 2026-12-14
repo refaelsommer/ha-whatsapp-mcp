@@ -44,6 +44,32 @@ class ServicesProvider:
         self.workers.approvals.pairing = pairing
         return pairing
 
+    def member_projects(self, raw, forbidden):
+        """Private, opt-in group bindings. Never allow the caller to supply a destination."""
+        from config_json import unique_fields
+        from member_projects import Binding, MemberProjects
+        from project_broker import ProjectBroker
+        try:
+            config = json.loads(raw, object_pairs_hook=unique_fields)
+            if type(config) is not dict or set(config) != {'routes', 'bindings'}:
+                raise ValueError
+            routes, grants = config['routes'], config['bindings']
+            if type(grants) is not list or not 0 < len(grants) <= 256:
+                raise ValueError
+            broker = ProjectBroker(routes)
+            if any(r['secret'] in forbidden for r in routes.values()):
+                raise ValueError
+            bindings = []
+            for item in grants:
+                if type(item) is not dict or type(item['kinds']) is not list:
+                    raise ValueError
+                bindings.append(Binding(**dict(item, kinds=tuple(item['kinds']))))
+            if {b.project for b in bindings} != set(routes):
+                raise ValueError
+            return MemberProjects(tuple(bindings), broker)
+        except (KeyError, TypeError, ValueError, RecursionError):
+            raise ValueError('Invalid private member project configuration') from None
+
     def bind_context_sync(self, catalog):
         """The listener, monitor and dashboard share a single handoff coordinator."""
         from context_sync import Sync

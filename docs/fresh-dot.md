@@ -12,6 +12,8 @@ Use this checklist first. The [operating guide](dot-operating-guide.md) provides
 
 If the project owner authorizes [Codex project questions](dot-operating-guide.md#project-questions-through-codex), configure that route separately. Verify the native responder can ask a named project thread and read its matched answer before testing a primary SELF reply. Include an approved software task summary and a field-name-only question in conformance checks. Test ambiguous names and unrelated answers with fixtures. Confirm that the stored native rule and its MCP backup agree after upgrades.
 
+For coworkers, use the separate [0.0.250 group project candidate](group-projects.md) only after its isolated setup and verification. Keep member events out of the personal responder.
+
 See the [owner finish example](voice-progress.md#owner-finish-example) for receipt and release checks.
 
 ## What to give a new Dot

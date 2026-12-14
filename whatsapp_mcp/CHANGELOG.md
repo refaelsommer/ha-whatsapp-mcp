@@ -1,3 +1,7 @@
+## 0.0.250
+
+- Add optional read-only project questions to the isolated Dot group responder. Existing approved members need an explicit project binding and current review. The group can request status, field names, the approved link or all three together when permitted. No member text or chat identifiers are forwarded to Codex.
+
 ## 0.0.249
 
 - Support a bounded window of up to eight verified parts for compatible offline Dot workers. The default remains one part. Only ordered, verified recognition reports or explicit gaps advance the job.

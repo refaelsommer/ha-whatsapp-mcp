@@ -34,8 +34,15 @@ def configure_member_runtime(root, options, services, cloud):
                  *(profile.get('token') for profile in profiles.values())}
     verifier_files = (root / 'grok-runtime.sha256', root / 'grok-self-trial.sha256')
     verifier_hashes = [path.read_text().strip() for path in verifier_files if path.exists()]
+    projects = None
+    if options.get('member_projects'):
+        if 'dot' not in credentials or reviewer is None:
+            raise ValueError('Member projects require isolated Dot credentials and review')
+        projects = services.member_projects(options['member_projects'], forbidden | set(credentials.values())
+            | {options.get('shared_cloud_token'), options.get('member_xai_key')}
+            | {entry['token'] for entry in json.loads(options.get('requester_credentials','{}')).values()})
     bind_member_credentials(cloud, accounts, credentials, archive, reviewer,
-                            forbidden=forbidden, verifier_hashes=verifier_hashes)
+                            forbidden=forbidden, verifier_hashes=verifier_hashes, projects=projects)
     signals = {ref: profile.get('signal', {}) for ref, profile in profiles.items()}
     routes = configure(json.loads(options.get('member_wake_routes', '{}')), credentials,
                        [signal.get('webhook') for signal in signals.values()])

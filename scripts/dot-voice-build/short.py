@@ -1,4 +1,5 @@
 """Fixed one-page terminal. Launch only after independent caller/helper pin checks."""
+import base64
 import hashlib
 import json
 import os
@@ -33,6 +34,19 @@ class Port:
         self.limit = monotonic() + expiry - time() - 15
         self.step = 0
         self.digest = None
+        self.public = hashlib.sha256()
+        self.anchor = None
+        self.length = None
+
+    def observe(self, chars, line):
+        if chars != 'P\n':
+            return
+        value = json.loads(line, object_pairs_hook=self.helper['unique'])
+        if value == {'state': 'pending'}:
+            return
+        check(self.anchor is None and value == dict(state='public_result', reads=2,
+              checks=2, reports=1, phrase_sha256='fe5e6363a56ebef074bdf3c2250f94e3add4c296320b210ea4985c4854461c4f'))
+        self.anchor = value['phrase_sha256']
 
     def guard(self):
         check(time() + 15 < self.expiry and monotonic() < self.limit)
@@ -47,7 +61,14 @@ class Port:
         elif i > 2:
             expected['part_sha256'] = self.digest
         check(event == expected)
-        emit(dict(seq=i, **expected))
+        evidence = {}
+        if i == 2:
+            check(self.anchor and self.public.hexdigest() == self.helper['PUBLIC'][1])
+            evidence = dict(public_closed=True, phrase_sha256=self.anchor,
+                            public_sha256=self.public.hexdigest())
+        if i == 3:
+            evidence = dict(byte_count=self.length)
+        emit(dict(seq=i, **expected, **evidence))
         # One nonempty physical write, one acknowledgment. Only the host
         # chooses a connector, and it never passes a raw connector envelope.
         parts = []
@@ -65,9 +86,19 @@ class Port:
             emit(dict(seq=i, more=n+1))
         reply = json.loads(''.join(parts), object_pairs_hook=self.helper['unique'])
         check(isinstance(reply, dict))
-        if i == 2:
-            self.digest = reply['part_sha256']
-            check(re.fullmatch('[a-f0-9]{64}', self.digest))
+        if i <= 2:
+            data = base64.b64decode(reply['audio_base64'], validate=True)
+            size = len(data)
+            check(base64.b64encode(data).decode('ascii') == reply['audio_base64']
+                  and 0 < size <= 196608 and size == reply['byte_count']
+                  and hashlib.sha256(data).hexdigest() == reply['chunk_sha256'])
+            if i < 2:
+                check(size == (196608, 16612)[i])
+                self.public.update(data)
+            else:
+                self.length = size
+                self.digest = reply['part_sha256']
+                check(self.digest == reply['chunk_sha256'] and size == reply['part_bytes'])
         self.step += 1
         return reply
 
@@ -105,7 +136,8 @@ def main(argv):
         seen = set()
         for number, mode in enumerate(('public-v1', 'relay-v1'), 1):
             h['session'](caller, script, manifest, mode, number, seen,
-                         language='en' if number == 1 else lang, callback=port, expiry=expiry)
+                         language='en' if number == 1 else lang, callback=port, expiry=expiry,
+                         observe=port.observe if number == 1 else None)
             check(port.step == (2 if number == 1 else 6))
         result = h['request'](caller)
         check(set(result) == {'op', 'text', 'part_sha256'} and result['op'] == 'done'

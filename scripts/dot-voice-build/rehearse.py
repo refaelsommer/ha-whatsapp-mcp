@@ -102,7 +102,7 @@ def respond(caller, **reply):
     send(caller.stdin.fileno(), json.dumps(reply, separators=(',', ':')) + '\n')
 
 
-def session(caller, script, pin, mode, number, nonces, *, language='en', callback=None, expiry=None):
+def session(caller, script, pin, mode, number, nonces, *, language='en', callback=None, expiry=None, observe=None):
     global stage
     require(language in ('en', 'he', 'auto'))
 
@@ -164,6 +164,8 @@ def session(caller, script, pin, mode, number, nonces, *, language='en', callbac
                 require(service.wait(timeout=10) == 0)
                 respond(caller, exit_code=0, output=line)
                 return
+            if observe is not None:
+                observe(chars, line)
             respond(caller, session_id=number, output=line)
     finally:
         os.close(master)

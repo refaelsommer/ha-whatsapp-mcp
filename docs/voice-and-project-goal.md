@@ -105,3 +105,11 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [ ] Verify the exact host entry point and installation pins in a supported credential-bound environment. Recheck unchanged permissions, original accepted source, request-language notices, one finish and matched backup before declaring a live retest ready.
 - [x] Compare the hosted tool schemas to the connected implementation and check action or quote changes through rendering, stale host, no duplicate notice and uncertain finish disposition. The expanded local suites pass 71 checks.
 - [ ] The current hosting surface cannot bind the installed module directly to the authenticated tool proxies. Resolve this before live promotion. Terminal support and the offline rehearsal alone do not authorize a trial with owner media.
+
+### Short path priority · December 14
+
+The owner prioritized an actual short personal SELF transcription and receipt. Long trials are independent of this acceptance. Keep the original recordings closed.
+
+- [x] Separate the hosted authority from the reusable [one-page terminal](../scripts/dot-voice-build/README.md#short-note-terminal-candidate). Verify the CLI with simulated service responses, including corrupted pages, lease reserve, refusal, unconfirmed close and incorrect receipt. Check the outer frame sequence and independent byte verification.
+- [ ] Prove the exact one-page candidate and caller in the managed cloud with a fresh public control, synthetic short input, and cancellation. Verify the active instruction and backup before requesting a genuine new owner test. Until then the short path is staged only.
+- [ ] Measure start, preflight, time to first scoped read, recognition, one original-chat finish, provider receipt and lease release on the new request. No synthetic run counts as delivery.

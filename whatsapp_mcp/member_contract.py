@@ -46,10 +46,10 @@ CONTEXT = {
 PROJECT = {
     'name': PROJECT_NAME,
     'description': 'Look up an owner-approved project answer for this verified group question only. '
-                   'For an informational question permitted by the current rules, call once with the current policy token. '
+                   'Only when project_lookup_available is true and rules permit the question, call once with the current policy token. '
                    'HA supplies the exact verified source to the approved project. '
                    'For a ready answer, pass the exact text '
-                   'to member_invocation_finish on this event. Never select another source or destination.',
+                   'to member_invocation_finish on this event without refreshing rules. Never select another source or destination.',
     'inputSchema': {'type':'object', 'additionalProperties':False,
                     'required':['event_ref','policy_token','language'],
                     'properties':{'event_ref':REF, 'policy_token':FINISH['inputSchema']['properties']['policy_token'],

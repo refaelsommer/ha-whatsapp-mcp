@@ -53,9 +53,24 @@ class MemberProjects:
         _require(type(bindings) is tuple and all(type(b) is Binding for b in bindings))
         self._by_group = {(b.account, b.generation, b.chat): b for b in bindings}
         _require(len(self._by_group) == len(bindings) and callable(broker))
+        # Each project resumes a persistent thread containing prior questions.
+        # A second source cannot share it, even under a different generation.
+        _require(len({b.project for b in bindings}) == len(bindings))
         self._broker = broker
         self._endpoint = getattr(broker, 'endpoint_digest', None)
         _require(type(self._endpoint) is str and re.fullmatch('[a-f0-9]{64}', self._endpoint))
+
+    def offers_lookup(self, db, event, policy):
+        """Guidance only. Dispatch still requires the current claim and review."""
+        row = db.execute("""SELECT generation,unixepoch(source_time) FROM member_invocations
+            WHERE ref=? AND kind IN ('new','edit') AND state IN ('pending','preparing')
+              AND unixepoch(source_time)<=unixepoch() AND NOT EXISTS
+                (SELECT 1 FROM member_project_requests WHERE event_ref=?)""", (event, event)).fetchone()
+        if not row or awaiting_activation(db) or busy(db):
+            return False
+        generation, stamp = row
+        bound = self._by_group.get((policy['account_ref'], generation, policy['chat_id']))
+        return bound is not None and bound.valid_from <= stamp and self._broker.endpoint_digest == self._endpoint
 
     def _claim(self, responder, db, event, token, language):
         """Recheck SQLite state under the caller's transaction without external I/O."""

@@ -179,6 +179,15 @@ class ProjectQuestions(unittest.TestCase):
         self.assertIsNone(self.state())
         self.broker.assert_not_called()
 
+    def test_different_sources_cannot_share_a_persistent_project(self):
+        for changes in (dict(chat='222@g.us'), dict(account='other'), dict(generation='new'),
+                        dict(account='other', generation='new', chat='222@g.us')):
+            second = replace(self.binding, **changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                MemberProjects((self.binding, second), self.broker)
+            MemberProjects((self.binding, replace(second, project='distinct')), self.broker)
+        self.broker.assert_not_called()
+
     def test_pending_assignment_prevents_reservation(self):
         self.sql("INSERT INTO context_switch(id,phase,target,revision) VALUES(1,'complete','dot',0)")
         with self.assertRaises(ValueError):

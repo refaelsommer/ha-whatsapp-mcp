@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import hmac
 from http.client import HTTPSConnection
+from ipaddress import IPv6Address
 import json
 import re
 import secrets
@@ -141,6 +142,11 @@ class ProjectBroker:
             _require(type(routes) is dict and routes)
             self._routes = MappingProxyType({key: _route(key, cfg) for key, cfg in routes.items()})
             _require(len({r.secret for r in self._routes.values()}) == len(routes))
+            # Host case, implicit HTTPS port and empty path are normalized in
+            # _route. Compare IPv6 literals by address without resolving DNS.
+            destinations = {(IPv6Address(r.host) if ':' in r.host else r.host, r.port, r.path)
+                            for r in self._routes.values()}
+            _require(len(destinations) == len(routes))
             self.endpoint_digest = sha256(_encode(routes)).hexdigest()
         except ValueError:
             raise ValueError('Invalid project broker configuration') from None

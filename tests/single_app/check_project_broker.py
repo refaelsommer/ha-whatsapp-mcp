@@ -96,6 +96,20 @@ class BrokerTests(unittest.TestCase):
             broker.ProjectBroker(dict(self.routes, another=self.routes['demo']))
         self.https.assert_not_called()
 
+    def test_duplicate_destination_rejected_even_with_separate_secrets(self):
+        for first, second in (
+            ('https://example.test/demo', 'https://example.test/demo'),
+            ('https://EXAMPLE.test', 'https://example.test:443/'),
+            ('https://[::1]:8443/demo', 'https://[0:0:0:0:0:0:0:1]:8443/demo'),
+        ):
+            with self.subTest(first=first), self.assertRaisesRegex(
+                    ValueError, '^Invalid project broker configuration$'):
+                broker.ProjectBroker(dict(one=dict(url=first, secret=KEY),
+                                          two=dict(url=second, secret='z'*32)))
+        broker.ProjectBroker(dict(one=dict(url='https://example.test/a', secret=KEY),
+                                  two=dict(url='https://example.test/b', secret='z'*32)))
+        self.https.assert_not_called()
+
     def test_no_unconfigured_project_or_invalid_source(self):
         for field, invalid in [('project','unknown'),('project','https://example.test'),('project',[]),
                                ('correlation','g'*32),('correlation','a'*31),('question','  '),('question','x'*8193),

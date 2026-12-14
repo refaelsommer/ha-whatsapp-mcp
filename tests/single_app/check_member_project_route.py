@@ -156,6 +156,30 @@ class MemberProjectFinish(TestCase):
         self.projects.guard.assert_not_called()
         self.assertFalse(self.sent)
 
+    def test_guidance_only_for_bound_current_unclaimed_text(self):
+        broker = Mock(endpoint_digest='b'*64, return_value='Reviewed')
+        def rules(account=None, generation='gen', chat=None, stamp=0, kind='new'):
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('UPDATE member_invocations SET kind=? WHERE ref=?', (kind, self.event))
+            binding = Binding(account or self.ref, generation, chat or self.chat, 'demo', stamp)
+            self.dot.projects = MemberProjects((binding,), broker)
+            return self.dot.call_tool(contract.RULES_NAME, {'event_ref': self.event})['structuredContent']
+        for args in [dict(account='other'), dict(generation='other'), dict(chat='999@g.us'),
+                     dict(stamp=4102444800), dict(kind='reaction')]:
+            with self.subTest(args=args):
+                result = rules(**args)
+                self.assertNotIn('project_lookup_available', result)
+                self.assertNotIn(contract.PROJECT_NAME, result['member_instructions'])
+        for kind in ('new', 'edit'):
+            result = rules(kind=kind)
+            self.assertIs(result['project_lookup_available'], True)
+            self.assertIn('Do not refresh rules', result['member_instructions'])
+        broker.assert_not_called()
+        self.dot.call_tool(contract.PROJECT_NAME, dict(event_ref=self.event,
+                           policy_token=result['policy_token'], language='he'))
+        self.assertNotIn('project_lookup_available', rules(kind='edit'))
+        broker.assert_called_once()
+
     def test_multi_question_signed_round_trip(self):
         # Real registry, grant, source proof, broker signatures and private journal.
         # Stub only the external services. No project, model or chat is contacted.

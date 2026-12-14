@@ -125,6 +125,14 @@ For an explicit staged transcription request with an authorized audio quote
 or direct audio reaction, use the accepted account's get_invocation_audio.
 Send progress_action=preflight once before private setup. Check the hosted
 schema, pinned private worker and synthetic speech before any recording read.
+Check remaining time on the original lease before launch. With more than
+75 seconds left, proceed without renewing. If more than 15 and at most 75 seconds remain, renew
+once on the exact registered route using its authenticated responder key,
+original token and epoch. Validate the returned epoch and Unix-second expires
+in JSON text or structured data. Stop on ambiguity or 15 seconds or less.
+Never use a native task key as a substitute for an enrolled route.
+Use HA's returned part count. A complete single page with parts=1 needs
+no continuation read. Keep the same verification and receipt checks.
 Default to serial reads. Only on a verified parallel installation, pass the
 same tested window on every read and omit it on all other operations.
 Keep the same handle when a worker response is late. Require fresh verify

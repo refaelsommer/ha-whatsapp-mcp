@@ -5,7 +5,9 @@
 - [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](multi-account.md#audio-page-size-measurements) and over-limit rejection.
 - [x] All five [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49414859349) passed at `cab89e5e`, including both packaged architectures. HA reported 0.0.251 started, update complete and queues idle after installation. Local synthetic HTTP transfer verified 838,860,800 bytes in 160 pages in 9.268 s.
 - [x] Sent both responders the 800 MiB limit, 5 MiB page procedure, synthetic check and MCP backup instructions. No assignment change.
-- [ ] Dot hosted page verification, instruction readback and MCP backup.
+- [x] Dot independently verified a single 5 MiB synthetic original-file page through the hosted connection in approximately 11.3 seconds. This measures one page only.
+- [ ] Dot instruction readback and matching MCP backup. The hosted test did not change the saved rules.
+- [x] Grok acknowledged the private handoff in its durable inbox.
 - [ ] Grok hosted page verification, instruction readback and MCP backup.
 - [ ] Authorized Person A real recording transfer remains unverified. Person B live acceptance remains waived.
 

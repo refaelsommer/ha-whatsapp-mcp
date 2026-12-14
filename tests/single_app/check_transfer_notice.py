@@ -191,6 +191,29 @@ class VoiceNoticeTests(unittest.TestCase):
         return make_voice_progress(self.accounts,self.provider,self.ref,'generation',
                                    self.chat,'source',event,language,self.access)
 
+    def test_external_progress(self):
+        from contextlib import closing
+        for locale, event, expected in [('he','e'*32,'🤖 מוריד… 0%'), ('en','f'*32,'🤖 Downloading… 0%')]:
+            self.operations.clear()
+            notify = self.callback(event, locale)
+            def step(stage,pct):
+                return notify(pct,local_stage=stage,verify=lambda:None)
+            self.assertEqual(step('transcribing',0)['error_code'],'AUDIO_PROGRESS_INVALID')
+            self.assertEqual(step('downloading',0)['state'],'updated')
+            self.assertEqual(self.operations[0][1]['text'],expected)
+            self.assertEqual(step('downloading',0)['state'],'duplicate')
+            self.assertEqual(step('downloading',5)['state'],'throttled')
+            for stage in ('downloading','transcribing'):
+                for percent in range(5 if stage=='downloading' else 0,101,5):
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('UPDATE voice_notices SET updated=unixepoch()-10')
+                    self.assertEqual(step(stage,percent)['state'],'updated')
+                self.assertEqual(step(stage,95)['error_code'],'AUDIO_PROGRESS_INVALID')
+            self.assertEqual([op for op,_ in self.operations],['send_message']+['edit_transfer_notice']*41)
+            self.assertEqual(self.operations[-1][1]['text'],
+                             '🤖 מתמלל… 100%' if locale=='he' else '🤖 Transcribing… 100%')
+            self.assertEqual(step('downloading',100)['error_code'],'AUDIO_PROGRESS_INVALID')
+
     def test_stages_use_request_locale_and_one_signed_receipt(self):
         from owner_phone_policy import request_language
         for request, fallback, total, expected in [

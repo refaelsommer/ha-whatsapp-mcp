@@ -177,6 +177,8 @@ class InvocationSession:
                 timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000
                 with closing(self.library.accounts.connect()) as db, db:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))
+                from voice_progress import finalize_local
+                finalize_local(self.library.accounts,self.provider,generation,chat,source_id,action,event,epoch,token)
             saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
                                                          {'receipt':receipt},checkpoint_revision,checkpoint,release)
         except Exception:

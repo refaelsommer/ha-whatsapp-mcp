@@ -74,6 +74,7 @@ class HostedCatalog(unittest.TestCase):
         self.jobs = {}
         self.events = {}
         self.voice_quotes = set()
+        self.progress_edits = []
         self.approvals = {}
         self.archives = {}
         profiles = {}
@@ -87,7 +88,7 @@ class HostedCatalog(unittest.TestCase):
             rules = [dict(tool=op, argument_scope='constrained', arguments={field:[jid]})
                      for op,field in [('list_messages','chat_jid'), ('message_context','chat_jid'),
                                       ('typing','chat_jid'), ('send_message','recipient')]]
-            profiles[ref] = dict(token=str(index+1)*48, policy=json.dumps(dict(account=ref,grants=rules)),
+            profiles[ref] = dict(notice_edit_key="ab"*32,token=str(index+1)*48, policy=json.dumps(dict(account=ref,grants=rules)),
                                  signal={'invocation_names':'Assistant'}, send_recipients=[jid],
                                  cloud_write_preflight=True, invocation_source_events=True,
                                  invocation_routes={jid:dict(automation='fixture',editable=False,quote_required=True)})
@@ -152,6 +153,11 @@ class HostedCatalog(unittest.TestCase):
             elif op == 'check_text_send':
                 self.assertEqual(args['canonical_jid'],jid)
                 value = dict(jid=jid,reply_chat_jid=jid,reply_id='source',allow_send=True,recipient_allowed=True)
+            elif op == 'edit_transfer_notice':
+                self.progress_edits.append((ref,args['text']))
+                self.assertEqual(args['message_id'],'receipt')
+                self.assertEqual(args['reply_to'],'source')
+                value = dict(chat_jid=jid,id='receipt',from_me=True)
             elif op == 'get_media':
                 self.assertEqual(args,dict(chat_jid=jid,message_id='source'))
                 return {'content':[{'type':'audio','mimeType':'audio/ogg','data':'YQ=='}]}
@@ -745,6 +751,19 @@ class HostedCatalog(unittest.TestCase):
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['responder_rules'],metadata)
             fence = {k:starts[ref][k] for k in ('epoch','chat_jid','message_id','executor_token','event_ref')}
+            progress = prefix+'invocation_audio_progress'
+            def report(stage, percent):
+                return call(progress, **fence, stage=stage, percent=percent)
+            with self.assertRaises(ValueError):
+                self.runtime.call_tool(progress,dict(fence, stage='downloading', percent=3))
+            for invalid in [dict(epoch=fence['epoch']+1),dict(event_ref='f'*32),dict(executor_token='b'*48)]:
+                rejected = self.runtime.call_tool(progress, dict(fence,**invalid,stage='downloading',percent=0))
+                self.assertTrue(rejected['isError'])
+            self.assertEqual(report('downloading',0), dict(ok=True,state='updated'))
+            self.assertEqual(report('downloading',0)['state'],'duplicate')
+            self.assertEqual(report('downloading',100)['state'],'updated')
+            self.assertEqual(report('transcribing',0)['state'],'updated')
+            self.assertEqual(report('transcribing',100)['state'],'updated')
             with patch('voice_transcription.transcribe_stream',return_value=dict(language='en',transcript='fixture')) as decode:
                 speech = call(prefix+'transcribe_invocation_audio',**fence,language='en')
                 self.assertEqual(speech['message_id'],'voice')
@@ -790,6 +809,10 @@ class HostedCatalog(unittest.TestCase):
                 end = waiting.result()['structuredContent']
             self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
+            self.assertIn((ref,'🤖 Processing ended.'), self.progress_edits)
+            late = dict(stage='transcribing',percent=100,**{k:start[k] for k in
+                       ('epoch','chat_jid','message_id','executor_token','event_ref')})
+            self.assertTrue(self.runtime.call_tool(prefix+'invocation_audio_progress',late)['isError'])
             completed_jobs[prefix] = check
             with closing(self.accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT expires FROM automation_runtime JOIN invocation_outbox ON runtime=key WHERE job=?',(queued['job_id'],)).fetchone(),(0,))

@@ -202,7 +202,7 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None, window=1):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1, local_notice=None):
     """Independently require standing media access, even on an accepted reply lane."""
     if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
             or window != 1 and (progress_action != 'read' or part is None)):
@@ -337,6 +337,11 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                                        renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit, staged=staged, window=window)
 
     try:
+        if local_notice is not None:
+            verify()
+            result = local_notice(verify)
+            verify()
+            return result
         # Scoped invocation results live only in the in-flight job. Keep the native
         # four-hour cache for already supported archive reads.
         value = (read() if event_ref else

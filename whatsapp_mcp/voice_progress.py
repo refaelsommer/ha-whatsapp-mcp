@@ -5,6 +5,13 @@ import json
 import re
 
 import voice_stages as stages
+from keyed_locks import KeyedLocks
+
+DELIVERY_LOCKS = KeyedLocks()
+LOCAL_START = 1000
+LOCAL_TRANSCRIBE = LOCAL_START + 101
+LOCAL_FINAL = LOCAL_TRANSCRIBE + 101
+EDIT_INTERVAL_SECONDS = 3
 from accounts import account_is_current
 from drive_jobs import PROGRESS_INCREMENT_PERCENT, valid_receipt
 from scoped_progress import edit_notice
@@ -31,20 +38,40 @@ def _reserve(accounts, ref, generation, job, step):
             job TEXT PRIMARY KEY, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE,
             receipt TEXT, step INTEGER NOT NULL, reserved INTEGER NOT NULL, updated INTEGER NOT NULL)""")
         db.execute('DELETE FROM voice_notices WHERE updated < unixepoch()-?', (NOTICE_RETENTION_SECONDS,))
-        row = db.execute('SELECT step,receipt,reserved FROM voice_notices WHERE job=? AND generation=?',
+        row = db.execute('SELECT step,receipt,reserved,unixepoch()-updated FROM voice_notices WHERE job=? AND generation=?',
                          (job,generation)).fetchone()
         if row is None:
-            if step >= 100 and step not in (stages.PREFLIGHT, stages.START):
+            if step > LOCAL_START:
+                return 'invalid'
+            if step >= 100 and step not in (stages.PREFLIGHT, stages.START, LOCAL_START):
                 # Short clips or early failures only need the final invocation reply.
                 return
             db.execute('INSERT INTO voice_notices VALUES (?,?,NULL,?,1,unixepoch())', (job,generation,step))
             return (None,)
-        previous, receipt, reserved = row
+        previous, receipt, reserved, age = row
+        if step >= LOCAL_START:
+            if reserved or not valid_receipt(receipt):
+                return 'uncertain'
+            if previous < LOCAL_START or step < previous or previous >= LOCAL_FINAL:
+                return 'invalid'
+            if step == previous:
+                return 'duplicate'
+            if previous < LOCAL_TRANSCRIBE <= step and step != LOCAL_FINAL:
+                if previous != LOCAL_START+100 or step != LOCAL_TRANSCRIBE:
+                    return 'invalid'
+            if age < EDIT_INTERVAL_SECONDS and step not in (LOCAL_START+100, LOCAL_TRANSCRIBE,
+                                                            LOCAL_TRANSCRIBE+100, LOCAL_FINAL):
+                return 'throttled'
         if (reserved or previous >= step or not valid_receipt(receipt)
                 or (previous < stages.PREFLIGHT and (previous >= 100 or step >= stages.PREFLIGHT))):
             return
         db.execute('UPDATE voice_notices SET reserved=1,step=?,updated=unixepoch() WHERE job=?', (step,job))
         return (receipt,)
+
+
+def notice_job(ref, generation, chat, source_id, event_ref):
+    binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
+    return 'media_' + sha256(binding.encode()).hexdigest()[:32]
 
 
 def make_voice_progress(accounts, provider, ref, generation, chat, source_id, event_ref, language, check_access, *, direct=False):
@@ -56,10 +83,17 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             or not isinstance(provider.reaction_key,str) or not re.fullmatch('[0-9a-f]{64}',provider.reaction_key)):
         trace_notice('ineligible')
         return None
-    binding = json.dumps(['voice',ref,generation,chat,source_id,event_ref],separators=(',',':'))
-    job = 'media_' + sha256(binding.encode()).hexdigest()[:32]
+    job = notice_job(ref, generation, chat, source_id, event_ref)
 
-    def notify(percent=None, *, stage=None, part=None, total=None, gaps=0):
+    def notify(percent=None, *, stage=None, part=None, total=None, gaps=0, local_stage=None, verify=None):
+        if local_stage is not None:
+            step = (LOCAL_START if local_stage == 'downloading' else LOCAL_TRANSCRIBE) + percent
+            result = dispatch(step, 'voice.local.'+local_stage, percent, verify=verify)
+            if result is True:
+                return dict(ok=True, state='updated')
+            if result in ('duplicate', 'throttled'):
+                return dict(ok=True, state=result)
+            return dict(error_code='AUDIO_PROGRESS_INVALID' if result == 'invalid' else 'AUDIO_NOTICE_UNCONFIRMED')
         if stage is not None:
             if not direct or (stage == 'download' and percent == 0):
                 return
@@ -77,12 +111,12 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             key = key.replace('voice.', 'voice.transfer.')
         dispatch(step, key, step)
 
-    def dispatch(step, key, percent, *, part=None, total=None, gaps=0):
+    def dispatch(step, key, percent, *, part=None, total=None, gaps=0, verify=None):
         outcome = 'reservation_failed'
         try:
             reservation = _reserve(accounts, ref, generation, job, step)
-            if not reservation:
-                return
+            if not reservation or isinstance(reservation, str):
+                return reservation
             receipt, = reservation
             completed = (part or 0) - gaps
             text = translate(key, language, percent=percent, part=part or 1, total=total,
@@ -92,7 +126,9 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
                                  completed=completed-1, gaps=gaps)
             outcome = 'scope_unverified'
             provider.verify_send_scope(chat, source_id)
-            if check_access() is not None:
+            if verify:
+                verify()
+            elif check_access() is not None:
                 trace_notice('access_lost')
                 return
             outcome = 'edit_unconfirmed' if receipt else 'send_unconfirmed'
@@ -114,3 +150,39 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
             # Never resend a notice or fail a transcript because the notice was uncertain.
             return
     return notify
+
+
+def finalize_local(accounts, provider, generation, chat, source, action, event, epoch, token):
+    """Close only a confirmed local progress notice before releasing the finish lease."""
+    if not event or not getattr(provider,'reaction_key',None):
+        return
+    try:
+        ref = provider.endpoint.ref
+        with closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT e.ref, d.language FROM invocation_event_refs e
+                JOIN invocation_delivery d ON d.action=?
+                JOIN automation_runtime r ON r.key=d.automation AND r.epoch=d.epoch
+                WHERE e.account=? AND e.generation=? AND e.chat=? AND e.message_id=?
+                  AND e.kind=? AND e.source_time=? AND d.audio_binding IS NOT NULL
+                  AND d.state='confirmed' AND d.epoch=? AND r.owner=? AND r.expires>unixepoch()""",
+                (action,ref,generation,chat,source,*event,epoch,sha256(token.encode()).hexdigest())).fetchone()
+            if not row or not account_is_current(db,ref,generation):
+                return
+            job = notice_job(ref,generation,chat,source,row[0])
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='voice_notices'").fetchone():
+                return
+            notice = db.execute("""SELECT receipt FROM voice_notices WHERE job=? AND generation=?
+                AND step>=? AND step<? AND reserved=0""",(job,generation,LOCAL_START,LOCAL_FINAL)).fetchone()
+            if not notice or not valid_receipt(notice[0]):
+                return
+            db.execute('UPDATE voice_notices SET step=?,reserved=1,updated=unixepoch() WHERE job=?',
+                       (LOCAL_FINAL,job))
+        provider.verify_send_scope(chat,source)
+        edit_notice(provider.endpoint,provider.reaction_key,job,chat,source,notice[0],
+                    translate('voice.local.ended',row[1]))
+        with closing(accounts.connect()) as db, db:
+            db.execute('UPDATE voice_notices SET reserved=0 WHERE job=? AND step=?',(job,LOCAL_FINAL))
+    except Exception:
+        # A notice failure never reopens an already confirmed reply.
+        trace_notice('final_edit_unconfirmed')

@@ -221,6 +221,8 @@ class PairingTests(TestCase):
         self.live.running[self.target] = SimpleNamespace(process=SimpleNamespace(poll=lambda:None),token='fixture')
         tool_names = {t['name'] for t in catalog.list_tools()}
         self.assertIn('paired_phone__transcribe_message', tool_names)
+        self.assertIn('paired_phone__invocation_audio_progress',tool_names)
+        self.assertNotIn('person_b__invocation_audio_progress',tool_names)
         self.assertNotIn('person_b__transcribe_message', tool_names)
         self.assertNotIn('person_b__get_media', tool_names)
         sent = []
@@ -302,6 +304,11 @@ class PairingTests(TestCase):
             voice = 'paired_phone__transcribe_message'
             request = dict(binding,event_ref=event,language='en',
                            **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
+            local_args = dict(request, stage='downloading', percent=0)
+            del local_args['language']
+            local_tool = 'paired_phone__invocation_audio_progress'
+            with self.assertRaises(ValueError):
+                catalog.call_tool(local_tool,dict(local_args,generation_stamp='0'*64))
             def transcribe(**edits):
                 return catalog.call_tool(voice, dict(request,**edits))['structuredContent']
             with patch('voice_transcription.transcribe_stream',return_value=dict(language='en',transcript='fixture')) as decode:
@@ -318,8 +325,19 @@ class PairingTests(TestCase):
                     quote = 'original'
                 if chat==self.phone:
                     chat_permissions.set_account_role(self.accounts,self.target,generation,'individual')
+                    with patch('voice_progress.make_voice_progress') as denied:
+                        self.assertEqual(catalog.call_tool(local_tool,local_args)['structuredContent']['error_code'],
+                                         'READ_NOT_GRANTED')
+                        denied.return_value.assert_not_called()
                     self.assertEqual(transcribe()['error_code'],'READ_NOT_GRANTED')
                     chat_permissions.set_account_role(self.accounts,self.target,generation,'read')
+                with patch('voice_progress.make_voice_progress') as local:
+                    local.return_value.return_value = dict(ok=True,state='updated')
+                    self.assertEqual(catalog.call_tool(local_tool,local_args)['structuredContent'],
+                                     dict(ok=True,state='updated'))
+                    local.return_value.assert_called_once()
+                    self.assertTrue(catalog.call_tool(local_tool,dict(local_args,event_ref='f'*32))['isError'])
+                    local.return_value.assert_called_once()
                 decode.assert_not_called()
                 expected = mid if direct else 'original'
                 self.assertEqual(transcribe(),dict(language='en',transcript='fixture',message_id=expected))

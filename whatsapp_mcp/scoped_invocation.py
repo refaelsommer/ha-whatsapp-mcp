@@ -270,7 +270,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     enrolled = ref in getattr(pairing, 'managed', {})
     native_audio = not enrolled and workers is not None and bool(profile.get("token"))
     if native_audio:
-        extra.extend([paired_audio.schema(COMMON, native=True), paired_audio.direct_schema(COMMON)])
+        extra.extend([paired_audio.schema(COMMON, native=True), paired_audio.direct_schema(COMMON), paired_audio.progress_schema(COMMON)])
     if pairing and ref in pairing.sources:
         from owner_pairing import schema
         pairing_tool = schema(COMMON, automatic=pairing.automatic)
@@ -283,11 +283,21 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         extra.append(trigger_tool)
 
     def call(name,args):
+        if name in (FINISH, paired_audio.PROGRESS_TOOL) and isinstance(args, dict):
+            chat = args.get('chat_jid')
+            if isinstance(chat, str) and chat in scope:
+                from voice_progress import DELIVERY_LOCKS
+                with DELIVERY_LOCKS.for_key((ref, generation, chat)):
+                    return dispatch(name,args)
+        return dispatch(name,args)
+
+    def dispatch(name,args):
         history = get_history()
+        local = name == paired_audio.PROGRESS_TOOL and (native_audio or enrolled)
         direct = name == paired_audio.DIRECT_TOOL and (native_audio or enrolled) and caller.get() == 'dot'
-        if direct or (name == paired_audio.TOOL and enrolled) or (name == paired_audio.NATIVE_TOOL and native_audio):
+        if local or direct or (name == paired_audio.TOOL and enrolled) or (name == paired_audio.NATIVE_TOOL and native_audio):
             value = paired_audio.execute(approvals.accounts, workers, ref, generation, args, COMMON, scope,
-                                         source_verifier, session.provider, enrolled, profile['token'], direct=direct)
+                                         source_verifier, session.provider, enrolled, profile['token'], direct=direct, local=local)
             if direct and 'audio_base64' in value:
                 from voice_audio import response
                 return response(value)

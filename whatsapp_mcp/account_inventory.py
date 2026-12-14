@@ -117,7 +117,7 @@ def paired_tools(*, enrollment=False, triggers=False):
     import paired_audio
     from copy import deepcopy
     yield route_check_schema()
-    templates = [*TOOLS, STATUS_TOOL, paired_audio.schema(COMMON), paired_audio.direct_schema(COMMON)]
+    templates = [*TOOLS, STATUS_TOOL, paired_audio.schema(COMMON), paired_audio.direct_schema(COMMON), paired_audio.progress_schema(COMMON)]
     if triggers:
         import trigger_policy
         templates.append(trigger_policy.schema(COMMON))
@@ -129,7 +129,7 @@ def paired_tools(*, enrollment=False, triggers=False):
         entry['name'] = 'paired_phone__'+entry['name']
         purpose = ('For enrolled owner replies only. A fresh accepted event_ref start returns '
                    'owner_reply_scope self or approved_chat. Reply only to that exact chat. '
-                   if template['name'] in INVOCATION_TOOLS or template['name'] in ('invocation_finish_status', paired_audio.TOOL, paired_audio.DIRECT_TOOL)
+                   if template['name'] in INVOCATION_TOOLS or template['name'] in ('invocation_finish_status', paired_audio.TOOL, paired_audio.DIRECT_TOOL, paired_audio.PROGRESS_TOOL)
                    else 'For an automatically enrolled SELF route only. ')
         entry['description'] = (purpose + 'Use account_ref and generation_stamp '
                                 'from the current assignment snapshot. '+entry['description'])
@@ -156,7 +156,7 @@ def dispatch_paired(catalog, name, arguments):
           (op=='manage_invocation_trigger' and getattr(catalog,'trigger_edits',False))):
         if not isinstance(ref,str) or not isinstance(args.get('chat_jid'),str) or args['chat_jid']!=catalog.paired_phones.get(ref):
             raise ValueError('Paired owner SELF required')
-    elif not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status','transcribe_message','get_invocation_audio'):
+    elif not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status','transcribe_message','get_invocation_audio','invocation_audio_progress'):
         raise ValueError('Unsupported phone route')
     with closing(catalog.accounts.connect()) as db:
         db.execute('BEGIN')
@@ -189,7 +189,7 @@ def dispatch_paired(catalog, name, arguments):
                 raise ValueError('Paired phone route not registered')
             result = dict(arguments,scope='self_only',status='registered')
             return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
-    if op in ('pair_owner_phone','manage_invocation_trigger','transcribe_message','get_invocation_audio'):
+    if op in ('pair_owner_phone','manage_invocation_trigger','transcribe_message','get_invocation_audio','invocation_audio_progress'):
         # Only the stable dispatcher can reach this private invocation-bound
         # handler. There is no per-slot public pairing or media operation.
         endpoint = catalog.endpoints.get(ref)

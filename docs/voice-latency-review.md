@@ -1,6 +1,6 @@
 # WhatsApp voice latency review · 14 December 2026
 
-**Decision for discussion.** Both one-use trials have ended. Further implementation and live testing are on hold. Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No architecture change is approved by this review.
+**Updated after the design discussion.** Both earlier trials ended. The owner selected the [whole-note approach](voice-whole-note.md) for short speech first. Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No change to the long route is part of the short trial.
 
 ## Baseline immediately before long recordings
 

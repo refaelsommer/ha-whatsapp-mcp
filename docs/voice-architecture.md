@@ -1,5 +1,9 @@
 # Voice service boundaries
 
+## Optional whole recording
+
+[Whole-note intake](voice-whole-note.md) keeps the same authorized owner route, worker job registry, part digest and report ledger. For an explicit staged whole read only, HA can return a single recording of up to 120 seconds. Compatible mono Opus is remuxed without source tags and compared sample for sample. If that check fails, HA encodes once from the validated PCM. Transport pages never select recognition boundaries. The private [entry](../clients/dot_voice_note.py) checks the envelope before passing the complete in-memory recording to [one recognizer](../clients/dot_voice_whole.py). Each worker is disposable, with no network, credentials, messages or account state. Host authentication and delivery stay outside it. The ordinary long-note policy is unchanged.
+
 For Dot 0.0.248, [verify the private session and optional larger audio pages](voice-progress.md#private-session-speedup) before enabling them. Use one model per invocation and close it on exit.
 
 ## Existing implementation

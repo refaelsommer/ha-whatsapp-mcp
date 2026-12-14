@@ -1,5 +1,9 @@
 # Recording progress on Dot
 
+## Short voice notes
+
+The [whole recording candidate](voice-whole-note.md) keeps the preflight notice while the short recording is prepared. Only the final recognized receipt can move it to 100%. It emits no premature start at zero. Older HA 0.0.249 may still show 0% as soon as preparation finishes. That display does not attest to a running private recognizer.
+
 **Server baseline · 0.0.249.** Dot processes one part at a time until the private controller opts in. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
 
 ## Private session speedup

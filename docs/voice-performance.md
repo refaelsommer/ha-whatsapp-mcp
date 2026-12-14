@@ -1,5 +1,17 @@
 # Measuring and improving Dot transcription speed
 
+## Whole note comparison · December 14
+
+Local preparation only. Three alternating runs per length with generated 16 kb/s mono Opus, FFmpeg 9.0.1 and a synthetic worker. Timings are medians. The new path kept identical decoded samples on these inputs.
+
+| Duration | Previous → whole | Recognition parts | Transport pages | Prepared bytes |
+| --- | --- | --- | --- | --- |
+| 11 s | 247 → 207 ms | 1 → 1 | 1 → 1 | 34,070 → 23,012 |
+| 60 s | 789 → 342 ms | 4 → 1 | 4 → 1 | 185,512 → 124,785 |
+| 120 s | 1,497 → 487 ms | 8 → 1 | 8 → 2 | 370,997 → 249,405 |
+
+Separately, the offline 0.0.249 reference at `02ce0ead` returned one 34,070-byte page for an 11-second generated tone. The installed-entry parser accepted the unmodified response, both authorization shapes and the ordered report. Source, grants and server time were simulated. No time saving from Slack wake, the hosted connector or WhatsApp delivery is inferred.
+
 This design covers the [staged owner workflow](voice-progress.md) and [service boundaries](voice-architecture.md). Version 0.0.248 adds optional wider pages and a per-invocation model. The additional profiling and future optimizations below need separate validation. Grok retains its separate HA recognition path.
 
 ## Where the time goes

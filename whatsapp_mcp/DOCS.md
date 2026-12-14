@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Private voice notes** · The [whole-note candidate](../docs/voice-whole-note.md) needs a separately verified private Dot installation. Only use `whole=true` if the active read schema advertises it. The ordinary audio route and Grok provider are unchanged.
+
 Dot on 0.0.249 uses [one private session](../docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. The [parallel recognition option](../docs/voice-progress.md#parallel-recognition-candidate) can overlap recognition inside Dot. Keep the default until the actual private host passes verification.
 
 From 0.0.241 an enrolled owner can also invoke the responder in a DM or group with dashboard Write permission. MCP verifies the exact reply chat for each request. History, member and QR permissions remain separate.

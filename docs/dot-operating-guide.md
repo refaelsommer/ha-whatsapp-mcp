@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**Short note trial** · Only the separately activated owner procedure may use the [installed whole-note entry](voice-whole-note.md). Retain the exact original authority, current public check, two private verifies, receipt, child closure and original finish. Stock 0.0.249 requires omission of `whole` and `window` for the compatibility trial. A newer read schema with `whole` can prepare one part up to 120 seconds. Do not infer installation or authorization from discovery.
+
 Dot on 0.0.249 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. For the [parallel recognition option](voice-progress.md#parallel-recognition-candidate), keep one controller and report in order even when later parts finish first.
 
 The [connected owner caller](voice-progress.md#connected-owner-caller-candidate) is staged for integration testing only. Keep the active responder on its verified configuration until hosted authorization, cleanup and delivery checks pass.

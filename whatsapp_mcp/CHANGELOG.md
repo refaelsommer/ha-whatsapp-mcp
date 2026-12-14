@@ -1,3 +1,7 @@
+## Unreleased · whole voice notes
+
+- Add an optional whole-recording read for up to two minutes on the existing authenticated audio route. Preserve compatible Opus packets when a decoded comparison passes. Require one recognition receipt even when transfer needs more than one page. No responder is switched by installing the server.
+
 ## 0.0.249
 
 - Support a bounded window of up to eight verified parts for compatible offline Dot workers. The default remains one part. Only ordered, verified recognition reports or explicit gaps advance the job.

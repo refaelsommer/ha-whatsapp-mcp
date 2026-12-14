@@ -2,7 +2,12 @@
 
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 
-**December 14 pause.** The short owner trial is complete and failed. No further test, rearm, rollout or long-recording implementation pending the design discussion. The following describes the deferred program.
+**December 14 follow-up.** After the two prior trials closed, the owner selected a [one-job short note](voice-whole-note.md). The original releases remain consumed. Keep the long and project work separate. [Local comparison](voice-performance.md#whole-note-comparison--december-14).
+
+- [x] Verify one recording with 11, 60 and 120 seconds of generated speech and independently validate the stock single-part contract.
+- [ ] Verify real hosted recognition, cleanup and revocation with synthetic speech.
+- [ ] Confirm a scoped owner trial is active before testing. Acceptance requires a real same-chat transcript, receipt and release.
+- [ ] Verify the optional server read separately before enabling longer short notes.
 
 ## Required order
 

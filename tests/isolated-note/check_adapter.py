@@ -1,0 +1,65 @@
+"""Offline format regression only. No inference, service or credential access."""
+from hashlib import sha256
+from pathlib import Path
+import shutil
+import sys
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / path) for path in ('tests/isolated-note', 'tests/single_app',
+                                               'whatsapp_mcp', 'clients')]
+from check_native_note import audio, speech
+import dot_voice_note as note
+import dot_voice_whole as whole
+from voice_pipeline import Failure
+
+
+class Contract(unittest.TestCase):
+    def test_index(self):
+        for row in Path(note.__file__).with_name('note.sha256').read_text().splitlines():
+            digest, name = row.split()
+            base = ROOT / 'whatsapp_mcp' if name.endswith('.ogg') else Path(note.__file__).parent
+            self.assertEqual(sha256((base / name).read_bytes()).hexdigest(), digest)
+
+    def test_boundaries(self):
+        for seconds in (11, 300, 301):
+            with self.subTest(seconds=seconds):
+                data = speech(seconds)
+                clip = audio.PreparedClip(data, 0, seconds * audio.PCM_BYTES_PER_SECOND)
+                pages = [dict(audio.chunk(clip, offset, note.PAGE), part=0, parts=1,
+                              lease_expires=int(time.time())+300, gaps=0)
+                         for offset in range(0, len(data), note.PAGE)]
+                self.assertEqual(len(pages), 1 if seconds == 11 else 5)
+                if seconds == 301:
+                    with self.assertRaisesRegex(note.Refused, 'part_end_ms'):
+                        note.Note().add(pages[0])
+                    # Even a consistent metadata lie must fail on the real decoded length.
+                    for page in pages:
+                        page['part_end_ms'] = 300000
+                item = note.Note()
+                for index, page in enumerate(pages):
+                    self.assertEqual(item.add(page), index == len(pages)-1)
+                self.assertEqual(bytes(item.data), data)
+                with patch.object(whole.worker, '_recognize', return_value='mock') as infer, \
+                     patch.object(whole.worker, '_load_model', return_value=object()) as load:
+                    def run():
+                        return whole.recognize(bytes(item.data), digest=item.digest,
+                                               duration_ms=item.duration, model_dir=None,
+                                               model_hashes=None, ffmpeg=shutil.which('ffmpeg'),
+                                               deadline=time.monotonic()+90)
+                    if seconds == 301:
+                        with self.assertRaisesRegex(Failure, 'duration'):
+                            run()
+                        load.assert_not_called()
+                        infer.assert_not_called()
+                    else:
+                        self.assertEqual(run().text, 'mock')
+                        load.assert_called_once()
+                        infer.assert_called_once()
+                        self.assertEqual(len(infer.call_args.args[1]), seconds*32000)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -48,3 +48,51 @@ quality, or a delivery receipt. No Whisper fallback was used.
 Keep main and live instructions unchanged pending a supported audio input on
 the actual hosted responder and a blind full-speech test. No historical native
 or portable restoration candidate has been established.
+
+## Isolated local recognition follow-up
+
+The December 6 record in c7088bc0 documents Dot-local Faster-Whisper 1.2.1
+with the tiny model for a 20,329-byte Ogg document. The December 13 exact
+315-second entry was synthetic. Neither identifies the provider of the owner's
+recalled 5:15 reply. The later private model below is a different configuration.
+
+The isolated follow-up uses the existing Dot cloud model only. No HA Whisper,
+download of weights, worker fallback or production change. The adapter at
+ffdb469a derives from 7d513a4c with just the size and duration ceilings changed
+to 1 MiB and 300 seconds. Run the following in a checkout with Python and FFmpeg.
+
+```sh
+python3 -B tests/isolated-note/check_adapter.py
+python3 -B tests/single_app/check_native_note.py
+python3 -B tests/single_app/check_voice_audio.py
+```
+
+The first check exercises the actual page assembler and FFmpeg decoder with
+a mock model. It checks the 301-second refusal twice, including a false declared
+duration of 300 seconds. The other checks cover the simulated owner route and
+the original voice transport. These tests cannot establish speech quality.
+
+For the separate synthetic Linux run use the retained 83529014 sealed service
+and its verified recovery manifest. Check the existing worker SHA-256
+`6b7cf5f3530e34e280317852de46b0947115c0730264cf2523aca83e1c02e94c`.
+It loads Systran/faster-whisper-small at 536b0662742c02347bc0e980a01041f333bce120,
+Faster-Whisper 1.2.1, CPU int8, two threads, one worker, beam five, temperature
+zero, no VAD or previous-text conditioning. Its language is auto. One whole
+input goes to one transcribe call. Internal decoder windows are not jobs.
+
+Use a disposable 0700 app directory containing only the two adapter modules,
+note.sha256 and the repository's whatsapp_mcp/audio_check_wide.ogg. Use the
+retained 7d513a4c launch-note.sh (SHA-256
+`cdf10b4b84016851393d02f0dd2be80c02c12b922976bbda917d6dd42d895abb`)
+on an isolated PTY with fresh synthetic expiry and nonce.
+
+```sh
+/usr/bin/env -i /bin/sh "$GATE" "$PYTHON" "$PYTHON_SHA" "$SERVICE" "$MANIFEST_SHA" \
+  "$APP" 6694ff873eb931ee7cea652d628447c08061737aee1891a007e7ae844bcc72b4 \
+  "$MOCK_EXPIRY" auto "$NONCE"
+```
+
+Keep the known public check in a separate child. Supply synthetic Ogg pages
+only in response to ready/next. Match both authorizations and the single
+recognition report by digest. Require done, closed and process exit before
+mock delivery. No live connector or secret belongs in this harness.

@@ -43,6 +43,23 @@ Five further runs each launched a fresh local test process. From synthetic event
 
 The trusted host reports bounded durations only. The start round trip minus HA time includes both directions and any unmeasured queueing. Never label it one-way bridge latency. The server logs aggregate worker download, preparation and callback milliseconds. The child exposes numeric model, handoff, decode and recognition intervals. The dispatcher checks the final digest, exit, receipt, reaction and lease release. Tests reject duplicate triggers, changed quotes, revoked or expired authority, late results and mode changes after restart.
 
+### Combined synthetic check
+
+The isolated managed Linux check joined the server fixture at `8422c318` to the sealed worker at `7d513a4c`. It used a temporary HA journal, blocked network access for the local processes, a mock provider and the previously verified 11-second speech sample. The independent hosted public pages were checked separately. From local start to simulated reply receipt took **12.990 seconds**. This excludes native scheduling, real connector calls, the external public page fetch and WhatsApp. The JavaScript ingress adapter was tested separately.
+
+| Operation | Observed time |
+| --- | ---: |
+| Local start through confirmed preparation notice | 43 ms |
+| Background preparation acknowledgment | 30 ms |
+| Single simulated download, actual preparation, callbacks | 2 ms, 527 ms, 42 ms |
+| Public recognition and close, overlapping preparation | 5,779 ms |
+| Ready read, terminal transfer, first verification | 26 ms, 1 ms, 13 ms |
+| Authorization to recognized result | 6,594 ms |
+| Second verification, ordered report, checked exit | 17 ms, 38 ms, 36 ms |
+| Same-chat mock finish | 413 ms |
+
+The 13,978-byte source yielded one complete 13,939-byte Opus recording with the full 11,000 ms duration. The private model loaded once in 1,544 ms. Authorization arrived 47 ms after the private fork and the model was ready at 1,554 ms, leaving **1,507 ms** of model wait. Decoding took 101 ms and recognition took 4,963 ms. The exact speech anchor matched. The original lane recorded the mock receipt, final reaction and zero lease expiry. No child remained. This case had a fast handoff, unlike the earlier deliberately delayed authorization. Never assume warmup will be completely hidden.
+
 ### Before another trial
 
 Prove that authenticated ingress actually invokes this prebound handler and selects the approved private host without waiting on a model turn. The current Slack subscription alone does not supply that binding. Compare repeated warm and cold synthetic events from ingress through the same-chat receipt. Include private host verification, the original one-use journal operation and bridge time. Release only after a separate review and owner authorization. No previous recording or marker may be reused.

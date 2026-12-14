@@ -10,6 +10,7 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Reconcile the [r81 failure before private launch](voice-performance.md#note1-owner-result--december-14). The marker is consumed. The failure reply and release were verified.
 - [x] Exercise [immediate dispatch and early preparation](voice-whole-note.md#early-preparation) against a temporary HA journal. Verify duplicate, wrong-quote, cancellation and expiry handling.
 - [x] Measure the [private model warming during simulated retrieval and authorization](voice-performance.md#short-note-startup-evidence) on the managed host with known speech.
+- [x] Join actual HA preparation to the actual sealed recognizer and verify the expected speech, same-lane mock finish, release and process exit in [one isolated trial](voice-performance.md#combined-synthetic-check).
 - [ ] Bind a real trusted event source directly to the reviewed handler and prove startup and handoff timing with synthetic traffic. The current native Slack subscription does not guarantee this. No deployment, rearming or owner trial without separate authorization.
 - [ ] Verify a real same-chat transcript, receipt and release in a future approved trial.
 - [ ] Verify the optional server read separately before enabling longer short notes.

@@ -51,6 +51,8 @@ function fixture(fault='',stock=false,journal=[]){
         if(fault==='revoked_quote')valid=false
         if(fault==='old_quote')row.timestamp=new Date(route.activated_ms).toISOString()
         if(fault==='future_quote')row.timestamp=new Date(time+10000).toISOString()
+        if(fault==='bad_date')row.timestamp='not-a-date'
+        if(fault==='offset')row.timestamp=new Date(epoch*1000-5000+7200000).toISOString().replace('Z','+02:00')
         if(fault==='missing_date')delete row.timestamp
         if(fault==='wrong_quote')row.id='OTHER'
         if(fault==='forwarded')row.forwarded=true
@@ -205,6 +207,18 @@ test('stock pilot consumes the marker before preflight and never requests early 
   delete other.wake.blocks
   assert.equal((await other.go()).state,'reconcile')
   assert.deepEqual(other.actions(),['start','snapshot'])
+})
+
+test('stock quote failures identify the predicate without retaining date or content',async()=>{
+  for(const [fault,stage] of Object.entries({missing_date:'quote_time_missing',bad_date:'quote_time_format',
+    old_quote:'quote_before_or_at_release',future_quote:'quote_after_wake'})){
+    const f=fixture(fault,true)
+    const out=await f.go()
+    assert.equal(out.stage,stage)
+    assert.deepEqual(f.actions(),['start','snapshot','quote'])
+    assert.ok(!JSON.stringify(out).includes('QUOTE_1'))
+  }
+  assert.equal((await fixture('offset',true).go()).state,'delivered')
 })
 
 test('stock pilot checks just the quoted row before recording admission',async()=>{

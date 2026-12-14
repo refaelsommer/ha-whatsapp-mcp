@@ -1,5 +1,7 @@
 # Measuring and improving Dot transcription speed
 
+The r82 owner request reached start after 17.655 s from Slack and the connector returned in 6.544 s. The exact owner audio row matched, but the composite timestamp check failed before marker consumption, preflight or audio access. The original failure reply, reaction and release were confirmed. The date was not retained. Offline reference checks now distinguish missing or malformed time, at or before release, after wake and age limit without logging dates. No live change or repeat.
+
 **December 14** · [r82 readiness](multi-account.md#r82-short-note-cutover) was checked separately from speech recognition and delivery. No end-to-end speed claim follows from the installation or the synthetic results.
 
 ## Ordinary short request on December 14

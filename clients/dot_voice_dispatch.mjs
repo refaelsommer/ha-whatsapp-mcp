@@ -164,7 +164,7 @@ export function createStockNoteDispatch(options){
   check([snapshot,action,context].every(f=>typeof f==='function')&&Number.isSafeInteger(activated)&&activated>0)
   const key='personal-whatsapp-assistant', action_key='note2-r82'
   const evidence=Object.freeze({note2_release:'r82-7d513a4c'})
-  const admit=async(a,guard,received)=>{
+  const admit=async(a,guard,received,stage)=>{
     const child='sub.'+sha256(Uint8Array.from(a.action+'|'+action_key,c=>c.charCodeAt(0)))
     const inspect=async()=>{
       guard()
@@ -193,10 +193,20 @@ export function createStockNoteDispatch(options){
     check(view.chat_jid===a.chat_jid&&view.target_index===0&&Array.isArray(view.messages)&&view.messages.length===1)
     const row=view.messages[0]
     check(row.id===quote&&row.chat_jid===a.chat_jid&&row.media_type==='audio'&&row.from_me===true&&
-      !row.edited_at&&!row.deleted&&!row.revoked&&!row.forwarded&&!row.forwarded_many_times&&
-      match(row.timestamp,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/))
+      !row.edited_at&&!row.deleted&&!row.revoked&&!row.forwarded&&!row.forwarded_many_times)
+    stage('quote_time_missing')
+    check(typeof row.timestamp==='string'&&row.timestamp.length>0)
+    stage('quote_time_format')
+    check(match(row.timestamp,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/))
     const sent=Date.parse(row.timestamp)
-    check(sent>activated&&sent<=received&&received-sent<FRESH)
+    check(Number.isFinite(sent))
+    stage('quote_before_or_at_release')
+    check(sent>activated)
+    stage('quote_after_wake')
+    check(sent<=received)
+    stage('quote_age_limit')
+    check(received-sent<FRESH)
+    stage('admit')
     for(const operation of ['reserve','complete']){
       guard()
       const ack=journal(await action({key,action_key,operation,evidence,
@@ -295,7 +305,7 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
         await ordinary(accepted)
         return {state:'ordinary',timing}
       }
-      if(admit){stage='admit';check(await timed('admit_ms',()=>admit(accepted,guard,received))===true)}
+      if(admit){stage='admit';check(await timed('admit_ms',()=>stock?admit(accepted,guard,received,label=>{stage=label}):admit(accepted))===true)}
       const fence={chat_jid:self_jid,message_id:a.message_id,event_ref,epoch:a.epoch,executor_token:a.executor_token}
       const invoke=async(args,page=false)=>{
         guard()

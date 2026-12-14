@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+The subsequent r82 attempt stopped at the quote time check before admission. The owner received a failure reply and the lease was released. The unused marker does not authorize a repeat.
+
 ## r82 short note cutover
 
 December 14, 2026 · The [reviewed stock procedure](dot-note2-self.md) at `89650a96` was installed for one new 10–11 second primary owner SELF quote. The first maintenance attempt stopped before either write when a prerequisite could not be reconfirmed. The lease was released and the unchanged r81 state reconciled. After fresh checks the portable and native copies were each saved once under the exclusive parent guard. Both matched after release with expiry zero. HA stayed on 0.0.249. The later readback confirmed idle queues, no outstanding actions, prior markers still consumed and the new marker unused. The assignment, three pins, grants, schedules, other accounts and long route were preserved.

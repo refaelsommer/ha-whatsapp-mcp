@@ -1,5 +1,8 @@
 # Active goal · Fast transcription and two-way Codex project answers
 
+- [x] Reconcile the r82 timestamp rejection before media. The recorded receipt was for failure only.
+- [ ] Verify the timestamp contract on synthetic evidence before considering another owner test. Do not replay or invite a retry.
+
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 
 **December 14 follow-up.** After the two prior trials closed, the owner selected a [one-job short note](voice-whole-note.md). The original releases remain consumed. Keep the long and project work separate. [Local comparison](voice-performance.md#whole-note-comparison--december-14).

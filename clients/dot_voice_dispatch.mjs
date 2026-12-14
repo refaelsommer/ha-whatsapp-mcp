@@ -143,6 +143,27 @@ function noteCalls(invoke,guard,clock,decode,stock){
     close:()=>{closed=true;bytes?.fill(0)}}
 }
 
+// Parse only the trusted field's documented clock. Never infer a unit by
+// magnitude, round a wake into the future or substitute the time of inspection.
+function instantMs(value){
+  const m=typeof value==='string'&&/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value)
+  if(!m||value.endsWith('-00:00'))return NaN
+  const day=Date.parse(m[1]+'T00:00:00Z')
+  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==m[1])return NaN
+  return Date.parse(value)
+}
+
+// For adapters with authenticated Slack decimal seconds and a pinned HA
+// automation_revision.updated_at. Do not feed milliseconds into this adapter.
+export function stockClockBounds(updatedAt,slackSeconds){
+  const activated_ms=instantMs(updatedAt)
+  const parts=typeof slackSeconds==='string'&&/^(\d{10})\.(\d{6})$/.exec(slackSeconds)
+  check(Number.isSafeInteger(activated_ms)&&parts)
+  const received_ms=Number(parts[1])*1000+Number(parts[2].slice(0,3))
+  check(activated_ms>0&&received_ms>activated_ms)
+  return {activated_ms,received_ms}
+}
+
 // The journal tools on 0.0.249 use a single JSON text block. Media operations
 // still require structuredContent. Never parse quoted text as a journal.
 function journal(raw){
@@ -161,7 +182,7 @@ function journal(raw){
 export function createStockNoteDispatch(options){
   const {checkpoint_get:snapshot,automation_action:action,person_a__message_context:context}=options.tools
   const activated=options.route.activated_ms // trusted release boundary, never supplied by Slack
-  check([snapshot,action,context].every(f=>typeof f==='function')&&Number.isSafeInteger(activated)&&activated>0)
+  check([snapshot,action,context].every(f=>typeof f==='function')&&Number.isSafeInteger(activated)&&activated>=1e12&&activated<1e13)
   const key='personal-whatsapp-assistant', action_key='note2-r82'
   const evidence=Object.freeze({note2_release:'r82-7d513a4c'})
   const admit=async(a,guard,received,stage)=>{
@@ -197,8 +218,7 @@ export function createStockNoteDispatch(options){
     stage('quote_time_missing')
     check(typeof row.timestamp==='string'&&row.timestamp.length>0)
     stage('quote_time_format')
-    check(match(row.timestamp,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/))
-    const sent=Date.parse(row.timestamp)
+    const sent=instantMs(row.timestamp)
     check(Number.isFinite(sent))
     stage('quote_before_or_at_release')
     check(sent>activated)

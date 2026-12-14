@@ -4,6 +4,12 @@ The r82 owner request reached start after 17.655 s from Slack and the connector 
 
 **December 14** · [r82 readiness](multi-account.md#r82-short-note-cutover) was checked separately from speech recognition and delivery. No end-to-end speed claim follows from the installation or the synthetic results.
 
+## Quote clock contract
+
+The worker source pinned in the base Dockerfile (upstream cae6b92e, archive SHA verified) routes message_context through toMessages and formatUnix. It formats the stored integer Unix seconds in UTC with RFC 3339. The quote therefore has second precision. The portable revision timestamp can have fractional seconds. A trusted Slack receipt expressed as decimal Unix seconds needs an explicit conversion before comparison with milliseconds.
+
+The offline stockClockBounds adapter accepts only an authenticated release timestamp with zone and a separate decimal seconds string with six fractional digits. Floor the latter to milliseconds. Keep an already validated millisecond clock separate. Never use current time in place of receipt, guess units or shift a timestamp to compensate for skew. Enforce the original strict lower bound and inclusive upper bound. The unmodified 0.0.249 code with a temporary journal passed using an invented second-resolution quote and converted wake. This proves compatibility of the reference handler only. The actual failed comparison was not logged.
+
 ## Ordinary short request on December 14
 
 At 20:08 Israel time the ordinary SELF route on r81 could not locate the exact r74 private manifest. The request stopped before worker launch and private audio access. The failure reply, completion reaction and lease release were confirmed. No transcription time was recorded.

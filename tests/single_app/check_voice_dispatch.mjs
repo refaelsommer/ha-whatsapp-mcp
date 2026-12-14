@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
-import {createVoiceDispatch,createStockNoteDispatch} from '../../clients/dot_voice_dispatch.mjs'
+import {createVoiceDispatch,createStockNoteDispatch,stockClockBounds} from '../../clients/dot_voice_dispatch.mjs'
 
 const epoch=1800000000, event_ref='1'.repeat(32), marker='DOT-WA-INVOKE PERSONAL_A SELF'
 const self='10000000000@s.whatsapp.net', source='SOURCE_1', token='synthetic_'.repeat(4)
@@ -51,6 +51,7 @@ function fixture(fault='',stock=false,journal=[]){
         if(fault==='revoked_quote')valid=false
         if(fault==='old_quote')row.timestamp=new Date(route.activated_ms).toISOString()
         if(fault==='future_quote')row.timestamp=new Date(time+10000).toISOString()
+        if(fault==='whole_seconds')row.timestamp=row.timestamp.replace('.000Z','Z')
         if(fault==='bad_date')row.timestamp='not-a-date'
         if(fault==='offset')row.timestamp=new Date(epoch*1000-5000+7200000).toISOString().replace('Z','+02:00')
         if(fault==='missing_date')delete row.timestamp
@@ -418,4 +419,16 @@ test('bounded duplicate history never evicts a live source and expires with the 
   f.wake.received_ms+=30*60*1000
   assert.equal((await notice(257)).state,'reconcile')
   assert.equal(f.calls.length,257)
+})
+
+test('stock clock binding preserves release milliseconds and floors Slack microseconds',async()=>{
+  const release='2026-01-01T10:00:00.380Z', wake='1767261663.123999'
+  assert.deepEqual(stockClockBounds(release,wake),{activated_ms:1767261600380,received_ms:1767261663123})
+  assert.deepEqual(stockClockBounds('2026-01-01T12:00:00.380+02:00',wake),stockClockBounds(release,wake))
+  for(const bad of [1767261663.123999,'1767261663123','1767261663','1767261600.380000','bad'])
+    assert.throws(()=>stockClockBounds(release,bad))
+  for(const bad of ['2025-02-29T10:00:00Z','2026-01-01T10:00:00','2026-01-01T24:00:00Z',
+    '2026-01-01T10:00:00-00:00','1767261600',null])
+    assert.throws(()=>stockClockBounds(bad,wake))
+  assert.equal((await fixture('whole_seconds',true).go()).state,'delivered')
 })

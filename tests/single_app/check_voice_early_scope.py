@@ -92,7 +92,7 @@ class EarlyScope(TestCase):
             if row['id'] == 'source':
                 row.update(reply_to=self.quote,text=self.text)
             else:
-                row.update(media_type='audio',timestamp=(datetime.now(timezone.utc)-timedelta(seconds=5)).isoformat())
+                row.update(media_type='audio',timestamp=(datetime.now(timezone.utc)-timedelta(seconds=5)).strftime('%Y-%m-%dT%H:%M:%SZ'))
             value = dict(chat_jid=chat,target_index=0,messages=[row])
         elif name == 'set_invocation_reaction':
             value = dict(chat_jid=chat,message_id='source',removed=False)

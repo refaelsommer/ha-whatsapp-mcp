@@ -395,3 +395,7 @@ The [personal SELF test procedure](dot-short-self.md) uses a fixed sequence of o
 | Automatic language, same English input | 1.717 s | 16.633 s | 30.447 s | 33.029 s |
 
 Both passed with a fresh two-page public proof, six ordered events, 14 physical data writes, one simulated read, two simulated authorization checks and one simulated recognition receipt. The terminal exited cleanly. The auto trial also verified that withdrawing permission after closure prevented delivery. The separate abort at the read boundary returned no text or reports and left no process. These measurements exclude WhatsApp admission, time before cell submission, live RPC latency and final delivery. They do not establish Hebrew accuracy. Two additional local regressions cover multi-frame 38,000 and 196,608 byte pages. All five CI jobs passed at 55b6e957.
+
+### r79 first owner attempt · December 14
+
+The actual one-time attempt consumed its marker and returned a failure receipt with the final reaction and lease release. No private audio was read. A same-budget diagnostic reproduced a pre-ready sealed attestation refusal. Two independent hash checks found a changed Python executable behind the original venv symlink. The version label had stayed the same. The previous generic exit cannot identify the original failing predicate. See the [latency investigation and proposed comparison](voice-latency-review.md). No long-worker rollout is part of this fix.

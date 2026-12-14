@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 import sqlite3
 
+import audio_transfer
 from assignments import PREFIX, RESPONDER
 from member_contract import TOOL_NAMES
 from responder_context import grok_request
@@ -26,6 +27,8 @@ class GrokRuntime:
                 from context_sync import GROK_RESTORE, GROK_READY
                 entries = [entry for entry in entries if entry['name']!=GROK_RESTORE['name']]
                 entries.extend(deepcopy([GROK_RESTORE,GROK_READY]))
+        if audio_transfer.supports_probe(self.catalog):
+            entries.append(deepcopy(audio_transfer.PROBE))
         for entry in entries:
             if entry['name'].endswith('__invocation_start'):
                 entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
@@ -34,6 +37,8 @@ class GrokRuntime:
     def call_tool(self, name, args):
         if not isinstance(name, str) or name.endswith('__get_invocation_audio'):
             raise ValueError('Invalid tool name')
+        if name == audio_transfer.PROBE['name'] and audio_transfer.supports_probe(self.catalog):
+            return audio_transfer.probe(args)
         if self.member and name in TOOL_NAMES:
             return self.member.call_tool(name,args)
         is_start = name.endswith('__invocation_start')

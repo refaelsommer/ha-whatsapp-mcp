@@ -135,6 +135,11 @@ PROBE = dict(name='check_audio_transfer',
              annotations=dict(readOnlyHint=True))
 
 
+def supports_probe(catalog):
+    routes = getattr(catalog, 'routes', None)
+    return isinstance(routes, dict) and any(k.endswith('__get_approved_chat_media') for k in routes)
+
+
 def probe(args):
     if (not isinstance(args, dict) or set(args) != {'byte_limit'}
             or type(args['byte_limit']) is not int or args['byte_limit'] not in PROBE_SIZES):

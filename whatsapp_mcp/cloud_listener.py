@@ -197,9 +197,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'error':{'code':code, 'message':message}})
         if not isinstance(params, dict):
             return error(-32602, 'Invalid parameters')
-        routes = getattr(catalog, 'routes', None)
-        can_probe = (catalog is self.server.catalog and isinstance(routes, dict)
-                     and any(k.endswith('__get_approved_chat_media') for k in routes))
+        can_probe = catalog is self.server.catalog and audio_transfer.supports_probe(catalog)
         if method in ('initialize','ping','tools/list'):
             self.trace_operation = method
         elif method == 'tools/call':

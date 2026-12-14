@@ -53,6 +53,22 @@ class CloudListener(unittest.TestCase):
             import voice_outcome
             server.dot = True
             import base64, hashlib
+            from grok_runtime import GrokRuntime
+            catalog.context_sync = None
+            catalog.list_tools.return_value = []
+            catalog.routes = {media: object()}
+            grok = GrokRuntime(catalog)
+            self.assertIn('check_audio_transfer', [t['name'] for t in grok.list_tools()])
+            for reply in (grok.call_tool('check_audio_transfer', dict(byte_limit=5242880)),
+                          call('check_audio_transfer', byte_limit=5242880)['result']):
+                payload = reply['structuredContent']
+                raw = base64.b64decode(payload['base64'], validate=True)
+                self.assertEqual(len(raw), 5242880)
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), payload['sha256'])
+                self.assertEqual(payload['sha256'], payload['chunk_sha256'])
+            self.assertIn('error', call('check_audio_transfer', byte_limit=5242881))
+            catalog.routes = {}
+            self.assertNotIn('check_audio_transfer', [t['name'] for t in grok.list_tools()])
             self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
             self.assertIn('error',call('check_audio_playback',byte_limit=999999))
             wide = call('check_audio_playback',byte_limit=196608)['result']['structuredContent']

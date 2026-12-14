@@ -193,6 +193,13 @@ def _load_model(folder, hashes, *, num_workers=1, cpu_threads=2):
                          num_workers=num_workers, local_files_only=True)
 
 
+def _transcribe(model, audio, language):
+    # One beam search per window. Keep provider sampling retries separate
+    # from the shared pipeline's bounded recovery for transient local errors.
+    return model.transcribe(audio, language=language, beam_size=5, temperature=0.0,
+                            condition_on_previous_text=False, vad_filter=False)
+
+
 def _recognize(model, pcm, language, metrics=None):
     import numpy as np
     audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768
@@ -203,8 +210,7 @@ def _recognize(model, pcm, language, metrics=None):
         raise Failure('no_speech')
     audio = audio[max(0, active[0]*frame - RATE//2):(active[-1]+1)*frame + RATE//2]
     try:
-        segments, _ = model.transcribe(audio, language=language, beam_size=5,
-                                       condition_on_previous_text=False, vad_filter=False)
+        segments, _ = _transcribe(model, audio, language)
         text = ' '.join(_segment_text(segments, metrics)).strip()
     except OSError as exc:
         # Only a confirmed local resource error, never an ambiguous pipe failure.

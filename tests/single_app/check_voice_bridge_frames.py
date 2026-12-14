@@ -7,14 +7,28 @@ from threading import Thread
 from time import monotonic, time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'clients'), str(ROOT/'whatsapp_mcp')]
+from dot_voice_worker import _transcribe
 from dot_voice_bridge import FRAME_LIMIT, _Link, run
 from dot_voice_parallel import ParallelSession
 from voice_audio import chunk
 from voice_pipeline import Failure
+
+
+class RecognitionSettings(unittest.TestCase):
+    def test_one_beam_search_without_sampling_fallback(self):
+        for language in ('en', 'he', None):
+            with self.subTest(language=language):
+                model = Mock()
+                samples = object()
+                result = _transcribe(model, samples, language)
+                self.assertIs(result, model.transcribe.return_value)
+                model.transcribe.assert_called_once_with(
+                    samples, language=language, beam_size=5, temperature=0.0,
+                    condition_on_previous_text=False, vad_filter=False)
 
 
 class ControlDeadline(unittest.TestCase):

@@ -264,3 +264,18 @@ The next integration needs a pinned executable wrapper supplying local callbacks
 ### Combining archive verification
 
 In the staged HA implementation, each eligible verification uses one account-local reader process for the two related queries. See [authorization boundaries](voice-architecture.md#staged-combined-archive-check). In 30 locally interleaved comparisons using a disposable synthetic SQLite fixture and fresh isolated Python 3.14.6 readers, the median for two process launches was 73.997 ms versus 37.579 ms combined. This Mac benchmark used the same operating-system user. It does not measure HA worker UID changes, connector delay, pre-cell assembly or speech recognition. Compare the actual server-side verification intervals separately after rollout.
+
+### Matched short-note worker comparison
+
+At 22688457 the private cloud tested the hardened 17,050-byte peer in four otherwise idle, sealed processes with a generated 13,978-byte, 11-second clip. The one-part setting was the only difference. Authorization and receipts were simulated locally. Each run had one read, two verifications, one ordered recognition report and one confirmed stop. All four raw and normalized transcript hashes matched.
+
+| Run order | CPU threads | Total seconds | First grant to next verification request, seconds |
+| --- | ---: | ---: | ---: |
+| A1 | 1 | 13.301 | 4.154 |
+| B1 | 2 | 11.348 | 2.488 |
+| B2 | 2 | 11.419 | 2.542 |
+| A2 | 1 | 12.834 | 3.921 |
+
+Two threads saved 1.684 seconds on average across the integrated synthetic worker and 1.523 seconds between the grant and next verification request, including bridge handling. Keep two threads for the staged single-part configuration. These results do not measure attachment, hosted controller assembly, HA calls or WhatsApp delivery. After a separate simulated revocation immediately after verified process exit, the peer withheld the result despite an earlier mock receipt.
+
+The trusted hosted caller must still validate commands, authority, deadlines and ordered receipts independently. A second local process cannot provide the caller's live authority. The observed host surface has no authenticated static template or version-pinned callable that binds those callbacks to the preinstalled peer. Do not promote by forwarding arbitrary requests or copying the controller into a new invocation.

@@ -1,6 +1,6 @@
 # WhatsApp voice latency review · 14 December 2026
 
-**Decision for discussion after the short test.** Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No architecture change is approved by this review.
+**Decision for discussion.** Both one-use trials have ended. Further implementation and live testing are on hold. Keep one recording, one download, one authorized job and one model per private job. Use a complete note for short speech. For long speech, compare a single logical recording processed sequentially and in local batches against today's individually prepared parts. Keep transfer limits independent of how the recognizer splits speech. No architecture change is approved by this review.
 
 ## Baseline immediately before long recordings
 
@@ -30,6 +30,25 @@ Start timing at the owner's **reply requesting transcription**. The gap between 
 
 The r79 attempt ended with a failure notice. The receipt does not establish transcript delivery. A later isolated reproduction found a changed resolved Python executable despite the same version label. The original process emitted no diagnostic stage. This is strong evidence of a launch blocker but cannot retroactively identify its exact exit check. Timing and correctness are separate issues. See the [test evidence](voice-performance.md#one-page-terminal-acceptance--december-14).
 
+## SHORT2 timing
+
+One owner trial with an 11-second note. Values are rounded, relative to the first Slack receipt. Delivery from the phone to Slack is unmeasured. The last row is a failure receipt.
+
+| Milestone | Elapsed | Since prior milestone |
+|---|---:|---:|
+| Dot called start | 54.2 s | 54.2 s |
+| HA accepted | 61.5 s | 7.3 s |
+| Preparation notice confirmed | 107.4 s | 45.9 s |
+| Private host stage entered | 162.8 s | 55.4 s |
+| Runtime ready | 169.6 s | 6.8 s |
+| Public recognition proof complete | 185.8 s | 16.2 s |
+| Private read | 191.6 s | 5.8 s |
+| Failure reply receipt | 215.7 s | 24.1 s |
+
+About 75% of the measured wait elapsed before the host stage began. This includes dispatch, admission, progress and orchestration. The split between necessary and avoidable time is unknown. The [private response failed validation](voice-performance.md#r80-owner-trial) before private recognition. No duration for transcribing this note can be inferred. The public proof took 23.0 seconds from host entry, including readiness.
+
+**First design decision.** Compare the current general responder with a dedicated, already installed private voice service receiving one scoped job. Verify that the approved platform can actually bind it to the original authorized request without composing an executable controller on each wake. If the same wake and handoff remain, replacing the recognizer alone leaves the largest measured intervals intact. Separate the fixed cost of the one-use trial from normal processing. For a short note, show preparation until the private worker actually accepts it. A single final transcript can replace intermediate percentages. All are proposals for review.
+
 ## Four distinct kinds of splitting
 
 1. **WhatsApp download.** [decoded_stream](../whatsapp_mcp/voice_transcription.py) retrieves one attachment and decodes it once on HA. [prepare](../whatsapp_mcp/voice_audio.py) then encodes separate Ogg/Opus files. All must be prepared before this implementation returns the tuple. Dot performs speech recognition privately. Grok has a different provider.
@@ -53,7 +72,7 @@ The r79 attempt ended with a failure notice. The receipt does not establish tran
 
 ## Proposed decision sequence
 
-1. **Measure one repaired 10–11 s owner trial.** Record arrival, admission, notice, host attach, checks, public proof, first actual byte, final byte, decode, inference, each verification, report, render and receipt. Log duration, stage, counts and safe failure categories only. Use one monotonic clock per process and correlate boundaries with uncertainty. Do not sum overlapping stages. Keep one-use test overhead visible.
+1. **Owner trial completed without a transcript.** The timings above cover the observed portion. A future benchmark would need arrival, admission, notice, host attach, checks, public proof, first actual byte, final byte, decode, inference, each verification, report, render and receipt. Log duration, stage, counts and safe failure categories only. Use one monotonic clock per process and correlate boundaries with uncertainty. Do not sum overlapping stages. Keep one-use test overhead visible.
 2. **Stop and review with the owner.** Decide what latency and accuracy are acceptable for short and long notes before further implementation. The preferred starting point is a single fixed call on the approved private cloud if the host supports it. Check for a trusted persistent installation and parallelize independent read-only prerequisites. Keep current fresh proof and all authorization checks unless their replacement is separately reviewed. Compare an installation check at deployment plus a lightweight per-request integrity check only as a proposed alternative. No reuse of an invocation token or an audio session.
 3. **Compare transport independently.** Hold model and PCM fixed. Compare today's re-encoding and per-part release to one logical compressed stream over bounded pages. Count actual bytes, physical writes, authorization calls, waiting, overlap and cleanup. Check the smallest note first. One logical stream requires a reviewed way to verify and revoke access throughout transfer. It cannot be enabled by concatenating current containers or skipping per-part checks.
 4. **Compare recognition independently.** Test the current worker, one whole-file sequential call, and one whole-file batched call at widths 2, 4, 6 and 8 as memory allows. Measure cold and warm starts separately, randomized repeated order and no competing workloads. Include short, dense 20-minute and actual 45-minute controls, sparse speech, Hebrew, English and mixed speech. Check beginning/end and boundary words, names, negations, numbers, omissions, repetitions, language detection, word error rates and translation fidelity. Preserve timestamped partial gaps and cancellation. A previous 45-minute timing test passed transport but missed an exact phrase marker, so duration support alone is insufficient.

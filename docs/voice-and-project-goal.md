@@ -2,6 +2,8 @@
 
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 
+**December 14 pause.** The short owner trial is complete and failed. No further test, rearm, rollout or long-recording implementation pending the design discussion. The following describes the deferred program.
+
 ## Required order
 
 1. Finish the transcription work first. This includes hosted acceptance, active controller and MCP backup parity, the long and 45-minute checks, cancellation, ordered results, synthetic progress and translation checks. The owner will test real WhatsApp delivery later. That manual test does not block the next step. Keep the cancelled recording untouched.
@@ -112,7 +114,7 @@ The owner prioritized an actual short personal SELF transcription and receipt. L
 
 - [x] Separate the hosted authority from the reusable [one-page terminal](../scripts/dot-voice-build/README.md#short-note-terminal-candidate). Verify the CLI with simulated service responses, including corrupted pages, lease reserve, refusal, unconfirmed close and incorrect receipt. Check the outer frame sequence and independent byte verification.
 - [x] Prove the exact one-page candidate and caller in the managed cloud with a fresh public control, synthetic short input, and cancellation. See [hosted measurements](voice-performance.md#one-page-terminal-acceptance--december-14).
-- [x] Active r79 and matching portable copy verified after release of the maintenance lease. One primary SELF attempt is ready under the [one-time protocol](dot-short-self.md). No consumption was recorded during maintenance. This is readiness, not a verified live transcript.
+- [x] Active r79 and matching portable copy verified after release of the maintenance lease. One primary SELF attempt was initially armed under the [one-time protocol](dot-short-self.md). No consumption was recorded during maintenance. This is readiness, not a verified live transcript.
 - [ ] Measure start, preflight, time to first scoped read, recognition, one original-chat finish, provider receipt and lease release on the new request. No synthetic run counts as delivery.
 
 ### Queued after short release · December 14
@@ -139,4 +141,4 @@ The primary r79 attempt was consumed. Its verified receipt was a failure message
 
 ### December 14 · recovered short trial
 
-The first primary SELF attempt ended before private audio and remains consumed. Dot and MCP r80 matched after the maintenance lease was released. Queues were empty before and after. Assignments, pins, scopes and the existing journal were preserved. The [SHORT2 override](dot-short-self.md#december-14--active-r80-override) was unused at readback. One fresh owner test is ready. Actual transcript delivery and end-to-end latency are unverified. Pause implementation after the test for the [design review](voice-latency-review.md).
+The first primary SELF attempt ended before private audio and remains consumed. Dot and MCP r80 matched after the maintenance lease was released. Queues were empty before and after. Assignments, pins, scopes and the existing journal were preserved. The [SHORT2 override](dot-short-self.md#december-14--active-r80-override) was unused at readback. The subsequent [owner trial](voice-performance.md#r80-owner-trial) consumed it. The public proof passed, but Dot rejected the private response before recognition. Only a failure notice was delivered. Both trials are closed. Hold further changes and testing for the [design review](voice-latency-review.md).

@@ -1,6 +1,6 @@
 # Short SELF v1 · native operation sequence
 
-This is a narrowly selected candidate for an owner-initiated acceptance test. The release unit is this fixed sequence plus the installed da1b8201 CLI and sealed service 83529014. Use existing first-party hosted tool calls directly. No arbitrary script loader, generated replacement controller, child-chosen operation, copied credential or alternate destination. A stored instruction is not by itself evidence that the host can invoke the procedure.
+**Closed after the [r80 owner trial](voice-performance.md#r80-owner-trial). Both one-use markers are consumed. No test is open.** The following is the historical procedure. The release unit is this fixed sequence plus the installed da1b8201 CLI and sealed service 83529014. Use existing first-party hosted tool calls directly. No arbitrary script loader, generated replacement controller, child-chosen operation, copied credential or alternate destination. A stored instruction is not by itself evidence that the host can invoke the procedure.
 
 ## December 14 · active r80 override
 

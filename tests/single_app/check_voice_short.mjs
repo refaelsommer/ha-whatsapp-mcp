@@ -13,10 +13,10 @@ const entry=fileURLToPath(new URL('../../clients/dot_voice_short.mjs',import.met
 const sample=readFileSync(new URL('../../whatsapp_mcp/audio_check_wide.ogg',import.meta.url))
 const short=sample.subarray(0,13978) // Only tests framing and integrity.
 const hash=data=>createHash('sha256').update(data).digest('hex')
-const manifest='b'.repeat(64), digest=hash(short)
+const manifest='b'.repeat(64)
 const encode=data=>JSON.stringify(data).replace(/[^ -~]/g,c=>
   '\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'\n'
-const identity={part:0,part_sha256:digest},text='בדיקת תמלול'
+const text='בדיקת תמלול'
 function page(bytes,byte_offset,end) {
   const chunk=bytes.subarray(byte_offset,byte_offset+196608)
   const next=byte_offset+chunk.length, complete=next===bytes.length
@@ -26,7 +26,9 @@ function page(bytes,byte_offset,end) {
     ...(!complete?{next_byte_offset:next}:{})}
 }
 
-async function trial(fault='') {
+async function trial(fault='',bytes=short) {
+  const digest=hash(bytes),identity={part:0,part_sha256:digest}
+  let fragments=''
   const expiry=Math.floor(Date.now()/1000)+({expired:-1,reserve:65}[fault]??240)
   const child=spawn(process.execPath,['--disallow-code-generation-from-strings',entry,
     manifest,String(expiry),'he'],{env:{LANG:'C.UTF-8'},timeout:6000})
@@ -35,7 +37,7 @@ async function trial(fault='') {
   child.stderr.on('data',chunk=>{stderr+=chunk})
   const receipt={...identity,state:'reported',stage:'recognition',completed:1,gaps:0,
     progress_percent:100,lease_expires:expiry}
-  const replies=[{...page(short,0,11000),window:8,lease_expires:expiry},
+  const replies=[{...page(bytes,0,11000),window:8,lease_expires:expiry},
     {...identity,state:'authorized'},{...identity,state:'authorized'},receipt]
   const commands=[['next',0,0],['check',0,digest],['check',0,digest],['result',0,digest]]
   const outcome={parts:1,completed:1,gaps:0,last_part:0,last_part_sha256:digest,
@@ -86,7 +88,13 @@ async function trial(fault='') {
           assert.equal(frame.seq,++seq)
           assert.equal(frame.sha256,hash(frame.data))
           if(frame.data) {
-            const sent=JSON.parse(frame.data)
+            fragments+=frame.data
+            if (!fragments.endsWith('\n')) {
+              reply({data:'',seq,sha256:hash('')})
+              continue
+            }
+            const sent=JSON.parse(fragments)
+            fragments=''
             assert.equal(sent.id,++id)
             assert.deepEqual(sent.reply,replies[id-1])
           }
@@ -140,5 +148,11 @@ for(const [fault,max] of Object.entries({expired:0,fixture:1,multipart:3,damaged
   reserve:2,stale:3,extra:4,revoked:5,receipt:6,unconfirmed:6,oversized:6})){
   test('short caller stops on '+fault+' without replay or text',async()=>{
     assert.deepEqual(await trial(fault),steps.slice(0,max))
+  })
+}
+
+for (const count of [38000,196608]) {
+  test('one complete page across multiple terminal frames at '+count+' bytes',async()=>{
+    assert.deepEqual(await trial('',sample.subarray(0,count)),steps)
   })
 }

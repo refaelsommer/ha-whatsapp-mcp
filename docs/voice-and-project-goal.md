@@ -4,8 +4,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 ## Required order
 
-1. Finish the transcription work first. This includes hosted acceptance, active controller and MCP backup parity, the long and 45-minute checks, cancellation, ordered results, visible progress, translation, and a timed fresh authorized owner run through verified WhatsApp delivery and lease release. Keep the cancelled recording untouched.
-2. Only after all transcription checks pass, resolve the outstanding three-part project lookup recorded in the private companion. Until then, defer investigation, project contact, rule changes and lookup tests for that item. Keep the overall goal open. Verify the fix through the original authorized WhatsApp route with one correlated project answer, an accurate explanation for unavailable portions, a receipt and release. Preserve member and owner boundaries without hardcoded field or URL exceptions.
+1. Finish the transcription work first. This includes hosted acceptance, active controller and MCP backup parity, the long and 45-minute checks, cancellation, ordered results, synthetic progress and translation checks. The owner will test real WhatsApp delivery later. That manual test does not block the next step. Keep the cancelled recording untouched.
+2. After the automated transcription checks and deployment verification pass, resolve the outstanding three-part project lookup recorded in the private companion. Until then, defer investigation, project contact, rule changes and lookup tests for that item. Keep the overall goal open. Verify the fix through the original authorized WhatsApp route with one correlated project answer, an accurate explanation for unavailable portions, a receipt and release. Preserve member and owner boundaries without hardcoded field or URL exceptions.
 
 ## Work assignments
 
@@ -33,5 +33,6 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Verify 0.0.249 on HA and discovery of the window on all three hosted routes. The exact private helper passed the wide generated speech check and a separate 12-part test with a silent gap and simulated callbacks. Active decoding cancellation reaped the test child.
 - [x] Exercise the duplex controller against the HA service offline with real generated Opus and simulated speech recognition. Hold the first progress receipt while the eighth part continues downloading. Reject a changed receipt without a duplicate report.
 - [x] Recheck the serialized terminal protocol using anonymous pipes with 60 wide/partial pages at exactly 45 minutes, real FFmpeg and simulated recognition. All 20 reports were accepted in order. Separate raw terminal tests cover echo rejection, checksums, sequence and fragmentation.
-- [ ] Verify the installed private adapter, hosted controller, matching backup and fresh owner-authorized end-to-end delivery. Never replay a cancelled recording.
-- [ ] Record measured results, deployment limits and unresolved issues. Keep the goal open until both end-to-end checks pass.
+- [ ] Verify the installed private adapter, hosted controller, matching backup and synthetic progress and translation behavior. Never replay a cancelled recording.
+- [ ] Separate owner test when available. Time a fresh authorized run through actual WhatsApp delivery and lease release. Do not wait for this test before starting the deferred lookup.
+- [ ] Record measured results, deployment limits and unresolved issues. Track manual delivery separately and do not claim it from synthetic results.

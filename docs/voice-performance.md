@@ -425,3 +425,26 @@ The one-use trial consumed its own marker. The retired selector had no effect on
 The [server](../whatsapp_mcp/voice_service.py) emits recognition progress at zero immediately after preparation, before the caller validates the first page. The [display code](../whatsapp_mcp/voice_stages.py) renders this as the beginning of part one. This explains the apparent start on the phone. It cannot attest a running recognizer.
 
 The [one-page client](../clients/dot_voice_short.mjs) accepts an omitted gap count or zero. The staged server returns the gap count and a [renewed expiry](../whatsapp_mcp/voice_window.py). The [framing mock](../tests/single_app/check_voice_short.mjs) omits the count and reuses a fixed expiry. These differences are coverage questions, not an identified cause. A reviewed comparison should include an explicit zero, a refreshed server expiry with an unchanged local deadline, omitted continuation keys, and separate negative cases for timing, completion, type, offset, size and hash. Retain only bounded outcome labels and stage timings. Never log incoming audio, identifying data or raw responses. See [timing and plan](voice-latency-review.md#short2-timing).
+
+## Hosted whole-note rehearsal · December 14
+
+Staged `451d5e29` on the approved private host with the independently verified recovery runtime. The private application uses a local pinned copy of the public fixture and independently fetches its two current hosted pages. Those steps overlapped. The first synthetic note was 13,978 bytes long and used automatic language detection. One page, two mock checks, one mock report and a clean exit returned the expected normalized phrase with the real offline model.
+
+| Stage | Observed seconds |
+| --- | ---: |
+| Initial integrity check, outside launch | 2.307 |
+| Installed public proof and closure from launch | 10.211 |
+| Hosted two-page check from launch | 17.006 |
+| Private approval write through recognized event | 10.557 |
+| Decoder within that interval | 0.094 |
+| Model load within that interval | 2.651 |
+| Recognition within that interval | 3.949 |
+| Launch to verified cleanup, success case | 28.378 |
+
+Do not sum the overlapping public proofs or add the decoder and model times twice. A separate cancellation at the verification request produced no grants, text or reports and left no worker. Its total time was 11.089 seconds. No live WhatsApp connector operation was included. This cannot predict the time spent waking the responder, checking a real owner request, making authenticated calls or delivering the final reply.
+
+The five checks in [CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49344645227) passed including packaged x86 and ARM preparation. The Linux-only terminal cases exercised an 11-second and a two-minute recording through the job ledger with simulated speech output, refused access, a wrong report and cancellation during worker execution. The separately measured real model used the shorter synthetic input only.
+
+### Stock-format hosted trial
+
+Before r81 activation, the approved generated 11-second speech was re-encoded at the stock 24 kb/s setting. Its 34,071 bytes needed two terminal fragments but only one connector page and one recognition. The known phrase matched, both mock authorizations and one report succeeded, and cleanup confirmed exit 0. Launch to cleanup took 22.237 seconds. Public recognition and fresh connector checks overlapped at 10.219 and 10.124 seconds respectively. First private grant through recognized took 10.561 seconds, including 94 ms for decoding, 2.320 seconds for loading the model and 4.578 seconds for recognition. This is one rehearsal with simulated private calls, not a measurement from WhatsApp request to receipt.

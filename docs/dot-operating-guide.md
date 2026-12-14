@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-**Short note trial** · Only the separately activated owner procedure may use the [installed whole-note entry](voice-whole-note.md). Retain the exact original authority, current public check, two private verifies, receipt, child closure and original finish. Stock 0.0.249 requires omission of `whole` and `window` for the compatibility trial. A newer read schema with `whole` can prepare one part up to 120 seconds. Do not infer installation or authorization from discovery.
+**Short note trial** · The [r81 pilot](voice-whole-note.md#single-use-compatibility-trial-on-00249) applies once to the authenticated primary owner in SELF. Only the separately activated owner procedure may use the [installed whole-note entry](voice-whole-note.md). Retain the exact original authority, current public check, two private verifies, receipt, child closure and original finish. Stock 0.0.249 requires omission of `whole` and `window` for the compatibility trial. A newer read schema with `whole` can prepare one part up to 120 seconds. Do not infer installation or authorization from discovery.
 
 Dot on 0.0.249 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. For the [parallel recognition option](voice-progress.md#parallel-recognition-candidate), keep one controller and report in order even when later parts finish first.
 
@@ -1581,4 +1581,4 @@ For audio, follow [the startup lease check](voice-progress.md#starting-under-the
 
 For enrolled audio, [bind any necessary renewal to the registered responder](voice-progress.md#resolve-the-renewal-key-from-the-accepted-route). The key of the native task receiving a wake can differ from the automation owning the accepted lease.
 
-The [Short SELF v1](dot-short-self.md) trials are closed. The responder and backup were verified at r80. SHORT1 is retired and SHORT2 was consumed. Keep the release marker in the original lane. Never reuse a consumed attempt or extend it to another source. See [acceptance status](voice-and-project-goal.md).
+The [Short SELF v1](dot-short-self.md) trials are closed. The previous responder and backup were verified at r80. SHORT1 is retired and SHORT2 was consumed. Keep the release marker in the original lane. Never reuse a consumed attempt or extend it to another source. See [acceptance status](voice-and-project-goal.md).

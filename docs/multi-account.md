@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Whole-note pilot
+
+The [single-use compatibility trial](voice-whole-note.md#single-use-compatibility-trial-on-00249) is installed on Dot only, against the existing 0.0.249 server. Both synthetic speech inputs passed. Before and after the guarded change the queues were idle. Following release of the parent maintenance lock, native and MCP r81 matched. Both older trials were consumed, the new marker was unused, and no change was made to other routines, journal entries, assignments, grants, schedules, accounts or the long route. A live transcript and send-to-reply time are still unverified. The server option for two-minute notes is branch-only. Grok keeps its own text provider.
+
 ## December 14, 2026 · Short recording startup
 
 Dot revision 75 and its MCP backup matched after an idle check. Only startup instructions changed. An 11.0065-second generated recording ran through the existing sealed worker in 8.328 seconds using one page, no extra lease renewal, two simulated checks and a simulated recognition receipt. Both processes exited cleanly. This excludes cloud attachment and WhatsApp delivery. A fresh owner request remains the live check. The separate preinstalled Node controller is still staged. See [startup policy](voice-progress.md#starting-under-the-original-owner-lease).

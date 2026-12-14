@@ -5,8 +5,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 **December 14 follow-up.** After the two prior trials closed, the owner selected a [one-job short note](voice-whole-note.md). The original releases remain consumed. Keep the long and project work separate. [Local comparison](voice-performance.md#whole-note-comparison--december-14).
 
 - [x] Verify one recording with 11, 60 and 120 seconds of generated speech and independently validate the stock single-part contract.
-- [ ] Verify real hosted recognition, cleanup and revocation with synthetic speech.
-- [ ] Confirm a scoped owner trial is active before testing. Acceptance requires a real same-chat transcript, receipt and release.
+- [x] Verify [real hosted recognition and cleanup](voice-performance.md#stock-format-hosted-trial) with synthetic speech and cancellation before the private grant.
+- [x] Confirm r81 and its matching backup with one unused primary SELF admission after release of the maintenance lease.
+- [ ] Verify a real same-chat transcript, receipt and release from the owner trial.
 - [ ] Verify the optional server read separately before enabling longer short notes.
 
 ## Required order

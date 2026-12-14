@@ -2,13 +2,14 @@
 
 ## Seven-minute candidate · 0.0.252
 
-The revised [complete transcript handoff](voice-progress.md#complete-transcript-handoff) requires a separate hosted check before any coordinated release. Local wire fragments still produce one reply.
+The revised [complete transcript handoff](voice-progress.md#complete-transcript-handoff) passed hosted synthetic checks. Local wire fragments still produce one reply.
 
 Staged only. Keep 0.0.251 and the current responder live pending joint acceptance. For an ordinary authorized Dot note, use the existing staged window of one and 196,608-byte invocation pages. Require one complete Ogg/Opus stream and one recognition through 420,000 ms. Maintain 1 MiB through 300 seconds and allow up to 1,310,720 bytes above 300 through 420 seconds. The existing 24 kb/s encoder produced 1,292,563 bytes at 420 s and failed the old 1 MiB guard. No change to bitrate, public proof, original 300 s lease, two authorizations, report, cleanup or same-chat finish. Longer input retains the existing separate path. Original file retrieval has its own independent 5 MiB pages.
 
 - [x] Synthetic preparation, exact decoding, mocked recognition and delivery, 11/300/420 s success and 421 s routing and rejection. Run `python3 -B tests/single_app/check_native_note.py` and `python3 -B tests/isolated-note/check_adapter.py`.
 - [x] Dot reported sealed synthetic recognition using app index `41809794225796245e55dd80b87f50c26038695b5f2a2538adfcc09df1469d95`. Dense 420 s speech used seven pages, one inference, 64.918 s ASR and 73.012 s local total. Three anchors matched, 18 edits across 1,289 reference words (1.396% WER). The 6,988-character transcript exceeds the previous 4,096-character finish limit. The 421 s input stopped before inference.
 - [x] Synthetic original-chat finish of 6,988 transcript characters plus prefix, with one simulated send, receipt and release. The candidate permits 8,192 characters including prefix only for synchronous native Dot owner finishes with the current worker’s complete one-part, gap-free report and active audio-bound invocation. Other replies keep the previous limit.
+- [x] Hosted terminal handoff at `f8381d0d` preserved 6,988 ASCII characters in one direct frame (~0.34 s) and 6,988 Hebrew characters across two private blocks (~2.64 s). Each produced one mock finish. A bad acknowledgment hash stopped without a finish. This check excluded recognition and WhatsApp. [All five server checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49419928878).
 - [ ] Confirm a real same-chat receipt and complete displayed text before claiming a supported WhatsApp network limit. Do not truncate, send a second message, switch engines or send media on failure.
 - [ ] Require idle queue, version and assignment checks plus exclusive maintenance guard before matching server and responder rollout. Verify both stored copies and runtime before releasing. Roll back together to 0.0.251 and the exact pre-cutover instructions and adapter under the same checks, preserving any subsequent unrelated rules, grants and checkpoints.
 

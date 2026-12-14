@@ -216,3 +216,5 @@ The existing Node supervisor can select `fixed-v1` as the last argument after wi
 | gap | Same as result with an explicit decode or recognition failure |
 
 The child has no operation for lease renewal, picking a route, sending a message or reporting translation. The caller retains startup, terminal status and delivery. A timeout never authorizes resending a frame. Wait for the active physical call to settle before the sole stop. Track unverified cleanup separately. See the [build checks](../scripts/dot-voice-build/README.md) before staging. No live binding is approved by these tests.
+
+For the hardened fixed peer, reject malformed responses before restricting returned fields. An ordinary page cannot carry a state or error code. Only an explicit processing response with the exact preparation code and retry interval permits another read. Hold terminal results, including partial text, until the original physical exchange settles, the supervisor confirms process exit, and authorization is checked again. A false exit result or a rejected termination is unverified cleanup. An already committed part receipt is never grounds to repeat the report after cancellation.

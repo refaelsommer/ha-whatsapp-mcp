@@ -24,7 +24,9 @@ const ids = longClips.map(digest)
 const text = part => 'תמלול ' + (part + 1)
 
 function session(t, mode, fixed=false) {
-  const short = mode === 'short'
+  const short = ['short','preparing','malformed','late-cancel'].includes(mode)
+  const gapIndex = mode === 'gap' ? 2 : -1
+  const missed = part => Number(gapIndex>=0 && part>=gapIndex)
   const parts = short ? 1 : 20
   const duration = short ? 11000 : 60500
   const clips = short ? [Buffer.alloc(34000, 1)] : longClips
@@ -85,6 +87,7 @@ function session(t, mode, fixed=false) {
       assert.equal(active, 0)
       child.stdin.end('!\n')
       assert.deepEqual(await exited, [0,null])
+      if (mode==='late-cancel') abort.abort()
     },
   }
   const config={call,leaseExpires,width,signal:abort.signal}
@@ -107,9 +110,14 @@ function session(t, mode, fixed=false) {
     if (action === 'read') {
       assert.deepEqual(args, {part, byte_offset:args.byte_offset,
         byte_limit:pageSize, window:width, progress_action:'read'})
+      if (mode==='malformed') return {...page(part,args.byte_offset),state:'denied'}
+      if (mode==='preparing' && calls.length===1) return {
+        state:'processing',error_code:'TRANSCRIPTION_PREPARING',window:width,
+        retry_after_seconds:1,lease_expires:expiry()}
       return page(part, args.byte_offset)
     }
-    assert.deepEqual(args, {...identity(part), progress_action:action})
+    const failure = part===gapIndex && action!=='verify' ? {failure_stage:'decode'} : {}
+    assert.deepEqual(args, {...identity(part), progress_action:action, ...failure})
     if (action === 'verify') {
       if (held && part === 0) overlap = true
       if (mode === 'revoke') return {error_code:'READ_NOT_GRANTED'}
@@ -119,13 +127,13 @@ function session(t, mode, fixed=false) {
       }
       return {state:'authorized', ...identity(part)}
     }
-    assert.equal(action,'recognized')
+    assert.equal(action,part===gapIndex?'gap':'recognized')
     if (mode === 'receipt') return {state:'reported', stage:'recognition', ...identity(part),
       part_sha256:ids[part+1], completed:1, progress_percent:5, gaps:0, lease_expires:expiry()}
     reports.push(part)
     current++
-    return {state:'reported', stage:'recognition', ...identity(part), completed:current,
-      progress_percent:current*100/parts, gaps:0, lease_expires:expiry()}
+    return {state:'reported', stage:'recognition', ...identity(part), ...failure,
+      completed:current-missed(part), progress_percent:(current-missed(part))*100/parts, gaps:missed(part), lease_expires:expiry()}
   }
 
   function send(fields) {
@@ -150,6 +158,10 @@ function session(t, mode, fixed=false) {
   }
 
   async function runWorker() {
+    if (mode==='malformed') {
+      send({op:'read',id:++seq,part:0,byte_offset:0})
+      return
+    }
     let nextRead
     for (let part=0; part<parts; part++) {
       let offset = 0
@@ -181,17 +193,19 @@ function session(t, mode, fixed=false) {
         send({op:'result',id:++seq,...identity(part), text:text(part)})
         return
       }
-      const receipt = await request('result',{...identity(part), text:text(part)})
+      const receipt = part===gapIndex
+        ? await request('gap',{...identity(part),start_ms:part*duration,end_ms:(part+1)*duration,failure_stage:'decode'})
+        : await request('result',{...identity(part), text:text(part)})
       assert.equal(receipt.state,'reported')
       assert.equal(receipt.part,part)
       assert.equal(receipt.part_sha256,ids[part])
-      assert.equal(receipt.progress_percent,(part+1)*100/parts)
+      assert.equal(receipt.progress_percent,(part+1-missed(part))*100/parts)
       if (nextRead) {
         assert.ok(overlap && held)
         unblock()
       }
     }
-    send({op:'done',completed:parts,gaps:0})
+    send({op:'done',completed:parts-missed(parts),gaps:missed(parts)})
   }
 
   return {
@@ -271,3 +285,34 @@ for (const mode of ['short','success','receipt','revoke','cancel']) {
     t.diagnostic(JSON.stringify(f.counts()))
   })
 }
+
+test('fixed commands preserve a confirmed gap, timestamps and all later parts',async t=>{
+  const f=session(t,'gap',true)
+  const result=await f.run()
+  await f.checkExit()
+  assert.equal(result.completed,19)
+  assert.equal(result.gaps,1)
+  assert.equal(f.calls.filter(k=>k==='gap').length,1)
+  assert.deepEqual(result.results[2],{part:2,start_ms:121000,end_ms:181500,failure_stage:'decode'})
+  assert.equal(result.results[19].text,text(19))
+})
+test('fixed commands wait for explicit preparation on the same page',async t=>{
+  const f=session(t,'preparing',true)
+  const result=await f.run()
+  await f.checkExit()
+  assert.equal(result.completed,1)
+  assert.deepEqual(f.calls,['read','read','verify','verify','recognized'])
+})
+test('fixed commands discard success if cancelled at verified process exit',async t=>{
+  const f=session(t,'late-cancel',true)
+  await assert.rejects(f.run(),e=>e.code==='cancelled' && e.cleanup_confirmed && !e.partial)
+  await f.checkExit()
+  assert.deepEqual(f.reports,[0])
+})
+test('fixed commands refuse conflicting denied state before audio transfer',async t=>{
+  const f=session(t,'malformed',true)
+  await assert.rejects(f.run(),e=>e.cleanup_confirmed && !e.partial)
+  await f.checkExit()
+  assert.deepEqual(f.calls,['read'])
+  assert.deepEqual(f.received,[])
+})

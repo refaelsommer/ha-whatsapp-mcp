@@ -58,9 +58,12 @@ export function voiceAuthority({call, current, width, leaseExpires, signal, now=
     try { r=await call(args,{signal}) } catch { check(false,'transport',at) }
     check(live(),'authorization')
     busy.delete(i)
-    const pending=next && r?.state==='processing' && r.error_code==='TRANSCRIPTION_PREPARING'
-    if (!r || r.error || r.isError || r.state==='failed' || (r.error_code && !pending)) {
-      const details=voiceFailureDetail(r||{})
+    // Reject ambiguous envelopes before projection can hide a state or error.
+    check(r && typeof r==='object' && !Array.isArray(r),'transport',at)
+    const pending=next && r.state==='processing' && r.error_code==='TRANSCRIPTION_PREPARING'
+    if (r.error || r.isError || r.state==='failed' || ('error_code' in r && !pending) ||
+        (next && 'state' in r && !pending)) {
+      const details=voiceFailureDetail(r)
       closed=true
       const code=details.error_code?'denied':'transport'
       throw Object.assign(Error(code),details,{code,substage:at,accepted_parts:head})
@@ -74,7 +77,7 @@ export function voiceAuthority({call, current, width, leaseExpires, signal, now=
         retryAt=now()+1000*delay
         return {window:width,state:'processing',error_code:r.error_code,retry_after_seconds:delay,lease_expires:r.lease_expires}
       }
-      check(r.state!=='processing' && r.part===i && r.byte_offset===offset &&
+      check(r.part===i && r.byte_offset===offset &&
         Number.isInteger(r.parts) && r.parts>i && r.parts<=20 && (total??r.parts)===r.parts &&
         typeof r.part_sha256==='string' && /^[a-f0-9]{64}$/.test(r.part_sha256))
       check((partial??r.part_sha256)===r.part_sha256 && Number.isInteger(r.part_start_ms) &&

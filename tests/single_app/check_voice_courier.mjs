@@ -280,3 +280,28 @@ test('a trusted finish consumes the live authority exactly once',async()=>{
   assert.equal(f.stats.finishes,1)
   f.check()
 })
+
+for(const mode of ['cancel','revoke','false-exit']){
+  test(mode+' while stopping with a terminal suppresses success and partial text', {timeout:2000}, async()=>{
+    for (const terminal of [done,line({op:'failed',code:'recognition',partial:{}})]) {
+      const controller=new AbortController(),stopping=deferred(),exit=deferred()
+      let valid=true
+      const f=fixture({
+        signal:controller.signal,
+        live:()=>valid,
+        exchange:()=>packet(1,terminal),
+        terminate(){stopping.resolve();return exit.promise}
+      })
+      const job=f.run()
+      await stopping.promise
+      assert.equal(f.stats.finishes,0)
+      if(mode==='cancel') controller.abort()
+      if(mode==='revoke') valid=false
+      exit.resolve(mode!=='false-exit')
+      await assert.rejects(job,e=>e.code===({cancel:'cancelled',revoke:'lease_deadline','false-exit':'cleanup'})[mode] &&
+        e.cleanup_confirmed===(mode!=='false-exit') && e.partial===undefined)
+      assert.equal(f.stats.finishes,0)
+      f.check()
+    }
+  })
+}

@@ -48,6 +48,34 @@ test('duplicate release, unverified report, changed digest or injected gap canno
     assert.equal(f.sent.length,1)
   }
 })
+test('ambiguous or malformed reads cannot become ready pages during projection',async()=>{
+  for (const reply of [null,undefined,0,'invalid',Object.assign([],page),
+    ...['denied','unexpected','processing','failed',null,undefined].map(state=>({...page,state})),
+    {...page,state:'processing',error_code:'TRANSCRIPTION_PREPARING',retry_after_seconds:1,audio_base64:'AA=='},
+    {...page,error_code:'TRANSCRIPTION_PREPARING'}, {...page,isError:true}]) {
+    const f=fixture([reply])
+    await assert.rejects(f.send(next))
+    assert.equal(f.a.live(),false)
+    await assert.rejects(f.send(next))
+    assert.equal(f.sent.length,1)
+  }
+})
+test('non-pending error markers fail closed even on otherwise valid pages, checks and receipts',async()=>{
+  const ok={part:0,part_sha256:digest,state:'authorized'}
+  const ack={...ok,state:'reported',stage:'recognition',completed:1,gaps:0,
+    progress_percent:100,lease_expires:300}
+  for (const error_code of [null,'',false,0,undefined,'READ_NOT_GRANTED']) {
+    for (const [index,substage] of [[0,'mcp_read'],[1,'mcp_verify'],[3,'mcp_report']]) {
+      const replies=[page,ok,ok,ack], commands=[next,verify,verify,report]
+      replies[index]={...replies[index],error_code}
+      const f=fixture(replies)
+      for (const cmd of commands.slice(0,index)) await f.send(cmd)
+      await assert.rejects(f.send(commands[index]),{code:error_code?'denied':'transport',substage,accepted_parts:0})
+      assert.equal(f.a.live(),false)
+      assert.equal(f.sent.length,index+1)
+    }
+  }
+})
 test('processing delay, page integrity, revocation and independent slot expiry',async()=>{
   const preparing={state:'processing',error_code:'TRANSCRIPTION_PREPARING',retry_after_seconds:2,window:8,lease_expires:300}
   const f=fixture([preparing])

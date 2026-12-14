@@ -7,15 +7,15 @@ export async function runVoiceCourier({exchange,terminate,hash,request,finish,li
   const fault=(substage='pty_frame',code='transport')=>Object.assign(Error(code),{code,substage})
   const check=ok=>{if (!ok) throw fault()}
   let seq=0,id=0,tail='',out='',pending=0,quiet=0,stopped=false
-  let reject,wake,watch,timer,physical,primary,last=0
+  let reject,wake,watch,timer,physical,primary,terminal,last=0
   const end=Date.now()+3600000
   const stop=new Promise((_,fail)=>{reject=fail})
   function fail(error) {
     if (!stopped) { stopped=true; reject(error); wake?.() }
   }
   const abort=()=>fail(fault('cancelled','cancelled'))
-  function guard() {
-    if (stopped || signal?.aborted) throw fault('cancelled','cancelled')
+  function guard(afterExit=false) {
+    if ((!afterExit && stopped) || signal?.aborted) throw fault('cancelled','cancelled')
     try { if (Date.now()<end && live()===true) return } catch {}
     throw fault('lease_deadline','lease_deadline')
   }
@@ -95,8 +95,7 @@ export async function runVoiceCourier({exchange,terminate,hash,request,finish,li
             ? keys.length===2 && 'outcome' in m
             : typeof m.code==='string' && keys.every(k=>
               ['op','code','substage','accepted_parts','partial','stopped'].includes(k))))
-          clearTimeout(watch)
-          return finish(m)
+          return m
         }
         check(Object.keys(m).length===2 && Array.isArray(m.command) && m.id===++id && ++pending<=capacity)
         respond(m,request(m.id,m.command)).catch(fail)
@@ -110,7 +109,7 @@ export async function runVoiceCourier({exchange,terminate,hash,request,finish,li
     guard()
     signal?.addEventListener('abort',abort,{once:true})
     monitor()
-    return await Promise.race([pump(),stop])
+    terminal=await Promise.race([pump(),stop])
   } catch (e) {
     primary=e
     throw e
@@ -126,15 +125,24 @@ export async function runVoiceCourier({exchange,terminate,hash,request,finish,li
     const timeout=Symbol()
     let cleanup
     try {
-      await Promise.race([
+      const exit=await Promise.race([
         Promise.resolve(physical).catch(()=>{}).then(()=>terminate()),
         new Promise((_,no)=>{cleanup=setTimeout(()=>no(timeout),cleanupMs)})
       ])
+      if (exit===false) throw fault('pty_cleanup_provider')
     } catch (cause) {
       const stage=cause===timeout?'pty_cleanup_timeout':'pty_cleanup_provider'
       throw Object.assign(fault(primary?.substage||stage,'cleanup'),{cleanup_substage:stage,
         primary_code:primary?.code,cleanup_confirmed:false,exchange_settled:!physical,last_settled_seq:last})
     } finally { clearTimeout(cleanup) }
     if (primary) Object.assign(primary,{cleanup_confirmed:true,exchange_settled:true,last_settled_seq:last})
+  }
+  // Cleanup may outlast consent or the lease. Consume authority and expose
+  // success or verified partial text only after exit and a final live check.
+  try {
+    guard(true)
+    return await finish(terminal)
+  } catch (e) {
+    throw Object.assign(e,{cleanup_confirmed:true,exchange_settled:true,last_settled_seq:last})
   }
 }

@@ -796,6 +796,10 @@ class HostedCatalog(unittest.TestCase):
         # The second enqueue ran retention cleanup after the first delayed job finished.
         for prefix, check in completed_jobs.items():
             self.assertEqual(call(prefix+'invocation_finish_status', **check)['receipt'], 'receipt')
+        sample = self.invoke('check_audio_transfer', byte_limit=5242880)
+        raw = base64.b64decode(sample['base64'], validate=True)
+        self.assertEqual(len(raw), 5242880)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), sample['sha256'])
         self.assertEqual(self.exercised,set(self.schema))
         for name,tool in self.schema.items():
             props = tool['inputSchema']['properties']

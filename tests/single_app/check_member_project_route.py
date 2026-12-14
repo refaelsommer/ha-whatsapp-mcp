@@ -118,6 +118,40 @@ class MemberProjectFinish(TestCase):
     def token(self, responder):
         return responder.call_tool(contract.RULES_NAME, {'event_ref':self.event})['structuredContent']['policy_token']
 
+    def upgrade_from_previous_registry(self):
+        # Recreate the previous schema with a real pending policy proof.
+        with closing(self.accounts.connect()) as db, db:
+            before = db.execute('SELECT * FROM member_policy_reads').fetchall()
+            self.assertEqual(len(before), 1)
+            db.execute('DROP TRIGGER member_policy_default_pin')
+            db.execute('DROP TABLE member_policy_default_reads')
+            db.execute('DROP TABLE member_project_requests')
+        for _ in range(2):
+            self.accounts = Accounts(self.accounts.root)
+            with closing(self.accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT * FROM member_policy_reads').fetchall(), before)
+                self.assertFalse(db.execute('SELECT * FROM member_policy_default_reads').fetchall())
+                self.assertFalse(db.execute('SELECT * FROM member_project_requests').fetchall())
+                self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
+
+    def test_upgrade_preserves_ordinary_finish_when_unconfigured(self):
+        self.upgrade_from_previous_registry()
+        dot = MemberResponder(self.accounts, 'dot', self.catalog, self.reader, self.reviewer)
+        self.assertNotIn(contract.PROJECT_NAME, [tool['name'] for tool in dot.list_tools()])
+        self.assertEqual(dot.finish(self.answer)['structuredContent'], dict(state='sent', receipt='receipt'))
+        self.assertEqual(len(self.sent), 1)
+
+    def test_upgrade_never_elevates_an_existing_member_proof(self):
+        self.upgrade_from_previous_registry()
+        broker = Mock(endpoint_digest='a'*64, return_value='Reviewed')
+        dot = MemberResponder(self.accounts, 'dot', self.catalog, self.reader, self.reviewer,
+            projects=MemberProjects((Binding(self.ref, 'gen', self.chat, 'demo', 0),), broker))
+        request = dict(event_ref=self.event, policy_token=self.answer['policy_token'], language='en')
+        with self.assertRaises(ValueError):
+            dot.call_tool(contract.PROJECT_NAME, request)
+        broker.assert_not_called()
+        self.assertFalse(self.sent)
+
     def assert_preparing(self, db):
         self.assertTrue(db.in_transaction)
         row = db.execute('SELECT state,receipt FROM member_invocations WHERE ref=?',(self.event,)).fetchone()

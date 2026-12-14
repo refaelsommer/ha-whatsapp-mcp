@@ -25,6 +25,17 @@ const SERVER_CODES = new Set(('READ_NOT_GRANTED AUDIO_SOURCE_UNAVAILABLE ACCOUNT
   'AUDIO_DECODE_FAILED AUDIO_DECODE_TIMEOUT AUDIO_DURATION_UNSUPPORTED AUDIO_ENCODE_FAILED ' +
   'AUDIO_ENCODE_TIMEOUT AUDIO_REPORT_INVALID AUDIO_PART_UNAVAILABLE TRANSCRIPTION_BUSY ' +
   'TRANSCRIPTION_FAILED').split(' '))
+// Supply this function and the two fixed sets to the hosted proxy as well.
+// Copy only known categories and the corresponding numeric public limit.
+export function voiceFailureDetail(value) {
+  const safe = {}
+  if (SERVER_CODES.has(value.error_code)) safe.error_code = value.error_code
+  if (SERVER_STAGES.has(value.failed_stage)) safe.failed_stage = value.failed_stage
+  const key = safe.error_code === 'AUDIO_TOO_LARGE' ? 'limit_bytes' :
+    safe.error_code === 'AUDIO_DURATION_UNSUPPORTED' ? 'limit_seconds' : null
+  if (key && Number.isSafeInteger(value[key]) && value[key] > 0) safe[key] = value[key]
+  return safe
+}
 const clock = () => globalThis.performance?.now?.() ?? Date.now()
 const integer = Number.isSafeInteger
 const hex = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x)
@@ -246,9 +257,7 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
       throw wireFailure(operation)
     if (value.isError || value.error) {
       const err = wireFailure(operation)
-      if (SERVER_CODES.has(value.error_code)) err.error_code = value.error_code
-      if (SERVER_STAGES.has(value.failed_stage)) err.failed_stage = value.failed_stage
-      throw err
+      throw Object.assign(err, voiceFailureDetail(value))
     }
     if (args.progress_action === 'read' && value.state === 'processing') {
       check(value.error_code === 'TRANSCRIPTION_PREPARING' && value.window === width &&
@@ -257,12 +266,7 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     } else if ('error_code' in value || value.state === 'failed') {
       const error = new VoiceError('denied')
       error.substage = operation
-      if (SERVER_CODES.has(value.error_code)) error.error_code = value.error_code
-      if (SERVER_STAGES.has(value.failed_stage)) error.failed_stage = value.failed_stage
-      for (const key of ['limit_bytes', 'limit_seconds']) {
-        if (integer(value[key]) && value[key] > 0) error[key] = value[key]
-      }
-      throw error
+      throw Object.assign(error, voiceFailureDetail(value))
     }
     return value
   }

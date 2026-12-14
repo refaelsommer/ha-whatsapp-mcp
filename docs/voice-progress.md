@@ -174,3 +174,9 @@ Pass `timeoutMs:45000` and `cleanupTimeoutMs:30000` explicitly for the staged No
 ### Resolve the renewal key from the accepted route
 
 Only if startup renewal is necessary, select the exact responder key on the verified route from the current authenticated assignment directory. For an enrolled account match the original account and generation, the current registered route and its single `responder_keys` entry. A personal automation handling the wake does not own that enrolled lease. Never derive the key from a name or substitute another account's key. For native routes require an unambiguous match to the configured invocation route. If the binding cannot be confirmed, stop without trying alternative keys. Keep the original token, epoch, source, account and chat. A renewal neither broadens access nor opens another invocation.
+
+### Staged verification and error handling
+
+The private bridge waits for an outstanding verification or report on its original request until the earliest unconfirmed part deadline or job deadline. It includes writing time in that budget. A later renewal or release cannot lengthen an existing wait. A timeout closes the attempt without sending it again. This replaces a separate 60-second cutoff that could expire while the terminal was busy carrying a page.
+
+For inline proxy assembly include the reviewed `voiceFailureDetail` declaration and its fixed `SERVER_CODES` and `SERVER_STAGES` sets from the pinned host module instead of the static import. Keep only a known failure code, stage and corresponding positive byte or duration limit. Preserve them even when cleanup also fails. Distinguish an observed server failure from a dropped connection. Never forward the original error body or an invented reason.

@@ -1,3 +1,6 @@
+// In a retained hosted cell include the reviewed helper declarations inline
+// in place of this static import. No runtime code loading or evaluation.
+import {voiceFailureDetail} from './dot_voice_host.mjs'
 // Hosted side of one invocation. Only the trusted caller knows the account,
 // source and lease credentials. The sealed controller has no ambient tools.
 export async function runVoiceProxy({call, leaseExpires, width, readLine, writeLine, close, ptyStatus, signal}) {
@@ -75,7 +78,7 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
     live()
     if (!r || r.isError || r.error || r.state==='failed' ||
         r.error_code && !(read && r.state==='processing' && r.error_code==='TRANSCRIPTION_PREPARING'))
-      throw error(r?.error_code?'denied':'transport',op)
+      throw Object.assign(error(r?.error_code?'denied':'transport',op),voiceFailureDetail(r ?? {}))
     if (!verify) validateExpiry(r.lease_expires,Date.now())
     if (read) {
       check(r.window===width)
@@ -186,6 +189,7 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
       e.cleanup_substage=cleanup
       e.cleanup_confirmed=false
       if (primary) {
+        Object.assign(e,voiceFailureDetail(primary))
         e.primary_code=primary.code
         e.accepted_parts=primary.accepted_parts
         e.elapsed_ms=primary.elapsed_ms

@@ -11,7 +11,7 @@ async function probe(message, options={}) {
     return await runVoiceProxy({leaseExpires:leaseExpires(),width:8,
       readLine:async()=>{ if(sent) return new Promise(()=>{})
         sent=true; return JSON.stringify(message) },
-      writeLine:()=>{},close(){closed++},...options})
+      writeLine:()=>{},...options,close(){closed++; return options.close?.()}})
   } finally {assert.equal(closed,1)}
 }
 
@@ -39,4 +39,18 @@ test('expired launch never starts a call', async()=>{
   await assert.rejects(probe({id:1,args:read},{leaseExpires:leaseExpires()-280,call(){calls++}}),
     {code:'lease_deadline'})
   assert.equal(calls,0)
+})
+
+test('public server reasons survive a second cleanup failure without leaking payloads', async()=>{
+  for (const clean of [false,true]) {
+    const call=async()=>({state:'failed',error_code:'AUDIO_DURATION_UNSUPPORTED',
+      failed_stage:'decode',limit_seconds:2700,limit_bytes:1234,detail:'private'})
+    await assert.rejects(probe({id:1,args:read},{call,...(clean?{}:{close(){throw Error('private')}})}),
+      e=>e.code===(clean?'denied':'cleanup') && e.failed_stage==='decode' &&
+        e.substage==='mcp_read' && e.error_code==='AUDIO_DURATION_UNSUPPORTED' &&
+        e.limit_seconds===2700 && !('limit_bytes' in e) && !JSON.stringify(e).includes('private'))
+  }
+  const call=()=>({state:'failed',error_code:'private',failed_stage:'private',limit_seconds:23})
+  await assert.rejects(probe({id:1,args:read},{call}),e=>!e.error_code && !e.failed_stage &&
+    !e.limit_seconds && !JSON.stringify(e).includes('private'))
 })

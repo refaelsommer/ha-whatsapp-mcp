@@ -4,14 +4,99 @@ import os
 from pathlib import Path
 import sys
 from threading import Thread
-from time import time
+from time import monotonic, time
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'clients'), str(ROOT/'whatsapp_mcp')]
-from dot_voice_bridge import FRAME_LIMIT, run
+from dot_voice_bridge import FRAME_LIMIT, _Link, run
 from dot_voice_parallel import ParallelSession
 from voice_audio import chunk
+from voice_pipeline import Failure
+
+
+class ControlDeadline(unittest.TestCase):
+    def setUp(self):
+        self.now = monotonic()
+        session = ParallelSession('unused', {}, 'en', width=8)
+        self.addCleanup(session.close)
+        self.link = _Link(None, None, session)
+        self.args = dict(part=0, part_sha256='a' * 64)
+        self.slot = SimpleNamespace(part=SimpleNamespace(digest=self.args['part_sha256']),
+                                    deadline=self.now + 120)
+        session._slots[0] = self.slot
+        self.write = self.enterContext(patch.object(self.link, '_write'))
+        self.future = self.enterContext(patch('dot_voice_bridge.Future')).return_value
+        for module in ('voice_pipeline', 'dot_voice_parallel', 'dot_voice_bridge'):
+            self.enterContext(patch(module + '.monotonic', side_effect=lambda: self.now))
+
+    def test_page_delay_keeps_one_original_control_request(self):
+        def delayed(*, timeout):
+            self.assertAlmostEqual(timeout, 120)
+            self.now += 65
+            return {'ok': True}
+        self.future.result.side_effect = delayed
+        for index, op in enumerate(('verify', 'result', 'gap'), 1):
+            self.slot.deadline = self.now + 120
+            self.assertEqual(self.link.request(op, **self.args), {'ok': True})
+            self.write.assert_called_with(dict(op=op, id=index, **self.args), deadline=self.slot.deadline)
+            self.assertEqual(self.write.call_count, index)
+            self.assertEqual(self.future.result.call_count, index)
+
+    def test_original_slot_bounds_wait_including_write(self):
+        def queued_write(frame, *, deadline):
+            self.assertEqual(deadline, self.slot.deadline)
+            self.now += 70
+            self.link.session._idle = self.now + 300
+        self.write.side_effect = queued_write
+        self.future.result.side_effect = TimeoutError
+        with self.assertRaisesRegex(Failure, 'lease_deadline'):
+            self.link.request('result', **self.args)
+        self.future.result.assert_called_once_with(timeout=50)
+        self.write.assert_called_once()
+
+    def test_earliest_outstanding_bound_survives_head_release(self):
+        other = SimpleNamespace(part=SimpleNamespace(digest='b' * 64), deadline=self.now + 220)
+        self.link.session._slots[1] = other
+        def release_head(frame, *, deadline):
+            self.assertEqual(deadline, self.slot.deadline)
+            del self.link.session._slots[0]
+        self.write.side_effect = release_head
+        self.future.result.return_value = {'state': 'authorized'}
+        self.link.request('verify', part=1, part_sha256=other.part.digest)
+        self.future.result.assert_called_once_with(timeout=120)
+        self.write.assert_called_once()
+
+    def test_late_reply_rejected_at_absolute_cap(self):
+        self.link.deadline = self.now + 20
+        def late(*, timeout):
+            self.assertAlmostEqual(timeout, 20)
+            self.now += 21
+            return {'ok': True}
+        self.future.result.side_effect = late
+        with self.assertRaisesRegex(Failure, 'lease_deadline'):
+            self.link.request('gap', **self.args)
+        self.write.assert_called_once()
+
+    def test_wrong_slot_or_expired_never_sent(self):
+        for change in (dict(part=1), dict(part_sha256='b' * 64)):
+            with self.assertRaisesRegex(Failure, 'authorization'):
+                self.link.request('verify', **{**self.args, **change})
+        self.now = self.slot.deadline
+        with self.assertRaisesRegex(Failure, 'lease_deadline'):
+            self.link.request('verify', **self.args)
+        self.write.assert_not_called()
+
+    def test_abort_while_reply_pending(self):
+        def aborted(*, timeout):
+            self.link.abort()
+            return {'ok': True}
+        self.future.result.side_effect = aborted
+        with self.assertRaisesRegex(Failure, 'closed'):
+            self.link.request('verify', **self.args)
+        self.write.assert_called_once()
 
 
 class Frames(unittest.TestCase):

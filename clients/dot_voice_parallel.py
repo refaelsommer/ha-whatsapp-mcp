@@ -115,6 +115,18 @@ class ParallelSession:
     def _deadline(self):
         return min((slot.deadline for slot in self._slots.values()), default=self._idle)
 
+    def control_deadline(self, part, digest):
+        """Bound one exact callback by every unconfirmed slot's original expiry.
+
+        The slot deadline already includes the reporting reserve. Never refresh
+        a pending callback from a later read, renewal or acknowledgement.
+        """
+        with self._condition:
+            self._check()
+            slot = self._slots.get(part) if type(part) is int else None
+            require(slot is not None and slot.part.digest == digest, 'authorization')
+            return self._deadline()
+
     def _check(self):
         if self._failure:
             raise Failure(self._failure)

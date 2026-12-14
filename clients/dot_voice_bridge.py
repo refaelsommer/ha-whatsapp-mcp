@@ -3,7 +3,7 @@
 The controller owns all credentials. Never use a terminal with echo or line
 editing enabled. There is no network, file exchange or transcript logging here.
 """
-from concurrent.futures import Future
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 import json
 import os
 from select import select
@@ -16,7 +16,6 @@ from voice_pipeline import Failure, Gap, require, remaining, MAX_LEASE_SECONDS, 
 FRAME_LIMIT = 512 * 1024
 WRITE_LIMIT = 10
 LOCAL_WAIT = .05
-VERIFY_LIMIT = 60
 MAX_PAGES = (MAX_PART + MAX_CHUNK - 1) // MAX_CHUNK
 
 
@@ -43,11 +42,13 @@ class _Link:
         self.stop = Event()
         self.reader = Thread(target=self._receive, daemon=True)
 
-    def _write(self, data):
+    def _write(self, data, *, deadline=None):
         frame = memoryview((json.dumps(data, ensure_ascii=True, allow_nan=False,
                                        separators=(',', ':')) + '\n').encode())
         require(len(frame) <= FRAME_LIMIT, 'result_size')
         end = monotonic() + WRITE_LIMIT
+        if deadline is not None:
+            end = min(end, deadline)
         while frame:
             require(select([], [self.sink], [], remaining(end))[1], 'transport')
             try:
@@ -60,12 +61,27 @@ class _Link:
     def request(self, op, **values):
         with self.lock:
             require(not self.stop.is_set(), 'closed')
+            control = op != 'read'
+            deadline = self.deadline
+            if control:
+                bound = self.session.control_deadline(values['part'], values['part_sha256'])
+                deadline = min(deadline, bound)
+            remaining(deadline)
             self.sequence += 1
             key = self.sequence
             future = self.pending[key] = Future()
-            self._write(dict(op=op, id=key, **values))
-        limit = MAX_LEASE_SECONDS if op == 'read' else VERIFY_LIMIT
-        return future.result(timeout=min(limit, remaining(self.deadline)))
+            self._write(dict(op=op, id=key, **values), deadline=deadline)
+        # The sole terminal writer may still be delivering a wide page.
+        # Wait on this exact request, with no resubmission on timeout.
+        if not control:
+            return future.result(timeout=min(MAX_LEASE_SECONDS, remaining(deadline)))
+        try:
+            reply = future.result(timeout=remaining(deadline))
+        except FutureTimeout:
+            raise Failure('lease_deadline') from None
+        remaining(deadline)
+        require(not self.stop.is_set(), 'closed')
+        return reply
 
     def _receive(self):
         buffer = bytearray()

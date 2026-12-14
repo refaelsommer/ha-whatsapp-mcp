@@ -159,11 +159,12 @@ function journal(raw){
 // An invocation child key alone is parent-specific. Check the release marker
 // across parents while the original exclusive SELF executor is held.
 export function createStockNoteDispatch(options){
-  const {checkpoint_get:snapshot,automation_action:action}=options.tools
-  check(typeof snapshot==='function'&&typeof action==='function')
+  const {checkpoint_get:snapshot,automation_action:action,person_a__message_context:context}=options.tools
+  const activated=options.route.activated_ms // trusted release boundary, never supplied by Slack
+  check([snapshot,action,context].every(f=>typeof f==='function')&&Number.isSafeInteger(activated)&&activated>0)
   const key='personal-whatsapp-assistant', action_key='note2-r82'
   const evidence=Object.freeze({note2_release:'r82-7d513a4c'})
-  const admit=async(a,guard)=>{
+  const admit=async(a,guard,received)=>{
     const child='sub.'+sha256(Uint8Array.from(a.action+'|'+action_key,c=>c.charCodeAt(0)))
     const inspect=async()=>{
       guard()
@@ -182,6 +183,20 @@ export function createStockNoteDispatch(options){
     }
     const before=await inspect()
     check(!before.markers.length)
+    // The server authenticates the request and quote relationship at start.
+    // It strips the timestamp from the quote. Check only that row, under the
+    // existing SELF message-context grant, before consuming the release.
+    guard()
+    const quote=a.reply_to.message_id
+    const view=result(await context({chat_jid:a.chat_jid,message_id:quote,before:0,after:0}))
+    guard()
+    check(view.chat_jid===a.chat_jid&&view.target_index===0&&Array.isArray(view.messages)&&view.messages.length===1)
+    const row=view.messages[0]
+    check(row.id===quote&&row.chat_jid===a.chat_jid&&row.media_type==='audio'&&row.from_me===true&&
+      !row.edited_at&&!row.deleted&&!row.revoked&&!row.forwarded&&!row.forwarded_many_times&&
+      match(row.timestamp,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/))
+    const sent=Date.parse(row.timestamp)
+    check(sent>activated&&sent<=received&&received-sent<FRESH)
     for(const operation of ['reserve','complete']){
       guard()
       const ack=journal(await action({key,action_key,operation,evidence,
@@ -222,12 +237,13 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
   }
   return async function dispatch(wake,{signal}={}){
     const timing={}
-    let event_ref,began
+    let event_ref,began,received
     try {
       check(trust(wake)===true&&!signal?.aborted&&exact(route,pinned)&&current()===true)
       event_ref=reference(wake,account_label)
       began=clock()
-      check(Number.isSafeInteger(wake.received_ms)&&wake.received_ms<=began&&began-wake.received_ms<FRESH)
+      received=wake.received_ms
+      check(Number.isSafeInteger(received)&&received<=began&&began-received<FRESH)
       for(const [key,expiry] of seen)if(expiry<=began)seen.delete(key)
       if(seen.has(event_ref))return {state:'duplicate'}
       if(seen.size>=CAPACITY)return {state:'busy'}
@@ -245,7 +261,7 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
     }
     try {
       // No promise, model call, host selection or catalog read before start.
-      timing.wake_to_call_ms=clock()-wake.received_ms
+      timing.wake_to_call_ms=clock()-received
       const a=result(await timed('start_ms',()=>start({event_ref,epoch:0,language})))
       check(a.account_ref===account_ref&&a.caller_kind==='owner'&&a.event_ref===event_ref&&
         a.chat_jid===self_jid&&a.chat_id===self_jid&&id(a.message_id)&&
@@ -279,7 +295,7 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
         await ordinary(accepted)
         return {state:'ordinary',timing}
       }
-      if(admit){stage='admit';check(await timed('admit_ms',()=>admit(accepted,guard))===true)}
+      if(admit){stage='admit';check(await timed('admit_ms',()=>admit(accepted,guard,received))===true)}
       const fence={chat_jid:self_jid,message_id:a.message_id,event_ref,epoch:a.epoch,executor_token:a.executor_token}
       const invoke=async(args,page=false)=>{
         guard()
@@ -337,7 +353,7 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
         checkpoint_revision:a.checkpoint_revision,text,release_lease:true})))
       check(reply.action_state==='complete'&&reply.lease_released===true&&
         reply.reactions?.['✅']==='accepted'&&id(reply.receipt))
-      timing.arrival_to_receipt_ms=Math.min(FRESH,clock()-wake.received_ms)
+      timing.arrival_to_receipt_ms=Math.min(FRESH,clock()-received)
       return {state:'delivered',timing}
     } catch {
       // Never replay an ambiguous start, media operation or finish. Once handed

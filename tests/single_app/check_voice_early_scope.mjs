@@ -15,8 +15,9 @@ let start,finish
 const bind=stock?createStockNoteDispatch:createVoiceDispatch
 const dispatch=bind({
   route:{prefix:'person_a__',account_ref:'person-a',self_jid:chat,account_label:'PERSONAL_A',
-    generation_stamp:generation,language:'en',revision:1},
-  tools:{checkpoint_get:args=>rpc('checkpoint_get',args), automation_action:args=>rpc('automation_action',args),
+    generation_stamp:generation,language:'en',revision:1,activated_ms:Date.now()-60000},
+  tools:{person_a__message_context:args=>rpc('message_context',args),
+    checkpoint_get:args=>rpc('checkpoint_get',args), automation_action:args=>rpc('automation_action',args),
     person_a__invocation_start:async args=>{
     const result=await rpc('invocation_start',args)
     start=result.structuredContent.timings

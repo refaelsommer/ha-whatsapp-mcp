@@ -1,6 +1,6 @@
 """Exercise real lease, source selection, progress and finish with only synthetic peers."""
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
 import subprocess
@@ -92,7 +92,7 @@ class EarlyScope(TestCase):
             if row['id'] == 'source':
                 row.update(reply_to=self.quote,text=self.text)
             else:
-                row.update(media_type='audio')
+                row.update(media_type='audio',timestamp=(datetime.now(timezone.utc)-timedelta(seconds=5)).isoformat())
             value = dict(chat_jid=chat,target_index=0,messages=[row])
         elif name == 'set_invocation_reaction':
             value = dict(chat_jid=chat,message_id='source',removed=False)
@@ -227,7 +227,7 @@ class EarlyScope(TestCase):
                 child.stdin.close()
                 child.wait(timeout=5)
         self.assertEqual(child.returncode,0)
-        prefix = (['checkpoint_get','reserve','complete','checkpoint_get','preflight']
+        prefix = (['checkpoint_get','message_context','reserve','complete','checkpoint_get','preflight']
                   if stock else ['preflight','prepare_note'])
         self.assertEqual(ops,['invocation_start',*prefix,'read','verify','verify','recognized','invocation_finish'])
         self.client.assert_called_once()

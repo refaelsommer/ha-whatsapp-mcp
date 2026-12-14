@@ -18,7 +18,7 @@ function fixture(fault='',stock=false,journal=[]){
   let time=epoch*1000, valid=true, trusted=true, calls=[], reconciled=[], ordinary=0
   const signal={aborted:false}
   const stamp='d'.repeat(64), account_ref='person-a'
-  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,
+  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,activated_ms:epoch*1000-60000,
     self_jid:self,account_label:'PERSONAL_A',language:'he'}
   const wake={received_ms:time-14,text:marker+'\nevent_ref='+event_ref,blocks:[
     {type:'section',text:{type:'plain_text',text:marker}},
@@ -43,6 +43,21 @@ function fixture(fault='',stock=false,journal=[]){
     ordinary:async a=>{ordinary++;assert.equal(a.action,accepted.action)},
     reconcile:async x=>{reconciled.push(x)},
     tools:{
+      person_a__message_context:async args=>{
+        calls.push(['quote',args])
+        assert.deepEqual(args,{chat_jid:self,message_id:'QUOTE_1',before:0,after:0})
+        const row={chat_jid:self,id:'QUOTE_1',from_me:true,media_type:'audio',
+          timestamp:new Date(epoch*1000-5000).toISOString()}
+        if(fault==='revoked_quote')valid=false
+        if(fault==='old_quote')row.timestamp=new Date(route.activated_ms).toISOString()
+        if(fault==='future_quote')row.timestamp=new Date(time+10000).toISOString()
+        if(fault==='missing_date')delete row.timestamp
+        if(fault==='wrong_quote')row.id='OTHER'
+        if(fault==='forwarded')row.forwarded=true
+        if(fault==='other_author')row.from_me=false
+        if(fault==='denied_quote')return {isError:true}
+        return envelope({chat_jid:self,target_index:0,messages:fault==='neighbours'?[row,row]:[row]})
+      },
       checkpoint_get:async({key})=>{
         assert.equal(key,'personal-whatsapp-assistant')
         calls.push(['snapshot'])
@@ -174,11 +189,11 @@ test('stock pilot consumes the marker before preflight and never requests early 
   const entries=[]
   const f=fixture('pending',true,entries)
   assert.equal((await f.go()).state,'delivered')
-  assert.deepEqual(f.actions(),['start','snapshot','reserve','complete','snapshot','preflight','host','run',
+  assert.deepEqual(f.actions(),['start','snapshot','quote','reserve','complete','snapshot','preflight','host','run',
     'read','read','verify','verify','recognized','close','finish'])
   for(const [,args] of f.calls.filter(c=>c[0]==='read'))
     assert.deepEqual(args,{...fence,progress_action:'read',part:0,byte_offset:0,byte_limit:PAGE})
-  for(const [op,args] of f.calls.slice(10,13))
+  for(const [op,args] of f.calls.slice(11,14))
     assert.deepEqual(args,{...fence,progress_action:op,part:0,part_sha256:hash(Buffer.alloc(13978,36))})
   assert.equal((await f.go()).state,'duplicate')
   // A different parent and a new handler must still see the first attempt.
@@ -190,6 +205,15 @@ test('stock pilot consumes the marker before preflight and never requests early 
   delete other.wake.blocks
   assert.equal((await other.go()).state,'reconcile')
   assert.deepEqual(other.actions(),['start','snapshot'])
+})
+
+test('stock pilot checks just the quoted row before recording admission',async()=>{
+  for(const fault of ['revoked_quote','missing_date','old_quote','future_quote','wrong_quote',
+    'other_author','forwarded','neighbours','denied_quote']){
+    const f=fixture(fault,true)
+    assert.equal((await f.go()).state,'reconcile',fault)
+    assert.deepEqual(f.actions(),['start','snapshot','quote'])
+  }
 })
 
 test('stock pilot requires a single new authorized request and verified cross-message journal',async()=>{

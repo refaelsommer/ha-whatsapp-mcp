@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 from threading import Thread
 from time import monotonic, time
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -13,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'clients'), str(ROOT/'whatsapp_mcp')]
 from dot_voice_worker import _transcribe
 from dot_voice_bridge import FRAME_LIMIT, _Link, run
-from dot_voice_parallel import ParallelSession
+from dot_voice_parallel import ParallelSession, _Slot
 from voice_audio import chunk
-from voice_pipeline import Failure
+from voice_pipeline import Failure, Part, PartStatus
 
 
 class RecognitionSettings(unittest.TestCase):
@@ -38,9 +37,9 @@ class ControlDeadline(unittest.TestCase):
         self.addCleanup(session.close)
         self.link = _Link(None, None, session)
         self.args = dict(part=0, part_sha256='a' * 64)
-        self.slot = SimpleNamespace(part=SimpleNamespace(digest=self.args['part_sha256']),
-                                    deadline=self.now + 120)
+        self.slot = _Slot(Part(0, 2, 0, 1000, self.args['part_sha256']), self.now + 120, Mock())
         session._slots[0] = self.slot
+        session._status[0] = PartStatus(0, 'processing')
         self.write = self.enterContext(patch.object(self.link, '_write'))
         self.future = self.enterContext(patch('dot_voice_bridge.Future')).return_value
         for module in ('voice_pipeline', 'dot_voice_parallel', 'dot_voice_bridge'):
@@ -72,7 +71,8 @@ class ControlDeadline(unittest.TestCase):
         self.write.assert_called_once()
 
     def test_earliest_outstanding_bound_survives_head_release(self):
-        other = SimpleNamespace(part=SimpleNamespace(digest='b' * 64), deadline=self.now + 220)
+        other = _Slot(Part(1, 2, 1000, 2000, 'b' * 64), self.now + 220, Mock())
+        self.link.session._status[1] = PartStatus(1, 'processing')
         self.link.session._slots[1] = other
         def release_head(frame, *, deadline):
             self.assertEqual(deadline, self.slot.deadline)

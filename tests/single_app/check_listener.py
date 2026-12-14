@@ -55,7 +55,15 @@ class CloudListener(unittest.TestCase):
             import base64, hashlib
             self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
             self.assertIn('error',call('check_audio_playback',byte_limit=999999))
-            wide = call('check_audio_playback',byte_limit=196608)['result']['structuredContent']
+            with patch('builtins.print') as fixture_trace:
+                wide = call('check_audio_playback',byte_limit=196608)['result']['structuredContent']
+                call('check_audio_playback',byte_limit=196608,byte_offset=wide['next_byte_offset'])
+                self.assertIn('error',call('check_audio_playback',path='private-fixture'))
+            rows = [json.loads(c.args[0]) for c in fixture_trace.call_args_list]
+            self.assertEqual([r['state'] for r in rows if r['stage']=='voice_fixture'], ['page','last_page'])
+            self.assertTrue(all(r['operation']=='check_audio_playback' for r in rows))
+            for hidden in ('private-fixture','audio_base64',wide['part_sha256'],wide['audio_base64'][:32],token):
+                self.assertNotIn(hidden,str(rows))
             self.assertEqual(wide['next_byte_offset'],196608)
             self.assertEqual(len(base64.b64decode(wide['audio_base64'],validate=True)),196608)
             full = bytearray()

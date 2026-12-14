@@ -226,7 +226,12 @@ class Handler(BaseHTTPRequestHandler):
                     result['tools'].append(voice_audio.CHECK)
             elif (method == 'tools/call' and self.server.dot and catalog is self.server.catalog
                   and params.get('name') == voice_audio.CHECK['name']):
+                self.trace_operation = voice_audio.CHECK['name']
                 result = voice_audio.sample(params.get('arguments', {}))
+                # Synthetic transport only. Receiving all pages says nothing about
+                # private worker admission, local recognition or a specific lease.
+                self.trace('voice_fixture', state='last_page' if
+                           result['structuredContent']['part_complete'] else 'page')
             elif method == 'tools/call':
                 if not voice_outcome.allowed(params.get('name'), self.server.dot):
                     return error(-32602, 'Unsupported audio operation')

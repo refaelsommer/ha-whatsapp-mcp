@@ -80,6 +80,7 @@ class ParallelService(unittest.TestCase):
             pending = self.jobs.read('a', self.worker, self.source, compute,
                                      part=0, staged=True, window=6)
         self.assertEqual((pending['state'], pending['window']), ('processing', 6))
+        self.assertEqual(pending['retry_after_seconds'], 1)
         for width in (1, 2, 8):
             with self.assertRaises(TranscriptionError):
                 self.read(0, width)

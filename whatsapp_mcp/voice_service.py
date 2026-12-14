@@ -19,6 +19,9 @@ from voice_audio import CHUNK_BYTES, chunk
 
 WAIT_SECONDS = 10
 POLL_SECONDS = 10
+# The request itself waits on the job event. Avoid another ten-second gap
+# between those waits on the parallel private-audio route.
+WINDOW_POLL_SECONDS = 1
 PAGE_CHARS = 6000
 READY_SECONDS = 120
 
@@ -148,6 +151,7 @@ class VoiceJobs:
                            retry_after_seconds=POLL_SECONDS)
             if window > 1:
                 pending['window'] = window
+                pending['retry_after_seconds'] = WINDOW_POLL_SECONDS
             if not staged:
                 pending['progress_percent'] = job['percent']
             return pending

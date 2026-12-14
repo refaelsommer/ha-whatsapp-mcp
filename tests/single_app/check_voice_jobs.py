@@ -78,7 +78,9 @@ class VoiceJobs(unittest.TestCase):
         def call(offset=0, source='owner'):
             return jobs.read('ref', worker, source, compute, offset)
         with patch.object(service,'WAIT_SECONDS',0.05):
-            self.assertEqual(call()['state'],'processing')
+            pending = call()
+            self.assertEqual(pending['state'],'processing')
+            self.assertEqual(pending['retry_after_seconds'],10)
             self.assertEqual(call()['progress_percent'],25)
             with self.assertRaisesRegex(Exception,'TRANSCRIPTION_BUSY'):
                 call(source='other')

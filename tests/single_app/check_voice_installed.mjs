@@ -202,7 +202,7 @@ function hosted(prefix,fault='') {
   const chat_jid='10000000000@s.whatsapp.net',event_ref='a'.repeat(32),message_id='SOURCE_1'
   const route={prefix,account_ref,generation_stamp,revision:1,executor_token}
   const scope={intent:true,account_ref,generation_stamp,chat_jid,message_id,event_ref,audio_id:'QUOTE_2'}
-  const accepted={...o.accepted,account_ref,chat_jid,chat_id:chat_jid,caller_kind:'owner',
+  const accepted={...o.accepted,action:'synthetic-action',account_ref,chat_jid,chat_id:chat_jid,caller_kind:'owner',
     state:'preparing',message_id,event_ref,trigger_kind:'new',
     reply_to:{status:'available',media_type:'audio',message_id:'QUOTE_2'},
     ...(paired?{generation_stamp,owner_reply_scope:'approved_chat'}:{})}
@@ -223,7 +223,7 @@ function hosted(prefix,fault='') {
         if(fault==='denied')return {isError:true,structuredContent:{state:'failed',
           error_code:'READ_NOT_GRANTED',failed_stage:'authorization',info:'discard'}}
         assert.deepEqual(rest,{})
-        return {structuredContent:{state:'preflight',notice_confirmed:true}}
+        return {structuredContent:{state:'preflight',notice_confirmed:fault!=='no-notice'}}
       }
       if(action==='translating') {
         assert.deepEqual(rest,identity)
@@ -252,6 +252,8 @@ function hosted(prefix,fault='') {
       assert.equal(result.completed,1)
       order.push('render')
       if(fault==='render')active=false
+      if(fault==='quote-change')accepted.reply_to.message_id='CHANGED'
+      if(fault==='action-change')accepted.action='OTHER'
       return fault==='prefix'?'invalid':'🤖 synthetic'
     },
     async finish(text) {
@@ -352,15 +354,27 @@ for(const prefix of ['person_a__','person_b__','paired_phone__']){
     assert.equal((await t.run()).delivered,true)
     assert.equal(t.submitted(),1)
     assert.equal(t.stats.stops.length,2)
-    await assert.rejects(t.run(),/already_consumed/)
+    await assert.rejects(t.run(),/host_binding/)
   })
 }
-for(const fault of ['wrong-host','drift','lane','uncertain']){
+for(const fault of ['wrong-host','drift','lane','uncertain','quote-change','action-change','denied']){
   test('connected caller prevents fallback or resend on '+fault,{timeout:2500},async()=>{
     const t=connected('paired_phone__',fault)
-    await assert.rejects(t.run())
-    await assert.rejects(t.run(),/already_consumed/)
+    await assert.rejects(t.run(),e=>{
+      if(fault==='uncertain')return e.disposition==='reconcile_finish'
+      if(fault==='denied')return e.disposition==='check_original_before_failure_reply' &&
+        e.error_code==='READ_NOT_GRANTED'
+      if(['quote-change','action-change','drift'].includes(fault))return e.disposition==='stop'
+      return e.disposition!=='reconcile_finish'
+    })
+    await assert.rejects(t.run(),/host_binding/)
     assert.equal(t.submitted(),fault==='uncertain'?1:0)
     if(fault==='wrong-host')assert.deepEqual(t.stats.launches,[])
   })
 }
+
+test('unconfirmed notice is never counted or resent under the .249 contract',async()=>{
+  const t=hosted('person_a__','no-notice')
+  assert.equal((await t.run()).notice_confirmed,false)
+  assert.equal(t.order.filter(s=>s==='preflight').length,1)
+})

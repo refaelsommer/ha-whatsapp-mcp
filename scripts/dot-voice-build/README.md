@@ -45,3 +45,13 @@ The release pin is the independently verified SHA-256 of service-pins.json. The 
 ### Optional relay candidate
 
 The [relay trial](../../docs/voice-progress.md#installed-relay-trial) adds three pinned modules to the original eight. Use this revision's installer, release digest and full eleven-file list together in a new directory. The earlier eight-file installation remains independently usable with its original launcher. Do not mix revisions. The entry point defaults to fixed-v1. Select relay-v1 explicitly before starting a separate synthetic run. Its readiness includes a third child and its close record includes the peer exit code.
+
+### Combined synthetic rehearsal
+
+Run only on an idle approved Linux host with an independently verified private relay installation. Keep the caller separate from the service. Verify the exact reviewed revision and independent digests of `rehearse.py` and `service-caller-pins.json`. In a new private directory place that JSON and the seven files it names from `clients/`. Validate each digest. Use absolute regular file paths, no aliases, writable group or wildcard paths. Use the installed service's Python environment. Supply the fresh official 213,220-byte wide sample and the approved 13,978-byte generated short clip only.
+
+    env -i LANG=C.UTF-8 UCX_VFS_ENABLE=n PYTHON -I -B rehearse.py BUNDLE MANIFEST_SHA CALLER_DIR CALLER_PINS_SHA PUBLIC_OGG SHORT_OGG
+
+The wrapper verifies the model and dependencies, inherits the offline seal and gives Node read access only to pinned sources and the two synthetic inputs. The parent launches a public-v1 process and then a separate relay-v1 process on local private terminals. It checks readiness and exit independently. The caller starts a single 300-second simulated lease, checks the public sample, validates both page and whole-part bytes, applies 1.9/2.0/2.1 s simulated read/verification/report delays and checks the short result against the independent phrase digest. It then revokes the mock grant before the one-shot delivery check. Only bounded counters and timings can leave the wrapper. Remove temporary public inputs after the trial.
+
+This command cannot process WhatsApp recordings. It accepts only the two pinned samples. Never give it an authorization token or use it as a live callback. Measure the hosted fixture fetch, staging and launch externally. Its internal timings cover local terminals, including both model runs. A production integration must separately provide authenticated calls and keep live media in memory.

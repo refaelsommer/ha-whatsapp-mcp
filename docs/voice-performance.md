@@ -343,3 +343,22 @@ Dot independently verified all eleven pins from 83529014 in a second private dir
 The previous fixed-v1 sample took 12.411 seconds. The additional 3.211 seconds in this trial warrants an independent timing breakdown. Neither trial measured ordinary owner wake latency. This proves operation without recreating the full controller in hosted source. A fixed synthetic sequence does not prove the authorized production binding.
 
 CI at 54d58a0d passed ten Linux service cases, including split frames, page continuation, cancellation and refusal of altered modules. A separate faulty-controller test caught a diagnostic race. Rejecting a premature report closed the local authority gate, so the monitor could emit a lease error before the original refusal surfaced. Revision 32edb743 preserves the specific refusal. Both local fault cases passed ten consecutive runs and all five CI jobs passed. The private trial used the earlier revision. The diagnostic change still needs hosted verification.
+
+### Combined static caller rehearsal
+
+On December 14 the private host verified all seven caller files from 751a275a and the separate retained 83529014 service. One static [synthetic command](../scripts/dot-voice-build/README.md#combined-synthetic-rehearsal) ran both checks. This avoided reconstructing the controller in the hosted cell. All five CI jobs passed for 751a275a. Fourteen simulated caller tests covered denied proof, altered bytes, cancellation, exit checks, expiry and one-shot delivery.
+
+| Measured stage | Seconds |
+| --- | ---: |
+| Receipt to cell entry including source checks and environment transition | 120.221 |
+| Staging caller | 0.337 |
+| Fetching two hosted public pages | 4.901 |
+| Preparing and verifying temporary public sample | 1.354 |
+| Whole runner | 17.518 |
+| Public recognition inside runner, 31 local frames | 4.770 |
+| Short synthetic recognition inside runner, 7 local frames | 11.304 |
+| Whole cell with cleanup | 24.250 |
+
+The two recognition rows are included in the runner total. Both phrase digests matched. The 300-second mock lease covered one read, two verification calls and one report with simulated delays of 1.9, 2.0, 2.0 and 2.1 seconds. Both sessions and the runner closed cleanly. Revoking the mock scope after recognition prevented consumption. The temporary public input was removed.
+
+This result measures real hosted public acquisition and two local private-cloud terminals. It excludes live authorization, provider round trips for private pages, WhatsApp delivery and translation. A synthetic-only program with two fixed input digests cannot be used as a live entry point. The original 120.221-second interval included installation work. Measure an already-installed routine separately. Before rollout the hosted caller still needs to supply authenticated original-fence operations to the service without passing credentials or storing private inputs.

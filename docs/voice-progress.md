@@ -244,3 +244,9 @@ The relay hosts the existing [part checks](../clients/dot_voice_authority.mjs) a
 - After terminal output or cancellation, await the last physical call and send one stop. Require the matching closed nonce, peer and node exit 0, worker exit 0 and supervisor exit 0 for success. Worker 2 is cancellation only. Recheck original authority and exact ordered receipts before consuming text. Never use the relay's own exit as proof of a WhatsApp receipt.
 
 This moves the large internal loop off the hosted caller. The hosted side still owns preflight, fresh public proof, original account/lease binding and renewal, terminal integrity, independent action validation, cancellation and final delivery. Do not use a synthetic command script for private audio.
+
+### Combined caller boundary
+
+[runInstalledVoice](../clients/dot_voice_installed.mjs) uses static imports for startup, the ledger and terminal handling. The [isolated rehearsal](../scripts/dot-voice-build/README.md#combined-synthetic-rehearsal) supplies a synthetic binding only. The caller expects a trusted host to supply an already accepted current scope, exact service manifest, fresh nonces, a clock, a bounded launch and exchange capability, a fresh public sample operation, a same-fence scoped call, and the verified renewal closure. It cannot infer these from a message or from a relay command.
+
+A successful public shutdown precedes a new private process. The caller checks the original authority before and after calls, verifies each page and the full part independently of the relay, validates ordered checks and receipts, and holds the answer until confirmed exit. Bind the final consumer once using `bindVoiceDelivery` after processing. Recheck the current scope, the absolute deadline and remaining lease at use. Loss of scope, expiry or ambiguous consumption must not trigger another dispatch. Real delivery still requires the original invocation finish, matching receipt, reaction and lease release.

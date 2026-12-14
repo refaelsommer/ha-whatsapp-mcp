@@ -55,10 +55,10 @@ class SingleNote(unittest.TestCase):
         guard.start()
 
     def test_speech(self):
-        for seconds in (11, 30, 60, 299, 300, 301):
+        for seconds in (11, 30, 60, 299, 300, 301, 420, 421):
             with self.subTest(seconds=seconds):
                 client = response_client(speech(seconds), 'audio/ogg')
-                if seconds > 300:
+                if seconds > 420:
                     clips = audio.prepare(client, *self.origin[:2], whole_short=True)
                     self.assertEqual(len(clips), 20)
                     self.assertEqual(clips[-1].end_ms, seconds * 1000)
@@ -68,6 +68,9 @@ class SingleNote(unittest.TestCase):
                     clip, = audio.prepare(client, *self.origin[:2], whole_short=True)
                 client.connection.assert_called_once()
                 self.assertEqual((clip.start_ms, clip.end_ms), (0, seconds * 1000))
+                if seconds == 420:
+                    self.assertGreater(len(clip), audio.NOTE_BYTES)
+                    self.assertLessEqual(len(clip), audio.EXTENDED_NOTE_BYTES)
                 expected = dict(language='en', transcript='synthetic beginning through end')
                 native, finish = Mock(return_value=expected), Mock()
                 simulate(clip, native, finish, lambda: self.origin, self.origin)

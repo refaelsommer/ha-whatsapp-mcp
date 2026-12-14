@@ -47,8 +47,9 @@ class PreparedClip(bytes):
         return clip
 
 
-# Default staged Dot reads use one bounded container through five minutes.
-NOTE_SECONDS = 300
+# Default staged Dot reads use one bounded container through seven minutes.
+NOTE_SECONDS = 420
+EXTENDED_NOTE_BYTES = 1280 * 1024  # 24 kb/s plus container overhead.
 NOTE_BYTES = 1024 * 1024  # 900 kB of CBR audio plus Ogg framing.
 
 
@@ -59,7 +60,8 @@ def prepare(client, jid, mid, *, download_progress=None, encoded=None, whole_sho
             samples = pcm.read(size)
             if len(samples) != size:
                 raise TranscriptionError('AUDIO_DECODE_FAILED')
-            return (PreparedClip(_encode(samples, max_bytes=NOTE_BYTES), 0, size),)
+            limit = NOTE_BYTES if size <= 300 * PCM_BYTES_PER_SECOND else EXTENDED_NOTE_BYTES
+            return (PreparedClip(_encode(samples, max_bytes=limit), 0, size),)
         total = part_count(size)
         clips = []
         for start, end, samples in pcm_parts(pcm, size):

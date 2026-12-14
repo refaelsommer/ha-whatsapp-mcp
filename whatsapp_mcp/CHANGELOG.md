@@ -1,3 +1,7 @@
+## 0.0.252 candidate
+
+- Keep ordinary staged Dot notes whole through seven minutes with the matching adapter. Requires coordinated rollout. Preserve the five-minute byte guard for shorter notes.
+
 ## 0.0.251
 
 - Retrieve original audio up to 800 MiB through approved chat media. The default and maximum page is 5 MiB with a synthetic check_audio_transfer probe, per-page and full SHA-256 checks, and a 120-second idle timeout. Existing permissions and voice transcription routes stay unchanged.

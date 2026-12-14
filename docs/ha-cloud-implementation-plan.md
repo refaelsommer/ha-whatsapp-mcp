@@ -1,5 +1,14 @@
 # Goal and implementation plan — Person A and Person B
 
+## Seven-minute candidate · 0.0.252
+
+Staged only. Keep 0.0.251 and the current responder live pending joint acceptance. For an ordinary authorized Dot note, use the existing staged window of one and 196,608-byte invocation pages. Require one complete Ogg/Opus stream and one recognition through 420,000 ms. Maintain 1 MiB through 300 seconds and allow up to 1,310,720 bytes above 300 through 420 seconds. The existing 24 kb/s encoder produced 1,292,563 bytes at 420 s and failed the old 1 MiB guard. No change to bitrate, public proof, original 300 s lease, two authorizations, report, cleanup or same-chat finish. Longer input retains the existing separate path. Original file retrieval has its own independent 5 MiB pages.
+
+- [x] Synthetic preparation, exact decoding, mocked recognition and delivery, 11/300/420 s success and 421 s routing and rejection. Run `python3 -B tests/single_app/check_native_note.py` and `python3 -B tests/isolated-note/check_adapter.py`.
+- [ ] Verify sealed cloud inference, dense speech quality and full reply size with the new four-file app index `41809794225796245e55dd80b87f50c26038695b5f2a2538adfcc09df1469d95`. Keep the original service pinned.
+- [ ] Require idle queue, version and assignment checks plus exclusive maintenance guard before matching server and responder rollout. Verify both stored copies and runtime before releasing. Roll back together to 0.0.251 and the exact pre-cutover instructions and adapter under the same checks, preserving any subsequent unrelated rules, grants and checkpoints.
+
+
 ## December 15, 2026 · Approved recording retrieval
 
 - [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](multi-account.md#audio-page-size-measurements) and over-limit rejection.

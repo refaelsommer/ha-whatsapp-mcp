@@ -145,7 +145,7 @@ jobs:
           -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
           single-app-check /tests/single_app/check_voice_audio.py
 
-      - name: Verify one complete Dot note through 300 seconds
+      - name: Verify one complete Dot note through 420 seconds
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single
           -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3

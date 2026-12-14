@@ -24,20 +24,24 @@ class Contract(unittest.TestCase):
             self.assertEqual(sha256((base / name).read_bytes()).hexdigest(), digest)
 
     def test_boundaries(self):
-        for seconds in (11, 300, 301):
+        for seconds in (11, 300, 420, 421):
             with self.subTest(seconds=seconds):
                 data = speech(seconds)
                 clip = audio.PreparedClip(data, 0, seconds * audio.PCM_BYTES_PER_SECOND)
                 pages = [dict(audio.chunk(clip, offset, note.PAGE), part=0, parts=1,
                               lease_expires=int(time.time())+300, gaps=0)
                          for offset in range(0, len(data), note.PAGE)]
-                self.assertEqual(len(pages), 1 if seconds == 11 else 5)
-                if seconds == 301:
+                self.assertEqual(len(pages), {11: 1, 300: 5, 420: 7, 421: 7}[seconds])
+                if seconds == 420:
+                    for invalid in (dict(part_bytes=whole.MAX_BYTES+1), dict(part_end_ms=300000)):
+                        with self.assertRaisesRegex(note.Refused, 'part_bytes'):
+                            note.Note().add(dict(pages[0], **invalid))
+                if seconds == 421:
                     with self.assertRaisesRegex(note.Refused, 'part_end_ms'):
                         note.Note().add(pages[0])
                     # Even a consistent metadata lie must fail on the real decoded length.
                     for page in pages:
-                        page['part_end_ms'] = 300000
+                        page['part_end_ms'] = 420000
                 item = note.Note()
                 for index, page in enumerate(pages):
                     self.assertEqual(item.add(page), index == len(pages)-1)
@@ -49,7 +53,7 @@ class Contract(unittest.TestCase):
                                                duration_ms=item.duration, model_dir=None,
                                                model_hashes=None, ffmpeg=shutil.which('ffmpeg'),
                                                deadline=time.monotonic()+90)
-                    if seconds == 301:
+                    if seconds == 421:
                         with self.assertRaisesRegex(Failure, 'duration'):
                             run()
                         load.assert_not_called()

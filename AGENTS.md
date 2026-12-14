@@ -4,7 +4,7 @@ For recording transfer changes, test the shared listener and the production Grok
 
 For [original audio retrieval](docs/message-fidelity.md#retrieve-an-original-recording) in 0.0.251, keep the exact approved alias, account generation, worker and message. Check visibility and authorization on every page. Test 192 KiB inline, 5 MiB pages and rejection above that size, 800 MiB and one byte over, expiry, digest checks and revocation. Verify hosted page capacity independently for Dot and Grok.
 
-In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
+In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged. The 0.0.252 candidate extends this to seven minutes only after coordinated HA and Dot activation.
 
 On .247 check [early Dot status](docs/voice-progress.md#early-status-on-dot) before private setup. Test no bytes, no lease extension, no duplicate send and one receipt through recognition.
 

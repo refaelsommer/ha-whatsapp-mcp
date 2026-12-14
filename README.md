@@ -2,7 +2,7 @@
 
 **0.0.251** supports [approved original recording downloads](docs/message-fidelity.md#retrieve-an-original-recording) up to **800 MiB**. Dot and Grok should verify 5 MiB pages on their respective connections using the synthetic probe. The file limit is independent of transcription duration. See [deployment and client verification](docs/multi-account.md#december-15-2026--approved-recording-retrieval).
 
-In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
+In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged. The 0.0.252 candidate extends this to seven minutes only after coordinated HA and Dot activation.
 
 Link up to ten phones in one Home Assistant app. Start with one phone and one self-chat. Add automated replies, extra accounts and shared history only when you need them.
 

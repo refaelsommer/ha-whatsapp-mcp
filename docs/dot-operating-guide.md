@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-In 0.0.250, [ordinary Dot transcription](voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
+In 0.0.250, [ordinary Dot transcription](voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged. The 0.0.252 candidate extends this to seven minutes only after coordinated HA and Dot activation.
 
 Verify the [private duplex controller](voice-progress.md#private-duplex-controller) and its host adapter before selecting a parallel window. Pin the [sealed terminal environment](voice-progress.md#serialized-private-terminals) before starting the interpreter.
 

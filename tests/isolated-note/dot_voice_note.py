@@ -23,7 +23,7 @@ import tty
 PUBLIC_SHA = '2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5'
 ANCHOR = 'fe5e6363a56ebef074bdf3c2250f94e3add4c296320b210ea4985c4854461c4f'
 PAGE = 196608
-MAX_BYTES = 1024 * 1024
+MAX_BYTES = 1280 * 1024
 HEADER = Struct('!I32s')  # Duration (ms), raw SHA-256. EOF bounds the media.
 FRAME = 32000
 MAX_REPLY = 15000
@@ -65,8 +65,10 @@ class Note:
         same(page, part=0, parts=1, part_start_ms=0, byte_offset=offset, gaps=0,
              mime_type='audio/ogg')
         fresh(page)  # A new server expiry never changes the process deadline.
-        for key, maximum in [('part_bytes', MAX_BYTES), ('part_end_ms', 300000)]:
+        for key, maximum in [('part_bytes', MAX_BYTES), ('part_end_ms', 420000)]:
             check(type(page.get(key)) is int and 0 < page[key] <= maximum, key)
+        if page['part_end_ms'] <= 300000:
+            check(page['part_bytes'] <= 1024 * 1024, 'part_bytes')
         digest = page.get('part_sha256')
         check(type(digest) is str and re.fullmatch('[a-f0-9]{64}', digest), 'part_sha256')
         if not offset:

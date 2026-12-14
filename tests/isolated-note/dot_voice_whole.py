@@ -13,8 +13,8 @@ import dot_voice_worker as worker
 from voice_pipeline import Failure, MAX_LEASE_SECONDS, Result, remaining, require
 
 
-MAX_SECONDS = 300
-MAX_BYTES = 1024 * 1024
+MAX_SECONDS = 420
+MAX_BYTES = 1280 * 1024
 MAX_RESULT_BYTES = 64 * 1024
 PCM_BYTES_PER_SECOND = worker.RATE * 2
 
@@ -93,6 +93,7 @@ def recognize(data: bytes, *, digest: str, duration_ms: int, model_dir, model_ha
     require(type(data) is bytes and 0 < len(data) <= MAX_BYTES, 'size')
     require(type(digest) is str and sha256(data).hexdigest() == digest, 'integrity')
     require(type(duration_ms) is int and 0 < duration_ms <= MAX_SECONDS * 1000, 'duration')
+    require(duration_ms > 300000 or len(data) <= 1024 * 1024, 'size')
     require(language in ('auto', 'en', 'he'), 'language')
     require(type(ffmpeg) is str and os.path.isabs(ffmpeg), 'decoder_path')
 

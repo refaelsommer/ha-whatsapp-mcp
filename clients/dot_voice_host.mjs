@@ -50,6 +50,15 @@ class VoiceError extends Error {
     this.code = code
   }
 }
+const PTY_STAGES = new Set(['pty_timeout','pty_provider','pty_frame','pty_digest',
+  'pty_closed','pty_cleanup_timeout','pty_cleanup_provider'])
+function wireFailure(fallback, cause, code = 'transport') {
+  const error = new VoiceError(code)
+  let stage
+  try { stage = cause?.substage } catch { /* Ignore provider getters. */ }
+  error.substage = PTY_STAGES.has(stage) ? stage : fallback
+  return error
+}
 function check(valid, code = 'protocol') {
   if (!valid) throw new VoiceError(code)
 }
@@ -183,6 +192,15 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
   const cursor = {part: 0, offset: 0, parts: 0, end: 0}
   const slots = new Map(), results = []
   const cap = Date.now() + MAX_RUNTIME_MS
+  const began = clock()
+  let acknowledged = 0
+  function diagnostic(error) {
+    error.accepted_parts = acknowledged
+    error.elapsed_ms = Math.max(0, Math.round(clock() - began))
+    if (slots.size) error.oldest_slot_remaining_ms = Math.max(0,
+      Math.floor(Math.min(...Array.from(slots.values(), s => s.until)) - Date.now()))
+    return error
+  }
   let expiry = leaseExpires, deadline, timer, pendingTimer, id = 0
   let reading = false, reporting = false, completed = 0, gaps = 0, lastDigest
   let writes = Promise.resolve(), resolve, reject
@@ -213,20 +231,32 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     live()
     const started = clock()
     let value
+    const operation = args.progress_action === 'read' ? 'mcp_read' :
+      args.progress_action === 'verify' ? 'mcp_verify' : 'mcp_report'
     try {
       value = await call(args, {signal: controller?.signal ?? signal})
+    } catch {
+      throw wireFailure(operation)
     } finally {
       elapsed(args.progress_action === 'read' ? 'read_ms' :
         args.progress_action === 'verify' ? 'verify_ms' : 'report_ms', started)
     }
     live()
-    check(value && typeof value === 'object' && !value.isError && !value.error, 'transport')
+    if (!value || typeof value !== 'object')
+      throw wireFailure(operation)
+    if (value.isError || value.error) {
+      const err = wireFailure(operation)
+      if (SERVER_CODES.has(value.error_code)) err.error_code = value.error_code
+      if (SERVER_STAGES.has(value.failed_stage)) err.failed_stage = value.failed_stage
+      throw err
+    }
     if (args.progress_action === 'read' && value.state === 'processing') {
       check(value.error_code === 'TRANSCRIPTION_PREPARING' && value.window === width &&
         integer(value.retry_after_seconds) && value.retry_after_seconds > 0 &&
         !('audio_base64' in value), 'processing')
     } else if ('error_code' in value || value.state === 'failed') {
       const error = new VoiceError('denied')
+      error.substage = operation
       if (SERVER_CODES.has(value.error_code)) error.error_code = value.error_code
       if (SERVER_STAGES.has(value.failed_stage)) error.failed_stage = value.failed_stage
       for (const key of ['limit_bytes', 'limit_seconds']) {
@@ -241,10 +271,11 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
   function send(id, reply, commit) {
     const line = JSON.stringify({id, reply}) + '\n'
     check(size(line) <= MAX_LINE)
-    writes = writes.then(() => {
+    writes = writes.then(async () => {
       live()
       commit()
-      return writeLine(line)
+      try { await writeLine(line) }
+      catch (cause) { throw wireFailure('bridge_write', cause) }
     })
     return writes
   }
@@ -318,6 +349,7 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     check(same(receipt, expected) && ('failure_stage' in receipt) === gap, 'receipt')
     check(Number.isFinite(receipt.lease_expires) && receipt.lease_expires * 1000 > Date.now() + RESERVE_MS,
       'lease_deadline')
+    acknowledged = successes + expected.gaps
     return send(frame.id, {...expected, lease_expires: receipt.lease_expires}, () => {
       slots.delete(part)
       arm(receipt.lease_expires)
@@ -332,13 +364,17 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
   async function pump() {
     for (;;) {
       live()
-      const line = await readLine()
+      let line, frame
+      try { line = await readLine() }
+      catch (cause) { throw wireFailure('bridge_read', cause) }
       live()
-      check(typeof line === 'string' && size(line) <= MAX_LINE, 'transport')
-      const frame = JSON.parse(line)
+      if (typeof line !== 'string' || size(line) > MAX_LINE) throw wireFailure('bridge_frame')
+      try { frame = JSON.parse(line) }
+      catch { throw wireFailure('bridge_frame') }
       check(frame && typeof frame === 'object')
       if (frame.op === 'failed') {
         const error = new VoiceError(FAILURES.has(frame.stage) ? frame.stage : 'transport')
+        if (error.code === 'transport') error.substage = 'worker_transport'
         if (LOCAL.has(error.code) && !reporting) {
           if (completed) error.partial = snapshot()
           // HA stops at the earliest uncommitted slot regardless of which
@@ -372,6 +408,8 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     arm()
     pump().catch(fail)
     return await done
+  } catch (cause) {
+    throw diagnostic(cause instanceof VoiceError ? cause : wireFailure('controller'))
   } finally {
     stop()
     signal?.removeEventListener('abort', cancel)
@@ -379,6 +417,8 @@ export async function runVoiceHost({call, readLine, writeLine, close, leaseExpir
     if (pendingTimer !== undefined) clearTimer(pendingTimer)
     cursor.bytes = undefined
     slots.clear()
-    try { await close() } catch { throw new VoiceError('cleanup') }
+    try { await close() } catch (cause) {
+      throw diagnostic(wireFailure('bridge_cleanup', cause, 'cleanup'))
+    }
   }
 }

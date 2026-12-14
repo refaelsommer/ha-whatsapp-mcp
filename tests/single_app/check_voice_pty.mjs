@@ -118,8 +118,9 @@ test('closing during a request drops unsent bytes and waits for the active excha
     hash: sha256, terminate() { closed++ },
     async exchange() { calls++; started.resolve(); await resume.promise; return packet(1, '') },
   })
-  const pending = Promise.all([assert.rejects(io.readLine(), transport),
-    assert.rejects(io.writeLine('{}\n'), transport)])
+  const cancelled = {...transport, substage: 'pty_closed'}
+  const pending = Promise.all([assert.rejects(io.readLine(), cancelled),
+    assert.rejects(io.writeLine('{}\n'), cancelled)])
   await started.promise
   const closing = io.close()
   await pending
@@ -146,7 +147,7 @@ test('timed-out physical exchange settles before termination, including partial 
       },
       terminate() { events.push('terminated') },
     })
-    await assert.rejects(io.readLine(), transport)
+    await assert.rejects(io.readLine(), {...transport, substage: 'pty_timeout'})
     await Promise.all([io.close(), io.close()])
     assert.deepEqual(events, ['settled', 'terminated'])
     assert.equal(calls, drain ? 2 : 1)
@@ -174,7 +175,7 @@ test('cleanup expiry never overlaps a stuck exchange; late settlement triggers o
   await started.promise
   const closing = io.close()
   await pending
-  await assert.rejects(closing, {message: 'cleanup'})
+  await assert.rejects(closing, {message: 'cleanup', substage: 'pty_cleanup_timeout'})
   assert.equal(closed, 0)
   resume.resolve()
   await reaped.promise
@@ -195,10 +196,37 @@ test('transport and reaping failures stay bounded and keep provider text private
         throw Error('sensitive')
       },
     })
-    await assert.rejects(io.readLine(), {message: 'transport'})
-    await assert.rejects(io.close(), {message: 'cleanup'})
+    await assert.rejects(io.readLine(), {message: 'transport', substage: 'pty_provider'})
+    await assert.rejects(io.close(), {message: 'cleanup', code: 'cleanup',
+      substage: slow ? 'pty_cleanup_timeout' : 'pty_cleanup_provider'})
     assert.equal(calls, 1)
     assert.equal(closed, 1)
+  }
+})
+
+test('a scrubbed substage reaches all waiters without provider claims or parser text', async () => {
+  const hostile = new Proxy({code:'cleanup', substage:'pty_timeout', text:'private'}, {
+    get() { assert.fail('inspected hostile provider output') }
+  })
+  for (const [expected, exchange, hash = sha256] of [
+    ['pty_provider', () => { throw hostile }],
+    ['pty_provider', async () => { throw {substage:'pty_digest',message:'private'} }],
+    ['pty_frame', () => 'private\n'],
+    ['pty_frame', () => packet(99, 'private')],
+    ['pty_digest', () => packet(1, 'private').replace('private', 'changed')],
+    ['pty_digest', () => packet(1, ''), () => { throw hostile }],
+  ]) {
+    const io = createVoicePTY({hash, exchange, terminate() {}})
+    const check = error => {
+      assert.equal(error.message, 'transport')
+      assert.deepEqual({...error}, {code:'transport', substage:expected})
+      assert.equal(error.cause, undefined)
+      assert.ok(!error.stack.includes('private'))
+      return true
+    }
+    await Promise.all([assert.rejects(io.readLine(), check), assert.rejects(io.writeLine('{}\n'), check)])
+    await io.close()
+    await assert.rejects(io.readLine(), {...transport, substage:'pty_closed'})
   }
 })
 

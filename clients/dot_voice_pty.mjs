@@ -7,8 +7,12 @@ const FRAGMENT = 15000, OUTBOUND = 32000, PHYSICAL = 32768, LOGICAL = 512 * 1024
 const MAX_WAITERS = 16, IDLE_MS = 40
 const validData = s => typeof s === 'string' && !/[^\x20-\x7e\n]/.test(s)
 const validHash = s => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
-function failure(code = 'transport') {
-  return Object.assign(new Error(code), {code})
+// Compare internal sentinels by identity. Providers can throw arbitrary objects
+// (including getters or a forged substage). Never inspect or rethrow them.
+const ptyTimeout = Symbol(), ptyDigest = Symbol(), ptyProvider = Symbol()
+function failure(substage = 'pty_frame') {
+  const code = substage.startsWith('pty_cleanup_') ? 'cleanup' : 'transport'
+  return Object.assign(new Error(code), {code, substage})
 }
 function requireFrame(ok) {
   if (!ok) throw failure()
@@ -24,7 +28,7 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
     let timer
     try {
       return await Promise.race([
-        new Promise((_, reject) => { timer = setTimer(() => reject(failure()), timeout) }),
+        new Promise((_, reject) => { timer = setTimer(() => reject(ptyTimeout), timeout) }),
         Promise.resolve().then(operation),
       ])
     } finally {
@@ -38,9 +42,11 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
 
   async function digest(data) {
     // ASCII is the only physical alphabet, including escaped Unicode text.
-    const value = await hash(Uint8Array.from(data, c => c.charCodeAt(0)))
-    requireFrame(validHash(value))
-    return value
+    try {
+      const value = await hash(Uint8Array.from(data, c => c.charCodeAt(0)))
+      if (validHash(value)) return value
+    } catch { /* Never expose a failed hash provider's payload. */ }
+    throw ptyDigest
   }
 
   async function frame(data) {
@@ -59,6 +65,8 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
       let piece
       try {
         piece = await physical
+      } catch {
+        throw ptyProvider
       } finally {
         physical = undefined
       }
@@ -71,8 +79,8 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
     requireFrame(response.indexOf('\n') === response.length - 1)
     const reply = JSON.parse(response)
     requireFrame(reply && Object.keys(reply).length === 3 && reply.seq === seq &&
-      validData(reply.data) && reply.data.length <= FRAGMENT &&
-      validHash(reply.sha256) && reply.sha256 === await digest(reply.data))
+      validData(reply.data) && reply.data.length <= FRAGMENT)
+    if (!validHash(reply.sha256) || reply.sha256 !== await digest(reply.data)) throw ptyDigest
     return reply.data
   }
 
@@ -123,17 +131,20 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
     if (closed) return
     if (writes.length) wake?.()
     if (pump || (!reads.length && !writes.length)) return
-    pump = drive().catch(() => { close() }).finally(() => {
+    pump = drive().catch(reason => {
+      shutdown(reason === ptyTimeout ? 'pty_timeout' : reason === ptyDigest ? 'pty_digest'
+        : reason === ptyProvider ? 'pty_provider' : 'pty_frame')
+    }).finally(() => {
       pump = undefined
       start()
     })
   }
 
-  function close() {
+  function shutdown(substage) {
     if (closing) return closing
     closed = true
     wake?.()
-    for (const item of [...reads, ...writes]) item.reject(failure())
+    for (const item of [...reads, ...writes]) item.reject(failure(substage))
     reads.length = writes.length = ready.length = 0
     tail = ''
     // A logical timeout never grants a second writer access to the session.
@@ -143,14 +154,19 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
     closing = bounded(async () => {
       await idle
       await terminate()
-    }, cleanupTimeoutMs).catch(() => { throw failure('cleanup') })
+    }, cleanupTimeoutMs).catch(reason => {
+      throw failure(reason === ptyTimeout ? 'pty_cleanup_timeout' : 'pty_cleanup_provider')
+    })
     closing.catch(() => {}) // A failed pump can close before the host's finally.
     return closing
   }
 
+  function close() { return shutdown('pty_closed') }
+
   function readLine() {
-    if (closed || reads.length >= MAX_WAITERS) {
-      close()
+    if (closed) return Promise.reject(failure('pty_closed'))
+    if (reads.length >= MAX_WAITERS) {
+      shutdown('pty_frame')
       return Promise.reject(failure())
     }
     if (ready.length) {
@@ -165,9 +181,10 @@ export function createVoicePTY({exchange, terminate, hash, timeoutMs = 10000, cl
   }
 
   function writeLine(line) {
-    if (closed || writes.length >= MAX_WAITERS || !validData(line) ||
+    if (closed) return Promise.reject(failure('pty_closed'))
+    if (writes.length >= MAX_WAITERS || !validData(line) ||
         line.length < 2 || line.indexOf('\n') !== line.length - 1 || queued + line.length > LOGICAL) {
-      close()
+      shutdown('pty_frame')
       return Promise.reject(failure())
     }
     return new Promise((resolve, reject) => {

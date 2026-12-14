@@ -380,3 +380,37 @@ test('long work can outlive the initial lease, but never the one-hour job budget
     assert.equal(f.calls.filter(c => c.progress_action === 'recognized').length, expected)
   }
 })
+
+test('transport failure exposes only the failing boundary and verified receipt count', async () => {
+  for (const [step, stage] of [['read','mcp_read'],['verify','mcp_verify'],['recognized','mcp_report']]) {
+    const f = fixture(2)
+    f.send('read')
+    await assert.rejects(f.run({
+      provider(args, reply) {
+        if (args.part === 1 && args.progress_action === step) {
+          if (step === 'verify') return {isError:true,error_code:'private',failed_stage:'private'}
+          throw Error('private')
+        }
+        return reply(args)
+      },
+      receive(id) {
+        const part = Math.floor((id-1)/4)
+        if (id%4 === 1 || id%4 === 2) f.send('verify',part)
+        else if (id%4 === 3) f.send('result',part,{text:'private'})
+        else f.send('read',1)
+      },
+    }), e => e.code === 'transport' && e.substage === stage && e.accepted_parts === 1 &&
+      e.elapsed_ms >= 0 && (step === 'read' || e.oldest_slot_remaining_ms > 0) &&
+      !e.partial && !e.stopped && !JSON.stringify(e).includes('private'))
+    assert.equal(f.calls.filter(c=>c.part===1 && c.progress_action===step).length,1)
+  }
+})
+
+test('transport strips provider details and retains reviewed PTY stage', async () => {
+  for (const [cause, expected] of [[{substage:'pty_timeout'},'pty_timeout'],
+    [{substage:'private'},'bridge_read'], [{get substage(){throw Error('private')}},'bridge_read']]) {
+    await assert.rejects(fixture().run({async readLine(){throw cause}}),
+      e=>e.code==='transport' && e.substage===expected && e.accepted_parts===0 &&
+        !JSON.stringify(e).includes('private'))
+  }
+})

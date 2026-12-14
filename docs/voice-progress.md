@@ -143,3 +143,9 @@ The caller supplies the verified bindings above. Keep the outcome private for tr
 ### Startup diagnostic candidate
 
 Separate the preflight receipt, hosted attachment, pinned runtime checks, synthetic page transport, synthetic speech result, first private read and first part response. The [timing follow-up](voice-performance.md#december-14--startup-timing-follow-up) documents the server-visible boundaries. Always honor the actual positive `retry_after_seconds` when the authenticated response explicitly reports processing. The candidate shortens the interval only for negotiated multi-part windows. Keep the exact original request and lease. Never start another job after an uncertain result.
+
+### Candidate failure reporting
+
+The hosted controller exposes a fixed `substage` for failed MCP reads, verification and reports (`mcp_read`, `mcp_verify`, `mcp_report`), private bridge reads, writes, parsing, worker transport or cleanup. Physical terminal categories distinguish timeout, provider, frame, digest, closure and cleanup faults. Record only these fixed categories and the numeric `elapsed_ms`, `accepted_parts` and optional `oldest_slot_remaining_ms`. The latter is remaining time to slot expiry, before subtracting the cleanup reserve. Count an ordered recognition or gap receipt only after verifying its exact response and lease. A count includes gaps and cannot establish successful recognition of every part.
+
+Never log an error object, provider text, audio, answer or identifiers. A transport or cleanup failure does not authorize retry, resubmission, delivery of cached text, or a fabricated stop report. Explain the last verified step and the known category in the request language using the original authorized finish. Validate both private modules and their pins before activating this candidate.

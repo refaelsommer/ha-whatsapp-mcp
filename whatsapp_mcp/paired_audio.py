@@ -3,7 +3,7 @@ from contextlib import closing
 from hashlib import sha256
 import json
 import re
-from voice_audio import LIMIT_SCHEMA, CHUNK_BYTES
+from voice_audio import LIMIT_SCHEMA, CHUNK_BYTES, WHOLE_MAX_SECONDS
 from voice_stages import MAX_WINDOW_PARTS
 
 from assignments import require_owner
@@ -49,6 +49,11 @@ def direct_schema(common):
     entry['inputSchema']['properties']['part'] = dict(type='integer',minimum=0,maximum=19,default=0)
     entry['inputSchema']['properties']['window'] = dict(type='integer',minimum=1,maximum=MAX_WINDOW_PARTS,default=1,
         description='Only for progress_action=read. Omit on preflight, verification and reports.')
+    entry['inputSchema']['properties']['whole'] = dict(type='boolean', enum=[True],
+        description=f'For one recording up to {WHOLE_MAX_SECONDS} seconds use whole=true on every staged read, '
+                    'part 0 and window 1. Follow next_byte_offset until part_complete. The response '
+                    'omits window. Verify before recognition and again before reporting the full digest. '
+                    'Omit whole on all other operations. Never switch modes within a job.')
     entry['annotations'] = {'readOnlyHint': False}
     return entry
 
@@ -96,6 +101,9 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     progress_action = args.get('progress_action')
+    if 'whole' in args and (not direct or progress_action != 'read'
+                            or args.get('part', 0) != 0 or args.get('window', 1) != 1):
+        raise ValueError('Invalid whole audio request')
     if 'window' in args and (not direct or progress_action != 'read' or not 1 <= args['window'] <= MAX_WINDOW_PARTS):
         raise ValueError('Invalid audio window')
     if progress_action == 'preflight' and any(field in args for field in ('part','byte_offset','byte_limit')):
@@ -193,4 +201,5 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
                                  failure_stage=args.get("failure_stage"),
                                  **({'checked_media': checked_media} if direct and progress_action else {}),
+                                 **({'whole': True} if 'whole' in args else {}),
                                  **({'window': args['window']} if 'window' in args else {}))

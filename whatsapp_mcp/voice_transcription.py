@@ -38,7 +38,7 @@ def _slot():
         capacity.release()
 
 
-def _decode(source, pcm, *, mime=None):
+def _decode(source, pcm, *, mime=None, max_seconds=None):
     if mime is None and source.read(4) != b'OggS':
         raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
     source.seek(0)
@@ -49,10 +49,13 @@ def _decode(source, pcm, *, mime=None):
             options = inspect_audio(source, mime, identity)
         else:
             options = ['-protocol_whitelist','pipe','-max_alloc','67108864','-threads','1','-f','ogg','-i','pipe:0']
-        # Bound output by both time and bytes, including one extra second to detect overflow.
+        # Whole notes are measured by decoded samples. Do not cut at an input
+        # timestamp discontinuity and accidentally return an incomplete note.
+        limit = MAX_SECONDS if max_seconds is None else min(max_seconds, MAX_SECONDS)
+        time_limit = ['-t', str(limit + 1)] if max_seconds is None else []
         subprocess.run(
             ['ffmpeg','-nostdin','-v','error','-xerror',*options,'-map','0:a:0',
-             '-t',str(MAX_SECONDS+1),'-fs',str((MAX_SECONDS+1)*PCM_BYTES_PER_SECOND),
+             *time_limit,'-fs',str((limit+1)*PCM_BYTES_PER_SECOND),
              '-threads','1','-ar',str(PCM['rate']),'-ac',str(PCM['channels']),'-f','s16le','pipe:1'],
             stdin=source, stdout=pcm, stderr=subprocess.DEVNULL, env={'PATH': os.environ['PATH']},
             cwd='/', timeout=DECODE_TIMEOUT_SECONDS, check=True, **identity)
@@ -61,7 +64,7 @@ def _decode(source, pcm, *, mime=None):
     except (OSError, subprocess.SubprocessError):
         raise TranscriptionError('AUDIO_DECODE_FAILED') from None
     size = pcm.tell()
-    if not size or size > MAX_SECONDS * PCM_BYTES_PER_SECOND:
+    if not size or size > limit * PCM_BYTES_PER_SECOND:
         raise TranscriptionError('AUDIO_DURATION_UNSUPPORTED')
     pcm.seek(0)
     return size
@@ -145,8 +148,8 @@ def _recognize(pcm, size, language, progress, *, authorize=lambda: True):
 
 
 @contextmanager
-def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
-    """Read exactly one attachment through the worker, without an inline JSON size cap."""
+def decoded_source(client, jid, mid, *, direct, download_progress=None, max_seconds=None):
+    """Hold the one authorized download and its bounded PCM under the same decoder slot."""
     with _slot(), private_file() as pcm:
         with private_file() as source:
             try:
@@ -161,7 +164,15 @@ def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
                 if code == 'AUDIO_SOURCE_UNAVAILABLE':
                     code = 'AUDIO_SOURCE_UNAVAILABLE_AT_WORKER'
                 raise TranscriptionError(code) from None
-            size = _decode(source, pcm, mime=metadata["mime"] if direct else None)
+            size = _decode(source, pcm, mime=metadata["mime"] if direct else None, max_seconds=max_seconds)
+            yield source, pcm, size
+
+
+@contextmanager
+def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
+    """Release the source file before ordinary part encoding or recognition."""
+    with decoded_source(client, jid, mid, direct=direct, download_progress=download_progress) as (source, pcm, size):
+        source.close()
         yield pcm, size
 
 

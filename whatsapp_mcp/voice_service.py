@@ -15,7 +15,7 @@ from chat_alias import alias_for_chat
 import chat_permissions
 import legacy_permissions
 import voice_transcription as voice
-from voice_audio import CHUNK_BYTES, chunk
+from voice_audio import CHUNK_BYTES, WHOLE_MAX_SECONDS, chunk
 
 WAIT_SECONDS = 10
 POLL_SECONDS = 10
@@ -110,8 +110,9 @@ class VoiceJobs:
                     return
 
     def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None,
-             byte_offset=0, byte_limit=CHUNK_BYTES, staged=False, window=1):
+             byte_offset=0, byte_limit=CHUNK_BYTES, staged=False, window=1, whole=False):
         if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
+                or type(whole) is not bool or (whole and (not staged or part != 0 or window != 1))
                 or (window != 1 and not staged) or (staged and part is None)):
             raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
         with self.lock:
@@ -121,7 +122,7 @@ class VoiceJobs:
             if part is not None and (type(part) is not int or not 0 <= part < voice.PROGRESS_PARTS
                                      or (part or byte_offset) and (not job or not job['done'].is_set())):
                 raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
-            if job and (job['window'] != window or job['staged'] != staged):
+            if job and (job['window'] != window or job['staged'] != staged or job['whole'] != whole):
                 raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
             if staged:
                 tracker = self._tracker(slot, source)
@@ -142,7 +143,7 @@ class VoiceJobs:
                 renew()
             if not job:
                 job = dict(worker=worker, source=source, done=Event(), consumed=Event(), percent=0,
-                           direct=part is not None, staged=staged, window=window)
+                           direct=part is not None, staged=staged, window=window, whole=whole)
                 thread = Thread(target=copy_context().run, args=(self._run, slot, job, compute), daemon=True)
                 thread.start()
                 self.current[slot] = job
@@ -151,6 +152,7 @@ class VoiceJobs:
                            retry_after_seconds=POLL_SECONDS)
             if window > 1:
                 pending['window'] = window
+            if window > 1 or whole:
                 pending['retry_after_seconds'] = WINDOW_POLL_SECONDS
             if not staged:
                 pending['progress_percent'] = job['percent']
@@ -206,9 +208,10 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None, window=1, checked_media=None):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1, checked_media=None, whole=False):
     """Independently require standing media access, even on an accepted reply lane."""
     if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
+            or type(whole) is not bool or (whole and (progress_action != 'read' or part != 0 or window != 1))
             or window != 1 and (progress_action != 'read' or part is None)):
         return dict(error_code='AUDIO_PART_UNAVAILABLE')
     if not legacy_permissions.CHAT.fullmatch(jid):
@@ -284,6 +287,11 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 client = WorkerTextClient(ref, worker.token)
                 if not staged:
                     return prepare(client, jid, mid)
+                if whole:
+                    # Keep the confirmed preflight notice until recognition is reported.
+                    # A complete transfer does not establish a running recognizer.
+                    from voice_audio import prepare_whole
+                    return prepare_whole(client, jid, mid, download_progress=lambda count, total: verify())
                 announce('start')
                 preparation_notice = PreparationNotices(verify, notify)
                 last = -1
@@ -345,7 +353,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 result['failure_stage'] = failure_stage
             return result
         return workers.voice_jobs.read(ref, worker, source, compute, offset if event_ref and part is None else None,
-                                       renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit, staged=staged, window=window)
+                                       renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit,
+                                       staged=staged, window=window, whole=whole)
 
     try:
         # Scoped invocation results live only in the in-flight job. Keep the native
@@ -360,7 +369,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         if part is not None:
             # Keep the ready notice for a large part even on a single wide page. Keep recognition
             # coverage unchanged until a verified report. Never hold the job lock here.
-            if (staged and progress_action == 'read' and window == 1 and notify
+            if (staged and progress_action == 'read' and not whole and window == 1 and notify
                     and value['part_bytes'] > min(CHUNK_BYTES, value['byte_count'])):
                 if not byte_offset or value['part_complete']:
                     notify(stage='part_ready' if value['part_complete'] else 'sending_part',
@@ -378,5 +387,5 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
             from worker_download import MAX_BYTES
             result['limit_bytes'] = MAX_BYTES
         if error == 'AUDIO_DURATION_UNSUPPORTED':
-            result['limit_seconds'] = voice.MAX_SECONDS
+            result['limit_seconds'] = WHOLE_MAX_SECONDS if whole else voice.MAX_SECONDS
         return result

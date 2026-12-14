@@ -8,6 +8,8 @@ on:
       - 'docs/fresh-install.md'
       - 'docs/fresh-dot.md'
       - 'clients/context*'
+      - 'clients/dot_voice_note.py'
+      - 'clients/dot_voice_whole.py'
       - 'clients/dot_voice_worker.py'
       - 'clients/dot_voice_parallel.py'
       - 'clients/dot_voice_bridge.py'
@@ -79,6 +81,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg libseccomp2 python3-venv
           python3 tests/single_app/check_voice_service_launch.py
+          python3 tests/single_app/check_voice_whole.py
+          python3 tests/single_app/check_voice_note.py
           python3 tests/single_app/check_voice_ndjson.py
   owner-catalog:
     runs-on: ubuntu-24.04
@@ -107,6 +111,7 @@ jobs:
       - run: python3 tests/single_app/check_owner_pairing.py
       - run: python3 tests/single_app/check_voice_pipeline.py
       - run: python3 tests/single_app/check_voice_jobs.py
+      - run: python3 tests/single_app/check_voice_whole_route.py
       - run: python3 tests/single_app/check_voice_long_progress.py
       - run: python3 tests/single_app/check_voice_window_schema.py
       - run: python3 tests/single_app/check_voice_archive.py
@@ -182,6 +187,12 @@ jobs:
           docker run --rm --network none -e PYTHONPATH=/app/single
           -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
           single-app-check /tests/single_app/check_voice_audio.py
+
+      - name: Check whole note preparation and lossless Opus using packaged ffmpeg
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
+          single-app-check /tests/single_app/check_voice_whole_prepare.py
 
       - name: Verify offline Dot worker assembly and failure boundaries with simulated inference
         run: >-

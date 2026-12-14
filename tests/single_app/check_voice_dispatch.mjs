@@ -18,7 +18,7 @@ function fixture(fault='',stock=false,journal=[]){
   let time=epoch*1000, valid=true, trusted=true, calls=[], reconciled=[], ordinary=0
   const signal={aborted:false}
   const stamp='d'.repeat(64), account_ref='person-a'
-  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,updated_at:new Date(epoch*1000-60000).toISOString(),
+  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,updated_at:new Date(epoch*1000-3600000).toISOString(),
     self_jid:self,account_label:'PERSONAL_A',language:'he'}
   const wake={...(stock?{received_at_utc:new Date(time-14).toISOString()}:{received_ms:time-14}),text:marker+'\nevent_ref='+event_ref,blocks:[
     {type:'section',text:{type:'plain_text',text:marker}},
@@ -49,6 +49,10 @@ function fixture(fault='',stock=false,journal=[]){
         const row={chat_jid:self,id:'QUOTE_1',from_me:true,media_type:'audio',
           timestamp:new Date(epoch*1000-5000).toISOString()}
         if(fault==='revoked_quote')valid=false
+        if(fault==='age_limit'||fault==='just_inside'){
+          const receipt=Date.parse(wake.received_at_utc)
+          row.timestamp=new Date(receipt-1800000+(fault==='just_inside'?1:0)).toISOString()
+        }
         if(fault==='old_quote')row.timestamp=route.updated_at
         if(fault==='future_quote')row.timestamp=new Date(time+10000).toISOString()
         if(fault==='whole_seconds')row.timestamp=row.timestamp.replace('.000Z','Z')
@@ -212,14 +216,14 @@ test('stock pilot consumes the marker before preflight and never requests early 
 
 test('stock quote failures identify the predicate without retaining date or content',async()=>{
   for(const [fault,stage] of Object.entries({missing_date:'quote_time_missing',bad_date:'quote_time_format',
-    old_quote:'quote_before_or_at_release',future_quote:'quote_after_wake'})){
+    old_quote:'quote_before_or_at_release',future_quote:'quote_after_wake',age_limit:'quote_age_limit'})){
     const f=fixture(fault,true)
     const out=await f.go()
     assert.equal(out.stage,stage)
     assert.deepEqual(f.actions(),['start','snapshot','quote'])
     assert.ok(!JSON.stringify(out).includes('QUOTE_1'))
   }
-  assert.equal((await fixture('offset',true).go()).state,'delivered')
+  for(const fault of ['offset','just_inside'])assert.equal((await fixture(fault,true).go()).state,'delivered')
 })
 
 test('stock pilot checks just the quoted row before recording admission',async()=>{

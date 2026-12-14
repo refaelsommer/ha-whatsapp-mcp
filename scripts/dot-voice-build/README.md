@@ -21,3 +21,11 @@ Run `node literal.mjs` to display file and static wrapper SHA-256 values for the
 A complete module and the source returned for one exported function have different byte ranges. Verify the complete file first. For this offline diagnostic the sole transformation removes each line-leading `export ` keyword and adds a fixed named factory with an explicit return list. The wrapper includes comments, private declarations, whitespace and final LF from the source. Hash the entire factory with a trusted independent hash implementation. Reject any change including whitespace. A successful comparison of just the exported functions would leave private dependencies unverified.
 
 This diagnostic does not install a template, prove that the hosted provider can bind it, or establish which comparison failed in an earlier run. It never authorizes use of an unverified declaration or execution of a string returned by a tool.
+
+## Locate declaration drift
+
+The live r78 predicate compared individual reflected function spans after checking the complete files. It did not compare an individual function to a module digest. The full-wrapper experiment above is a separate offline check.
+
+Run `node --disallow-code-generation-from-strings check-spans.mjs` to independently regenerate and verify [the pinned index](spans.json) and check the diagnostic against exact static declarations. The index uses zero-based ASCII offsets with an exclusive end and covers all 12 top-level functions, including internal dependencies beyond the eight previously checked. Each span starts at the function or async keyword and ends immediately after the closing brace. Comments inside the span, spaces and LF bytes are significant.
+
+[parityFailures](parity.mjs) returns only fixed public component names. It never calls the supplied functions. Use this as a diagnostic with separately authenticated full files and the pinned table. Do not substitute the diagnostic for full file, wrapper or authority checks. A missing declaration must fail closed. Do not log the actual source or attempt to repair it in a live job.

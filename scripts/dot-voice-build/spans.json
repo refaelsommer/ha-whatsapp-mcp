@@ -1,0 +1,87 @@
+{
+  "host": {
+    "file": "03a6d2a6c278fa266ee0bb1afafa248b4c892b641b65b8674a1be1813d7b811e",
+    "spans": {
+      "size": {
+        "start": 2091,
+        "end": 2399,
+        "sha256": "1af7d4dafa9e0c275b04551ffac05c859ab4fcaff544381c6ad4e1afb6eaa828"
+      },
+      "check": {
+        "start": 2890,
+        "end": 2975,
+        "sha256": "586ee2213084c19900b54c8a1fd56efe87c56315bb2cf30a36225b9e94407bce"
+      },
+      "sha256": {
+        "start": 3931,
+        "end": 5475,
+        "sha256": "c4c0aefec2336463d6c98d0b2710491d3a2cf00dfc0cbfa792a9af28efe481e3"
+      },
+      "decode": {
+        "start": 5561,
+        "end": 6222,
+        "sha256": "b1377f236cd155723964db0625832ad5e82643f2c932c4bfa5a430aa5abdd92a"
+      },
+      "acceptPage": {
+        "start": 6297,
+        "end": 8122,
+        "sha256": "7c39825b8b7a6abcb0f7efef419380056d9bd5c45feb2837709597bafa89537a"
+      },
+      "runVoiceHost": {
+        "start": 8131,
+        "end": 17617,
+        "sha256": "da57430a6f388e868bd481eae7bbf1e80ae8f8785de3d66a5c0082b82eb2c191"
+      }
+    }
+  },
+  "pty": {
+    "file": "cfcb73c8ba44802b6e546cc3b605c7583b50c483afbb1902ba16fbcf1cc3570c",
+    "spans": {
+      "failure": {
+        "start": 513,
+        "end": 601,
+        "sha256": "82522cd0264a6fd4f57d5c449b8eda8cfa6855d70b4dc659f1b64acc6d550334"
+      },
+      "requireFrame": {
+        "start": 602,
+        "end": 658,
+        "sha256": "e09fb32e4a112399f2acbba4ea21179833ef4964ce99a566ea16b2196ed15a0b"
+      },
+      "createVoicePTY": {
+        "start": 667,
+        "end": 6473,
+        "sha256": "cb87ba08b085483f1f165a3a96b5ab47878cc26babd3ced3dd6ec39b21b094bb"
+      }
+    }
+  },
+  "start": {
+    "file": "1e889261ed2673de98a30c797ea8c6b58e1ae724ad8a11fb2da91266c4d12923",
+    "spans": {
+      "voiceStartLease": {
+        "start": 242,
+        "end": 2216,
+        "sha256": "eabfee97d01b2c78fdde8dd9671d5e3c2605cdea83d5b0dcf6f66575e7d3a57b"
+      }
+    }
+  },
+  "renew": {
+    "file": "508bae19495f700756288c3a483b92c73ee62948a0ad79df19521ce2cb831981",
+    "spans": {
+      "bindVoiceRenewal": {
+        "start": 324,
+        "end": 2654,
+        "sha256": "be9a0180d3e2e0aa4204a1ec5faa4d2fd7bdb6bebe48fbd2af35612797e0e281"
+      }
+    }
+  },
+  "ready": {
+    "file": "c3a1f0b3c54e602b47a260c084cef9671a412e6e0b7ec620bcd4770e56f254cb",
+    "spans": {
+      "readVoiceReady": {
+        "start": 311,
+        "end": 1641,
+        "sha256": "d64f11b8ad15a3ecb13d63a8b66ea87e1684b673f6b1817657d716ea7c299e14"
+      }
+    }
+  }
+}

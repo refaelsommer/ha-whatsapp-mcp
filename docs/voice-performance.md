@@ -322,3 +322,24 @@ The subsequent hosted fixed-v1 trial used the same installed bundle and 13,978-b
 | Whole cell | 12.580 |
 
 The initial interval includes test-specific approval, context checks, environment transition and coordination. Timing does not isolate each contribution. The 12.411 s result excludes the separate public check, actual MCP authorization, translation and WhatsApp delivery. The synthetic sequence has a known single page. It cannot replace a live caller that validates variable responses and current access.
+
+### Installed relay measurements
+
+Dot independently verified all eleven pins from 83529014 in a second private directory. A single hosted cell used the real [installed relay](voice-progress.md#installed-relay-trial), sealed recognizer and the same generated 11-second input. The synthetic caller saw one read, two checks and one ordered report. All eleven physical frames and the normalized phrase digest matched. The stop confirmed peer, controller, worker and supervisor all exited successfully. No live account, private recording or assignment was involved.
+
+| Interval | Seconds |
+| --- | ---: |
+| Coordination notice to cell entry including source review, staging and other work | 294.467 |
+| Cell preparation | 0.233 |
+| Launch to ready | 1.713 |
+| Launch to first read including readiness | 4.963 |
+| Page to first check | 1.118 |
+| First to second check including recognition | 7.340 |
+| Second check to report | 1.049 |
+| Report to terminal proof | 1.048 |
+| Close | 0.103 |
+| Launch to exit | 15.622 |
+
+The previous fixed-v1 sample took 12.411 seconds. The additional 3.211 seconds in this trial warrants an independent timing breakdown. Neither trial measured ordinary owner wake latency. This proves operation without recreating the full controller in hosted source. A fixed synthetic sequence does not prove the authorized production binding.
+
+CI at 54d58a0d passed ten Linux service cases, including split frames, page continuation, cancellation and refusal of altered modules. A separate faulty-controller test caught a diagnostic race. Rejecting a premature report closed the local authority gate, so the monitor could emit a lease error before the original refusal surfaced. Revision 32edb743 preserves the specific refusal. Both local fault cases passed ten consecutive runs and all five CI jobs passed. The private trial used the earlier revision. The diagnostic change still needs hosted verification.

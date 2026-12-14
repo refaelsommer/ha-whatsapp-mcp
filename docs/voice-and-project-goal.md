@@ -94,3 +94,6 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Hosted fixed-v1 short fixture passed in 12.411 s launch to exit with simulated callbacks. Coordination to cell entry took 82.509 s separately.
 - [ ] Verify production caller integration before any active service switch. Instrument pre-cell work separately from execution.
 - [x] At c2bf5fcd all five CI jobs passed, including six Linux service tests and seven generated-audio bridge tests. Service tests use real processes, a private PTY, inherited network denial and FFmpeg with a synthetic model. See [launcher checks](voice-performance.md#installed-service-launcher-checks).
+- [x] Stage the isolated [installed relay](voice-performance.md#installed-relay-measurements) and validate one short synthetic command sequence on the real managed terminal. The speech and cleanup checks passed. No speedup over the direct terminal sample was measured.
+- [x] Check premature reports and cancellation while another slot is waiting. Preserve the original receipt error. Linux and packaged builds passed at 32edb743.
+- [ ] Rehearse the whole hosted wake with fresh proof, independent caller checks and simulated authority. Verify time to cell entry separately. Retain production r78 until the complete live binding is established.

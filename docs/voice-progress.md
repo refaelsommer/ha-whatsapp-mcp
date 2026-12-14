@@ -128,7 +128,9 @@ On a hosted runner with a single serialized terminal API, use the [terminal pump
 * Feed only numeric timing fields to diagnostics. Never serialize an exception object, which can contain a partial transcript or digest. Use a stopped report only when the original authorization remains current, the exact earliest unresolved part is verified and the controller explicitly returned the stopped arguments. Never guess or repeat a late or uncertain report.
 
 ```js
-const io = createVoicePTY({ exchange, terminate, hash: sha256 })
+const io = createVoicePTY({
+  exchange, terminate, hash: sha256, timeoutMs: 25000, cleanupTimeoutMs: 30000
+})
 const outcome = await runVoiceHost({
   ...io, call, leaseExpires, width: 8, signal, timing
 })
@@ -136,4 +138,4 @@ const outcome = await runVoiceHost({
 
 The caller supplies the verified bindings above. Keep the outcome private for translation and the single authorized finish. Record phase timings independently and verify the actual hosted path before requesting a fresh owner test.
 
-**Physical timeout handling.** A logical timeout stops admission immediately. The original terminal exchange still owns the session until its actual promise settles. Chain one termination to that settlement, including a failed drain. A separate 30-second cleanup budget bounds the wait. If the budget expires, report uncertain cleanup and keep the single deferred termination. Never send a competing stop, repeat the write or assume that the worker exited. Confirm exit on the actual session. The Python terminal peer also stops after 30 seconds without a valid request.
+**Physical timeout handling.** The hosted example allows 25 seconds for a physical exchange including drains. A synthetic hosted write took 12.559 seconds under load, which exceeded the default 10 seconds. This is a maximum wait, never an added delay or lease extension. Keep the independent per-part deadline and reserve, terminal inactivity bound and overall shutdown budget. Pin the verified values in the private restore manifest. A logical timeout stops admission immediately. The original terminal exchange still owns the session until its actual promise settles. Chain one termination to that settlement, including a failed drain. A separate 30-second cleanup budget bounds the wait. If the budget expires, report uncertain cleanup and keep the single deferred termination. Never send a competing stop, repeat the write or assume that the worker exited. Confirm exit on the actual session. The Python terminal peer also stops after 30 seconds without a valid request.

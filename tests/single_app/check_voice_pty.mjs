@@ -232,3 +232,21 @@ test('a never-settling exchange reports cleanup uncertainty without a competing 
   assert.equal(calls, 1)
   assert.equal(closed, 0)
 })
+
+test('a slow nonempty write inside the explicit hosted budget is delivered once', {timeout: 35000}, async () => {
+  let calls = 0, stops = 0
+  const io = createVoicePTY({
+    hash:sha256, timeoutMs:25000, cleanupTimeoutMs:30000,
+    async exchange(raw) {
+      assert.ok(raw.endsWith('\n'))
+      const frame = JSON.parse(raw)
+      assert.equal(++calls, 1)
+      await new Promise(resolve => setTimeout(resolve,12559))
+      return packet(frame.seq, 'ready\n')
+    },
+    async terminate() { stops++ },
+  })
+  assert.equal(await io.readLine(), 'ready\n')
+  await io.close()
+  assert.deepEqual([calls,stops],[1,1])
+})

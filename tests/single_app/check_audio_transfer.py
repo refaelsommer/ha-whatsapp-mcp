@@ -1,0 +1,214 @@
+"""Synthetic HTTP round trips. No provider, personal archive or credentials."""
+from base64 import b64decode
+from contextlib import closing
+from hashlib import sha256, shake_256
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import secrets
+import struct
+import sys
+from threading import Thread
+from time import monotonic, sleep
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+import audio_transfer as transfer
+from cloud_listener import CloudServer, Handler
+from named_chat_reads import ApprovedChatReads, CHAT_MEDIA
+from worker_download import READ_BYTES
+
+MiB = 1024 * 1024
+
+
+class Body:
+    """Stream a single PCM WAV without constructing a large buffer."""
+    status = 200
+
+    def __init__(self, size):
+        self.size = size
+        self.pos = 0
+        self.digest = sha256()
+        self.block = shake_256(b'fixture').digest(READ_BYTES)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
+    def getheader(self, name):
+        return {'Content-Length': str(self.size), 'X-Media-Type':'audio/wav'}[name]
+
+    def read(self, n):
+        assert n <= READ_BYTES
+        block = self.block[:n]
+        if self.pos == 0:
+            header = struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', self.size-8, b'WAVE', b'fmt ',
+                                 16, 1, 1, 16000, 32000, 2, 16, b'data', self.size-44)
+            block = header + block[len(header):]
+        else:
+            block = (self.pos.to_bytes(8, 'little') + block[8:])[:n]
+        self.pos += len(block)
+        self.digest.update(block)
+        return block
+
+
+class Transfer(unittest.TestCase):
+    def setUp(self):
+        self.reader = ApprovedChatReads(None, None, 'person-a', 'gen', None, lambda _: 'audio', None)
+        self.worker = Mock(token='fixture')
+        self.reader._authorized_worker = Mock(return_value=self.worker)
+        self.connection = Mock(sock=None)
+        access = patch('named_chat_reads.WorkerTextClient.connection', return_value=self.connection)
+        access.start()
+        self.addCleanup(access.stop)
+        self.binding = ('person-a', 'gen', 'CHAT_'+'a'*32)
+
+    def tearDown(self):
+        audio = self.reader.audio
+        with audio.changed:
+            audio._drop(audio.current)
+
+    def setup_source(self, size):
+        self.body = Body(size)
+        self.connection.getresponse.return_value = self.body
+
+    def read(self, **fields):
+        args = dict(alias=self.binding[2], message_id='source', audio_output='base64')
+        args.update(fields)
+        return self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
+
+    def test_bounds(self):
+        self.setup_source(800*MiB+1)
+        for args in [dict(byte_limit=True), dict(byte_offset=-1), dict(byte_limit=5*MiB+1),
+                     dict(byte_offset=0, audio_output='native'), dict(byte_limit=0)]:
+            with self.assertRaises(ValueError):
+                self.read(**args)
+        self.connection.request.assert_not_called()
+        self.assertEqual(self.read()['structuredContent']['error_code'], 'AUDIO_TOO_LARGE')
+        self.assertEqual(self.body.pos, 0)
+
+    def test_legacy_and_revocation(self):
+        self.setup_source(196608)
+        reply = self.read()
+        self.assertEqual(len(b64decode(json.loads(reply['content'][0]['text'])['base64'])),196608)
+        self.setup_source(5*MiB+2)
+        first = self.read()['structuredContent']
+        self.assertEqual(first['next_byte_offset'],5*MiB)
+        self.assertEqual(self.read(byte_offset=1)['structuredContent']['error_code'],'AUDIO_OFFSET_INVALID')
+        self.assertEqual(self.read(message_id='other')['structuredContent']['error_code'],'AUDIO_BUSY')
+        self.reader._authorized_worker.side_effect = [self.worker, self.worker, None]
+        denied = self.read(byte_offset=5*MiB)
+        self.assertEqual(denied['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+        self.assertNotIn('base64', str(denied))
+
+    def test_probe(self):
+        for limit in transfer.PROBE_SIZES:
+            reply = transfer.probe({'byte_limit':limit})
+            self.assertNotIn('base64', reply['content'][0]['text'])
+            p = reply['structuredContent']
+            data = b64decode(p['base64'], validate=True)
+            self.assertEqual(len(data),limit)
+            self.assertEqual(sha256(data).hexdigest(),p['sha256'])
+        for args in ({'byte_limit':1}, {'byte_limit':196608,'message_id':'other'}, None):
+            with self.assertRaises(ValueError):
+                transfer.probe(args)
+
+    def test_retry_cannot_extend_expiry(self):
+        self.setup_source(MiB)
+        self.read(byte_offset=0, byte_limit=196608)
+        expires = self.reader.audio.current['expires']
+        self.read(byte_offset=0, byte_limit=8192)
+        self.read(byte_offset=8192, byte_limit=8192)
+        self.assertEqual(self.reader.audio.current['expires'], expires)
+        self.read(byte_offset=16384,byte_limit=MiB)
+
+    def test_idle_expiry(self):
+        self.setup_source(MiB)
+        with patch.object(transfer,'IDLE_SECONDS',0.2):
+            self.assertFalse(self.read(byte_offset=0,byte_limit=196608)['structuredContent']['complete'])
+            sleep(0.25)
+            self.assertEqual(self.read(byte_offset=196608)['structuredContent']['error_code'],
+                             'AUDIO_TRANSFER_EXPIRED')
+            self.connection.request.assert_called_once()
+
+    def exercise(self, size, limit):
+        self.setup_source(size)
+        token = secrets.token_hex(32)
+        catalog = Mock()
+        catalog.call_tool.side_effect = lambda name, args: self.read(**args)
+        digest = sha256()
+        offset = count = 0
+        with CloudServer(0,token,catalog) as server, patch.object(Handler,'trace'):
+            thread = Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            try:
+                started = monotonic()
+                while offset < size:
+                    params = dict(name='person_a__'+CHAT_MEDIA, arguments=dict(
+                        alias=self.binding[2], message_id='source', audio_output='base64',
+                        byte_offset=offset, byte_limit=limit))
+                    with closing(HTTPConnection(*server.server_address,timeout=20)) as conn:
+                        conn.request('POST','/mcp',json.dumps(dict(jsonrpc='2.0',id=1,method='tools/call',params=params)),
+                                     headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                        reply = json.load(conn.getresponse())['result']
+                    p = reply['structuredContent']
+                    if p.get('error_code') == 'AUDIO_PREPARING':
+                        sleep(p['retry_after_seconds'])
+                        continue
+                    self.assertNotIn('base64',reply['content'][0]['text'])
+                    data = b64decode(p['base64'],validate=True)
+                    self.assertEqual((p['bytes'],p['byte_offset'],p['byte_count']),(size,offset,len(data)))
+                    self.assertEqual(p['chunk_sha256'],sha256(data).hexdigest())
+                    self.assertEqual(p['sha256'],self.body.digest.hexdigest())
+                    digest.update(data)
+                    count += 1
+                    offset += len(data)
+                    self.assertEqual(p['complete'],offset==size)
+                    self.assertEqual(p.get('next_byte_offset'),offset if offset<size else None)
+                elapsed = monotonic()-started
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(digest.digest(), self.body.digest.digest())
+        self.assertEqual(count,(size+limit-1)//limit)
+        self.assertIsNone(self.reader.audio.current)
+        self.connection.request.assert_called_once()
+        print(size,limit,count,round(elapsed,3),digest.hexdigest()[:12],flush=True)
+
+    def test_multi_page(self):
+        self.exercise(5*MiB+5000,5*MiB)
+
+
+if __name__ == '__main__':
+    if '--measure' in sys.argv:
+        import resource
+        case = Transfer()
+        case.setUp()
+        try:
+            case.exercise(int(sys.argv[2])*MiB, int(sys.argv[3])*1024)
+            print('peak_rss', resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        finally:
+            case.tearDown()
+            case.doCleanups()
+    elif '--benchmark' in sys.argv:
+        for limits in ((192*1024,512*1024,MiB,2*MiB,5*MiB), (5*MiB,2*MiB,MiB,512*1024,192*1024)):
+            for limit in limits:
+                case = Transfer()
+                case.setUp()
+                try:
+                    case.exercise(30*MiB,limit)
+                finally:
+                    case.tearDown()
+                    case.doCleanups()
+        case = Transfer()
+        case.setUp()
+        try:
+            case.exercise(800*MiB,5*MiB)
+        finally:
+            case.tearDown()
+            case.doCleanups()
+    else:
+        unittest.main()

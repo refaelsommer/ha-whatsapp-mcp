@@ -17,6 +17,7 @@ from cloud_catalog import CHAT_READS
 from translation import translate
 import voice_outcome
 import voice_audio
+import audio_transfer
 
 
 def read_failure_hint(params, detail=None):
@@ -196,6 +197,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'error':{'code':code, 'message':message}})
         if not isinstance(params, dict):
             return error(-32602, 'Invalid parameters')
+        routes = getattr(catalog, 'routes', None)
+        can_probe = (catalog is self.server.catalog and isinstance(routes, dict)
+                     and any(k.endswith('__get_approved_chat_media') for k in routes))
         if method in ('initialize','ping','tools/list'):
             self.trace_operation = method
         elif method == 'tools/call':
@@ -224,6 +228,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'tools': [t for t in catalog.list_tools() if voice_outcome.allowed(t['name'], self.server.dot)]}
                 if self.server.dot and catalog is self.server.catalog:
                     result['tools'].append(voice_audio.CHECK)
+                if can_probe:
+                    result['tools'].append(audio_transfer.PROBE)
+            elif method == 'tools/call' and can_probe and params.get('name') == audio_transfer.PROBE['name']:
+                result = audio_transfer.probe(params.get('arguments'))
             elif (method == 'tools/call' and self.server.dot and catalog is self.server.catalog
                   and params.get('name') == voice_audio.CHECK['name']):
                 result = voice_audio.sample(params.get('arguments', {}))

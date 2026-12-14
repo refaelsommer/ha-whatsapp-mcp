@@ -1,3 +1,8 @@
+## 0.0.251
+
+- Retrieve original audio up to 800 MiB through approved chat media. The default and maximum page is 5 MiB with a synthetic check_audio_transfer probe, per-page and full SHA-256 checks, and a 120-second idle timeout. Existing permissions and voice transcription routes stay unchanged.
+- Raise the separate inline `get_media` base64 audio limit from 64 KiB to 192 KiB.
+
 ## 0.0.250
 
 - Keep up to five minutes of audio together for ordinary staged Dot transcription. Byte pagination, permission checks, longer recordings and Grok retain their existing contracts.

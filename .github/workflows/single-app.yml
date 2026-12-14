@@ -128,6 +128,11 @@ jobs:
           docker run --rm --network none -e PYTHONPATH=/app/single
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_video_preview.py
+      - name: Verify approved recording pages and byte limits with packaged ffprobe
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_audio_transfer.py
       - name: Decode a generated Opus recording using the packaged ffmpeg
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single

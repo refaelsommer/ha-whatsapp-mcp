@@ -1,6 +1,8 @@
 """Exercise each published hosted tool through HA with isolated accounts and simulated providers."""
 from contextlib import closing
 from datetime import datetime, timezone
+import base64
+import hashlib
 from io import BytesIO
 import json
 import os
@@ -992,6 +994,72 @@ class HostedCatalog(unittest.TestCase):
             with self.subTest(image=image):
                 reply = self.invoke('person_a__write_approved_chat', alias=alias, operation='send_media', arguments=image)
                 self.assertEqual(reply['id'], 'receipt')
+
+    def test_approved_audio_pages_follow_native_and_delegated_permissions(self):
+        from account_inventory import paired_tools
+        paired = {tool['name'] for tool in paired_tools(enrollment=True, triggers=True)}
+        self.assertIn('paired_phone__get_invocation_audio', paired)
+        self.assertNotIn('paired_phone__get_approved_chat_media', paired)
+        limit = 5 * 1024 * 1024
+        payloads = {ref: bytes([i]) * (limit + 17) for i, ref in enumerate(CHAT, 1)}
+
+        def download(client, jid, mid, source, kind, mimes, *, metadata):
+            self.assertEqual((jid, mid, kind), (CHAT[client.ref], 'source', 'AUDIO'))
+            data = payloads[client.ref]
+            metadata['mime'] = 'audio/ogg'
+            source.write(data)
+            source.seek(0)
+            return len(data), hashlib.sha256(data).hexdigest()
+
+        worker = self.enterContext(patch('audio_transfer.download', side_effect=download))
+        self.enterContext(patch('audio_transfer.inspect_audio'))
+        for ref, prefix in (('person-a', 'person_a__'), ('person-b', 'person_b__'),
+                            ('person-b', 'person_a_on_person_b__')):
+            name = prefix + 'get_approved_chat_media'
+            props = self.schema[name]['inputSchema']['properties']
+            delegated = '_on_' in prefix
+            if delegated:
+                fields = self.start_fixture_reply()
+                self.origin = {k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+                props = props['target_arguments']['properties']
+                alias = self.paired(prefix, 'resolve_chat_by_name', dict(name='Fixture'))['alias']
+            else:
+                alias = self.invoke(prefix + 'resolve_chat_by_name', name='Fixture')['alias']
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+            self.assertEqual(props['byte_limit']['maximum'], limit)
+            self.assertEqual(props['byte_offset']['maximum'], 800 * 1024 * 1024 - 1)
+            args = dict(alias=alias, message_id='source', audio_output='base64', byte_limit=limit, byte_offset=0)
+            request = dict(self.origin, target_arguments=args) if delegated else args
+            data = payloads[ref]
+            for offset in (0, limit):
+                self.assertEqual(args['byte_offset'], offset)
+                response = self.runtime.call_tool(name, request)
+                page = response['structuredContent']
+                self.assertNotIn('base64', json.loads(response['content'][0]['text']))
+                chunk = base64.b64decode(page['base64'], validate=True)
+                self.assertEqual(chunk, data[offset:offset + limit])
+                self.assertEqual((page['byte_offset'], page['byte_count']), (offset, len(chunk)))
+                self.assertEqual(page['chunk_sha256'], hashlib.sha256(chunk).hexdigest())
+                self.assertEqual(page['sha256'], hashlib.sha256(data).hexdigest())
+                self.assertEqual(page['complete'], offset == limit)
+                if offset == 0:
+                    args['byte_offset'] = page['next_byte_offset']
+                    if delegated:
+                        with self.assertRaises(ValueError):
+                            self.runtime.call_tool(name, dict(request, executor_token='x' * 64))
+                    else:
+                        chat_permissions.set_account_role(self.accounts, ref, ref, 'individual')
+                        denied = self.runtime.call_tool(name, request)['structuredContent']
+                        self.assertEqual(denied['error_code'], 'READ_NOT_GRANTED')
+                        self.assertNotIn('base64', denied)
+                        chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+            if delegated:
+                self.invoke('person_a__invocation_finish', **fields, cancel=True)
+                with self.assertRaises(ValueError):
+                    self.runtime.call_tool(name, request)
+            else:
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'individual')
+        self.assertEqual(worker.call_count, 3)
 
     def test_attachment_read_checks_message_and_worker_again_before_returning(self):
         ref = 'person-a'

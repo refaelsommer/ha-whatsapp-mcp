@@ -8,6 +8,7 @@ from chat_payloads import MAX_MESSAGE_ID_LENGTH, result, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
+from audio_transfer import AudioTransfer, PAGE_BYTES, MAX_BYTES
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
 from video_preview import VideoJobs
 from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES
@@ -18,6 +19,7 @@ class ApprovedChatReads:
         self.accounts = accounts
         self.workers = workers
         self.videos = VideoJobs()
+        self.audio = AudioTransfer()
         self.ref = ref
         self.generation = generation
         self.all_access = all_access
@@ -90,7 +92,12 @@ class ApprovedChatReads:
         if attachment:
             mid = args.get('message_id')
             output = args.get('audio_output', 'native')
-            if (set(args) - {'alias', 'message_id', 'audio_output'} or not isinstance(mid, str)
+            offset, limit = args.get('byte_offset', 0), args.get('byte_limit', PAGE_BYTES)
+            legacy = 'byte_offset' not in args and 'byte_limit' not in args
+            if (type(offset) is not int or not 0 <= offset < MAX_BYTES
+                    or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
+                    or (not legacy and output != 'base64')
+                    or set(args) - {'alias', 'message_id', 'audio_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
@@ -111,7 +118,11 @@ class ApprovedChatReads:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
-            if kind == 'video' and output == 'native':
+            if output == 'base64':
+                if kind not in ('audio', 'document'):
+                    return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, legacy)
+            elif kind == 'video':
                 response = self.videos.read(worker, client, jid, mid)
             else:
                 endpoint = client.endpoint(self.ref, {operation})

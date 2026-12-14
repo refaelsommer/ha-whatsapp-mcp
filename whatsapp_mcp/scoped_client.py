@@ -21,7 +21,7 @@ from worker_http import WorkerConnection
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 PROTOCOL_VERSION = '2025-03-26'
-MAX_INLINE_AUDIO_BYTES = 64 * 1024
+MAX_INLINE_AUDIO_BYTES = 192 * 1024
 MAX_ENCODED_AUDIO_CHARS = 4 * ((MAX_INLINE_AUDIO_BYTES + 2) // 3)
 
 # Scoped wrappers may perform other RPCs on the way to the authorized write.
@@ -174,7 +174,7 @@ class ScopedClient:
                 if tool['name'] == 'get_media':
                     tool['inputSchema']['properties']['audio_output'] = {
                         'type': 'string', 'enum': ['native', 'base64'],
-                        'description': 'Use base64 for a small recording when the agent cannot accept audio input.'}
+                        'description': 'Use base64 up to 192 KiB. For larger recordings use approved chat media with a verified alias.'}
             return result['tools']
         def call(name, args):
             if name != 'get_media':
@@ -190,10 +190,10 @@ class ScopedClient:
                 if block.get('type') == 'audio':
                     encoded = block['data']
                     if len(encoded) > MAX_ENCODED_AUDIO_CHARS:
-                        raise ValueError('Base64 audio exceeds 64 KiB')
+                        raise ValueError('Base64 audio exceeds 192 KiB')
                     data = base64.b64decode(encoded, validate=True)
                     if len(data) > MAX_INLINE_AUDIO_BYTES:
-                        raise ValueError('Base64 audio exceeds 64 KiB')
+                        raise ValueError('Base64 audio exceeds 192 KiB')
                     payload = {'mime_type': block['mimeType'], 'bytes': len(data),
                                'sha256': hashlib.sha256(data).hexdigest(), 'base64': encoded}
                     return {'content': [{'type': 'text', 'text': json.dumps(payload)}]}

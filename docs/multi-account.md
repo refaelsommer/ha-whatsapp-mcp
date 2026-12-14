@@ -1,11 +1,29 @@
 # Single-app WhatsApp MCP migration
 
+## December 15, 2026 · Approved recording retrieval
+
+- [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](#audio-page-size-measurements) and over-limit rejection.
+- [ ] Confirm installed version, hosted discovery, and separate Dot and Grok page-size checks. Verify authorized Person A delivery separately. Person B live acceptance remains waived.
+
+### Audio page size measurements
+
+Run `python3 tests/single_app/check_audio_transfer.py --benchmark` with FFmpeg installed. The local HTTP listener served synthetic PCM WAV bytes from a simulated worker with mock authorization. A 30 MiB file passed all length and digest checks in ascending and descending page-size order.
+
+| Decoded page | Calls for 30 MiB | First pass | Reverse pass |
+| --- | ---: | ---: | ---: |
+| 192 KiB | 160 | 0.476 s | 0.475 s |
+| 512 KiB | 60 | 0.437 s | 0.439 s |
+| 1 MiB | 30 | 0.395 s | 0.405 s |
+| 2 MiB | 15 | 0.419 s | 0.413 s |
+| 5 MiB | 6 | 0.403 s | 0.416 s |
+
+The full 800 MiB run took 9.710 seconds across 160 five-MiB pages. The client verified the whole digest. The boundary test rejected 838,860,801 bytes before reading the body. These timings exclude WhatsApp, remote network latency and hosted tool limits. At 192 KiB, the same file needs 4,267 calls. A second local 800 MiB comparison measured 9.285 s with 5 MiB pages versus 9.222 s with experimental 10 MiB pages. Combined client/server peak RSS rose from 489 to 773 MiB. The release uses 5 MiB as default and maximum. Verify hosted capacity per client with check_audio_transfer.
+
 ## December 15, 2026 · Ordinary Dot voice notes
 
 - [x] Implement [single-note preparation](voice-progress.md#whole-voice-notes) for up to 300 seconds on the default staged path.
 - [x] All five [release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49403616066) passed for 86b7b7a4. Supervisor installed 0.0.250 with backup requested. App status started, update complete and queue empty on independent readback.
-- [ ] Verify enabled native and portable responder parity for regular requests. The post-install readback still showed the prior portable configuration.
-- [ ] Confirm an owner-initiated same-chat transcript and release. No provider switch is included.
+- [x] Confirm matching active Dot and portable instructions on 0.0.250 and an ordinary short SELF transcription with same-chat receipt, completion reaction and release. The full five-minute playback remains synthetic only. No provider switch is included.
 
 ## December 14, 2026 · Parallel recognition candidate
 
@@ -644,7 +662,7 @@ December 7, 2026 · 0.0.127 had reaction tables on both deployed workers and no 
 
 December 7, 2026 · HA reported 0.0.129 started. Both deployed account workers had active reaction observation scopes. An authorized single-message read on an older group message returned `reaction_coverage=observed_only`, an empty array and `reactions_truncated=false`. The aggregate archive check found zero active markers on the requested historical day. A subsequent live check in the same group returned one newly observed ✅ through both the named message list and the single-message reader. Grok independently read the same positive and empty examples from its hosted runtime. Grok refreshed its hosted connection and independently discovered 74 tools, including all three qualified readers. The responder's v21 instructions and the shared agent guide were read back from their backups at revisions 19 and 9. No test poll or reaction was sent.
 
-From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
+For [original recordings up to 800 MiB](message-fidelity.md#retrieve-an-original-recording) in 0.0.251, use the authorized account’s `get_approved_chat_media` with the verified alias, exact message ID and `audio_output="base64"`. Verify the hosted client with synthetic `check_audio_transfer`, then start at `byte_offset=0` with `byte_limit=5242880` (5 MiB) or a smaller verified size. Verify each page and the complete file before processing. Preserve any delegated invocation fields. Automatically enrolled phones retain their narrower voice tools.
 
 December 7, 2026: Supervisor reported 0.0.130 installed. Discovery on the hosted Grok credential returned 77 tools including all three approved-chat media routes. The hosted catalog fixture exercised both accounts and the delegated route. No private attachment was retrieved for this check.
 

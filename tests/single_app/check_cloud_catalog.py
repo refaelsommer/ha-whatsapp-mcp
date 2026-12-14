@@ -235,15 +235,15 @@ class Routing(unittest.TestCase):
         client.request = Mock()
         route = client.endpoint('person-a', ['get_media'])
         args = {'chat_jid': 'fixture', 'message_id': 'attachment', 'audio_output': 'base64'}
-        for size in (65536, 65537, 65539):
+        for size in (65536, 65537, 196608, 196609, 196611):
             with self.subTest(size=size):
                 encoded = base64.b64encode(bytes(size)).decode()
                 client.request.return_value = {'content': [{'type': 'audio', 'mimeType': 'audio/ogg', 'data': encoded}]}
-                if size == 65536:
+                if size <= 196608:
                     block = route.call_tool('get_media', args)['content'][0]
                     self.assertEqual(json.loads(block['text'])['bytes'], size)
                 else:
-                    with self.assertRaisesRegex(ValueError, 'exceeds 64 KiB'):
+                    with self.assertRaisesRegex(ValueError, 'exceeds 192 KiB'):
                         route.call_tool('get_media', args)
         denied = {'isError': True, 'content': [{'type': 'text', 'text': 'outside approved scope'}]}
         client.request.return_value = denied

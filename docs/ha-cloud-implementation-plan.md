@@ -1,11 +1,15 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 15, 2026 · Approved recording retrieval
+
+- [x] Implement [original audio reads](message-fidelity.md#retrieve-an-original-recording) in 0.0.251 and verify the [synthetic 800 MiB transfer](multi-account.md#audio-page-size-measurements) and over-limit rejection.
+- [ ] Confirm installed version, hosted discovery, and separate Dot and Grok page-size checks. Verify authorized Person A delivery separately. Person B live acceptance remains waived.
+
 ## December 15, 2026 · Ordinary Dot voice notes
 
 - [x] Implement [single-note preparation](voice-progress.md#whole-voice-notes) for up to 300 seconds on the default staged path.
 - [x] All five [release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49403616066) passed for 86b7b7a4. Supervisor installed 0.0.250 with backup requested. App status started, update complete and queue empty on independent readback.
-- [ ] Verify enabled native and portable responder parity for regular requests. The post-install readback still showed the prior portable configuration.
-- [ ] Confirm an owner-initiated same-chat transcript and release. No provider switch is included.
+- [x] Confirm matching active Dot and portable instructions on 0.0.250 and an ordinary short SELF transcription with same-chat receipt, completion reaction and release. The full five-minute playback remains synthetic only. No provider switch is included.
 
 ## December 14, 2026 · Parallel recognition candidate
 

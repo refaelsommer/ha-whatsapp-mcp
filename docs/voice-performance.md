@@ -1,6 +1,6 @@
 # Measuring and improving Dot transcription speed
 
-This design covers the [staged owner workflow](voice-progress.md) and [service boundaries](voice-architecture.md). The 0.0.248 candidate changes transfer size and model reuse. The profiling and further optimizations below are proposals. Grok retains its separate HA recognition path.
+This design covers the [staged owner workflow](voice-progress.md) and [service boundaries](voice-architecture.md). Version 0.0.248 adds optional wider pages and a per-invocation model. The additional profiling and future optimizations below need separate validation. Grok retains its separate HA recognition path.
 
 ## Where the time goes
 
@@ -16,6 +16,14 @@ In a limited 0.0.247 trace, seven calls per part spent about 15 seconds inside H
 | Load the private model | Once per part | Once per live session while the child stays healthy |
 
 At a hypothetical constant 2.1 seconds per RPC, 20 parts would still take **168 seconds inside HA alone** at four calls each. The .248 duration remains unmeasured. The mix of calls changes and a notice edit can take longer than a verification. For a 60-second end-to-end target, 80 sequential calls would have to average below 750 ms even with zero recognition and setup time. Recognition alone would need to sustain more than 19.6 audio seconds per wall second. Establish throughput on the actual private CPU before setting an ETA. An unrelated machine's application time does not establish the same workload, processor, acceleration, model, accuracy or delivery cost.
+
+## December 14 synthetic results
+
+The sealed private host blocks socket pairs. Two anonymous one-way pipes passed startup, cancellation, incomplete-frame cleanup and a 20-part run under the existing restriction. A single model load served two dense parts (58.085 and 57.505 seconds) and eighteen 2.52-second parts. The run took 141.26 seconds including 129.36 seconds of recognition, 2.87 seconds loading the model, 4.55 seconds decoding and about 42 milliseconds of local page transfer. Polling overlapped inference. These durations exclude WhatsApp, hosted authorization and final delivery.
+
+Dense parts took 58.415 seconds combined versus 58.603 seconds with fresh processes. This difference is too small to establish an improvement. The short sample took 4.827 seconds versus 7.855 cold. All three output hashes matched their cold controls. This checks consistency only. The mixed fixture contained about 161 seconds of audio.
+
+In a separate transport test the 1,176-second synthetic source took 20 wide reads versus 40 default reads. At 2,700 seconds it took 60 versus 100. Both paths reconstructed every encoded part exactly. Full-duration recognition and delivery timing remain separate tests.
 
 ## Fast path and measurements
 

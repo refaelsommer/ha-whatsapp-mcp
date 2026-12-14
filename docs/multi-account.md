@@ -1,5 +1,12 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Private audio throughput
+
+- [x] Deployed 0.0.248 after both packaged architectures and worker tests passed. Existing settings and responder assignment retained.
+- [x] Tested two directed pipes under network denial, one model per invocation, ordered part checks and cancellation. See [measured limits](voice-performance.md) for the synthetic comparison.
+- [x] Verified the hosted wide sample on the offline recognizer, all three schema listings, and native Dot parity with its MCP backup. Ordinary owner reply receipt and release passed on a separate request. A start during restart returned unavailable and had no receipt.
+- [ ] Measure a fresh authorized owner run from start to final receipt. Keep synthetic ASR, hosted sample retrieval and real delivery separate.
+
 ## December 14, 2026 · Early voice status
 
 - [x] Isolated the silent interval before the first audio read. Added an optional [preparation notice](voice-progress.md#early-status-on-dot) before private initialization, with no recording transfer or lease renewal.

@@ -247,3 +247,16 @@ The [fixed-command candidate](voice-progress.md#fixed-commands-for-a-preinstalle
 The hosted caller accepts raw source and exposes no verified way to bind the reviewed file as a static callable in the retained cell. A file read supplies data only. Keep the candidate offline until a trusted static cell template or a pinned callable with the original invocation callbacks is available. Do not use dynamic execution, pass credentials to a worker, or rely on model reproduction of the source.
 
 **Post-review peer.** The revised static declaration is 17,050 bytes after adding pre-projection response checks and a final authorization check after process exit. The preceding sealed timing applies only to the earlier build. The 42 local authority, courier, controller and settlement cases included original-session preparation delay, denial before transfer, cancellation during exit and continued ordered delivery after a timestamped gap. No backend timing is implied.
+
+### Hosted physical transfer check
+
+For b1b5547b, the private cloud built the 17,050-byte peer offline, then used actual hosted terminal calls to a fresh sealed receiver. Each exchange checked sequence, frame size and digest. The receiver independently checked decoded size and digest.
+
+| Synthetic payload | Data writes | Transfer including acknowledgments | Including readiness and exit |
+| --- | ---: | ---: | ---: |
+| 13,978 bytes | 1 | 1.090 s | 2.879 s |
+| 196,608 bytes | 9 | 11.506 s | 13.289 s |
+
+A corrupted digest was rejected with zero accepted frames, no resubmission and a confirmed exit. Both successful sessions closed cleanly. Select fragmentation by actual encoded frame size, never clip duration. These samples exclude connector page retrieval, authentication, controller preparation, inference and delivery. Do not add these samples to offline recognition results to estimate an end-to-end time.
+
+The next integration needs a pinned executable wrapper supplying local callbacks and a trusted retained caller validating each current operation independently. Merely forwarding arbitrary child requests or credentials would violate the authorization boundary. Hosted physical transfer works separately. No supported direct executable binding or end-to-end hosted peer has been demonstrated.

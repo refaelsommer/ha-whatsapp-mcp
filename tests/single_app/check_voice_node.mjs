@@ -42,6 +42,10 @@ function session(t, mode) {
   })
   const terminal = createInterface({input:child.stdout})[Symbol.asyncIterator]()
   const worker = createInterface({input:child.stdio[4]})[Symbol.asyncIterator]()
+  // Like the Python peer, exit on EOF from the controller and close our
+  // writer. Linux can retain an outstanding blocking read after close(3)
+  // until the peer releases its end. Production also uses nonblocking pipes.
+  child.stdio[4].once('end', () => child.stdio[3].end())
   const abort = new AbortController()
   const received = [], calls = [], reports = []
   let stderr = 0, stops = 0, active = 0, seq = 0, current = 0

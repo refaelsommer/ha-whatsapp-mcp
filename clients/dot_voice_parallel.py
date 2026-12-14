@@ -12,7 +12,7 @@ from time import monotonic
 from typing import Callable
 
 import dot_voice_worker as worker
-from voice_pipeline import (Attempt, Failure, Gap, Part, Progress, Result,
+from voice_pipeline import (Attempt, Failure, Gap, Part, PartStatus, Progress, RecognitionActivity, Result,
                             TranscriptionPipeline, authorized, process_one, remaining, require)
 
 
@@ -47,6 +47,7 @@ class _Slot:
     part: Part
     deadline: float
     authorize: Callable[[], bool]
+    activity: RecognitionActivity | None = None
     awaiting_release: bool = False
     release_requested: bool = False
     result: Result | Gap | None = None
@@ -74,6 +75,7 @@ class ParallelSession:
         self._checks = Lock()
         self._decoders = worker._Decoders()
         self._slots = {}
+        self._status = {}
         self._pipes = []
         self._child = None
         self._failure = None
@@ -99,6 +101,16 @@ class ParallelSession:
             if self._issued:
                 return 0
             return min(self.width - len(self._slots), (self.total or 20) - self.next_part)
+
+    @property
+    def part_status(self):
+        """Ordered immutable snapshot. No identifiers, private text or audio."""
+        with self._condition:
+            return tuple(self._status.values())
+
+    def _state(self, index, state):
+        prior = self._status[index]
+        self._status[index] = PartStatus(index, state, prior.attempts, prior.segments)
 
     def _start(self, total):
         ctx = multiprocessing.get_context('spawn')
@@ -140,6 +152,15 @@ class ParallelSession:
             if monotonic() >= self._deadline():
                 self._shutdown('lease_deadline')
                 raise Failure('lease_deadline')
+            now = monotonic()
+            for slot in self._slots.values():
+                if slot.activity is not None:
+                    try:
+                        slot.activity.check(now)
+                    except Failure as exc:
+                        self._state(slot.part.index, "failed")
+                        self._shutdown(str(exc))
+                        raise
             if self._child and not self._child.is_alive():
                 self._shutdown('incomplete_frame')
                 raise Failure('incomplete_frame')
@@ -157,6 +178,9 @@ class ParallelSession:
     def _shutdown(self, reason):
         with self._condition:
             self._failure = self._failure or reason
+            for index in self._slots:
+                if self._status[index].state != 'failed':
+                    self._state(index, 'cancelled')
             self._slots.clear()
             self._condition.notify_all()
             self._decoders.close()
@@ -193,6 +217,7 @@ class ParallelSession:
                     self._start(part.total)
                 slot = _Slot(part, deadline, authorize)
                 self._slots[part.index] = slot
+                self._status[part.index] = PartStatus(part.index, 'processing')
                 self.next_part += 1
                 self.total, self._end_ms = part.total, part.end_ms
                 self._idle = deadline
@@ -232,6 +257,8 @@ class ParallelSession:
             # controller is waiting for exactly this result. No earlier grant
             # can release buffered text, even if later parts finish first.
             with self._condition:
+                self._check()
+                self._state(part.index, 'awaiting_report')
                 slot.awaiting_release = True
                 self._condition.notify_all()
                 while not slot.release_requested:
@@ -244,6 +271,10 @@ class ParallelSession:
 
         def attempt(deadline):
             nonlocal pcm, sequence, recognized
+            sequence += 1
+            with self._condition:
+                self._check()
+                self._status[part.index] = PartStatus(part.index, 'processing', sequence)
             if pcm is None:
                 pcm = worker._decode(data, deadline, self._decoders)
                 count = len(pcm) // 2
@@ -252,12 +283,28 @@ class ParallelSession:
                     self._check()
                     self._samples += count
                     require(self._samples <= worker.RATE * worker.MAX_SECONDS, 'duration')
-            sequence += 1
             ticket = (part.index, sequence)
             frame = Future()
             remaining(deadline)
-            worker._exchange(*pipes, (ticket, deadline, pcm), frame)
-            reply, error, text, _ = frame.result()
+            with self._condition:
+                self._check()
+                activity = slot.activity = RecognitionActivity(deadline)
+
+            def signal(ordinal):
+                with self._condition:
+                    self._check()
+                    require(slot.activity is activity, 'incomplete_frame')
+                    activity.advance(ordinal, monotonic())
+                    self._status[part.index] = PartStatus(part.index, 'processing', sequence, ordinal)
+
+            try:
+                worker._exchange(*pipes, (ticket, deadline, pcm), frame, signal=signal)
+                reply, error, text, _ = frame.result()
+                with self._condition:
+                    self._check()
+            finally:
+                with self._condition:
+                    slot.activity = None
             remaining(deadline)
             require(reply == ticket, 'incomplete_frame')
             if error:
@@ -325,6 +372,7 @@ class ParallelSession:
                     or any(type(report.get(k)) is not type(v) or report[k] != v for k, v in expected.items())):
                 self._shutdown('receipt')
                 raise Failure('receipt')
+            self._state(index, 'failed' if gap else 'completed')
             del self._slots[index]
             self.completed, self.gaps = progress.completed, progress.gaps
             self._issued = False

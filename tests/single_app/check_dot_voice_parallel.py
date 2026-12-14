@@ -1,5 +1,6 @@
 """Sealed-host protocol with synthetic samples. No live speech or network."""
 from collections import Counter
+from types import SimpleNamespace
 from pathlib import Path
 import sys
 import time
@@ -40,6 +41,15 @@ def synthetic_host(endpoints, folder, hashes, language):
             raise Failure('recognition_resource')
         if folder == 'silent' and marker == 0:
             raise Failure('no_speech')
+        if folder in ('active', 'stalled'):
+            if folder == 'stalled' and marker == 0:
+                time.sleep(90)
+            if marker == 0 or folder == 'stalled':
+                def segments():
+                    for _ in range(24):
+                        time.sleep(.1)
+                        yield SimpleNamespace(text='fixture')
+                list(worker._segment_text(segments(), metrics))
         if folder == 'hang':
             time.sleep(90)
         if folder == 'large':
@@ -219,6 +229,9 @@ class Parallel(unittest.TestCase):
                     self.assertEqual(result.text, str(i) + ('/3' if i==0 and mode=='transient' else '/1'))
                 session.confirm(receipt(session,result))
             self.assertEqual(session.completed, 3 if mode=='transient' else 2)
+            retried = session.part_status[0 if mode == 'transient' else 1]
+            self.assertEqual(retried.attempts, 3)
+            self.assertEqual(retried.state, 'completed' if mode == 'transient' else 'failed')
         self.assertEqual(self.decoder.call_count,6)
 
     def test_silent_head_does_not_close_lane_or_count_as_recognized(self):
@@ -276,6 +289,48 @@ class Parallel(unittest.TestCase):
             self.assertIsNone(session._child)
             self.assertFalse(session._pipes)
         self.assertEqual(self.decoder.call_count,1)
+
+    def test_only_matching_activity_keeps_one_attempt_alive(self):
+        with patch('voice_pipeline.RECOGNITION_IDLE_SECONDS', 1.5):
+            for mode in ('active','stalled'):
+                session = self.session(mode)
+                checks = [Mock(return_value=True) for _ in range(2)]
+                for auth in checks:
+                    self.submit(session, 2, auth)
+                try:
+                    for _ in range(100):
+                        value = session.poll(.05)
+                        if value is not None:
+                            break
+                    self.assertEqual(mode, 'active')
+                    self.assertEqual(value.text, '0/1')
+                    self.assertEqual(session.part_status[0].state, 'awaiting_report')
+                    self.assertEqual(session.part_status[0].segments, 24)
+                    session.confirm(receipt(session, value))
+                    # Part 1 waited for the ordered head longer than the
+                    # watchdog. It finished computing, so must survive.
+                    second = session.poll(1)
+                    self.assertEqual(second.text, '1/1')
+                    session.confirm(receipt(session, second))
+                    self.assertEqual([c.call_count for c in checks], [2,2])
+                    self.assertEqual([x.state for x in session.part_status], ['completed'] * 2)
+                except Failure as exc:
+                    self.assertEqual(mode, 'stalled')
+                    self.assertEqual(str(exc), 'recognition_stall')
+                    self.assertEqual([c.call_count for c in checks], [1,1])
+                    self.assertEqual([x.state for x in session.part_status], ['failed','cancelled'])
+                    self.assertEqual((session.completed,session.gaps), (0,0))
+                self.assertIsNone(session._child)
+                self.assertFalse(session._slots)
+
+    def test_activity_cannot_extend_hard_deadline_or_repeat(self):
+        state = parallel.RecognitionActivity(285, last_signal=0)
+        state.advance(1, 145)
+        with self.assertRaisesRegex(Failure, 'incomplete_frame'):
+            state.advance(1, 149)
+        self.assertEqual(state.last_signal, 145)
+        with self.assertRaisesRegex(Failure, 'lease_deadline'):
+            state.advance(2, 285)
 
     def test_deadline_without_poll_and_process_loss(self):
         for action in ('expired','cancel','death'):

@@ -124,3 +124,9 @@ Do not begin further long-recording implementation until the short path is live 
 - [ ] Exercise slow active workers, real stalls, out-of-order completion, retry success and exhaustion. Verify long delivery with separate measured download and recognition progress in the request language.
 
 Short candidate da1b8201 passed 83 Node checks and four outer protocol tests locally. All five CI jobs passed, including packaged runs on both architectures. This is independent of hosted acceptance and activation.
+
+### Long-path offline work after r79 readiness
+
+- [x] Stage [per-attempt recognition activity](voice-progress.md#recognition-activity-in-the-staged-long-worker), ordered status snapshots and bounded stall detection in the existing pipeline. Exercise delayed success, concurrent activity, real stall, hard expiry, retry and exhaustion on synthetic parts.
+- [x] Verify 20-part ordering and signed bilingual notices including gaps, translation handoff and all-gap rejection using synthetic inputs.
+- [ ] Validate the candidate on the sealed cloud independently of the owner's test, calibrate the activity limit, and resolve the outstanding 45-minute marker comparison before any long-path promotion. Keep the r79 service pinned to its original package.

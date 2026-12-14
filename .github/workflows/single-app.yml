@@ -106,6 +106,7 @@ jobs:
       - run: python3 tests/single_app/check_owner_pairing.py
       - run: python3 tests/single_app/check_voice_pipeline.py
       - run: python3 tests/single_app/check_voice_jobs.py
+      - run: python3 tests/single_app/check_voice_long_progress.py
       - run: python3 tests/single_app/check_voice_window_schema.py
       - run: python3 tests/single_app/check_voice_archive.py
       - run: python3 tests/single_app/check_voice_window_prototype.py

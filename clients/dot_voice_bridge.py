@@ -27,7 +27,7 @@ def _stage(error):
         return reason
     if reason in ('metadata', 'sequence', 'duration', 'integrity', 'chunk', 'window'):
         return 'integrity'
-    if reason in ('no_speech', 'model', 'result_size'):
+    if reason in ('no_speech', 'model', 'result_size', 'recognition_stall'):
         return 'recognition'
     return 'cancelled' if reason == 'closed' else 'transport'
 

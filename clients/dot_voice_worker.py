@@ -15,7 +15,7 @@ import multiprocessing
 import os
 from pathlib import Path
 import subprocess
-from threading import Lock, Thread
+from threading import Lock, Thread, local
 from time import perf_counter_ns, process_time_ns
 from concurrent.futures import Future
 
@@ -52,10 +52,16 @@ def _measure(metrics, stage, operation, *args):
             metrics[stage + '_cpu'] += process_time_ns() - cpu
 
 
+_lane = local()
+
+
 def _segment_text(segments, metrics):
     # Positive final temperature is observable, the number of decoder retries
     # is not. Never keep a segment or its tokens in diagnostics.
-    for segment in segments:
+    signal = getattr(_lane, 'signal', None)
+    for ordinal, segment in enumerate(segments, 1):
+        if signal:
+            signal(ordinal)
         if metrics is not None:
             metrics['segments'] += 1
             temperature = getattr(segment, 'temperature', None)
@@ -241,7 +247,13 @@ def _child(incoming, outgoing, folder, hashes, language, timing, *, model=None):
                 stage = 'recognition'
                 if timing:
                     metrics['recognition_attempts'] += 1
-                text = _measure(metrics, 'recognition', _recognize, model, pcm, language, metrics)
+                if shared:
+                    _lane.signal = lambda n: outgoing.send((sequence, 'segment', n))
+                try:
+                    text = _measure(metrics, 'recognition', _recognize, model, pcm, language, metrics)
+                finally:
+                    if shared:
+                        del _lane.signal
                 _remaining(deadline)
                 stage = None
             except Failure as exc:
@@ -260,12 +272,22 @@ def _child(incoming, outgoing, folder, hashes, language, timing, *, model=None):
         outgoing.close()
 
 
-def _exchange(outgoing, incoming, request, frame):
+def _exchange(outgoing, incoming, request, frame, *, signal=None):
     # Both writing PCM and reading the entire reply can block. One thread owns
     # the exchange across all controller yields; never resend on a short poll.
     try:
         outgoing.send(request)
-        frame.set_result(incoming.recv())
+        while True:
+            value = incoming.recv()
+            if type(value) is tuple and len(value) == 3:
+                _require(signal is not None and value[:2] == (request[0], 'segment'),
+                         'incomplete_frame')
+                signal(value[2])
+                continue
+            frame.set_result(value)
+            return
+    except Failure as exc:
+        frame.set_exception(exc)
     except Exception:
         frame.set_exception(Failure('incomplete_frame'))
 

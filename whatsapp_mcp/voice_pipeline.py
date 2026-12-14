@@ -8,6 +8,7 @@ from time import monotonic, sleep, time
 MAX_LEASE_SECONDS = 300
 MAX_WINDOW_SECONDS = 3600
 REPORT_MARGIN = 15
+RECOGNITION_IDLE_SECONDS = 180
 RETRY_DELAYS = (0.25, 0.5)
 LOCAL_TRANSIENT = frozenset(('decode_timeout', 'recognition_resource'))
 
@@ -106,6 +107,34 @@ def authorize_assembly(chunks, authorize, deadline):
     remaining(deadline)
     if type(chunks) not in (list, tuple) or any(type(page) is not dict for page in chunks):
         authorized(authorize, deadline)
+
+
+@dataclass(frozen=True)
+class PartStatus:
+    """Local measurements only. Completion requires a checked report receipt."""
+    index: int
+    state: Literal['processing', 'awaiting_report', 'completed', 'failed', 'cancelled']
+    attempts: int = 0
+    segments: int = 0
+
+
+@dataclass
+class RecognitionActivity:
+    """Per-attempt signal tracker. Only advancing provider work resets idle time."""
+    deadline: float
+    last_signal: float = field(default_factory=monotonic)
+    segments: int = 0
+
+    def check(self, now):
+        require(now < self.deadline, 'lease_deadline')
+        require(now - self.last_signal < RECOGNITION_IDLE_SECONDS, 'recognition_stall')
+
+    def advance(self, ordinal, now):
+        self.check(now)
+        require(type(ordinal) is int and ordinal == self.segments + 1 and
+                now >= self.last_signal, 'incomplete_frame')
+        self.segments = ordinal
+        self.last_signal = now
 
 
 class TranscriptionPipeline:

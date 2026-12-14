@@ -1,0 +1,15 @@
+# Compact Dot voice declarations
+
+Offline candidate for the r77 controller. The build uses the host and terminal pump from Git commit `3378d65897a4376c03cecb37dc35317bc83479ea` and the checkout's pinned startup and readiness helpers. Use a clone containing that commit. The newer staged Node controller has a different contract.
+
+Run from this directory with Node 22 or later and npm.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+node build.mjs
+node verify.mjs
+```
+
+The build validates four input digests, restricts the generated language surface, checks the compact output digest and runs smoke tests with dynamic code generation disabled. An optional new output path writes the reviewed declaration with owner-only permissions. The verifier runs the older public host and pump API tests and current startup checks against the compact exports. Tests that inspect internal source still use the original pinned source.
+
+No live loader is supplied. A hosted trial must provide the reviewed declaration literally in a single retained cell alongside trusted bindings. Never fetch or evaluate code during an invocation. Require fresh public proof, separate sealed private worker, existing per-request authorization and ordered receipts. Compare pre-cell and end-to-end times separately. Local byte reduction does not establish a hosted latency improvement.

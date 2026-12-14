@@ -197,3 +197,7 @@ Four blind results for a separate 13.82-second Hebrew TTS fixture were identical
 For an owner-initiated check, compare the accepted start, confirmed notice, entry into the retained controller cell, first private request, first ready page, first recognition report and confirmed finish. Keep host and server elapsed times separate unless their clocks have been reconciled. Subtract the initial read duration from its response time to estimate request arrival. The reported state alone can also represent a gap, a translation step or a stop.
 
 The staged listener records only a fixed `report_kind` for each `reported` result. Count `recognized` toward speech coverage. Keep `gap`, `translating` and `stopped` separate. A missing or inconsistent part, digest, phase or action gives `unclassified`. No digest, message, part index or transcript is copied to the trace. Older logs lack this field. Use the hosted controller's confirmed receipts before drawing conclusions about older runs. A report cannot establish delivery of the final reply.
+
+### Compact startup candidate
+
+The [offline builder](../scripts/dot-voice-build/README.md) reduces the four pinned r77 JavaScript sources from 27,954 to 14,038 bytes before host bindings. The output SHA-256 is `72fff220b9832fd911c49032709eb79ae2c25b31d9ebc41a49a63796f5c8e30f`. The local suite passed 37 checks including source-only assertions. Hosted assembly time, transport and production timing remain unverified. The latest short trial stopped before admission and provides no measurement of the shorter launcher yield.

@@ -1,0 +1,6 @@
+{
+  "name": "dot-voice-build",
+  "private": true,
+  "type": "module",
+  "devDependencies": { "esbuild-wasm": "0.25.12" }
+}

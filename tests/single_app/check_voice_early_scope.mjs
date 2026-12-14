@@ -1,7 +1,7 @@
 // Cross-language protocol check. The Python test exclusively owns all mock tools.
 // No hosted worker or actual recognition here.
 import {createInterface} from 'node:readline'
-import {createVoiceDispatch,createStockNoteDispatch,stockClockBounds} from '../../clients/dot_voice_dispatch.mjs'
+import {createVoiceDispatch,createStockNoteDispatch} from '../../clients/dot_voice_dispatch.mjs'
 import assert from 'node:assert/strict'
 
 const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]()
@@ -13,12 +13,10 @@ const rpc=async(tool,args)=>{
 }
 let start,finish
 const now=Date.now()
-const bounds=stock?stockClockBounds(new Date(now-60000).toISOString(),
-  {received_at_utc:new Date(now).toISOString()}):{}
 const bind=stock?createStockNoteDispatch:createVoiceDispatch
 const dispatch=bind({
   route:{prefix:'person_a__',account_ref:'person-a',self_jid:chat,account_label:'PERSONAL_A',
-    generation_stamp:generation,language:'en',revision:1,activated_ms:bounds.activated_ms},
+    generation_stamp:generation,language:'en',revision:1,updated_at:new Date(now-60000).toISOString()},
   tools:{person_a__message_context:args=>rpc('message_context',args),
     checkpoint_get:args=>rpc('checkpoint_get',args), automation_action:args=>rpc('automation_action',args),
     person_a__invocation_start:async args=>{
@@ -46,7 +44,7 @@ const dispatch=bind({
     return {closed:true,exit_code:0,part_sha256:page.part_sha256,text:'Synthetic transcript'}
   }
 })
-const event={received_ms:bounds.received_ms??Date.now(),text:'DOT-WA-INVOKE PERSONAL_A SELF\nevent_ref='+event_ref}
+const event={...(stock?{received_at_utc:new Date(now).toISOString()}:{received_ms:now}),text:'DOT-WA-INVOKE PERSONAL_A SELF\nevent_ref='+event_ref}
 const result=await dispatch(event)
 assert.equal((await dispatch(event)).state,'duplicate')
 console.log(JSON.stringify({completed:result.state==='delivered',stage:result.stage,

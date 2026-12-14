@@ -18,9 +18,9 @@ function fixture(fault='',stock=false,journal=[]){
   let time=epoch*1000, valid=true, trusted=true, calls=[], reconciled=[], ordinary=0
   const signal={aborted:false}
   const stamp='d'.repeat(64), account_ref='person-a'
-  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,activated_ms:epoch*1000-60000,
+  const route={prefix:'person_a__',account_ref,generation_stamp:stamp,revision:32,updated_at:new Date(epoch*1000-60000).toISOString(),
     self_jid:self,account_label:'PERSONAL_A',language:'he'}
-  const wake={received_ms:time-14,text:marker+'\nevent_ref='+event_ref,blocks:[
+  const wake={...(stock?{received_at_utc:new Date(time-14).toISOString()}:{received_ms:time-14}),text:marker+'\nevent_ref='+event_ref,blocks:[
     {type:'section',text:{type:'plain_text',text:marker}},
     {type:'context',elements:[{type:'plain_text',text:'event_ref='+event_ref}]}]}
   const accepted={...fence,account_ref,chat_id:self,requester_id:'c'.repeat(64),
@@ -49,7 +49,7 @@ function fixture(fault='',stock=false,journal=[]){
         const row={chat_jid:self,id:'QUOTE_1',from_me:true,media_type:'audio',
           timestamp:new Date(epoch*1000-5000).toISOString()}
         if(fault==='revoked_quote')valid=false
-        if(fault==='old_quote')row.timestamp=new Date(route.activated_ms).toISOString()
+        if(fault==='old_quote')row.timestamp=route.updated_at
         if(fault==='future_quote')row.timestamp=new Date(time+10000).toISOString()
         if(fault==='whole_seconds')row.timestamp=row.timestamp.replace('.000Z','Z')
         if(fault==='bad_date')row.timestamp='not-a-date'
@@ -432,4 +432,21 @@ test('stock clock binding preserves release milliseconds and uses only authentic
     '2026-01-01T10:00:00-00:00','1767261600',null])
     assert.throws(()=>stockClockBounds(bad,wake))
   assert.equal((await fixture('whole_seconds',true).go()).state,'delivered')
+})
+
+test('stock dispatch itself binds the authenticated receipt and rejects clock substitutions',async()=>{
+  for(const substitute of [undefined,epoch,String(epoch)+'.000000','yesterday']){
+    const f=fixture('',true)
+    Object.assign(f.wake,{received_at_utc:substitute,received_ms:epoch*1000-14,
+      message_ts:String(epoch-1)+'.000000',event_ts:String(epoch-1)+'.000000'})
+    assert.equal((await f.go()).state,'ignored')
+    assert.deepEqual(f.actions(),[])
+  }
+  const conflict=fixture('',true)
+  conflict.wake.received_ms=epoch*1000
+  assert.equal((await conflict.go()).state,'ignored')
+  assert.deepEqual(conflict.actions(),[])
+  const exact=fixture('whole_seconds',true)
+  exact.wake.received_at_utc=new Date(epoch*1000-5000).toISOString()
+  assert.equal((await exact.go()).state,'delivered')
 })

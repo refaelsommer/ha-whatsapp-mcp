@@ -180,7 +180,7 @@ function journal(raw){
 // across parents while the original exclusive SELF executor is held.
 export function createStockNoteDispatch(options){
   const {checkpoint_get:snapshot,automation_action:action,person_a__message_context:context}=options.tools
-  const activated=options.route.activated_ms // trusted release boundary, never supplied by Slack
+  const activated=instantMs(options.route.updated_at) // trusted release boundary, never supplied by Slack
   check([snapshot,action,context].every(f=>typeof f==='function')&&Number.isSafeInteger(activated)&&activated>=1e12&&activated<1e13)
   const key='personal-whatsapp-assistant', action_key='note2-r82'
   const evidence=Object.freeze({note2_release:'r82-7d513a4c'})
@@ -271,7 +271,10 @@ function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
       check(trust(wake)===true&&!signal?.aborted&&exact(route,pinned)&&current()===true)
       event_ref=reference(wake,account_label)
       began=clock()
-      received=wake.received_ms
+      if(stock){
+        received=stockClockBounds(pinned.updated_at,wake).received_ms
+        check(!('received_ms' in wake)||wake.received_ms===received)
+      }else received=wake.received_ms
       check(Number.isSafeInteger(received)&&received<=began&&began-received<FRESH)
       for(const [key,expiry] of seen)if(expiry<=began)seen.delete(key)
       if(seen.has(event_ref))return {state:'duplicate'}

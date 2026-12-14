@@ -156,6 +156,37 @@ class MemberProjectFinish(TestCase):
         self.projects.guard.assert_not_called()
         self.assertFalse(self.sent)
 
+    def test_multi_question_signed_round_trip(self):
+        # Real registry, grant, source proof, broker signatures and private journal.
+        # Stub only the external services. No project, model or chat is contacted.
+        from check_project_relay import RelayTest
+        transport = RelayTest()
+        self.addCleanup(transport.doCleanups)
+        transport.setUp()
+        question = 'What changed last? Which fields does the schedule use? What is its link?'
+        response = 'Toolbar changed. Title and category. '+transport.link
+        self.reader.return_value = question
+        transport.answer = response
+        binding = Binding(self.ref, 'gen', self.chat, 'demo', 0)
+        dot = MemberResponder(self.accounts, 'dot', self.catalog, self.reader,
+                              self.reviewer, projects=MemberProjects((binding,), transport.client))
+        token = self.token(dot)
+        request = dict(event_ref=self.event, policy_token=token, language='en')
+        value = dot.call_tool(contract.PROJECT_NAME, request)['structuredContent']
+        self.assertEqual(value, dict(state='ready', text=response))
+        self.assertEqual(transport.app.run.call_count, 1)
+        payload = json.loads(transport.app.run.call_args.args[0].splitlines()[-1])
+        self.assertEqual(payload, {'question':question})
+        with self.assertRaises(ValueError):
+            dot.call_tool(contract.PROJECT_NAME, request)
+        with self.assertRaises(ValueError):
+            dot.finish(dict(self.answer, policy_token=token, text='Other answer'))
+        self.assertFalse(self.sent)
+        result = dot.finish(dict(self.answer, policy_token=token, text=value['text']))
+        self.assertEqual(result['structuredContent'], dict(state='sent', receipt='receipt'))
+        self.assertEqual(self.sent, [dict(recipient=self.chat,reply_to='source',text='🤖 '+response)])
+        self.assertEqual(transport.app.run.call_count, 1)
+
     def prepare_project(self):
         broker = Mock(endpoint_digest='a'*64, return_value='Released')
         binding = Binding(self.ref, 'gen', self.chat, 'example', 0)

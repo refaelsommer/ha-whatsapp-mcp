@@ -145,6 +145,7 @@ class PairingTests(TestCase):
         snapshot = json.loads(catalog.call_tool('automation_list',{})['content'][0]['text'])['assignment_snapshot']
         entry, = snapshot['accounts']
         self.assertEqual(entry['account_ref'],self.target)
+        self.assertEqual(entry['responder_keys'], ['owner-phone-' + self.target])
         self.assertEqual(entry['owner_reply_policy'],'self_or_verified_write')
         self.assertEqual(entry['invocation_names'],list(DEFAULT_NAMES))
         args = dict(account_ref=self.target,generation_stamp=entry['generation_stamp'],
@@ -284,6 +285,15 @@ class PairingTests(TestCase):
                 role('write')
             start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
             self.assertEqual(start['state'],'preparing')
+            # A paired invocation belongs to its registered responder, even
+            # when a native personal automation handles the incoming wake.
+            renew = dict(operation='renew', epoch=start['epoch'], executor_token=start['executor_token'])
+            with self.assertRaises(ValueError):
+                catalog.call_tool('automation_lease', dict(renew, key='personal-whatsapp-assistant'))
+            renewed = catalog.call_tool('automation_lease', dict(renew, key='owner-phone-'+self.target))
+            value = json.loads(renewed['content'][0]['text'])
+            self.assertEqual(value['epoch'],start['epoch'])
+            self.assertGreaterEqual(value['expires'],start['lease_expires'])
             self.assertEqual(start.get('trigger_kind'),kind)
             self.assertEqual(start['generation_stamp'],binding['generation_stamp'])
             self.assertEqual(start['chat_jid'],chat)

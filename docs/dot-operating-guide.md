@@ -1574,3 +1574,5 @@ On 0.0.233, an accepted `paired_phone__invocation_start` with a fresh `event_ref
 For the [0.0.249 private controller](voice-progress.md#parallel-recognition-candidate), install the matched worker and parallel helper, verify cancellation during decoding and retain explicit timestamped no-speech gaps. Pin the tested bundle and keep the ordinary serial path until hosted verification.
 
 For audio, follow [the startup lease check](voice-progress.md#starting-under-the-original-owner-lease). A successful start with sufficient time left needs no additional renewal before the first authorized read. Parse a necessary automation renewal from the actual MCP envelope, including JSON text. Never renew just because the recording may be long.
+
+For enrolled audio, [bind any necessary renewal to the registered responder](voice-progress.md#resolve-the-renewal-key-from-the-accepted-route). The key of the native task receiving a wake can differ from the automation owning the accepted lease.

@@ -170,3 +170,7 @@ Use the returned part count. One complete page for a short note needs no continu
 ### Staged Node timeout profile
 
 Pass `timeoutMs:45000` and `cleanupTimeoutMs:30000` explicitly for the staged Node candidate. Its 80-second inactivity guard covers those two limits plus a five-second margin. The independent job and slot deadlines and the Python terminal profile remain unchanged. The hosted supervisor must confirm the exact session and both child exits before resolving termination. Pass the whole pump adapter including `ptyStatus` to the proxy. Preserve the original failure category, elapsed time, accepted count and earliest remaining slot time separately from physical settlement and cleanup. Never treat a settled exchange as a receipt, successful termination or permission to repeat the call.
+
+### Resolve the renewal key from the accepted route
+
+Only if startup renewal is necessary, select the exact responder key on the verified route from the current authenticated assignment directory. For an enrolled account match the original account and generation, the current registered route and its single `responder_keys` entry. A personal automation handling the wake does not own that enrolled lease. Never derive the key from a name or substitute another account's key. For native routes require an unambiguous match to the configured invocation route. If the binding cannot be confirmed, stop without trying alternative keys. Keep the original token, epoch, source, account and chat. A renewal neither broadens access nor opens another invocation.

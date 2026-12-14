@@ -250,3 +250,33 @@ test('a slow nonempty write inside the explicit hosted budget is delivered once'
   await io.close()
   assert.deepEqual([calls,stops],[1,1])
 })
+
+import {profileVoiceExchange} from '../../clients/dot_voice_profile.mjs'
+
+test('per-session telemetry separates physical writes, partial drains and idle checks without content', async () => {
+  let time = 0, calls = 0
+  const privateValue = 'must-never-appear'
+  const fault = new Error(privateValue)
+  const profile = profileVoiceExchange(async line => {
+    time += ++calls
+    if (calls === 6) throw fault
+    return line
+  }, () => time)
+  const lines = [packet(1, '{"id":1,'), '?\n', packet(2, '"reply":{}}\n'),
+    packet(3, JSON.stringify({reply: {audio_base64: privateValue}}) + '\n'),
+    packet(4, '{"reply":{"state":"authorized"}}\n')]
+  for (const line of lines) assert.equal(await profile.exchange(line), line)
+  const before = profile.snapshot()
+  await assert.rejects(profile.exchange(packet(5, '')), e => e === fault)
+  const result = profile.snapshot()
+  assert.equal(before.ping.calls, 0)
+  assert.deepEqual(Object.values(result).map(b => b.calls), [3,1,1,1])
+  assert.equal(result.data.elapsed_ms, 8)
+  assert.equal(result.data.max_ms, 4)
+  assert.equal(result.drain.elapsed_ms, 2)
+  assert.equal(result.ping.failures, 1)
+  assert.equal(result.ping.output, 0)
+  assert.equal(calls, 6)
+  for (const bucket of Object.values(result)) assert.ok(Object.values(bucket).every(Number.isFinite))
+  assert.ok(!JSON.stringify(result).includes(privateValue))
+})

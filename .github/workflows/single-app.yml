@@ -15,6 +15,8 @@ on:
       - 'clients/dot_voice_node.mjs'
       - 'clients/dot_voice_service.py'
       - 'clients/dot_voice_relay.mjs'
+      - 'clients/dot_voice_installed.mjs'
+      - 'clients/dot_voice_rehearse.mjs'
       - 'clients/dot_voice_public.mjs'
       - 'clients/dot_voice_authority.mjs'
       - 'clients/dot_voice_courier.mjs'
@@ -53,6 +55,8 @@ jobs:
           node tests/single_app/check_voice_courier.mjs
           node tests/single_app/check_voice_authority.mjs
           node tests/single_app/check_voice_relay.mjs
+          node tests/single_app/check_voice_installed.mjs
+          node --check clients/dot_voice_rehearse.mjs
           node scripts/dot-voice-build/check-fixed.mjs
           python3 tests/single_app/check_voice_service_stage.py
           DOT_TEST_RPC=1 node tests/single_app/check_voice_node.mjs

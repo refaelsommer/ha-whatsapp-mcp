@@ -1,0 +1,9 @@
+{
+  "dot_voice_authority.mjs": "266557c3f28f9fe1a3913c1822cda2cd6afc35d30b327545871e7be0ee11ce81",
+  "dot_voice_courier.mjs": "42dc718163d41b9a44b78f2e008f8e4a1f5627aafb4f869ea5808037a7311375",
+  "dot_voice_host.mjs": "c4cdac5521e12e389d110f72d664ff0bbbcc1d36de15db9da6b0bcb38efb47e2",
+  "dot_voice_installed.mjs": "0e9fa2d68db86b0f888d150dea1309c78388d7b63183037a1a06bf9a4c852654",
+  "dot_voice_ready.mjs": "c3a1f0b3c54e602b47a260c084cef9671a412e6e0b7ec620bcd4770e56f254cb",
+  "dot_voice_rehearse.mjs": "8ef20727233dfd6089a8b417b11458698b07e6d976283abcb7f8b6c50dd5044e",
+  "dot_voice_start.mjs": "1e889261ed2673de98a30c797ea8c6b58e1ae724ad8a11fb2da91266c4d12923"
+}

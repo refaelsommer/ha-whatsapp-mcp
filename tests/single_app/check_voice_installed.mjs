@@ -1,0 +1,193 @@
+// Offline provider simulation. Only the public two-page speech fixture is read.
+// Exercise the installed caller's checks independently of either terminal peer.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {runInstalledVoice} from '../../clients/dot_voice_installed.mjs'
+
+const wide=readFileSync(new URL('../../whatsapp_mcp/audio_check_wide.ogg',import.meta.url))
+const bytes=196608, block=32000
+const hash=data=>createHash('sha256').update(data).digest('hex')
+const line=o=>JSON.stringify(o)+'\n'
+const proof=hash('the green bus arrived at seven oclock')
+const bad='f'.repeat(64), manifest='b'.repeat(64)
+const short=wide.subarray(0,13978) // Framing only. No decoder or private input.
+const identity={part:0,part_sha256:hash(short)}
+const calls=[
+  {progress_action:'read',part:0,byte_offset:0,byte_limit:bytes,window:8},
+  ...['verify','verify','recognized'].map(progress_action=>({...identity,progress_action}))
+]
+const commands=[['next',0,0],...['check','check','result'].map(op=>[op,0,identity.part_sha256])]
+
+function page(audio,offset,end) {
+  const chunk=audio.subarray(offset,offset+bytes)
+  const complete=offset+chunk.length===audio.length
+  return {part:0,parts:1,mime_type:'audio/ogg',byte_offset:offset,byte_count:chunk.length,
+    part_start_ms:0,part_end_ms:end,part_bytes:audio.length,part_complete:complete,
+    part_sha256:hash(audio),chunk_sha256:hash(chunk),audio_base64:chunk.toString('base64'),
+    ...(!complete?{next_byte_offset:offset+chunk.length}:{})}
+}
+
+function trial(fault='') {
+  const now=Math.floor(Date.now()/1000), lease_expires=now+240, deadline=now+600
+  const controller=new AbortController()
+  let current=true, nonceCount=0, seq=0, active, sent=0
+  const result={parts:1,completed:1,gaps:0,last_part:0,last_part_sha256:identity.part_sha256,
+    lease_expires,results:[{part:0,start_ms:0,end_ms:11000,text:'synthetic result'}]}
+  const replies=[
+    {...page(short,0,11000),window:8,lease_expires},
+    {...identity,state:'authorized'},{...identity,state:'authorized'},
+    {...identity,state:'reported',stage:'recognition',completed:1,gaps:0,progress_percent:100,lease_expires}
+  ]
+  const expectedFrames=[]
+  for(const [index,offset] of [0,bytes].entries()){
+    const data=page(wide,offset,35048).audio_base64
+    for(let i=0;i<data.length;i+=block){
+      const body=data.slice(i,i+block)
+      expectedFrames.push({line:index+':'+i+':'+body+'\n',page:index,received:i+body.length})
+    }
+  }
+  const stats={fetches:[],launches:[],stops:[],frames:0,polls:0,calls:[],renewals:0,events:[]}
+  const run=()=>runInstalledVoice({
+    manifest,accepted:{epoch:1,lease_expires},deadline,width:8,language:'he',
+    now:()=>Date.now(),current:()=>current,signal:controller.signal,
+    nonce:()=>String(++nonceCount).padStart(32,'0'),
+    renew(){stats.renewals++;throw Error('unnecessary renewal')},
+    async fixture({byte_offset,byte_limit}) {
+      stats.fetches.push(byte_offset)
+      assert.equal(byte_limit,bytes)
+      const data=page(wide,byte_offset,35048)
+      if(fault==='page' && byte_offset===0)data.chunk_sha256=bad
+      return data
+    },
+    async launch({op,mode,nonce,language,width,lease_expires:expiry,deadline:limit}){
+      assert.equal(op,'launch')
+      assert.equal(active,undefined)
+      const first=stats.launches.length===0
+      assert.equal(mode,first?'public-v1':'relay-v1')
+      assert.equal(language,first?'en':'he')
+      assert.equal(width,8)
+      assert.equal(limit,deadline)
+      assert.equal(expiry,lease_expires)
+      assert.equal(nonce,String(stats.launches.length+1).padStart(32,'0'))
+      if(!first) assert.deepEqual(stats.stops,['public-v1'])
+      stats.launches.push(mode)
+      active={mode,nonce,session_id:first?51:52}
+      return {session_id:active.session_id,output:line({state:'ready',mode,nonce,manifest,
+        language,width,lease_expires,deadline})}
+    },
+    async call(args){
+      stats.calls.push(args)
+      assert.equal(active.mode,'relay-v1')
+      assert.deepEqual(stats.stops,['public-v1'])
+      const index=stats.calls.length-1
+      assert.deepEqual(args,calls[index])
+      if(fault==='bad-content' && index===0)return {...replies[0],chunk_sha256:bad}
+      if(fault==='receipt' && index===3)return {...replies[index],part_sha256:bad}
+      return replies[index]
+    },
+    async exchange({op,session_id,chars}){
+      assert.equal(op,'exchange')
+      assert.equal(session_id,active.session_id)
+      const {mode,nonce}=active, first=mode==='public-v1'
+      if(chars==='!\n'){
+        stats.stops.push(mode)
+        stats.events.push('stop')
+        active=undefined
+        if(!first && fault==='revoke')current=false
+        if(!first && fault==='abort-exit')controller.abort()
+        const stopped=first?['public-exit','ack'].includes(fault):['frame','sequence','abort-read'].includes(fault)
+        return {exit_code:0,output:line({state:'closed',nonce,node:0,worker:stopped?2:0,
+          ...(!first?{peer:fault==='peer-exit'?1:0}:{})})}
+      }
+      if(first){
+        if(chars==='P\n'){
+          stats.polls++
+          assert.equal(stats.frames,10)
+          return {session_id,output:line({state:'public_result',reads:2,checks:2,reports:1,
+            phrase_sha256:fault==='proof'?bad:proof})}
+        }
+        const expected=expectedFrames[stats.frames++]
+        assert.equal(hash(chars),hash(expected.line))
+        return {session_id,output:line({page:expected.page,received:expected.received+(fault==='ack'?1:0),
+          complete:stats.frames===10})}
+      }
+      assert.ok(chars.length<=32768 && chars.endsWith('\n'))
+      const frame=JSON.parse(chars)
+      assert.equal(frame.seq,++seq)
+      assert.equal(frame.sha256,hash(frame.data))
+      if(fault==='abort-read'){
+        controller.abort()
+        await new Promise(resolve=>setTimeout(resolve,5))
+        stats.events.push('settled')
+      }
+      let data=''
+      if(seq===1) {
+        assert.equal(frame.data,'')
+        data=line({id:1,command:commands[0]})
+      } else if(frame.data){
+        const reply=JSON.parse(frame.data)
+        assert.equal(reply.id,++sent)
+        assert.deepEqual(reply.reply,replies[sent-1])
+        data=sent===4?line({op:'done',outcome:result}):line({id:sent+1,command:commands[sent]})
+      }
+      return {session_id,output:line({seq:seq+(fault==='sequence'?1:0),data,
+        sha256:fault==='frame'?bad:hash(data)})}
+    }
+  })
+  return {run,stats,result}
+}
+
+test('fresh wide control exits before the one-page relay and one ordered recognition receipt',async()=>{
+  const t=trial()
+  assert.deepEqual(await t.run(),t.result)
+  assert.deepEqual(t.stats.fetches,[0,bytes])
+  assert.deepEqual(t.stats.launches,['public-v1','relay-v1'])
+  assert.deepEqual(t.stats.stops,t.stats.launches)
+  assert.deepEqual([t.stats.frames,t.stats.polls,t.stats.renewals],[10,1,0])
+  assert.deepEqual(t.stats.calls,calls)
+})
+
+for(const fault of ['page','ack','proof','public-exit']){
+  test(fault+' prevents private launch and scoped calls',async()=>{
+    const t=trial(fault)
+    await assert.rejects(t.run())
+    assert.equal(t.stats.launches.includes('relay-v1'),false)
+    assert.deepEqual(t.stats.calls,[])
+    assert.deepEqual(t.stats.stops,t.stats.launches)
+    if(fault==='proof'||fault==='public-exit')assert.equal(t.stats.polls,1)
+  })
+}
+
+test('bad private page digest stops before verify or report',async()=>{
+  const t=trial('bad-content')
+  await assert.rejects(t.run())
+  assert.deepEqual(t.stats.calls,calls.slice(0,1))
+  assert.deepEqual(t.stats.stops,['public-v1','relay-v1'])
+})
+
+for(const fault of ['sequence','frame','abort-read','receipt','revoke','abort-exit','peer-exit']){
+  test(fault+' stops without exposing the outcome or replaying a report',async()=>{
+    const t=trial(fault)
+    await assert.rejects(t.run())
+    assert.deepEqual(t.stats.stops,['public-v1','relay-v1'])
+    assert.deepEqual(t.stats.calls,['sequence','frame','abort-read'].includes(fault)?[]:calls)
+    if(fault==='abort-read')assert.deepEqual(t.stats.events,['stop','settled','stop'])
+  })
+}
+
+import {bindVoiceDelivery} from '../../clients/dot_voice_installed.mjs'
+test('delivery is one shot even after loss of scope, expiry or an uncertain finish',()=>{
+  for(const mode of ['expire','revoke','uncertain','success']){
+    let valid=true,now=1000,calls=0
+    const finish=bindVoiceDelivery({lease_expires:300},()=>valid,200,()=>now)
+    const consume=()=>{calls++; if(mode==='uncertain') throw Error('uncertain')}
+    if(mode==='revoke')valid=false
+    if(mode==='expire')now=185000
+    if(mode==='success')finish(consume)
+    else assert.throws(()=>finish(consume),mode==='uncertain'?/uncertain/:/authorization/)
+    assert.throws(()=>finish(consume),/already_consumed/)
+    assert.equal(calls,['success','uncertain'].includes(mode)?1:0)
+  }
+})

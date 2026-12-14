@@ -803,3 +803,7 @@ December 14 follow-up · The [long hosted synthetic test](voice-performance.md#c
 ### Short-note live follow-up
 
 The subsequent owner test verified one page, one reported part, the same-chat transcript receipt, reaction and release. The [timing breakdown](voice-performance.md#short-note-live-result-after-the-renewal-change) shows why latency remains open. Long delivery is separately unverified.
+
+### Enrolled renewal follow-up
+
+Revision 76 corrected the optional startup renewal key for an enrolled account. The native responder and portable instructions matched on readback. The prior voice bundle, assignment, schedules and grants were unchanged. Offline enrollment tests verified the registered key against HA and rejected the native substitute. The live short-note test used the original lease and did not exercise renewal. The staged Node transport remains outside production.

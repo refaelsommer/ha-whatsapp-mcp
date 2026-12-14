@@ -286,7 +286,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                         announce('prepare')
                 def encoded(count, total):
                     preparation_notice(MeasuredProgress('split', count, total))
-                clips = prepare(client, jid, mid, download_progress=received, encoded=encoded)
+                clips = prepare(client, jid, mid, download_progress=received, encoded=encoded,
+                                whole_short=window == 1)
                 measured(MeasuredProgress('recognition', 0, len(clips)))
                 return clips
             return voice.transcribe_stream(WorkerTextClient(ref, worker.token), jid, mid, language,

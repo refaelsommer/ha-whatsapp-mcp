@@ -1,3 +1,7 @@
+## 0.0.250
+
+- Keep up to five minutes of audio together for ordinary staged Dot transcription. Byte pagination, permission checks, longer recordings and Grok retain their existing contracts.
+
 ## 0.0.249
 
 - Support a bounded window of up to eight verified parts for compatible offline Dot workers. The default remains one part. Only ordered, verified recognition reports or explicit gaps advance the job.

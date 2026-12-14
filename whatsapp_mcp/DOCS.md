@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-Dot on 0.0.249 uses [one private session](../docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time by default. The [parallel recognition option](../docs/voice-progress.md#parallel-recognition-candidate) can overlap recognition inside Dot. Keep the default until the actual private host passes verification.
+In 0.0.250, [ordinary Dot transcription](../docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
 
 From 0.0.241 an enrolled owner can also invoke the responder in a DM or group with dashboard Write permission. MCP verifies the exact reply chat for each request. History, member and QR permissions remain separate.
 

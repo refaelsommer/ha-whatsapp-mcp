@@ -1,6 +1,6 @@
 # Project rules
 
-Dot 0.0.248 uses [one private session](docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time. For the [0.0.249 candidate](docs/voice-progress.md#parallel-recognition-candidate), test serial compatibility, ordered reports, capacity, cancellation, revocation and the hosted worker before opting in.
+In 0.0.250, [ordinary Dot transcription](docs/voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
 
 On .247 check [early Dot status](docs/voice-progress.md#early-status-on-dot) before private setup. Test no bytes, no lease extension, no duplicate send and one receipt through recognition.
 

@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 15, 2026 · Ordinary Dot voice notes
+
+- [x] Implement [single-note preparation](voice-progress.md#whole-voice-notes) for up to 300 seconds on the default staged path.
+- [ ] Verify 0.0.250 installation, native and portable responder parity and an owner-initiated WhatsApp receipt separately.
+
 ## December 14, 2026 · Parallel recognition candidate
 
 - [x] Stage opt-in bounded part release, ordered reporting and isolated synthetic tests. See [performance evidence](voice-performance.md).

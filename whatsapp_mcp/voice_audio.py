@@ -47,25 +47,19 @@ class PreparedClip(bytes):
         return clip
 
 
-# Isolated candidate only. No live tool or responder selects this path.
+# Default staged Dot reads use one bounded container through five minutes.
 NOTE_SECONDS = 300
 NOTE_BYTES = 1024 * 1024  # 900 kB of CBR audio plus Ogg framing.
 
 
-def prepare_single_note(client, jid, mid, *, download_progress=None):
-    """Encode one complete authorized note. Never truncate or split for recognition."""
+def prepare(client, jid, mid, *, download_progress=None, encoded=None, whole_short=False):
+    """Keep one download. Only the default staged Dot route opts into whole notes."""
     with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
-        if size > NOTE_SECONDS * PCM_BYTES_PER_SECOND:
-            raise TranscriptionError('AUDIO_TOO_LONG')
-        samples = pcm.read(size)
-        if len(samples) != size:
-            raise TranscriptionError('AUDIO_DECODE_FAILED')
-        return PreparedClip(_encode(samples, max_bytes=NOTE_BYTES), 0, size)
-
-
-def prepare(client, jid, mid, *, download_progress=None, encoded=None):
-    """Download once and return complete playable clips, in order, without recognition."""
-    with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
+        if whole_short and size <= NOTE_SECONDS * PCM_BYTES_PER_SECOND:
+            samples = pcm.read(size)
+            if len(samples) != size:
+                raise TranscriptionError('AUDIO_DECODE_FAILED')
+            return (PreparedClip(_encode(samples, max_bytes=NOTE_BYTES), 0, size),)
         total = part_count(size)
         clips = []
         for start, end, samples in pcm_parts(pcm, size):

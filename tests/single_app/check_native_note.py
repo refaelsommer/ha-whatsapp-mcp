@@ -55,15 +55,17 @@ class SingleNote(unittest.TestCase):
         guard.start()
 
     def test_speech(self):
-        for seconds in (11, 299, 300, 301):
+        for seconds in (11, 30, 60, 299, 300, 301):
             with self.subTest(seconds=seconds):
                 client = response_client(speech(seconds), 'audio/ogg')
                 if seconds > 300:
-                    with self.assertRaisesRegex(audio.TranscriptionError, 'AUDIO_TOO_LONG'):
-                        audio.prepare_single_note(client, *self.origin[:2])
+                    clips = audio.prepare(client, *self.origin[:2], whole_short=True)
+                    self.assertEqual(len(clips), 20)
+                    self.assertEqual(clips[-1].end_ms, seconds * 1000)
+                    client.connection.assert_called_once()
                     continue
                 with patch.object(audio, 'pcm_parts', side_effect=AssertionError('split')):
-                    clip = audio.prepare_single_note(client, *self.origin[:2])
+                    clip, = audio.prepare(client, *self.origin[:2], whole_short=True)
                 client.connection.assert_called_once()
                 self.assertEqual((clip.start_ms, clip.end_ms), (0, seconds * 1000))
                 expected = dict(language='en', transcript='synthetic beginning through end')

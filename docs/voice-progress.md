@@ -1,6 +1,15 @@
 # Recording progress on Dot
 
-**Server baseline · 0.0.249.** Dot processes one part at a time until the private controller opts in. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
+## Whole voice notes
+
+From 0.0.250, reply directly to an audio note with the usual invocation and transcription request in an approved owner chat. No test code is needed. Confirm the actual active responder supports this procedure before testing.
+
+1. Maintain the original authorized invocation, quote, account generation, deadline and preflight. Verify the sealed private recognizer and fresh public control before media release.
+2. Use staged read with the default window of one and byte limit 196608. The server decodes once. Up to and including 300 seconds it prepares one Ogg/Opus stream capped at 1 MiB. Continue only the supplied offsets on part zero, checking every page and complete digest. A page is not a recognition job.
+3. For one part use the verified 300-second local adapter. Authorize before recognition and immediately before the single ordered report. Confirm closure, current authorization and the original same-chat finish. Stop on uncertain authorization or receipt. No substitution of HA transcription.
+4. Above 300 seconds the previous multipart flow still applies. Explicit parallel windows and legacy direct reads retain their prior segmentation. No change to Grok. Installation alone cannot verify hosted delivery.
+
+**Earlier server baseline · 0.0.249.** Dot processes one part at a time until the private controller opts in. The [0.0.249 candidate](#parallel-recognition-candidate) keeps that default. [The legacy 0.0.245 flow](message-fidelity.md#transcribe-a-voice-note) measures only transfer. Grok continues to receive paged text from HA Whisper.
 
 ## Private session speedup
 

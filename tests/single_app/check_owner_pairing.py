@@ -365,7 +365,8 @@ class PairingTests(TestCase):
                         self.assertEqual(json.loads(response['content'][0]['text']), data)
                     return data
 
-                def prepare_parts(client,jid,message_id,*,download_progress,encoded):
+                def prepare_parts(client,jid,message_id,*,download_progress,encoded,whole_short):
+                    self.assertTrue(whole_short)
                     download_progress(0,1000)
                     download_progress(530,1000)
                     download_progress(1000,1000)

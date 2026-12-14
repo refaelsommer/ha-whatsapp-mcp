@@ -1,3 +1,5 @@
+**Update for 0.0.250** · The [regular route](voice-progress.md#whole-voice-notes) supersedes the isolated server experiment below. Release and live acceptance are tracked in [multi-account](multi-account.md).
+
 # Short voice rollback review · December 14, 2026
 
 The development snapshot is preserved at `codex/archive-transcription-pilots-20261214`, commit `3bb8901ae39adf68e707bab500f3e4df1ce366fd`. The comparison baseline on main is `0ee07393f72d3e729521234cf25ac67878620777`. This review changes no app or responder behavior.

@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+In 0.0.250, [ordinary Dot transcription](voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.
+
 From 0.0.241 follow the [MCP owner reply decision](owner-phone-pairing.md#replies-on-an-enrolled-phone). With `owner_reply_policy=self_or_verified_write`, a verified paired owner start can return `owner_reply_scope=approved_chat` for one same-chat reply. Match the generation and event. Base SELF registration still governs pairing and does not grant history elsewhere.
 
 Use this guide for the **single WhatsApp MCP app** on Home Assistant OS. The configuration below targets 0.0.230. Use the files for your installed release. Old gateway and individual account app guides describe earlier deployments.

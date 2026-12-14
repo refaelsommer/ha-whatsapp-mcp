@@ -10,6 +10,8 @@ For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_o
 
 Use this checklist first. The [operating guide](dot-operating-guide.md) provides feature details and historical procedures. Start with one approved phone and one owner SELF chat, meaning the linked phone's **Message yourself** conversation.
 
+If the project owner authorizes [Codex project questions](dot-operating-guide.md#project-questions-through-codex), configure that route separately. Verify the native responder can ask a named project thread and read its matched answer before testing a primary SELF reply.
+
 See the [owner finish example](voice-progress.md#owner-finish-example) for receipt and release checks.
 
 ## What to give a new Dot

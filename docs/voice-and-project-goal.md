@@ -16,7 +16,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 
 - [x] Confirm [project routing](dot-operating-guide.md#project-questions-through-codex) with an internal correlated send and read on an approved Codex thread. Verify Dot's native instructions and MCP backup match.
 - [x] Confirm a genuine primary owner SELF request reached the correct project. The first request finished with a localized fallback, receipt and lease release before the correlated answer was observed. A fallback does not prove relay success.
-- [ ] Prove a genuine owner request reaches an authorized project, returns the requested facts in the original WhatsApp chat, and releases its lease. Check project restrictions separately.
+- [x] Verify a second genuine owner work-status request returned the actual correlated answer in Hebrew to the originating SELF chat on December 14. One native question, WhatsApp receipt, completion reaction and lease release confirmed.
+- [ ] Verify corrected collection on an approved project schema question, including a final in a turn that was already active. Check host restrictions separately.
 - [x] Document the [audio baseline](voice-performance.md) including preflight and unexplained time outside HA.
 - [x] Exercise an [offline ordering prototype](../tests/single_app/check_voice_window_prototype.py) with 1, 2, 3, 4, 6, 8 and 9 slots. This simulates ordering and cancellation only. It does not measure speech processing speed.
 - [x] Verify the candidate pacing and optional numeric timings offline. Keep live deployment and private host parity as a separate gate.

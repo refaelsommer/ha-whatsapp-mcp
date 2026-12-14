@@ -3,6 +3,7 @@
 Real Python/Node, terminal, seal, pipes, decoder and receipt loop. The disposable
 copy substitutes the model weights and inference only. No user data or downloads.
 """
+from base64 import b64encode
 from hashlib import sha256
 import json
 import os
@@ -78,7 +79,8 @@ class WhisperModel:
         output.write(f"""
 WEIGHTS = {model_hashes['model.bin']!r}
 def _recognize(model, pcm, language, metrics=None):
-    assert len(pcm) == 2 * RATE and language == 'en'
+    assert language == 'en'
+    assert len(pcm) == 2 * RATE or 35 * RATE * 2 <= len(pcm) <= 36 * RATE * 2
     return 'synthetic result'
 """)
     # Tool-cache binaries can be group writable. Install an isolated,
@@ -109,7 +111,7 @@ class ServiceLaunch(unittest.TestCase):
         cls.clip = PreparedClip(_encode(pcm), 0, len(pcm))
         assert cls.clip.end_ms == 1000
 
-    def launch(self, *, pin=None, language='en', width=8, lease=240, hard=600, extra_env=None):
+    def launch(self, *, pin=None, language='en', width=8, lease=240, hard=600, extra_env=None, public=False):
         self.now = int(time.time())
         self.nonce = secrets.token_hex(16)
         self.expiry = self.now + lease
@@ -121,7 +123,8 @@ class ServiceLaunch(unittest.TestCase):
         self.addCleanup(os.close, self.slave)
         self.proc = subprocess.Popen([
             self.python, '-I', '-B', self.directory / 'dot_voice_service.py', pin or self.pin,
-            language, str(width), str(self.expiry), str(self.deadline), self.nonce],
+            language, str(width), str(self.expiry), str(self.deadline), self.nonce,
+            *(['public-v1'] if public else [])],
             env={'LANG':'C.UTF-8', 'UCX_VFS_ENABLE':'n', **(extra_env or {})},
             start_new_session=True,
             stdin=self.slave, stdout=self.slave, stderr=subprocess.PIPE)
@@ -174,16 +177,20 @@ except BaseException as exc:
         self.assertLess(len(line),32768)
         return json.loads(line)
 
-    def ready(self):
-        self.launch()
+    def ready(self, *, public=False):
+        self.launch(public=public)
         self.assertEqual(self.receive(), dict(state='ready',nonce=self.nonce,manifest=self.pin,
-                         language='en',width=8,lease_expires=self.expiry,deadline=self.deadline))
+                         language='en',width=8,lease_expires=self.expiry,deadline=self.deadline,
+                         **({'mode':'public-v1'} if public else {})))
         self.assertFalse(termios.tcgetattr(self.master)[3] & (termios.ECHO|termios.ICANON))
 
     def send(self, data='', corrupt=False):
         self.sequence += 1
         wire = json.dumps(dict(seq=self.sequence, data=data,
                                sha256='0'*64 if corrupt else sha256(data.encode()).hexdigest())).encode()+b'\n'
+        self.write_frame(wire)
+
+    def write_frame(self, wire):
         self.assertLessEqual(len(wire),32768)
         while wire:
             self.assertTrue(select([], [self.master], [], 2)[1])
@@ -231,6 +238,31 @@ except BaseException as exc:
                                                            text='synthetic result')])
         self.stop(0)
 
+    def test_public_proof_over_guarded_terminal(self):
+        self.ready(public=True)
+        clip = (ROOT / 'whatsapp_mcp' / 'audio_check_wide.ogg').read_bytes()
+        pages = (clip[:WIDE_CHUNK_BYTES], clip[WIDE_CHUNK_BYTES:])
+        count = 0
+        for index, raw in enumerate(pages):
+            encoded = b64encode(raw)
+            for offset in range(0, len(encoded), 32000):
+                body = encoded[offset:offset+32000]
+                self.write_frame(f'{index}:{offset}:'.encode()+body+b'\n')
+                count += 1
+                self.assertEqual(self.receive(), dict(page=index, received=offset+len(body),
+                                                      complete=count==10))
+        self.assertEqual(count,10)
+        until = time.monotonic()+15
+        while True:
+            self.assertLess(time.monotonic(),until)
+            self.write_frame(b'P\n')
+            result = self.receive()
+            if result != {'state':'pending'}:
+                break
+        self.assertEqual(result,dict(state='public_result',reads=2,checks=2,reports=1,
+            phrase_sha256=sha256(b'synthetic result').hexdigest()))
+        self.stop(0)
+
     def test_stop_during_first_read(self):
         self.ready()
         self.assertEqual(self.exchange(),dict(id=1,command=['next',0,0]))
@@ -248,7 +280,7 @@ except BaseException as exc:
             self.assertNotIn(b'ready',os.read(self.master,32768))
 
     def test_refuse_invalid_admission(self):
-        for options in (dict(pin='0'*64),dict(language='invalid'),dict(width=1),
+        for options in (dict(pin='0'*64),dict(language='invalid'),dict(language='he',public=True),dict(width=1),
                         dict(lease=1),dict(hard=3700),dict(hard=120),
                         dict(extra_env={'UCX_VFS_ENABLE':'y'}),dict(extra_env={'UNEXPECTED':'1'})):
             with self.subTest(options=options):

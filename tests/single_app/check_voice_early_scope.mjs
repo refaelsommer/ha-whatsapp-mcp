@@ -14,7 +14,7 @@ const rpc=async(tool,args)=>{
 let start,finish
 const now=Date.now()
 const bounds=stock?stockClockBounds(new Date(now-60000).toISOString(),
-  Math.floor(now/1000)+'.'+String(now%1000).padStart(3,'0')+'000'):{}
+  {received_at_utc:new Date(now).toISOString()}):{}
 const bind=stock?createStockNoteDispatch:createVoiceDispatch
 const dispatch=bind({
   route:{prefix:'person_a__',account_ref:'person-a',self_jid:chat,account_label:'PERSONAL_A',

@@ -153,14 +153,13 @@ function instantMs(value){
   return Date.parse(value)
 }
 
-// For adapters with authenticated Slack decimal seconds and a pinned HA
-// automation_revision.updated_at. Do not feed milliseconds into this adapter.
-export function stockClockBounds(updatedAt,slackSeconds){
+// The native envelope's authenticated receipt is distinct from Slack's
+// message_ts and event_ts. No event clock or local-time fallback.
+export function stockClockBounds(updatedAt,wake){
   const activated_ms=instantMs(updatedAt)
-  const parts=typeof slackSeconds==='string'&&/^(\d{10})\.(\d{6})$/.exec(slackSeconds)
-  check(Number.isSafeInteger(activated_ms)&&parts)
-  const received_ms=Number(parts[1])*1000+Number(parts[2].slice(0,3))
-  check(activated_ms>0&&received_ms>activated_ms)
+  const received_ms=instantMs(wake?.received_at_utc)
+  check(Number.isSafeInteger(activated_ms)&&Number.isSafeInteger(received_ms)&&
+    activated_ms>0&&received_ms>activated_ms)
   return {activated_ms,received_ms}
 }
 

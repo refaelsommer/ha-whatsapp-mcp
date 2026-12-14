@@ -421,11 +421,12 @@ test('bounded duplicate history never evicts a live source and expires with the 
   assert.equal(f.calls.length,257)
 })
 
-test('stock clock binding preserves release milliseconds and floors Slack microseconds',async()=>{
-  const release='2026-01-01T10:00:00.380Z', wake='1767261663.123999'
+test('stock clock binding preserves release milliseconds and uses only authenticated receipt time',async()=>{
+  const release='2026-01-01T10:00:00.380Z', wake={received_at_utc:'2026-01-01T10:01:03.123999Z',message_ts:'123',event_ts:'456'}
   assert.deepEqual(stockClockBounds(release,wake),{activated_ms:1767261600380,received_ms:1767261663123})
   assert.deepEqual(stockClockBounds('2026-01-01T12:00:00.380+02:00',wake),stockClockBounds(release,wake))
-  for(const bad of [1767261663.123999,'1767261663123','1767261663','1767261600.380000','bad'])
+  for(const bad of [{event_ts:'1767261663.123999'},{received_at_utc:release},
+    {received_at_utc:'1767261663.123999'},1767261663.123999,'1767261663123','1767261663','1767261600.380000','bad'])
     assert.throws(()=>stockClockBounds(release,bad))
   for(const bad of ['2025-02-29T10:00:00Z','2026-01-01T10:00:00','2026-01-01T24:00:00Z',
     '2026-01-01T10:00:00-00:00','1767261600',null])

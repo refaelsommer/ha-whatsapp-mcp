@@ -6,9 +6,9 @@ The r82 owner request reached start after 17.655 s from Slack and the connector 
 
 ## Quote clock contract
 
-The worker source pinned in the base Dockerfile (upstream cae6b92e, archive SHA verified) routes message_context through toMessages and formatUnix. It formats the stored integer Unix seconds in UTC with RFC 3339. The quote therefore has second precision. The portable revision timestamp can have fractional seconds. A trusted Slack receipt expressed as decimal Unix seconds needs an explicit conversion before comparison with milliseconds.
+The worker source pinned in the base Dockerfile (upstream cae6b92e, archive SHA verified) routes message_context through toMessages and formatUnix. It formats the stored integer Unix seconds in UTC with RFC 3339. The quote therefore has second precision. The portable revision timestamp can have fractional seconds. The verified native r82 rule requires the authenticated wake received_at_utc. Slack message_ts and event_ts are not the receipt clock.
 
-The offline stockClockBounds adapter accepts only an authenticated release timestamp with zone and a separate decimal seconds string with six fractional digits. Floor the latter to milliseconds. Keep an already validated millisecond clock separate. Never use current time in place of receipt, guess units or shift a timestamp to compensate for skew. Enforce the original strict lower bound and inclusive upper bound. The unmodified 0.0.249 code with a temporary journal passed using an invented second-resolution quote and converted wake. This proves compatibility of the reference handler only. The actual failed comparison was not logged.
+The offline stockClockBounds adapter parses the release and native receipt as zoned timestamps. An invented 10:00:00.380Z release, 10:01:02Z quote and 10:01:03.123Z receipt passed independently on both hosts. The previous live execution cell could not be recovered. No unit error is proven. Never use current time in place of receipt, guess units or shift a timestamp to compensate for skew. Enforce the original strict lower bound and inclusive upper bound. The unmodified 0.0.249 code with a temporary journal passed using an invented second-resolution quote and converted wake. This proves compatibility of the reference handler only. The actual failed comparison was not logged.
 
 ## Ordinary short request on December 14
 

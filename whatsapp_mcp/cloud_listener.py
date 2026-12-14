@@ -127,6 +127,16 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:
                 details['reason'] = reason
         self.trace('response',http_status=status,**details)
+        try:
+            self.write_response(status, data)
+        except OSError:
+            if self.trace_operation.endswith('__invocation_start'):
+                self.trace('write_failed')
+            raise
+        if self.trace_operation.endswith('__invocation_start'):
+            self.trace('write_returned')
+
+    def write_response(self, status, data):
         self.send_response(status)
         self.send_header('X-MCP-Request-ID',self.trace_id)
         self.send_header('Content-Type', 'application/json')
@@ -208,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.trace_operation = params['name']
             if params.get('name') in ('automation_action','automation_lease','context_db_search'):
                 self.trace_operation = params['name']
-            if self.trace_operation.endswith('__invocation_finish'):
+            if self.trace_operation.endswith(('__invocation_start','__invocation_finish')):
                 self.trace('dispatch')
         try:
             if method == 'initialize':
@@ -236,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not voice_outcome.allowed(params.get('name'), self.server.dot):
                     return error(-32602, 'Unsupported audio operation')
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if self.trace_operation.endswith('__invocation_start'):
+                    self.trace('catalog_returned')
                 if self.trace_operation in voice_outcome.INVOCATION_TOOLS:
                     detail = result.get('structuredContent') or {}
                     if detail.get('error_code') or result.get('isError'):

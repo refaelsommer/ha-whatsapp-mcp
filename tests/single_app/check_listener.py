@@ -13,6 +13,66 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def test_start_boundaries(self):
+        from unittest.mock import Mock, patch
+        from cloud_listener import Handler
+        from threading import Event
+        token = secrets.token_hex(32)
+        entered, release = Event(), Event()
+        catalog = Mock(context_sync=None)
+        def slow(tool, args):
+            entered.set()
+            if not release.wait(3):
+                raise RuntimeError('mock timeout')
+            return {'content': [], 'structuredContent': {'source_text':'private-reply'}}
+        catalog.call_tool.side_effect = slow
+        server = CloudServer(0, token, catalog)
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        def call(prefix):
+            with closing(HTTPConnection(*server.server_address, timeout=5)) as http:
+                params = dict(name=prefix+'__invocation_start', arguments={'event_ref':'private-source'})
+                http.request('POST','/mcp',json.dumps(dict(jsonrpc='2.0',id=1,method='tools/call',params=params)),
+                             {'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                return json.load(http.getresponse())
+        try:
+            for prefix in ['person_a','person_b','paired_phone']:
+                entered.clear()
+                release.clear()
+                written = Event()
+                def observe(line, **kwargs):
+                    if json.loads(line)['stage'] == 'write_returned':
+                        written.set()
+                with patch('builtins.print', side_effect=observe) as trace:
+                    replies = []
+                    client = Thread(target=lambda: replies.append(call(prefix)))
+                    client.start()
+                    try:
+                        self.assertTrue(entered.wait(2))
+                        self.assertEqual([json.loads(c.args[0])['stage'] for c in trace.call_args_list], ['dispatch'])
+                    finally:
+                        release.set()
+                        client.join(6)
+                    self.assertTrue(written.wait(2))
+                    self.assertEqual(replies[0]['result']['structuredContent']['source_text'],'private-reply')
+                    rows = [json.loads(c.args[0]) for c in trace.call_args_list]
+                    self.assertEqual([r['stage'] for r in rows],['dispatch','catalog_returned','response','write_returned'])
+                    self.assertEqual(len({r['request_id'] for r in rows}),1)
+                    self.assertTrue(all(r['operation']==prefix+'__invocation_start' for r in rows))
+                    self.assertNotIn('private-',str(rows))
+                    self.assertNotIn(token,str(rows))
+            handler = Mock(trace_operation='person_a__invocation_start')
+            handler.write_response.side_effect = BrokenPipeError('private-failure')
+            with self.assertRaises(BrokenPipeError):
+                Handler.respond(handler, 200, {'result':{}})
+            self.assertEqual([c.args[0] for c in handler.trace.call_args_list],['response','write_failed'])
+            self.assertNotIn('private-',str(handler.trace.call_args_list))
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
     def test_guidance_for_read_failures_only(self):
         from unittest.mock import Mock
         token = secrets.token_hex(32)

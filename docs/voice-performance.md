@@ -201,3 +201,13 @@ The staged listener records only a fixed `report_kind` for each `reported` resul
 ### Compact startup candidate
 
 The [offline builder](../scripts/dot-voice-build/README.md) reduces the four pinned r77 JavaScript sources from 27,954 to 14,038 bytes before host bindings. The output SHA-256 is `72fff220b9832fd911c49032709eb79ae2c25b31d9ebc41a49a63796f5c8e30f`. The local suite passed 37 checks including source-only assertions. Hosted assembly time, transport and production timing remain unverified. The latest short trial stopped before admission and provides no measurement of the shorter launcher yield.
+
+### Start admission diagnostics
+
+The staged listener adds three markers to authenticated native A, native B and enrolled starts. Match the random HTTP request ID and monotonic elapsed milliseconds. No source identifier, caller arguments or reply content are included.
+
+* `dispatch` follows authentication and request parsing, before the catalog call. A missing marker alone cannot locate a network failure.
+* `catalog_returned` indicates a tool result, which may still be a rejection. An exception can go directly to the error response. Context attachment can occur after the catalog returns.
+* `response` precedes the HTTP write. `write_returned` means the local write returned. `write_failed` means the write raised an I/O error. Neither proves the remote client obtained a usable receipt.
+
+On the deployed 0.0.249 listener only finish had the dispatch marker. A missing start response on that version cannot establish whether the call reached HA. Queue reminders can repeat every 45 seconds until admission or expiry. Never infer a new invocation or retry a start from a reminder.

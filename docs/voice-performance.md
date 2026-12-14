@@ -362,3 +362,19 @@ On December 14 the private host verified all seven caller files from 751a275a an
 The two recognition rows are included in the runner total. Both phrase digests matched. The 300-second mock lease covered one read, two verification calls and one report with simulated delays of 1.9, 2.0, 2.0 and 2.1 seconds. Both sessions and the runner closed cleanly. Revoking the mock scope after recognition prevented consumption. The temporary public input was removed.
 
 This result measures real hosted public acquisition and two local private-cloud terminals. It excludes live authorization, provider round trips for private pages, WhatsApp delivery and translation. A synthetic-only program with two fixed input digests cannot be used as a live entry point. The original 120.221-second interval included installation work. Measure an already-installed routine separately. Before rollout the hosted caller still needs to supply authenticated original-fence operations to the service without passing credentials or storing private inputs.
+
+### Already-installed caller timing
+
+A second isolated rehearsal kept the same installed service and caller. Dot was already attached to the verified private cloud. There was no source fetch, installation, attachment or Mac execution in the measured interval. All timings are observations of one coordination request.
+
+| From the authenticated test notice | Elapsed seconds | Interval seconds |
+| --- | ---: | ---: |
+| First verification tool submitted | 27.483 | 27.483 |
+| Verification returned | 37.046 | 9.563 |
+| Retained cell entered | 61.033 | 23.987 |
+| Fresh hosted fixture acquired | 64.923 | 3.890 |
+| Temporary public staging and checks finished | 66.198 | 1.275 |
+| Runner returned | 85.177 | 18.979 |
+| Cleanup confirmed | 85.366 | 0.189 |
+
+The cell took 24.333 seconds. Inside the runner, public proof took 5.598 seconds and mock short processing took 12.263 seconds. These two intervals include service readiness. Both exact anchors and closures passed again. Mock revocation withheld delivery. No live account calls occurred. The pre-cell interval accounted for 71.5% of the observed wait. The 23.987 seconds between operations has no narrower attribution. A future hosted adapter should bring pin verification and independent public acquisition into one retained cell while requiring both checks before launching either process. Measure separate time to first tool, attachment, admission and final delivery on a real wake.

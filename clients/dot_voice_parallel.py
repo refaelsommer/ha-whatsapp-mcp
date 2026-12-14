@@ -23,7 +23,11 @@ WATCH_SECONDS = 0.25
 def _host(endpoints, folder, hashes, language):
     """Single pinned model with independent in-process lanes and one-way pipes."""
     try:
-        model = worker._load_model(folder, hashes, num_workers=len(endpoints), cpu_threads=1)
+        # Use the established serial CPU budget for one verified part.
+        # Parallel lanes keep one thread each, including a two-part note.
+        lanes = len(endpoints)
+        model = worker._load_model(folder, hashes, num_workers=lanes,
+                                   cpu_threads=2 if lanes == 1 else 1)
     except Exception:
         # Never include a private path or loader exception in subprocess output.
         return

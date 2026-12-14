@@ -25,7 +25,8 @@ def synthetic_host(endpoints, folder, hashes, language):
     gate = Barrier(len(endpoints), timeout=10)
     def recognize(model, pcm, lang, metrics):
         assert model is load.return_value and load.call_count == 1
-        assert load.call_args.kwargs == dict(num_workers=len(endpoints), cpu_threads=1)
+        assert load.call_args.kwargs['num_workers'] == len(endpoints)
+        assert load.call_args.kwargs['cpu_threads'] == (2 if len(endpoints) == 1 else 1)
         assert lang == language == 'en'
         marker = pcm[0]
         calls[marker] += 1

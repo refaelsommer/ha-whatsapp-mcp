@@ -91,7 +91,7 @@ class VoiceNDJSON(unittest.TestCase):
 
     def request(self, args):
         action, part = args['progress_action'], args['part']
-        self.assertIn(action, ('read', 'verify', 'recognized', 'gap'))
+        self.assertIn(action, ('read', 'verify', 'recognized', 'gap', 'translating'))
         self.calls.append((action, part))
         if action == 'read':
             self.assertEqual(args['window'], WIDTH)
@@ -129,6 +129,14 @@ class VoiceNDJSON(unittest.TestCase):
                 if proc.poll() is None:
                     os.killpg(proc.pid, signal.SIGKILL)
         self.prepare.assert_called_once()
+        if mode in ('success', 'overlap', 'pty', 'pty-boundary'):
+            self.assertEqual(self.calls[-1], ('translating', 19))
+            self.assertEqual(self.calls.count(('translating', 19)), 1)
+            notice = self.notify.call_args_list[-1]
+            self.assertEqual(notice.kwargs['stage'], 'translate')
+            self.assertEqual(notice.kwargs['gaps'], int(mode != 'pty-boundary'))
+        else:
+            self.assertFalse(any(op == 'translating' for op, _ in self.calls))
         return [(action, part) for action, part in self.calls if action in ('recognized', 'gap')]
 
     def test_twenty_ordered_reports_and_silent_gap(self):

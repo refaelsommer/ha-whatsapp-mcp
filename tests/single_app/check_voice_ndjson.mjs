@@ -89,6 +89,17 @@ try {
     assert.equal(result.completed, boundary ? 20 : 19)
     assert.equal(result.gaps, boundary ? 0 : 1)
     assert.equal(result.results.length, 20)
+    // Translation belongs to the caller only after ordered recognition and cleanup.
+    assert.equal(result.last_part, 19)
+    const handoff = await call({progress_action: 'translating', part: result.last_part,
+      part_sha256: result.last_part_sha256})
+    assert.equal(handoff.state, 'reported')
+    assert.equal(handoff.stage, 'translate')
+    assert.equal(handoff.part, result.last_part)
+    assert.equal(handoff.part_sha256, result.last_part_sha256)
+    assert.equal(handoff.completed, result.completed)
+    assert.equal(handoff.gaps, result.gaps)
+    assert.equal(handoff.progress_percent, null)
     let start = 0
     for (const [index, part] of result.results.entries()) {
       const seconds = boundary ? 135 : index === 7 ? 71 : index || 70

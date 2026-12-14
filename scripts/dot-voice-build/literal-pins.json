@@ -1,0 +1,27 @@
+{
+  "host": {
+    "file": "03a6d2a6c278fa266ee0bb1afafa248b4c892b641b65b8674a1be1813d7b811e",
+    "literal": "b13c3e14eb110adb8a3cdbd52300f1bfe9c94bacb40810fb6080b617ed5e6fe3",
+    "bytes": 17660
+  },
+  "pty": {
+    "file": "cfcb73c8ba44802b6e546cc3b605c7583b50c483afbb1902ba16fbcf1cc3570c",
+    "literal": "277f4bdaa6cc27f4b3ebed1ff0946d5bde328507b2929d1857a70d21cdfebd7d",
+    "bytes": 6517
+  },
+  "start": {
+    "file": "1e889261ed2673de98a30c797ea8c6b58e1ae724ad8a11fb2da91266c4d12923",
+    "literal": "d6cd181c82de6f15ddf3e2b4bb6ccab28eaf03007d7ed874fe97afb102c4023d",
+    "bytes": 2263
+  },
+  "ready": {
+    "file": "c3a1f0b3c54e602b47a260c084cef9671a412e6e0b7ec620bcd4770e56f254cb",
+    "literal": "01ed8e9b6ea5d632c3eeac6857263ce36dca7fb6041fff8c10f87a4b8c2100c9",
+    "bytes": 1687
+  },
+  "renew": {
+    "file": "508bae19495f700756288c3a483b92c73ee62948a0ad79df19521ce2cb831981",
+    "literal": "baaab0030026f0c36cb3bb30b911e4cd249e1924211eea7a33cbe8800e2d3c60",
+    "bytes": 2702
+  }
+}

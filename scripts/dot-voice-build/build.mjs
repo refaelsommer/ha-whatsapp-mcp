@@ -1,31 +1,12 @@
 // Offline build step. Never run a compiler or load JavaScript on an owner wake.
 import {transform} from 'esbuild-wasm'
-import {createHash} from 'node:crypto'
-import {readFileSync, writeFileSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
-import {resolve} from 'node:path'
+import {writeFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
+import {hash,sources} from './sources.mjs'
 
-const root = fileURLToPath(new URL('../../',import.meta.url))
-const installed = '3378d65897a4376c03cecb37dc35317bc83479ea'
-const hash = bytes => createHash('sha256').update(bytes).digest('hex')
-const digests = {
-  host:'03a6d2a6c278fa266ee0bb1afafa248b4c892b641b65b8674a1be1813d7b811e',
-  pty:'cfcb73c8ba44802b6e546cc3b605c7583b50c483afbb1902ba16fbcf1cc3570c',
-  start:'1e889261ed2673de98a30c797ea8c6b58e1ae724ad8a11fb2da91266c4d12923',
-  ready:'c3a1f0b3c54e602b47a260c084cef9671a412e6e0b7ec620bcd4770e56f254cb',
-}
-function sources(key) {
-  const path = 'clients/dot_voice_'+key+'.mjs'
-  const bytes = ['host','pty'].includes(key) ?
-    execFileSync('git',['show',installed+':'+path],{cwd:root}) : readFileSync(resolve(root,path))
-  assert.equal(hash(bytes), digests[key], key+' source changed')
-  return bytes.toString('utf8')
-}
 const names = ['runVoiceHost','sha256','createVoicePTY','voiceStartLease','readVoiceReady']
-const source = Object.keys(digests).map(sources).join('\n')
+const source = ['host','pty','start','ready'].map(sources).join('\n')
 const program = 'const {'+names+'}=(()=>{\n'+source.replace(/^export /gm,'')+
   '\nreturn {'+names+'}})();'
 const {code,warnings} = await transform(program,{target:'es2022',minify:true,

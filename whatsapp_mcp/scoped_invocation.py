@@ -23,7 +23,7 @@ from responder_context import caller, include_verified_source
 from invocation_identity import fenced_action, invocation_action_key, require_active_owner
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
-from invocation_provider import InvocationProvider
+from invocation_provider import InvocationProvider, MESSAGE_ID
 from invocation_session import InvocationSession
 from invocation_queue import retire_unreserved_ref
 
@@ -167,7 +167,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                (ref,generation,chat,mid)).fetchone()
         if not event:
             raise ValueError('Fresh invocation unavailable')
-        def verify():
+        def verify(*, voice_attachment=None):
+            if voice_attachment is not None and not (owner_context and event_ref and voice_args
+                                                     and voice_args.get('progress_action')
+                                                     and MESSAGE_ID.fullmatch(voice_attachment)):
+                raise ValueError('Invalid voice binding')
             with closing(approvals.accounts.connect()) as db:
                 delegated = db.execute('SELECT 1 FROM participant_sources '
                     'WHERE account=? AND generation=? AND chat=? AND message_id=? AND kind=? AND source_time=?',
@@ -192,6 +196,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     from chat_permissions import account_role
                     with closing(approvals.accounts.connect()) as db:
                         request['include_group_name'] = account_role(db,ref,generation) in ('read','write')
+            if voice_attachment is not None:
+                # A server-selected attachment only, in this same worker and chat.
+                request.update(operation='verify_voice_attachment', attachment_id=voice_attachment)
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]

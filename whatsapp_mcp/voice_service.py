@@ -206,7 +206,7 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None, window=1):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1, checked_media=None):
     """Independently require standing media access, even on an accepted reply lane."""
     if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
             or window != 1 and (progress_action != 'read' or part is None)):
@@ -235,20 +235,28 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                                      for op in ('read', 'write')):
                 raise voice.TranscriptionError('READ_NOT_GRANTED')
 
+    staged = progress_action is not None
+    combined = bool(event_ref) and staged and part is not None and checked_media is not None
+
     def verify():
         permission()
-        kind = archive_client.query(workers.storage, ref, dict(operation='attachment_visible',
-                                                              jid=jid, message_id=mid))
+        if combined:
+            # Each call rechecks this exact invocation and its selected attachment together.
+            kind, error = checked_media()
+            if error:
+                raise voice.TranscriptionError(error)
+        else:
+            kind = archive_client.query(workers.storage, ref, dict(operation='attachment_visible',
+                                                                  jid=jid, message_id=mid))
         if not kind:
             raise voice.TranscriptionError('ATTACHMENT_UNAVAILABLE')
         if kind not in ('audio', 'document'):
             raise voice.TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
-        error = check_access()
-        if error:
-            raise voice.TranscriptionError(error)
+        if not combined:
+            error = check_access()
+            if error:
+                raise voice.TranscriptionError(error)
         permission()
-
-    staged = progress_action is not None
 
     def announce(stage, percent=None, *, part_number=None, total=None, gaps=0):
         verify()

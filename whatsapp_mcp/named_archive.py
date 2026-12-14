@@ -78,6 +78,17 @@ def reaction_summaries(db, jid, ids, limit=24):
 
 
 def query(db, args):
+    if args['operation'] == 'verify_voice_attachment':
+        # The server selects the bound attachment. Both checks run in the
+        # reader's one transaction, and neither can select a second chat.
+        attachment = args.get('attachment_id')
+        if ('participant' in args or not isinstance(attachment, str)
+                or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', attachment)):
+            return dict(verified=False, voice_attachment_kind=False)
+        result = query(db, dict(args, operation='verify_invocation'))
+        result['voice_attachment_kind'] = result.get('verified') is True and query(
+            db, dict(operation='attachment_visible', jid=args['jid'], message_id=attachment))
+        return result
     if args['operation'] == 'attachment_visible':
         row = db.execute("SELECT media_type FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
                          "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",

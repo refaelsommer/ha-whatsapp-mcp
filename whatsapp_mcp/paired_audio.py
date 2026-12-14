@@ -134,28 +134,31 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                 raise ValueError('Active enrolled audio invocation required')
             return row
 
-    def selection():
+    def selection(attachment=None):
         kind, stamp, binding, language = fence()
         event, verify = source_verifier(chat, source, event_ref, owner_context=True, retire_obsolete=False, voice_args=args)
         if event[:2] != (kind, stamp):
             return None
-        verified = verify()
+        verified = verify() if attachment is None else verify(voice_attachment=attachment)
         if not verified.get('verified'):
             return None
         mid, digest = audio_source(verified, event_ref, kind)
         if digest == binding and fence() == (kind, stamp, binding, language):
-            return mid, language
+            return (mid, language), verified.get('voice_attachment_kind')
 
     try:
-        selected = selection()
+        first = selection()
     except ValueError:
-        selected = None
-    if not selected:
+        first = None
+    if not first:
         return dict(error_code='AUDIO_SOURCE_UNAVAILABLE')
+
+    selected, _ = first
 
     def check_access():
         try:
-            if selection() == selected:
+            current = selection()
+            if current and current[0] == selected:
                 return None
         except ValueError:
             pass
@@ -166,6 +169,17 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         return renew(accounts, ref, generation, scope[chat]['automation'], args)
 
     mid, language = selected
+    def checked_media():
+        # Rebind the original quote/reaction on every check. The attachment
+        # observation is usable only under this same fresh source and fence.
+        try:
+            current = selection(mid)
+            if current and current[0] == selected:
+                return current[1], None
+        except ValueError:
+            pass
+        return None, 'AUDIO_SOURCE_UNAVAILABLE'
+
     from worker_policy import voice_notices_enabled
     if not voice_notices_enabled(workers.profiles.get(ref,{})):
         trace_notice('fixture_restricted')
@@ -178,4 +192,5 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                                  byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
                                  failure_stage=args.get("failure_stage"),
+                                 **({'checked_media': checked_media} if direct and progress_action else {}),
                                  **({'window': args['window']} if 'window' in args else {}))

@@ -260,3 +260,7 @@ For b1b5547b, the private cloud built the 17,050-byte peer offline, then used ac
 A corrupted digest was rejected with zero accepted frames, no resubmission and a confirmed exit. Both successful sessions closed cleanly. Select fragmentation by actual encoded frame size, never clip duration. These samples exclude connector page retrieval, authentication, controller preparation, inference and delivery. Do not add these samples to offline recognition results to estimate an end-to-end time.
 
 The next integration needs a pinned executable wrapper supplying local callbacks and a trusted retained caller validating each current operation independently. Merely forwarding arbitrary child requests or credentials would violate the authorization boundary. Hosted physical transfer works separately. No supported direct executable binding or end-to-end hosted peer has been demonstrated.
+
+### Combining archive verification
+
+In the staged HA implementation, each eligible verification uses one account-local reader process for the two related queries. See [authorization boundaries](voice-architecture.md#staged-combined-archive-check). In 30 locally interleaved comparisons using a disposable synthetic SQLite fixture and fresh isolated Python 3.14.6 readers, the median for two process launches was 73.997 ms versus 37.579 ms combined. This Mac benchmark used the same operating-system user. It does not measure HA worker UID changes, connector delay, pre-cell assembly or speech recognition. Compare the actual server-side verification intervals separately after rollout.

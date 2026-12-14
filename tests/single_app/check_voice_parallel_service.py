@@ -231,5 +231,80 @@ class ParallelService(unittest.TestCase):
             self.assertEqual([c.args[0] for c in notify.call_args_list], [50, 100])
 
 
+class CombinedMediaChecks(unittest.TestCase):
+    def setUp(self):
+        worker = Mock()
+        worker.process.poll.return_value = None
+        self.jobs = Mock()
+        self.jobs.read.return_value = dict(audio_base64='fixture', part_complete=True)
+        self.workers = SimpleNamespace(running={'a': worker}, voice_jobs=self.jobs, storage=None)
+        self.enterContext(patch.object(service, 'account_is_current', return_value=True))
+        self.blocked = self.enterContext(patch.object(service.legacy_permissions, 'blocked', return_value=False))
+        self.archive = self.enterContext(patch.object(service.archive_client, 'query', return_value='audio'))
+        self.access = Mock(return_value=None)
+        self.combined = Mock(return_value=('audio', None))
+        self.renew = Mock(return_value=200)
+
+    def call(self, **changes):
+        opts = dict(renew=self.renew, event_ref='event', alias='test', all_access=lambda *_: True,
+                    part=0, progress_action='read', checked_media=self.combined, window=2)
+        opts.update(changes)
+        return service.transcribe_authorized(
+            Mock(), self.workers, 'a', 'generation', '1@lid', 'source', 'auto', self.access, **opts)
+
+    def test_each_release_has_fresh_combined_checks_bracketed_by_permission(self):
+        events = []
+        self.blocked.side_effect = lambda *_: events.append('permission')
+        def check():
+            events.append('check')
+            return 'document', None
+        self.combined.side_effect = check
+        self.jobs.read.side_effect = lambda *_a, **_k: events.append('read') or self.jobs.read.return_value
+        self.assertEqual(self.call()['audio_base64'], 'fixture')
+        self.assertEqual(events, ['permission', 'check', 'permission', 'read',
+                                  'permission', 'check', 'permission'])
+        self.archive.assert_not_called()
+        self.access.assert_not_called()
+        self.renew.assert_called_once_with()
+
+    def test_changed_source_and_invalid_media_stop_before_work(self):
+        for kind, error, expected in ((False, 'AUDIO_SOURCE_UNAVAILABLE', 'AUDIO_SOURCE_UNAVAILABLE'),
+                                      (False, None, 'ATTACHMENT_UNAVAILABLE'),
+                                      ('video', None, 'UNSUPPORTED_AUDIO_FORMAT')):
+            with self.subTest(kind=kind, error=error):
+                self.combined.return_value = kind, error
+                self.assertEqual(self.call(), dict(error_code=expected))
+        self.jobs.read.assert_not_called()
+        self.archive.assert_not_called()
+        self.access.assert_not_called()
+        self.renew.assert_not_called()
+
+    def test_changed_source_during_read_withholds_page_and_renewal(self):
+        self.combined.side_effect = [('audio', None), (None, 'AUDIO_SOURCE_UNAVAILABLE')]
+        self.assertEqual(self.call(), dict(error_code='AUDIO_SOURCE_UNAVAILABLE'))
+        self.jobs.read.assert_called_once()
+        self.renew.assert_not_called()
+        self.archive.assert_not_called()
+        self.access.assert_not_called()
+
+    def test_revoked_permission_after_final_check_withholds_authorization(self):
+        self.blocked.side_effect = [False, False, False, True]
+        self.assertEqual(self.call(progress_action='verify', part_digest='a'*64, window=1),
+                         dict(error_code='READ_NOT_GRANTED'))
+        self.jobs.verify_part.assert_called_once()
+        self.assertEqual(self.combined.call_count, 2)
+        self.renew.assert_not_called()
+
+    def test_unstaged_and_missing_callback_preserve_separate_checks(self):
+        for opts in (dict(progress_action=None, window=1), dict(checked_media=None)):
+            with self.subTest(opts=opts):
+                self.assertEqual(self.call(**opts)['audio_base64'], 'fixture')
+                self.assertEqual(self.archive.call_count, 2)
+                self.assertEqual(self.access.call_count, 2)
+                self.archive.reset_mock()
+                self.access.reset_mock()
+        self.combined.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -36,3 +36,9 @@ The [duplex controller](voice-progress.md#private-duplex-controller) must servic
 | `MeasuredProgress` | Downloaded bytes, prepared parts or recognized parts with their own denominator. No delivery claim. |
 
 Keep account credentials, storage, decoder processes, recognition backends and network calls in host adapters. Reuse the HA provider's job registry. Recheck authorization before every read, report and release. Keep the request language separate from the spoken language and translation target. Translation and the single final reply belong to the responder. Test both adapters against stale leases, late completion, incomplete coverage and receipt uncertainty before deployment.
+
+## Staged combined archive check
+
+For a Dot invocation with an explicit progress action, the initial source selection still resolves the current authorized quote or reaction. On each subsequent service check, the existing account-local reader uses one SQLite transaction for the original invocation and the selected attachment's visibility. The attachment ID is internal and comes only from that initial selection. The source verifier rechecks the event, author, chat and current quote or target. A changed selection, inactive owner or changed generation prevents use of the observation. Keep both standing permission checks around the operation. There is no result cache or reused grant.
+
+The reader only returns an internal media kind alongside the existing verification. Missing, expired or deleted media is unavailable. The service still enforces the audio/document requirement. Other source checks and progress notice checks keep their own checks. Grok, ordinary archive requests and unstaged reads retain their existing paths. No public argument or response change.

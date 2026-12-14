@@ -82,6 +82,7 @@ jobs:
       - run: python3 tests/single_app/check_voice_pipeline.py
       - run: python3 tests/single_app/check_voice_jobs.py
       - run: python3 tests/single_app/check_voice_window_schema.py
+      - run: python3 tests/single_app/check_voice_archive.py
       - run: python3 tests/single_app/check_voice_window_prototype.py
       - run: python3 tests/single_app/check_voice_parallel_service.py
       - run: python3 -m unittest discover -s tests/single_app -p check_booking_review.py

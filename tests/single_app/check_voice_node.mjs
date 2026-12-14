@@ -11,6 +11,9 @@ import { sha256 } from '../../clients/dot_voice_host.mjs'
 import { createVoicePTY } from '../../clients/dot_voice_pty.mjs'
 import { runVoiceProxy } from '../../clients/dot_voice_proxy.mjs'
 
+import { voiceAuthority } from '../../clients/dot_voice_authority.mjs'
+import { runVoiceCourier } from '../../clients/dot_voice_courier.mjs'
+
 const nodeHost = fileURLToPath(new URL('../../clients/dot_voice_node.mjs', import.meta.url))
 const width = 8, pageSize = 196608, parts = 20
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -20,7 +23,7 @@ const longClips = Array.from({length:parts}, (_, part) =>
 const ids = longClips.map(digest)
 const text = part => 'תמלול ' + (part + 1)
 
-function session(t, mode) {
+function session(t, mode, fixed=false) {
   const short = mode === 'short'
   const parts = short ? 1 : 20
   const duration = short ? 11000 : 60500
@@ -38,7 +41,7 @@ function session(t, mode) {
   }
 
   const leaseExpires = expiry()
-  const child = spawn(process.execPath, [nodeHost, String(width), String(leaseExpires)],
+  const child = spawn(process.execPath, [nodeHost, String(width), String(leaseExpires), ...(fixed ? ['fixed-v1'] : [])],
     {stdio:['pipe','pipe','pipe','pipe','pipe']})
   const exited = once(child,'exit')
   t.after(async () => {
@@ -58,7 +61,7 @@ function session(t, mode) {
   const delayed = new Promise(resolve => { unblock = resolve })
   child.stderr.on('data', data => { stderr += data.length })
   let slow=false, emptyReplies=0, exchanges=0
-  const io = createVoicePTY({
+  const binding = {
     hash:sha256, timeoutMs:45000, cleanupTimeoutMs:30000,
     async exchange(raw) {
       assert.equal(++active, 1)
@@ -83,7 +86,11 @@ function session(t, mode) {
       child.stdin.end('!\n')
       assert.deepEqual(await exited, [0,null])
     },
-  })
+  }
+  const config={call,leaseExpires,width,signal:abort.signal}
+  const runController=()=>fixed ? runVoiceCourier({...binding,signal:abort.signal,
+    ...voiceAuthority({...config,current:()=>!abort.signal.aborted})}) :
+    runVoiceProxy({...createVoicePTY(binding),...config})
 
   async function call(args) {
     const {part, progress_action:action} = args
@@ -190,7 +197,7 @@ function session(t, mode) {
   return {
     run: async () => {
       const [outcome] = await Promise.all([
-        runVoiceProxy({...io,call,leaseExpires,width,signal:abort.signal}), runWorker(),
+        runController(), runWorker(),
       ])
       return outcome
     },
@@ -244,3 +251,23 @@ test('11-second single-page note closes after one exact receipt', {timeout:55000
   assert.equal(outcome.completed, 1)
   assert.equal(outcome.results[0].text, text(0))
 })
+
+for (const mode of ['short','success','receipt','revoke','cancel']) {
+  test('fixed commands under the real Node controller: '+mode,{timeout:60000},async t=>{
+    const f=session(t,mode,true)
+    if (mode==='short'||mode==='success') {
+      const n=mode==='short'?1:20
+      const result=await f.run()
+      assert.equal(result.completed,n)
+      assert.deepEqual(result.results.map(v=>v.text),Array.from({length:n},(_,i)=>text(i)))
+      assert.deepEqual(f.reports,Array.from({length:n},(_,i)=>i))
+      assert.equal(f.calls.filter(k=>k==='verify').length,2*n)
+      assert.equal(f.calls.filter(k=>k==='read').length,n===1?1:22)
+    } else {
+      await assert.rejects(f.run(),e=>!e.partial && e.code===({receipt:'receipt',revoke:'denied',cancel:'cancelled'})[mode])
+      assert.deepEqual(f.reports,[])
+    }
+    await f.checkExit()
+    t.diagnostic(JSON.stringify(f.counts()))
+  })
+}

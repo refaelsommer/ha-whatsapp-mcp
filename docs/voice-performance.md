@@ -235,3 +235,9 @@ The next staged worker selects two CPU threads only when the verified part count
 ### Revision 78 pre-cell failure
 
 An owner audio attempt confirmed the preparation notice. Dot recorded 162.737 seconds from preflight return to retained-cell entry, followed immediately by a local source parity refusal. Complete file hashes on disk were correct. No public fixture, renewal, private audio, or recognition operation followed. The original failure reply and lease release were confirmed. The aggregate refusal did not identify a particular module. The [offline literal comparison](../scripts/dot-voice-build/README.md#full-literal-parity-diagnostic-for-r78) checks each static wrapper separately before executing any factory.
+
+### 2026-12-14 · Short-note startup and fixed commands
+
+The latest r78 attempt spent 162.737 seconds between the confirmed preflight return and retained cell entry. The literal check failed before public proof or private audio. No per-declaration mismatch was retained. Offline checks confirmed the source files and canonical spans pass, and one extra space inside a span can fail the comparison. The whole delay cannot be assigned to source assembly.
+
+The [fixed-command candidate](voice-progress.md#fixed-commands-for-a-preinstalled-controller-offline-candidate) shifts orchestration to the sealed process. The static hosted peer measures 16,482 bytes versus 24,092 bytes for the original installed host and terminal source files, excluding shared startup and provider bindings on both sides. This is a code-size comparison. The local one-page synthetic controller test used six exchanges with injected provider and RPC delays, one read, two verifications and one receipt. The mock worker does no speech recognition. Measure dispatch, preflight, cell submission, readiness, recognition, acknowledgment and delivery separately before claiming a latency gain.

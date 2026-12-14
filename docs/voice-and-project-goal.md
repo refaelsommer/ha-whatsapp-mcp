@@ -76,3 +76,9 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [ ] Prove the [startup renewal binding](voice-progress.md#bind-startup-renewal-before-public-proof) with hosted synthetic checks, independent configuration readback and a fresh authorized owner run. Verify that the responder never substitutes a different route or repeats an uncertain submission.
 - [x] Verify revision 78 in the active responder and matching MCP backup. All 23 hosted synthetic binding cases passed. The assignment, routes, pins, worker manifest and enabled state stayed unchanged. HA was not redeployed.
 - [ ] Measure the next genuine short request separately. Record a renewal only if the remaining budget actually requires one. Do not force a delay, fabricate a wake or replay a previous source.
+
+### 2026-12-14 · Short-note follow-up
+
+- [x] Isolate r78 pre-media source comparison failure and reproduce exact span sensitivity offline. Which live span differed remains unknown.
+- [x] Exercise the optional [fixed-command controller](voice-progress.md#fixed-commands-for-a-preinstalled-controller-offline-candidate) with one and twenty parts, fragmented replies, cancellation, revoked authority and incorrect receipts locally.
+- [ ] Prove a supported deterministic hosted binding, sealed recognition, cancellation and measured short-note startup before promotion. Retain r78 and separate long-duration quality checks pending that evidence.

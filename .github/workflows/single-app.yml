@@ -13,6 +13,9 @@ on:
       - 'clients/dot_voice_bridge.py'
       - 'clients/dot_voice_host.mjs'
       - 'clients/dot_voice_node.mjs'
+      - 'clients/dot_voice_authority.mjs'
+      - 'clients/dot_voice_courier.mjs'
+      - 'scripts/dot-voice-build/**'
       - 'clients/dot_voice_proxy.mjs'
       - 'clients/dot_voice_renew.mjs'
       - 'clients/dot_voice_start.mjs'
@@ -39,6 +42,9 @@ jobs:
           python3 tests/single_app/check_voice_raw_terminal.py
           node tests/single_app/check_voice_pty.mjs
           node tests/single_app/check_voice_proxy.mjs
+          node tests/single_app/check_voice_courier.mjs
+          node tests/single_app/check_voice_authority.mjs
+          node scripts/dot-voice-build/check-fixed.mjs
           DOT_TEST_RPC=1 node tests/single_app/check_voice_node.mjs
           node tests/single_app/check_voice_start.mjs
           node tests/single_app/check_voice_settlement.mjs

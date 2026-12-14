@@ -92,10 +92,35 @@ function waitForWorker() {
   })
 }
 
-function call(args) {
+// The fixed-v1 proxy supplies its own pinned page size and window. Reject
+// unexpected host options rather than silently dropping them on conversion.
+const FIXED_PAGE = 192 * 1024
+function fixedCommand(args, width) {
+  const {progress_action: action, part, byte_offset: offset, part_sha256: sha, failure_stage: stage} = args
+  const exact = (...fields) => Object.keys(args).length === fields.length &&
+    fields.every(field => Object.hasOwn(args, field))
+  requireValid(Number.isInteger(part) && part >= 0 && part < 20)
+  if (action === 'read') {
+    requireValid(exact('progress_action', 'part', 'byte_offset', 'byte_limit', 'window') &&
+      args.window === width && args.byte_limit === FIXED_PAGE &&
+      [0, FIXED_PAGE, 2 * FIXED_PAGE].includes(offset))
+    return ['next', part, offset]
+  }
+  requireValid(typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha))
+  if (action === 'gap') {
+    requireValid(exact('progress_action', 'part', 'part_sha256', 'failure_stage') &&
+      (stage === 'decode' || stage === 'recognition'))
+    return ['gap', part, sha, stage]
+  }
+  requireValid(exact('progress_action', 'part', 'part_sha256') &&
+    (action === 'verify' || action === 'recognized'))
+  return [action === 'verify' ? 'check' : 'result', part, sha]
+}
+
+function call(args, fixedWidth) {
   requireValid(!closed && pending.size < MAX_REQUESTS)
   const key = ++id
-  const next = ascii({id:key, args})
+  const next = ascii(fixedWidth ? {id:key, command:fixedCommand(args, fixedWidth)} : {id:key, args})
   requireValid(outgoing.length + next.length <= LINE)
   outgoing += next
   wake?.()
@@ -130,9 +155,10 @@ function close() {
   try { closeSync(4) } finally { closeSync(3) }
 }
 
-async function controller(width, leaseExpires) {
+async function controller(width, leaseExpires, fixed) {
   try {
-    const outcome = await runVoiceHost({width, leaseExpires, call, signal:cancel.signal,
+    const outcome = await runVoiceHost({width, leaseExpires, signal:cancel.signal,
+      call:args => call(args, fixed ? width : undefined),
       readLine:reader(3, LINE), writeLine:line => send(4, line, LINE), close, hash:digest})
     const frame = ascii({op:'done', outcome})
     if (frame.length > LINE) {
@@ -165,13 +191,14 @@ function quit(code) {
 }
 
 async function main() {
-  const [width, expiry] = process.argv.slice(2)
-  requireValid(process.argv.length === 4 && /^[2-8]$/.test(width) &&
+  const [width, expiry, mode] = process.argv.slice(2)
+  requireValid((process.argv.length === 4 || (process.argv.length === 5 && mode === 'fixed-v1')) &&
+    /^[2-8]$/.test(width) &&
     /^\d{1,12}(?:\.\d{1,9})?$/.test(expiry))
   const next = reader(0, WIRE)
   const idle = setTimeout(() => quit(1), IDLE_MS)
   setTimeout(() => quit(1), MAX_MS)
-  const job = controller(Number(width), Number(expiry))
+  const job = controller(Number(width), Number(expiry), mode === 'fixed-v1')
   let sequence = 0
   for (;;) {
     const line = await next()

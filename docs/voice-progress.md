@@ -203,3 +203,16 @@ const expiry = await voiceStartLease(accepted, renew)
 The trusted controller supplies the original executor token, exact native or stable paired prefix, account reference, generation stamp and verified assignment revision in `route`. The live predicate rechecks the original authorized owner, source, destination and active deadlines. The snapshot reader obtains the unwrapped current authenticated `automation_list({}).assignment_snapshot` only when renewal is needed. Reject ambiguous envelopes. Match one configured entry and its single responder key with unchanged revision, effective Dot assignment, route type and generation. The automation lease callback accepts exactly the one renewal request and returns the original tool envelope. Keep all bindings in the private hosted controller and never expose them to the worker.
 
 If startup reports `renew_transport` with `renew.attempted === false`, no lease request was attempted. Report a local inability to establish the renewal binding. If true, submission was attempted but its outcome is unknown. Never infer rejection or retry. This distinction does not change the existing 75-second launch threshold or 15-second reserve.
+
+### Fixed commands for a preinstalled controller (offline candidate)
+
+The existing Node supervisor can select `fixed-v1` as the last argument after width and expiry. Never negotiate a downgrade mid-session. The sealed controller owns page assembly, hashes and worker requests. The trusted caller keeps the original authorized operation, all route credentials and current lease. It builds each request itself from one of four commands, using `voiceAuthority` with the current owner predicate and `runVoiceCourier` with the existing attested terminal. The predicate must be synchronous and fail on revocation. Use the original absolute deadline and independent cleanup reserve in the launcher. Termination must reject without confirmed exit. Keep the public fixture and private child separate.
+
+| Command | Caller checks |
+| --- | --- |
+| next | Next ordered part, window, offset, preparation delay |
+| check | Released part and exact digest, unexpired slot |
+| result | Two or more checks, next report, matching recognition receipt |
+| gap | Same as result with an explicit decode or recognition failure |
+
+The child has no operation for lease renewal, picking a route, sending a message or reporting translation. The caller retains startup, terminal status and delivery. A timeout never authorizes resending a frame. Wait for the active physical call to settle before the sole stop. Track unverified cleanup separately. See the [build checks](../scripts/dot-voice-build/README.md) before staging. No live binding is approved by these tests.

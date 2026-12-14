@@ -50,3 +50,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Exercise a single complete page through the staged controller with synthetic authorization, a 32.5-second delayed terminal response and one receipt.
 - [x] Verify short-note startup independently and check native and portable parity at revision 75.
 - [ ] Repeat the dense hosted test with isolated resources before promoting any new transport. See [measured limits](voice-performance.md#short-note-renewal-and-staged-transport).
+
+### Live short-note follow-up
+
+- [x] Verify a fresh one-part request through the original reply receipt and lease release with the revision 75 startup rule.
+- [ ] Reduce the measured 248-second latency. Include pre-cell preparation in the benchmark and retain the fresh proof and original authorization. Long delivery remains a separate check.

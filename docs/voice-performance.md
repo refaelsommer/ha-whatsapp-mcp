@@ -143,3 +143,17 @@ The same run returned nine ordered reports out of twenty before the controller r
 A short owner request spent 150 seconds between the confirmed preflight and the final failure response. No source read occurred. The responder attempted renewal with 222 seconds remaining and examined only structured fields. The automation library returns the JSON result in a text block. The original raw reply was unavailable, so this is a confirmed parser omission without evidence of a server denial. The public recognizer check took 9.489 seconds locally. Neither the elapsed setup time nor the failure measures recognition of the private note.
 
 In a separate synthetic hosted trial, the staged Node controller accepted two of twenty simulated receipts. A terminal exchange took 32.437 seconds. The 25-second exchange limit and 30-second Node idle timer were both shorter than this delay. The supervisor did not confirm orderly shutdown. The revised local single-page fixture survived a 32.5-second artificial pause with one read, two checks, one report and a clean exit. The fixture simulates recognition. It does not establish the cause of the earlier production transport failure or a hosted latency improvement.
+
+### Short-note live result after the renewal change
+
+The first verified revision 75 owner test returned the same-chat transcript, completion reaction and release without any renewal. End-to-end latency from accepted start was **248.3 seconds for 11.85 seconds of audio**. This closes the renewal failure only. Rounded timings from the client and HA are shown below. They exclude delivery of the initial wake to the responder.
+
+| Interval | Seconds |
+| --- | ---: |
+| Accepted start to preparation confirmation | 19.5 |
+| Preparation confirmation to first private read request | 159.2 |
+| HA read to available page | 9.1 |
+| First page to recognition report | 44.7 |
+| Recognition report to verified finish | 15.6 |
+
+Only one part and one page were needed. The 44.7 seconds included three authorization checks and reporting. No inference-only measurement was recorded. The hosted cell measured 54.626 seconds from entry to first page including public proof, private launch and the read. This leaves about 114 seconds before cell entry after the notice. It includes orchestration and assembly, with no separate assembly timer. The public fixture worker took 10.735 seconds and private readiness took 10.210 seconds within the cell. No competing dense benchmark was running. Measure the entire interval again with the proposed preinstalled entry before claiming a speedup.

@@ -799,3 +799,7 @@ December 13 · Supervisor installed 0.0.201 after [worker and packaged CI](https
 The 0.0.249 upgrade requested a backup after the queue and switch checks cleared. Supervisor returned started with unchanged options. The assignment remained on Dot. The connector refresh succeeded. Private worker activation and a new end-to-end recording with confirmed reply and release are separate acceptance steps.
 
 December 14 follow-up · The [long hosted synthetic test](voice-performance.md#completed-hosted-trial-and-limits) completed. After idle checks the active private responder and MCP backup were verified at revision 74 with matching instructions and restore manifest reference. Assignment, pins, schedules and grants were preserved. HA readback confirmed 0.0.249 started. Fresh owner delivery remains unmeasured.
+
+### Short-note live follow-up
+
+The subsequent owner test verified one page, one reported part, the same-chat transcript receipt, reaction and release. The [timing breakdown](voice-performance.md#short-note-live-result-after-the-renewal-change) shows why latency remains open. Long delivery is separately unverified.

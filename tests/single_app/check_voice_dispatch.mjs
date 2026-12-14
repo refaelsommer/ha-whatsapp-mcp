@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
-import {createVoiceDispatch} from '../../clients/dot_voice_dispatch.mjs'
+import {createVoiceDispatch,createStockNoteDispatch} from '../../clients/dot_voice_dispatch.mjs'
 
 const epoch=1800000000, event_ref='1'.repeat(32), marker='DOT-WA-INVOKE PERSONAL_A SELF'
 const self='10000000000@s.whatsapp.net', source='SOURCE_1', token='synthetic_'.repeat(4)
@@ -14,7 +14,7 @@ function envelope(data){
   const {audio_base64,...publicFields}=data
   return {structuredContent:data,content:[{type:'text',text:JSON.stringify(publicFields)}]}
 }
-function fixture(fault=''){
+function fixture(fault='',stock=false,journal=[]){
   let time=epoch*1000, valid=true, trusted=true, calls=[], reconciled=[], ordinary=0
   const signal={aborted:false}
   const stamp='d'.repeat(64), account_ref='person-a'
@@ -36,11 +36,38 @@ function fixture(fault=''){
   const identity={part:0,part_sha256:hash(bytes)}
   let pending=fault==='pending'||fault==='early'
   let retained
+  const command=phrase+(stock?' NOTE2':'')
+  accepted.source_text=command
   const input={route,now:()=>time,trust:x=>trusted&&x===wake,current:()=>valid,
-    listen:text=>text===phrase,
+    listen:text=>text===command,
     ordinary:async a=>{ordinary++;assert.equal(a.action,accepted.action)},
     reconcile:async x=>{reconciled.push(x)},
     tools:{
+      checkpoint_get:async({key})=>{
+        assert.equal(key,'personal-whatsapp-assistant')
+        calls.push(['snapshot'])
+        const name=':'+('b'.repeat(64))
+        const parent={action_key:accepted.action,state:'reserved',evidence:{}}
+        const lane={actions:[parent,...journal],checkpoint_revision:fault==='stale'?3:4,checkpoint:{}}
+        const lanes={[name]:lane}
+        if(fault==='ambiguous_lane')lanes[':'+'c'.repeat(64)]=lane
+        return {...envelope({invocation_lanes:lanes}),truncated:fault==='cut'}
+      },
+      automation_action:async args=>{
+        const {operation:op,evidence,action_key}=args
+        assert.deepEqual(args,{key:'personal-whatsapp-assistant',operation:op,evidence:{note2_release:'r82-7d513a4c'},
+          action_key:'note2-r82',epoch:21,executor_token:token})
+        calls.push([op])
+        if(op==='reserve'){
+          journal.push({action_key:'sub.'+hash(accepted.action+'|'+action_key),state:'reserved',evidence})
+          if(fault==='revoked_reserve')valid=false
+          return envelope({state:'reserved',may_execute:fault!=='refused'})
+        }
+        if(fault==='uncertain')throw Error('lost')
+        journal[0].state='complete'
+        if(fault==='bad_child')journal[0].action_key='sub.'+'e'.repeat(64)
+        return envelope({state:'complete',may_execute:false})
+      },
       person_a__invocation_finish:async args=>{
         calls.push(['finish',args])
         if(fault==='finish')throw Error(token)
@@ -81,7 +108,8 @@ function fixture(fault=''){
           const offset=args.byte_offset, data=bytes.subarray(offset,offset+PAGE)
           const next=offset+data.length
           const r=envelope({...identity,parts:1,gaps:0,lease_expires,part_start_ms:0,
-            part_end_ms:11000,mime_type:'audio/ogg',byte_offset:offset,byte_count:data.length,
+            part_end_ms:fault==='long'?15001:11000,mime_type:'audio/ogg',byte_offset:offset,byte_count:data.length,
+            ...(fault==='extra'?{duration:11}:{}),
             part_bytes:bytes.length,part_complete:next===bytes.length,
             ...(next<bytes.length?{next_byte_offset:next}:{}),
             chunk_sha256:fault==='chunk'?'0'.repeat(64):hash(data),audio_base64:data.toString('base64')})
@@ -135,12 +163,68 @@ function fixture(fault=''){
       return {closed:fault!=='open',exit_code:fault==='exit'?1:0,
         part_sha256:fault==='wrong_part'?'0'.repeat(64):identity.part_sha256,text:fault==='empty'?' ':'test'}
     }}
-  const dispatch=createVoiceDispatch(input)
+  const dispatch=(stock?createStockNoteDispatch:createVoiceDispatch)(input)
   return {wake,accepted,route,calls,gate,release,signal,reconciled,dispatch,
     actions:()=>calls.map(a=>Array.isArray(a)?a[0]:a), ordinary:()=>ordinary,
     untrust:()=>{trusted=false},advance:ms=>{time+=ms},after:()=>retained({progress_action:'recognized',...identity}),
     go:()=>dispatch(wake,{signal})}
 }
+
+test('stock pilot consumes the marker before preflight and never requests early or whole mode',async()=>{
+  const entries=[]
+  const f=fixture('pending',true,entries)
+  assert.equal((await f.go()).state,'delivered')
+  assert.deepEqual(f.actions(),['start','snapshot','reserve','complete','snapshot','preflight','host','run',
+    'read','read','verify','verify','recognized','close','finish'])
+  for(const [,args] of f.calls.filter(c=>c[0]==='read'))
+    assert.deepEqual(args,{...fence,progress_action:'read',part:0,byte_offset:0,byte_limit:PAGE})
+  for(const [op,args] of f.calls.slice(10,13))
+    assert.deepEqual(args,{...fence,progress_action:op,part:0,part_sha256:hash(Buffer.alloc(13978,36))})
+  assert.equal((await f.go()).state,'duplicate')
+  // A different parent and a new handler must still see the first attempt.
+  const other=fixture('',true,entries)
+  other.accepted.action='invoke.'+'f'.repeat(64)
+  other.accepted.message_id='ANOTHER_REQUEST'
+  other.accepted.event_ref='2'.repeat(32)
+  other.wake.text=marker+'\nevent_ref='+other.accepted.event_ref
+  delete other.wake.blocks
+  assert.equal((await other.go()).state,'reconcile')
+  assert.deepEqual(other.actions(),['start','snapshot'])
+})
+
+test('stock pilot requires a single new authorized request and verified cross-message journal',async()=>{
+  for(const fault of ['cut','ambiguous_lane','stale','refused','revoked_reserve','bad_child','uncertain']){
+    const f=fixture(fault,true)
+    assert.equal((await f.go()).state,'reconcile',fault)
+    assert.ok(!f.actions().includes('preflight'))
+    assert.equal(f.ordinary(),0)
+  }
+  for(const change of [{trigger_kind:'edit'},{reply_to:null},{reply_to:{status:'available',media_type:'audio',
+    message_id:'wrong',chat_jid:'123@lid'}},{source_text:'NOTE2'},{source_text:phrase+' NOTE1 NOTE2'}]){
+    const f=fixture('',true)
+    Object.assign(f.accepted,change)
+    assert.equal((await f.go()).state,'reconcile')
+    assert.deepEqual(f.actions(),['start'])
+    assert.equal(f.ordinary(),0)
+  }
+  const ordinary=fixture('',true)
+  ordinary.accepted.source_text=phrase
+  assert.equal((await ordinary.go()).state,'ordinary')
+  assert.deepEqual(ordinary.actions(),['start'])
+})
+
+test('stock pilot has no continuation, cancellation RPC, alternative mode or second attempt on failure',async()=>{
+  for(const fault of ['long','extra','wide','early','receipt','host','late_proof','abort_read','deadline','during','chunk','exit']){
+    const entries=[]
+    const f=fixture(fault,true,entries)
+    assert.equal((await f.go()).state,'reconcile',fault)
+    assert.equal(entries[0].state,'complete')
+    assert.ok(!f.actions().some(x=>['prepare_note','cancel_note','finish'].includes(x)))
+    assert.ok(f.actions().filter(x=>x==='read').length<=1)
+    if(['wide','long','extra','chunk'].includes(fault))assert.ok(!f.actions().includes('verify'))
+    assert.equal(f.ordinary(),0)
+  }
+})
 
 test('direct start in the same call stack, no credentials in start, joined prepare and public proof',
      {timeout:2000},async()=>{

@@ -18,7 +18,7 @@ from automation_library import AutomationLibrary
 from chat_permissions import initialize
 from cloud_catalog import AccountEndpoint, CloudCatalog
 from invocation_queue import lane_key
-from paired_audio import direct_schema, note_intent
+from paired_audio import direct_schema
 from responder_context import include_verified_source
 from scoped_invocation import bind, COMMON
 from voice_service import VoiceJobs
@@ -36,22 +36,23 @@ class EarlyScope(TestCase):
         root = Path(self.enterContext(TemporaryDirectory()))
         accounts = self.accounts = Accounts(root)
         ref = accounts.add('Example', 'generation')
-        library = AutomationLibrary(accounts, [ref])
-        library.call('automation_save', dict(key='example', revision=0, definition=dict(
+        library = self.library = AutomationLibrary(accounts, [ref])
+        key = 'personal-whatsapp-assistant'
+        library.call('automation_save', dict(key=key, revision=0, definition=dict(
             schema_version=1, name='Example', instructions='Reply once', accounts=[ref],
             triggers=[], dependencies=[], routes=[], extensions={}, intended_enabled=True)))
         initialize(accounts)
-        self.lane = lane_key('example',ref,'generation',self.chat)
+        self.lane = lane_key(key,ref,'generation',self.chat)
         with closing(accounts.connect()) as db, db:
             db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)',
-                       (self.lane, 'example', ref, 'generation', self.chat))
+                       (self.lane, key, ref, 'generation', self.chat))
         self.messages, self.edits = [], []
         allowed = {'react', 'invocation_start', 'invocation_finish', 'message_context', 'typing', 'send_message'}
         endpoint = AccountEndpoint(ref, allowed, lambda: [], self.dispatch)
         profile = dict(notice_edit_key='11'*32, invocation_reactions=True, cloud_write_preflight=True,
                        invocation_source_events=True, token='fixture', send_recipients=[self.chat],
                        signal={'invocation_names':'Example'},
-                       invocation_routes={self.chat:dict(automation='example', editable=False, quote_required=True)})
+                       invocation_routes={self.chat:dict(automation=key, editable=False, quote_required=True)})
         worker = Mock(token='fixture')
         worker.process.poll.return_value = None
         self.workers = SimpleNamespace(storage=root, running={ref:worker}, voice_jobs=VoiceJobs(), profiles={ref:profile})
@@ -73,6 +74,9 @@ class EarlyScope(TestCase):
     def archive(self, root, ref, request):
         self.assertEqual(ref, 'person-a')
         self.assertEqual(request['jid'], self.chat)
+        if request['operation'] == 'attachment_visible':  # 0.0.249 checks the quote separately.
+            self.assertEqual(request['message_id'], 'audio')
+            return self.attachment
         out = dict(verified=True)
         if request.get('include_source_text'):
             out['source_text'] = self.text
@@ -124,6 +128,7 @@ class EarlyScope(TestCase):
         return response['structuredContent']
 
     def test_control_shapes_and_self_only(self):
+        from paired_audio import note_intent
         self.start()
         schema = next(t for t in self.catalog.list_tools() if t['name']=='person_a__get_invocation_audio')
         self.assertIn('early_note', schema['inputSchema']['properties'])
@@ -187,13 +192,20 @@ class EarlyScope(TestCase):
             job.assert_called_once()
 
     def test_dispatch_to_synthetic_finish(self):
+        self.check_dispatch(stock=False)
+
+    def test_stock_dispatch_and_real_release_marker(self):
+        self.text += ' NOTE2'
+        self.check_dispatch(stock=True)
+
+    def check_dispatch(self, stock):
         self.client.return_value = response_client(speech(11), 'audio/ogg')
         with subprocess.Popen(['node', str(Path(__file__).with_suffix('.mjs'))],
                               stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as child:
             def send(obj):
                 child.stdin.write(json.dumps(obj)+'\n')
                 child.stdin.flush()
-            send(dict(event_ref=self.event, generation=stamp('person-a','generation'), chat=self.chat))
+            send(dict(event_ref=self.event, generation=stamp('person-a','generation'), chat=self.chat, stock=stock))
             ops = []
             try:
                 for row in child.stdout:
@@ -203,18 +215,26 @@ class EarlyScope(TestCase):
                         print(request)
                         break
                     args = request['args']
-                    ops.append(args.get('progress_action',request['tool']))
-                    send(self.catalog.call_tool('person_a__'+request['tool'], args))
+                    tool = request['tool']
+                    ops.append(args.get('progress_action',args.get('operation',tool)))
+                    if tool in ('checkpoint_get','automation_action'):
+                        send(self.library.call(tool,args))
+                    else:
+                        if stock:
+                            self.assertFalse({'whole','early_note','window'}.intersection(args))
+                        send(self.catalog.call_tool('person_a__'+tool, args))
             finally:
                 child.stdin.close()
                 child.wait(timeout=5)
         self.assertEqual(child.returncode,0)
-        self.assertEqual(ops,['invocation_start','preflight','prepare_note','read','verify','verify',
-                              'recognized','invocation_finish'])
+        prefix = (['checkpoint_get','reserve','complete','checkpoint_get','preflight']
+                  if stock else ['preflight','prepare_note'])
+        self.assertEqual(ops,['invocation_start',*prefix,'read','verify','verify','recognized','invocation_finish'])
         self.client.assert_called_once()
         self.assertEqual(len(self.messages),2)
         self.assertEqual(self.messages[-1],'🤖 Synthetic transcript')
-        self.assertEqual(len(self.edits),4)
+        if not stock:
+            self.assertEqual(len(self.edits),4)
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute('SELECT expires FROM automation_runtime WHERE key=?',(self.lane,)).fetchone(),(0,))
 

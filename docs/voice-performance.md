@@ -1,5 +1,21 @@
 # Measuring and improving Dot transcription speed
 
+## Ordinary short request on December 14
+
+At 20:08 Israel time the ordinary SELF route on r81 could not locate the exact r74 private manifest. The request stopped before worker launch and private audio access. The failure reply, completion reaction and lease release were confirmed. No transcription time was recorded.
+
+| Interval | Observed seconds |
+| --- | ---: |
+| Slack receipt to start call | 12.151 |
+| Start call to confirmation | 8.819 |
+| HA handler through typing, inside that call | 0.457 |
+| Start confirmation to confirmed preflight | 41.997 |
+| Slack receipt to confirmed preflight | 62.967 |
+
+Only 0.457 s of that start call is attributed to the HA handler. The other 8.362 s includes unmeasured overhead and transit. No trace identifies a narrower cause. Earlier failures under other selectors occurred at different stages.
+
+The [stock proposal](dot-note2-self.md) addresses the installation mismatch for one separately authorized note. Its reference handler passed against both the current source and the unmodified 0.0.249 server code at `02ce0ead`. A disposable SQLite journal exercised the actual marker, preflight, one-page preparation, two authorizations, recognition report, original finish and lease release. The provider, source grants, recognizer and delivery were simulated. The separate [private worker measurements](#managed-private-worker) and [combined trial](#combined-synthetic-check) cannot predict native orchestration time. On the installed server the model can warm during the authorized read. Download cannot begin at preflight.
+
 ## NOTE1 owner result · December 14
 
 The r81 trial was consumed. It stopped before process launch, private read, decoding, model loading or speech recognition. The only final receipt was a failure reply. The final reaction, no remaining process and original lease release were confirmed. No transcript, retry or new admission.
@@ -60,7 +76,7 @@ The isolated managed Linux check joined the server fixture at `8422c318` to the 
 
 The 13,978-byte source yielded one complete 13,939-byte Opus recording with the full 11,000 ms duration. The private model loaded once in 1,544 ms. Authorization arrived 47 ms after the private fork and the model was ready at 1,554 ms, leaving **1,507 ms** of model wait. Decoding took 101 ms and recognition took 4,963 ms. The exact speech anchor matched. The original lane recorded the mock receipt, final reaction and zero lease expiry. No child remained. This case had a fast handoff, unlike the earlier deliberately delayed authorization. Never assume warmup will be completely hidden.
 
-### Before another trial
+### Before using the early preparation handler
 
 Prove that authenticated ingress actually invokes this prebound handler and selects the approved private host without waiting on a model turn. The current Slack subscription alone does not supply that binding. Compare repeated warm and cold synthetic events from ingress through the same-chat receipt. Include private host verification, the original one-use journal operation and bridge time. Release only after a separate review and owner authorization. No previous recording or marker may be reused.
 

@@ -1,21 +1,23 @@
 // Cross-language protocol check. The Python test exclusively owns all mock tools.
 // No hosted worker or actual recognition here.
 import {createInterface} from 'node:readline'
-import {createVoiceDispatch} from '../../clients/dot_voice_dispatch.mjs'
+import {createVoiceDispatch,createStockNoteDispatch} from '../../clients/dot_voice_dispatch.mjs'
 import assert from 'node:assert/strict'
 
 const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]()
 const receive=async()=>JSON.parse((await lines.next()).value)
-const {event_ref,generation,chat}=await receive()
+const {event_ref,generation,chat,stock}=await receive()
 const rpc=async(tool,args)=>{
   console.log(JSON.stringify({tool,args}))
   return receive()
 }
 let start,finish
-const dispatch=createVoiceDispatch({
+const bind=stock?createStockNoteDispatch:createVoiceDispatch
+const dispatch=bind({
   route:{prefix:'person_a__',account_ref:'person-a',self_jid:chat,account_label:'PERSONAL_A',
     generation_stamp:generation,language:'en',revision:1},
-  tools:{person_a__invocation_start:async args=>{
+  tools:{checkpoint_get:args=>rpc('checkpoint_get',args), automation_action:args=>rpc('automation_action',args),
+    person_a__invocation_start:async args=>{
     const result=await rpc('invocation_start',args)
     start=result.structuredContent.timings
     return result
@@ -25,7 +27,7 @@ const dispatch=createVoiceDispatch({
       finish=reply.structuredContent.timings
       return reply
     }},
-  trust:()=>true,current:()=>true,listen:s=>s==='Example, transcribe this voice note',
+  trust:()=>true,current:()=>true,listen:s=>s==='Example, transcribe this voice note'+(stock?' NOTE2':''),
   ordinary:()=>{throw Error('unexpected')},reconcile:()=>{},
   host:async()=>({verified:true,public_closed:true,close:async()=>{},
     public_sha256:'2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5',

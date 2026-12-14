@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Stock compatibility review
+
+HA reported 0.0.249 installed. The primary connector advertises staged reads, verification, reporting and same-lane finish with release. Its schema omits the candidate early controls. Portable r81 and assignment revision 32 were present with Dot enabled and three pins. An [ordinary request](voice-performance.md#ordinary-short-request-on-december-14) reached preflight but the expected private installation was unavailable. The [single-note proposal](dot-note2-self.md) leaves HA, the ordinary route, the other accounts, shared chats and grants untouched. No rollout or owner acceptance is implied by the offline checks.
+
+Independent managed-host readback matched both r81 instruction copies, the four-file short app, its external launcher, eleven service files, four model files, the interpreter, FFmpeg, Node and the runtime inventory of 5,710 regular files and 1,049 links. No matching worker was observed. Another invocation was reserved during review. A fresh idle check and parent guard are required at cutover.
+
 ## December 14, 2026 · Short-note dispatch candidate
 
 The [new dispatch and warmup path](voice-whole-note.md#early-preparation) has [synthetic evidence](voice-performance.md#short-note-startup-evidence) only. There was no cutover. The active primary SELF pilot remains consumed. Neither Person B nor enrolled accounts advertise the candidate controls. The current assignments, permissions, other automations, long audio and Grok behavior are unchanged.

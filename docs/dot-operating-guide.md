@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**Stock compatibility review** · The [single-note proposal](dot-note2-self.md) is inactive until a separate release and post-release readback. A missing ordinary worker manifest must stop that route before media. Never substitute another installed runtime based on a similar name.
+
 **Development only** · The [immediate dispatch and early preparation candidate](voice-whole-note.md#early-preparation) requires a trusted first-action binding and separate deployment approval. Do not send `prepare_note`, `cancel_note` or `early_note` to 0.0.249. Keep the ordinary request flow unchanged. No owner test is open.
 
 **Short note trial** · The [r81 pilot](voice-whole-note.md#single-use-compatibility-trial-on-00249) was consumed and is closed. Do not invite a new attempt or fall through to ordinary audio. See the [trial outcome](voice-performance.md#note1-owner-result--december-14). Only the separately activated owner procedure may use the [installed whole-note entry](voice-whole-note.md). Retain the exact original authority, current public check, two private verifies, receipt, child closure and original finish. Stock 0.0.249 requires omission of `whole` and `window` for the compatibility trial. A newer read schema with `whole` can prepare one part up to 120 seconds. Do not infer installation or authorization from discovery.

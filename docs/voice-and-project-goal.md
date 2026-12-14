@@ -11,6 +11,8 @@ Both outcomes are required. Use multiple agents in parallel for independent work
 - [x] Exercise [immediate dispatch and early preparation](voice-whole-note.md#early-preparation) against a temporary HA journal. Verify duplicate, wrong-quote, cancellation and expiry handling.
 - [x] Measure the [private model warming during simulated retrieval and authorization](voice-performance.md#short-note-startup-evidence) on the managed host with known speech.
 - [x] Join actual HA preparation to the actual sealed recognizer and verify the expected speech, same-lane mock finish, release and process exit in [one isolated trial](voice-performance.md#combined-synthetic-check).
+- [x] Check the separate [stock single-note option](dot-note2-self.md) against the 0.0.249 source and temporary action journal, without newer server controls. Verify no reuse from a different parent, no private handoff on invalid proof, no extra page and no duplicate finish.
+- [ ] Verify the exact installed worker binding and authorize one fresh primary SELF trial separately. Check native and portable parity, unused admission and idle lanes after the maintenance guard is released. Keep prior selectors closed.
 - [ ] Bind a real trusted event source directly to the reviewed handler and prove startup and handoff timing with synthetic traffic. The current native Slack subscription does not guarantee this. No deployment, rearming or owner trial without separate authorization.
 - [ ] Verify a real same-chat transcript, receipt and release in a future approved trial.
 - [ ] Verify the optional server read separately before enabling longer short notes.

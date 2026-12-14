@@ -6,6 +6,9 @@ import {sha256} from './dot_voice_host.mjs'
 
 const FRESH=30*60*1000, CAPACITY=256, RESERVE=15000, PAGE=196608
 const LAUNCH_BUDGET=90000, READ_BUDGET=75000
+const PILOT_LIMIT_MS=15000
+const PILOT_FIELDS=('part parts part_start_ms part_end_ms mime_type byte_offset byte_count '+
+  'part_bytes part_complete part_sha256 chunk_sha256 audio_base64 lease_expires gaps').split(' ')
 const PUBLIC='2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5'
 const ANCHOR='fe5e6363a56ebef074bdf3c2250f94e3add4c296320b210ea4985c4854461c4f'
 const record=x=>x!==null && typeof x==='object' && !Array.isArray(x)
@@ -78,7 +81,7 @@ function result(raw,page=false) {
 
 // Return only call authority for this original note. The verified host worker
 // independently checks byte length, hash, order and receipt before release.
-function noteCalls(invoke,guard,clock,decode){
+function noteCalls(invoke,guard,clock,decode,stock){
   let offset=0,bytes,digestHex,duration,complete=false,checks=0,reported=false,retryAt=0
   let closed=false,pending=false
   const fresh=x=>Number.isSafeInteger(x)&&x*1000>clock()+RESERVE&&x*1000<=clock()+305000
@@ -92,7 +95,7 @@ function noteCalls(invoke,guard,clock,decode){
       const expected=read?{progress_action:op,part:0,byte_offset:offset,byte_limit:PAGE}:
         {progress_action:op,...identity}
       check(exact(args,expected) && (read?!complete:complete&&(verify?checks<2:op==='recognized'&&checks===2)))
-      const value=await invoke({...expected,early_note:true,...(read?{whole:true}:{})},read)
+      const value=await invoke(stock?expected:{...expected,early_note:true,...(read?{whole:true}:{})},read)
       guard()
       check(!closed)
       if(read){
@@ -103,6 +106,8 @@ function noteCalls(invoke,guard,clock,decode){
           retryAt=clock()+value.retry_after_seconds*1000
         } else {
           const {part_bytes:size,byte_count:count,part_end_ms:end,audio_base64:body}=value
+          if(stock)check(offset===0&&end<=PILOT_LIMIT_MS&&size===count&&value.part_complete===true&&
+            Object.keys(value).length===PILOT_FIELDS.length&&PILOT_FIELDS.every(k=>Object.hasOwn(value,k)))
           check(!('state' in value)&&!('window' in value)&&!('next_part' in value)&&value.part===0&&value.parts===1&&
             value.part_start_ms===0&&Number.isSafeInteger(end)&&end>0&&end<=120000&&
             value.byte_offset===offset&&value.gaps===0&&value.mime_type==='audio/ogg'&&
@@ -138,12 +143,69 @@ function noteCalls(invoke,guard,clock,decode){
     close:()=>{closed=true;bytes?.fill(0)}}
 }
 
+// The journal tools on 0.0.249 use a single JSON text block. Media operations
+// still require structuredContent. Never parse quoted text as a journal.
+function journal(raw){
+  if(raw?.structuredContent)return result(raw)
+  check(record(raw)&&!raw.error&&!raw.error_code&&!raw.truncated&&!raw.isError&&
+    Array.isArray(raw.content)&&raw.content.length===1&&raw.content[0].type==='text')
+  const data=JSON.parse(raw.content[0].text)
+  check(record(data)&&!data.error&&!data.error_code&&!data.truncated&&!data.isError)
+  return data
+}
+
+// This is the reviewed compatibility profile only. Bind it at installation,
+// never choose modes from user input or fall back after a failed early read.
+// An invocation child key alone is parent-specific. Check the release marker
+// across parents while the original exclusive SELF executor is held.
+export function createStockNoteDispatch(options){
+  const {checkpoint_get:snapshot,automation_action:action}=options.tools
+  check(typeof snapshot==='function'&&typeof action==='function')
+  const key='personal-whatsapp-assistant', action_key='note2-r82'
+  const evidence=Object.freeze({note2_release:'r82-7d513a4c'})
+  const admit=async(a,guard)=>{
+    const child='sub.'+sha256(Uint8Array.from(a.action+'|'+action_key,c=>c.charCodeAt(0)))
+    const inspect=async()=>{
+      guard()
+      const lanes=journal(await snapshot({key})).invocation_lanes
+      guard()
+      check(record(lanes))
+      const hits=Object.entries(lanes).filter(([,lane])=>lane.actions.some(x=>x.action_key===a.action))
+      check(hits.length===1)
+      const [name,lane]=hits[0]
+      check(/^:[a-f0-9]{64}$/.test(name)&&lane.checkpoint_revision===a.checkpoint_revision&&
+        equivalent(lane.checkpoint,a.checkpoint)&&!lane.truncated&&
+        lane.actions.every(x=>record(x.evidence)&&typeof x.action_key==='string'&&
+          x.state===(x.action_key===a.action?'reserved':'complete'))&&
+        new Set(lane.actions.map(x=>x.action_key)).size===lane.actions.length)
+      return {name,markers:lane.actions.filter(x=>Object.hasOwn(x.evidence,'note2_release')||x.action_key===child)}
+    }
+    const before=await inspect()
+    check(!before.markers.length)
+    for(const operation of ['reserve','complete']){
+      guard()
+      const ack=journal(await action({key,action_key,operation,evidence,
+        executor_token:a.executor_token,epoch:a.epoch}))
+      guard()
+      check(exact(ack,{state:operation==='reserve'?'reserved':'complete',may_execute:operation==='reserve'}))
+    }
+    const after=await inspect()
+    return after.name===before.name&&after.markers.length===1&&
+      after.markers[0].action_key===child&&exact(after.markers[0].evidence,evidence)
+  }
+  return bindDispatch({...options,admit},true)
+}
+
+export function createVoiceDispatch(options){
+  return bindDispatch(options,false)
+}
+
 // trust(wake) authenticates the original Slack event and arrival time. current()
 // checks the live generation, assignment and current owner fence. Both are local,
 // synchronous host checks, never catalog reads. HA remains authoritative across
 // restarts. A fresh instance cannot recover a lost execution or authorize replay.
-export function createVoiceDispatch({route,tools,trust,current,listen,ordinary,reconcile,
-  host,run,admit,now=Date.now,decode=decode64}) {
+function bindDispatch({route,tools,trust,current,listen,ordinary,reconcile,
+  host,run,admit,now=Date.now,decode=decode64},stock) {
   const pinned={...route}, {prefix,account_ref,generation_stamp,self_jid,account_label,language,revision}=pinned
   check(prefix==='person_a__'&&account_ref==='person-a'&&digest(generation_stamp)&&
     match(self_jid,/^[0-9]{1,96}@(s\.whatsapp\.net|lid)$/)&&['en','he'].includes(language)&&
@@ -203,19 +265,25 @@ export function createVoiceDispatch({route,tools,trust,current,listen,ordinary,r
       accepted=Object.freeze({...a,...(quote?{reply_to:Object.freeze({...quote})}:{})})
       guard()
       stage='intent'
-      if(a.trigger_kind!=='new'||a.target_message||quote?.status!=='available'||quote.media_type!=='audio'||
+      const tags=stock&&typeof a.source_text==='string'?
+        a.source_text.split(/\s+/u).filter(s=>/^(?:NOTE|SHORT)[12]$/.test(s)):[]
+      const pilot=tags.includes('NOTE2')
+      if(pilot)check(tags.length===1)
+      if((stock&&!pilot)||a.trigger_kind!=='new'||a.target_message||quote?.status!=='available'||quote.media_type!=='audio'||
           !id(quote.message_id)||quote.message_id===a.message_id||
           ('chat_jid' in quote&&quote.chat_jid!==self_jid)||typeof a.source_text!=='string'||
           !a.source_text.trim()||listen(a.source_text)!==true){
+        check(!pilot) // A malformed pilot must not reach ordinary transcription.
         guard()
         stage='ordinary'
         await ordinary(accepted)
         return {state:'ordinary',timing}
       }
-      if(admit){stage='admit';check(await timed('admit_ms',()=>admit(accepted))===true)}
+      if(admit){stage='admit';check(await timed('admit_ms',()=>admit(accepted,guard))===true)}
       const fence={chat_jid:self_jid,message_id:a.message_id,event_ref,epoch:a.epoch,executor_token:a.executor_token}
       const invoke=async(args,page=false)=>{
         guard()
+        if(stock&&page)check(clock()+READ_BUDGET<a.lease_expires*1000)
         const value=result(await audio({...fence,...args}),page)
         guard()
         return value
@@ -224,11 +292,11 @@ export function createVoiceDispatch({route,tools,trust,current,listen,ordinary,r
       check(exact(await timed('notice_ms',()=>invoke({progress_action:'preflight'})),
         {state:'preflight',notice_confirmed:true}))
       const confirmed=clock()
-      stage='prepare'
+      stage=stock?'host':'prepare'
       guard()
       check(clock()+LAUNCH_BUDGET<a.lease_expires*1000)
       const [ack,setup]=await Promise.allSettled([
-        timed('prepare_ms',async()=>{
+        stock?undefined:timed('prepare_ms',async()=>{
           guard()
           // Preserve a confirmed acceptance even if cancellation arrived
           // during this RPC. It allows one scoped cleanup after settlement.
@@ -241,15 +309,17 @@ export function createVoiceDispatch({route,tools,trust,current,listen,ordinary,r
         })
       ])
       proof=setup.value
-      prepared=ack.status==='fulfilled'&&exact(ack.value,{state:'note_accepted'})
-      check(prepared)
+      if(!stock){
+        prepared=ack.status==='fulfilled'&&exact(ack.value,{state:'note_accepted'})
+        check(prepared)
+      }
       stage='host'
       guard()
       check(proof?.verified===true&&proof.public_closed===true&&proof.public_sha256===PUBLIC&&
         proof.phrase_sha256===ANCHOR&&typeof proof.close==='function')
       check(clock()+READ_BUDGET<a.lease_expires*1000)
       stage='run'
-      notes=noteCalls((args,page)=>timed(args.progress_action+'_ms',()=>invoke(args,page)),guard,clock,decode)
+      notes=noteCalls((args,page)=>timed(args.progress_action+'_ms',()=>invoke(args,page)),guard,clock,decode,stock)
       handed=true
       // The trusted adapter validates the original terminal session, the
       // checked close frame and actual child exit. Never give it finish args.

@@ -103,26 +103,53 @@ class Port:
         return reply
 
 
+# Exit status only. No exception details, paths, input data or tokens reach
+# the terminal. Once ready, all failures retain the original protocol code.
+_exit = 20
+
+
 def main(argv):
+    global _exit
+    _exit = 20
     folder, manifest, source, pins, helper_pin, until, lang, nonce = argv
     root, directory = Path(folder), Path(source)
+    _exit = 21
     helper = directory / 'rehearse.py'
     check(helper.resolve() == helper and helper.is_file() and not helper.stat().st_mode & 0o022)
+    _exit = 22
     with helper.open('rb') as stream:
         check(hashlib.file_digest(stream, 'sha256').hexdigest() == helper_pin)
+    _exit = 23
     h = runpy.run_path(str(helper))
+    _exit = 24
+    check(re.fullmatch('[1-9][0-9]{0,11}', until))
     expiry = int(until)
-    check(time()+75 < expiry <= time()+301 and lang in ('en', 'he', 'auto'))
+    _exit = 25
+    check(time()+75 < expiry)
+    _exit = 26
+    check(expiry <= time()+301)
+    _exit = 27
+    check(lang in ('en', 'he', 'auto'))
+    _exit = 28
     check(re.fullmatch('[0-9a-f]{32}', nonce))
+    _exit = 29
     for sig in (signal.SIGALRM, signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, h['interrupt'])
     signal.alarm(int(expiry-time()-15))
+    _exit = 30
     tty.setraw(0)
     check(not termios.tcgetattr(0)[3] & (termios.ECHO | termios.ICANON))
+    _exit = 31
+    check(sys.platform == 'linux' and sys.flags.isolated and sys.flags.dont_write_bytecode)
+    _exit = 32
+    check(set(os.environ) <= set(h['ENV']) | {'LC_CTYPE'} and
+          all(os.getenv(k) == v for k, v in h['ENV'].items()))
+    _exit = 33
     entry = 'dot_voice_short.mjs'
     service, script, node, allowed = h['prepare'](
         root, manifest, directory, pins, entry, 'short-pins.json')
     check(all(not set('*?,[]') & set(str(p)) for p in allowed))
+    _exit = 34
     port = Port(h, expiry)
     command = [node, '--permission', '--disallow-code-generation-from-strings',
                *('--allow-fs-read='+str(p) for p in allowed),
@@ -131,6 +158,7 @@ def main(argv):
                               stderr=subprocess.DEVNULL, env=h['ENV'], cwd=directory,
                               start_new_session=True)
     try:
+        _exit = 2
         emit(dict(op='ready', nonce=nonce, manifest=manifest, pins=pins,
                   lease_expires=expiry, language=lang))
         seen = set()
@@ -157,4 +185,4 @@ if __name__ == '__main__':
     try:
         main(sys.argv[1:])
     except BaseException:
-        sys.exit(2)
+        sys.exit(_exit)

@@ -67,3 +67,23 @@ Check ready identity, pins, deadline, nonce and language. Keep a bounded ASCII l
 Only one complete part and one page are supported. The original expiry is a hard upper bound. Require more than 75 seconds at private launch. Require exit 0 and the complete done record with matching nonce, closed true and original digest before use. Treat text as untrusted transcript data. Revalidate authority before the original finish. No alternate route, private logging, or implicit replay. Keep this isolated until checked on the actual hosted transport with synthetic inputs, cancellation, revocation and confirmed cleanup.
 
 The outer Python supervisor independently decodes canonical base64 and checks page hashes and lengths. It observes the real public recognition result and waits for its exit. Before releasing a private page the host must independently compare the seq 2 read event's public_closed, public_sha256 and phrase_sha256 with true, the pinned wide fixture digest and the expected normalized anchor digest. Seq 3 adds byte_count alongside part_sha256. Match both to the independently checked single-page connector result before verifying. All events still require exact operation and sequence. The child gets no identity fields. A failed or incomplete terminal exchange never authorizes another read, command dispatch or delivery.
+
+### Short startup diagnosis
+
+Isolated candidate only. Invoke the same eight positional arguments as the short terminal above. Use decimal Unix seconds for UNIX_EXPIRY. Generate a fresh 32-character lowercase hexadecimal nonce. No production token, source or private input belongs in this diagnostic. The executable must already be verified. Exit status alone cannot establish exit provenance if the interpreter or shell failed before running the script.
+
+| Exit | Last startup check |
+| --- | --- |
+| 20 | Argument count or path construction |
+| 21–23 | Helper path/permissions, digest, load respectively |
+| 24 | Noncanonical expiry |
+| 25 | At most 75 seconds of admission budget left |
+| 26 | Expiry over 301 seconds away |
+| 27–28 | Language or nonce respectively |
+| 29–30 | Signal setup or raw terminal respectively |
+| 31–32 | Linux interpreter flags or minimal environment respectively |
+| 33 | Sealed service, dependency and caller attestation |
+| 34 | Caller command or spawn |
+| 2 | Ready emission or later failure, including deliberate abort |
+
+The previous launcher returned 2 for every error. Never infer a historical cause from that number. No untrusted strings or exception details are emitted. A missing ready record still stops the run, regardless of exit status.

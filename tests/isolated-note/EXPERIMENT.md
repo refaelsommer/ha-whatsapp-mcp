@@ -1,0 +1,9 @@
+# Isolated 20-minute experiment
+
+This branch is test-only. Do not install it into a responder or change a live app. Keep the seven-minute release candidate independent.
+
+* Run `python3 -B tests/isolated-note/check_long_transport.py`. A local MCP listener with a mock provider returned 104,857,600 synthetic WAV bytes in 20 checked 5 MiB pages. The second trial took 4.51 s including a forced client timeout, a 3 s preparation wait and 1.195 s of paging. One download, SHA-256 `a8d186938092b15c57a4e6147091e53d3d716a40e374d7148674da9394a3c5b1`, invalid cursor rejected, spool closed. Hosted throughput remains unmeasured.
+* Run `python3 -B tests/isolated-note/long_experiment.py --mock` with local speech synthesis and FFmpeg. One 1,200 s synthetic Opus file goes through actual decoding with mocked inference. This is independent of the 100 MiB transfer test. The supervisor retains the same process across short observer timeouts, checks its exit, and reaps a stalled child. It does not recover after supervisor loss or prove remote reconnect.
+* For real inference, follow the sealed command in the script only after independent source and environment verification. Stage the script and dot_voice_whole.py separately from the immutable service. Use the same local multilingual Small weights, synthetic flite speech, one 285 s processing budget and no accounts. Keep the synthetic-only 4 MiB and 1,200 s overrides out of the production launcher. Require measured word error rate and beginning, middle and ending anchors before reporting quality. No live delivery is exercised.
+
+On the local mock run, synthetic generation took 48.533 s. The one 3,692,623-byte stream decoded to 19,200,000 samples in 1.713 s. The mocked job took 1.744 s with 116,555,776 bytes peak worker RSS. These measurements exclude real inference.

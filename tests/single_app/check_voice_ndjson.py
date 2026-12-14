@@ -33,6 +33,8 @@ def model_host(endpoints, folder, hashes, language):
 
     def recognize(model, pcm, lang, metrics):
         samples = len(pcm) // 2
+        if folder == 'pty-boundary':
+            return 'קול ' + str(samples)
         index = DURATIONS.index(samples // worker.RATE)
         if index < lanes:
             gate.wait()
@@ -109,7 +111,7 @@ class VoiceNDJSON(unittest.TestCase):
         cmd = ['node', str(Path(__file__).with_suffix('.mjs')), sys.executable, __file__, mode]
         with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, start_new_session=True) as proc:
-            timer = Timer(60, os.killpg, (proc.pid, signal.SIGKILL))
+            timer = Timer(120, os.killpg, (proc.pid, signal.SIGKILL))
             timer.start()
             try:
                 for line in proc.stdout:
@@ -141,6 +143,16 @@ class VoiceNDJSON(unittest.TestCase):
 
     def test_serialized_terminal_transport(self):
         self.assertEqual(len(self.exercise('pty')), 20)
+
+    def test_terminal_45_minute_boundary(self):
+        pcm = b'\x00\x40' * (worker.RATE * 135)
+        encoded = _encode(pcm)
+        self.prepare.return_value = [PreparedClip(encoded, i * len(pcm), (i+1) * len(pcm))
+                                     for i in range(20)]
+        self.assertEqual(self.exercise('pty-boundary'), [('recognized', i) for i in range(20)])
+        self.assertEqual([i for action, i in self.calls if action == 'read'],
+                         [i for i in range(20) for _ in range(3)])
+        self.assertFalse(self.jobs.current)
 
     def test_terminal_cancellation_after_bad_receipt(self):
         self.assertEqual(self.exercise('pty-wrong-receipt'), [('recognized', 0)])

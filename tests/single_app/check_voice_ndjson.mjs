@@ -67,7 +67,7 @@ const io = terminal ? createVoicePTY({
 
 try {
   const work = runVoiceHost({
-    call, ...io, leaseExpires: Date.now() / 1000 + 240, signal: AbortSignal.timeout(40000), width: 8,
+    call, ...io, leaseExpires: Date.now() / 1000 + 240, signal: AbortSignal.timeout(mode === 'pty-boundary' ? 100000 : 40000), width: 8,
     readLine: async () => {
       const line = await io.readLine()
       if (line && mode === 'overlap') {
@@ -85,17 +85,18 @@ try {
     })
   } else {
     const result = await work
-    assert.equal(result.completed, 19)
-    assert.equal(result.gaps, 1)
+    const boundary = mode === 'pty-boundary'
+    assert.equal(result.completed, boundary ? 20 : 19)
+    assert.equal(result.gaps, boundary ? 0 : 1)
     assert.equal(result.results.length, 20)
     let start = 0
     for (const [index, part] of result.results.entries()) {
-      const seconds = index === 7 ? 71 : index || 70
+      const seconds = boundary ? 135 : index === 7 ? 71 : index || 70
       assert.equal(part.part, index)
       assert.equal(part.start_ms, start)
       start += seconds * 1000
       assert.equal(part.end_ms, start)
-      if (index === 1) {
+      if (!boundary && index === 1) {
         assert.equal(part.failure_stage, 'recognition')
         assert.equal(part.text, undefined)
       } else {

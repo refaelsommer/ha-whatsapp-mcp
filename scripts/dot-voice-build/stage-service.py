@@ -12,7 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('dot_voice_service.py', 'dot_voice_node.mjs', 'dot_voice_public.mjs',
          'dot_voice_host.mjs', 'dot_voice_bridge.py', 'dot_voice_worker.py',
-         'dot_voice_parallel.py', 'voice_pipeline.py')
+         'dot_voice_parallel.py', 'dot_voice_authority.mjs', 'dot_voice_courier.mjs',
+         'dot_voice_relay.mjs', 'voice_pipeline.py')
 
 
 def require(ok):

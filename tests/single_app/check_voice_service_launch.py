@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / 'whatsapp_mcp'))
 from voice_audio import PreparedClip, WIDE_CHUNK_BYTES, _encode, chunk
 
 FILES = ('dot_voice_service.py', 'dot_voice_node.mjs', 'dot_voice_host.mjs',
+         'dot_voice_authority.mjs', 'dot_voice_courier.mjs', 'dot_voice_relay.mjs',
          'dot_voice_public.mjs', 'dot_voice_parallel.py', 'dot_voice_worker.py',
          'dot_voice_bridge.py', 'voice_pipeline.py')
 
@@ -111,7 +112,8 @@ class ServiceLaunch(unittest.TestCase):
         cls.clip = PreparedClip(_encode(pcm), 0, len(pcm))
         assert cls.clip.end_ms == 1000
 
-    def launch(self, *, pin=None, language='en', width=8, lease=240, hard=600, extra_env=None, public=False):
+    def launch(self, *, pin=None, language='en', width=8, lease=240, hard=600, extra_env=None, mode=None):
+        self.mode = mode
         self.now = int(time.time())
         self.nonce = secrets.token_hex(16)
         self.expiry = self.now + lease
@@ -124,7 +126,7 @@ class ServiceLaunch(unittest.TestCase):
         self.proc = subprocess.Popen([
             self.python, '-I', '-B', self.directory / 'dot_voice_service.py', pin or self.pin,
             language, str(width), str(self.expiry), str(self.deadline), self.nonce,
-            *(['public-v1'] if public else [])],
+            *([mode] if mode else [])],
             env={'LANG':'C.UTF-8', 'UCX_VFS_ENABLE':'n', **(extra_env or {})},
             start_new_session=True,
             stdin=self.slave, stdout=self.slave, stderr=subprocess.PIPE)
@@ -177,11 +179,11 @@ except BaseException as exc:
         self.assertLess(len(line),32768)
         return json.loads(line)
 
-    def ready(self, *, public=False):
-        self.launch(public=public)
+    def ready(self, mode=None):
+        self.launch(mode=mode)
         self.assertEqual(self.receive(), dict(state='ready',nonce=self.nonce,manifest=self.pin,
                          language='en',width=8,lease_expires=self.expiry,deadline=self.deadline,
-                         **({'mode':'public-v1'} if public else {})))
+                         **({'mode':mode} if mode else {})))
         self.assertFalse(termios.tcgetattr(self.master)[3] & (termios.ECHO|termios.ICANON))
 
     def send(self, data='', corrupt=False):
@@ -216,13 +218,23 @@ except BaseException as exc:
 
     def stop(self, worker):
         os.write(self.master,b'!\n')
-        self.assertEqual(self.receive(),dict(state='closed',nonce=self.nonce,node=0,worker=worker))
+        expected = dict(state='closed',nonce=self.nonce,node=0,worker=worker)
+        if self.mode == 'relay-v1':
+            expected['peer'] = 0
+        self.assertEqual(self.receive(),expected)
         self.assertEqual(self.proc.wait(timeout=5),0)
         self.assertFalse(self.buffer)
         self.assertFalse(self.proc.stderr.read())
 
     def test_real_terminal_roundtrip_with_synthetic_inference(self):
         self.ready()
+        self.single_part_roundtrip()
+
+    def test_sealed_relay_roundtrip_with_synthetic_inference(self):
+        self.ready('relay-v1')
+        self.single_part_roundtrip()
+
+    def single_part_roundtrip(self):
         self.assertEqual(self.exchange(),dict(id=1,command=['next',0,0]))
         page = dict(chunk(self.clip,0,WIDE_CHUNK_BYTES),part=0,parts=1,window=8,
                     lease_expires=self.expiry)
@@ -239,7 +251,7 @@ except BaseException as exc:
         self.stop(0)
 
     def test_public_proof_over_guarded_terminal(self):
-        self.ready(public=True)
+        self.ready('public-v1')
         clip = (ROOT / 'whatsapp_mcp' / 'audio_check_wide.ogg').read_bytes()
         pages = (clip[:WIDE_CHUNK_BYTES], clip[WIDE_CHUNK_BYTES:])
         count = 0
@@ -268,6 +280,11 @@ except BaseException as exc:
         self.assertEqual(self.exchange(),dict(id=1,command=['next',0,0]))
         self.stop(2)
 
+    def test_relay_stop_during_first_read(self):
+        self.ready('relay-v1')
+        self.assertEqual(self.exchange(),dict(id=1,command=['next',0,0]))
+        self.stop(2)
+
     def test_reject_bad_digest(self):
         self.ready()
         self.send(corrupt=True)
@@ -280,7 +297,8 @@ except BaseException as exc:
             self.assertNotIn(b'ready',os.read(self.master,32768))
 
     def test_refuse_invalid_admission(self):
-        for options in (dict(pin='0'*64),dict(language='invalid'),dict(language='he',public=True),dict(width=1),
+        for options in (dict(pin='0'*64),dict(language='invalid'),dict(language='he',mode='public-v1'),
+                        dict(mode='relay-v2'),dict(width=1),
                         dict(lease=1),dict(hard=3700),dict(hard=120),
                         dict(extra_env={'UCX_VFS_ENABLE':'y'}),dict(extra_env={'UNEXPECTED':'1'})):
             with self.subTest(options=options):
@@ -302,13 +320,15 @@ except BaseException as exc:
             path.chmod(0o600)
 
     def test_refuse_tampered_module(self):
-        path = self.directory / 'dot_voice_host.mjs'
-        original = path.read_bytes()
-        try:
-            path.write_bytes(original+b' ')
-            self.assert_refused()
-        finally:
-            path.write_bytes(original)
+        for name, mode in (('dot_voice_host.mjs',None), ('dot_voice_relay.mjs','relay-v1')):
+            with self.subTest(name=name):
+                path = self.directory / name
+                original = path.read_bytes()
+                try:
+                    path.write_bytes(original+b' ')
+                    self.assert_refused(mode=mode)
+                finally:
+                    path.write_bytes(original)
 
 
 if __name__ == '__main__':

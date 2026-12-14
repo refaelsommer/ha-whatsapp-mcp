@@ -2,7 +2,8 @@
 
 Caller must pin this file, interpreter and private host before launch. The
 manifest digest is authenticated by the caller, never derived from a request.
-Only Node touches the raw terminal after readiness. It has no MCP credentials.
+Only the outer Node process touches the raw terminal after readiness. Neither
+the optional relay nor the inner fixed controller receives MCP credentials.
 """
 import ctypes
 import errno
@@ -28,7 +29,9 @@ import tty
 ROOT = Path(__file__).resolve().parent
 FILES = {'dot_voice_service.py', 'dot_voice_node.mjs', 'dot_voice_host.mjs',
          'dot_voice_public.mjs', 'dot_voice_parallel.py', 'dot_voice_bridge.py',
-         'dot_voice_worker.py', 'voice_pipeline.py'}
+         'dot_voice_worker.py', 'voice_pipeline.py', 'dot_voice_authority.mjs',
+         'dot_voice_courier.mjs', 'dot_voice_relay.mjs'}
+RELAY_FILES = {'dot_voice_authority.mjs', 'dot_voice_courier.mjs', 'dot_voice_relay.mjs'}
 RESERVE = 15
 MAX_START = 30
 REAP = 5
@@ -164,13 +167,19 @@ def worker_job(m, language, width):
         return 0 if run(session, 3, 4) else 2
 
 
-def node_job(m, width, lease, mode):
+def node_job(m, width, lease, mode, deadline=None):
     node = m['node']['path']
     args = [node, '--permission', '--disallow-code-generation-from-strings']
-    for filename in sorted(FILES):
-        if filename.endswith('.mjs'):
-            args.append('--allow-fs-read='+str(ROOT / filename))
-    args += [str(ROOT / 'dot_voice_node.mjs'), str(width), str(lease), mode]
+    if mode == 'relay-v1':
+        entry = 'dot_voice_relay.mjs'
+        allowed = RELAY_FILES | {'dot_voice_host.mjs'}
+        option = str(deadline)
+    else:
+        entry = 'dot_voice_node.mjs'
+        allowed = {entry, 'dot_voice_host.mjs', 'dot_voice_public.mjs'}
+        option = mode
+    args.extend('--allow-fs-read='+str(ROOT / filename) for filename in sorted(allowed))
+    args += [str(ROOT / entry), str(width), str(lease), option]
     os.execve(node, args, dict(LANG='C.UTF-8', UCX_VFS_ENABLE='n', DOT_VOICE_READY='1'))
 
 
@@ -183,7 +192,11 @@ def reap(children, end):
             return exits
         if pid:
             exits[pid] = os.waitstatus_to_exitcode(status)
-            if children.get('node') == pid:
+            # The relay can still be returning a bounded, multi-frame result
+            # after closing its private controller. Its outer stop or a failed
+            # controller starts the short deadline for any remaining children.
+            if (children.get('peer', children.get('node')) == pid or
+                    (children.get('node') == pid and exits[pid] != 0)):
                 end = min(end, monotonic()+REAP)
         else:
             require(monotonic() < end)
@@ -200,13 +213,25 @@ def supervise(m, ready, mode, end):
     os.set_blocking(node_in, False)
     os.set_blocking(node_out, False)
     notice, notify = os.pipe()
+    relay = mode == 'relay-v1'
+    width, lease = ready['width'], ready['lease_expires']
+    fds = [node_in, worker_out, worker_in, node_out, notify]
+    jobs = [('worker', (m,ready['language'],width), {0:2,1:2,2:2,3:worker_in,4:worker_out,5:notify})]
+    stdin, stdout = 0, 1
+    if relay:
+        # Keep each side's request and reply descriptors private. Only the
+        # relay owns the outer terminal. Neither Node process can spawn.
+        stdin, peer_out = os.pipe()
+        peer_in, stdout = os.pipe()
+        fds.extend((stdin,peer_out,peer_in,stdout))
+        jobs.append(('peer', (m,width,lease,mode,ready['deadline']),
+                     {0:0,1:1,2:2,3:peer_in,4:peer_out,5:notify}))
+    jobs.append(('node', (m,width,lease,'fixed-v1' if relay else mode),
+                 {0:stdin,1:stdout,2:2,3:node_in,4:node_out,5:notify}))
     parent = os.getpid()
     children = {}
     try:
-        for name, args, mapping in (
-            ('worker', (m,ready['language'],ready['width']), {0:2,1:2,2:2,3:worker_in,4:worker_out,5:notify}),
-            ('node', (m,ready['width'],ready['lease_expires'],mode), {0:0,1:1,2:2,3:node_in,4:node_out,5:notify}),
-        ):
+        for name, args, mapping in jobs:
             pid = os.fork()
             if pid == 0:
                 try:
@@ -215,26 +240,30 @@ def supervise(m, ready, mode, end):
                 except BaseException:
                     os._exit(1)
             children[name] = pid
-        for fd in (node_in,worker_out,worker_in,node_out,notify):
+        for fd in fds:
             os.close(fd)
         for sig in SHUTDOWN:
             signal.signal(sig, interrupt)
         startup = min(end, monotonic()+MAX_START, monotonic()+ready['lease_expires']-time()-RESERVE)
+        expected = b'ARW' if relay else b'RW'
         flags = b''
-        while len(flags) < 2:
+        while len(flags) < len(expected):
             require(select.select([notice], [], [], max(0, startup-monotonic()))[0])
-            chunk = os.read(notice, 2)
+            chunk = os.read(notice, len(expected))
             require(chunk)
             flags += chunk
         os.close(notice)
-        require(flags in (b'RW', b'WR') and monotonic() < startup)
+        require(bytes(sorted(flags)) == expected and monotonic() < startup)
         require(os.waitid(os.P_ALL, 0, os.WNOHANG | os.WEXITED | os.WNOWAIT) is None)
         announce(state='ready', **ready)
         exits = reap(children, end)
-        node, worker = exits[children['node']], exits[children['worker']]
+        status = {name: exits[children[name]] for name in ('node', 'worker')}
+        if relay:
+            status['peer'] = exits[children['peer']]
         children.clear()
-        require(node == 0 and worker in (0,2))
-        announce(state='closed', nonce=ready['nonce'], node=node, worker=worker)
+        require(status['node'] == 0 and status['worker'] in (0,2))
+        require(not relay or status['peer'] == 0)
+        announce(state='closed', nonce=ready['nonce'], **status)
     finally:
         if children:
             for sig in SHUTDOWN:
@@ -257,7 +286,7 @@ def main(argv):
     require(len(argv) in (6,7))
     pin, language, width, lease, deadline, nonce = argv[:6]
     mode = argv[6] if len(argv)==7 else 'fixed-v1'
-    require(len(argv)==6 or (mode=='public-v1' and language=='en'))
+    require(len(argv)==6 or mode=='relay-v1' or (mode=='public-v1' and language=='en'))
     require(re.fullmatch('[a-f0-9]{64}',pin) and re.fullmatch('[a-f0-9]{32}',nonce)
             and language in ('en','he','auto') and re.fullmatch('[2-8]',width)
             and all(re.fullmatch('[0-9]{1,12}', n) for n in (lease,deadline)))
@@ -273,7 +302,7 @@ def main(argv):
     m = check_bundle(pin)
     ready = dict(nonce=nonce,manifest=pin,language=language,width=int(width),
                  lease_expires=lease,deadline=deadline)
-    if mode=='public-v1':
+    if mode!='fixed-v1':
         ready['mode'] = mode
     supervise(m, ready, mode, end)
 

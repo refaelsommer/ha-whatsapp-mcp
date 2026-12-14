@@ -44,6 +44,16 @@ class Stage(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage['load'](BUILD/'service-pins.json','0'*64)
 
+    def test_every_relay_module_requires_an_independent_pin(self):
+        for name in ('dot_voice_authority.mjs','dot_voice_courier.mjs','dot_voice_relay.mjs'):
+            with self.subTest(module=name):
+                missing=self.files.copy()
+                del missing[name]
+                for files in (missing, {**self.files,name:'0'*64}):
+                    with self.assertRaises(ValueError):
+                        stage['stage'](self.dest,self.deps,files)
+                    self.assertFalse(self.dest.exists())
+
 
 if __name__=='__main__':
     unittest.main()

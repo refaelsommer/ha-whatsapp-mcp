@@ -14,6 +14,7 @@ on:
       - 'clients/dot_voice_host.mjs'
       - 'clients/dot_voice_node.mjs'
       - 'clients/dot_voice_service.py'
+      - 'clients/dot_voice_relay.mjs'
       - 'clients/dot_voice_public.mjs'
       - 'clients/dot_voice_authority.mjs'
       - 'clients/dot_voice_courier.mjs'

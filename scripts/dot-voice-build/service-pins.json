@@ -1,10 +1,13 @@
 {
+  "dot_voice_authority.mjs": "266557c3f28f9fe1a3913c1822cda2cd6afc35d30b327545871e7be0ee11ce81",
   "dot_voice_bridge.py": "df4c111ad76d8cbdb89f92702d3b0e7e841ceb534d9903cc4d8adf8fe92ecebc",
+  "dot_voice_courier.mjs": "42dc718163d41b9a44b78f2e008f8e4a1f5627aafb4f869ea5808037a7311375",
   "dot_voice_host.mjs": "c4cdac5521e12e389d110f72d664ff0bbbcc1d36de15db9da6b0bcb38efb47e2",
   "dot_voice_node.mjs": "be0ae401fa8c48e9c2650fdecbcdfe646f86be889d01cd1ee29bff44139e198e",
   "dot_voice_parallel.py": "d47804cf7bb1b213d95d78abaa14108e50bd50a026084096236b8ca2da14bbe0",
   "dot_voice_public.mjs": "8f624a5ab572717d1c1d53bc817e6a6708fc987c6645332df005d3cf8d7f364e",
-  "dot_voice_service.py": "c813ab663350f60a6acf7447097fd0c99f2af045dea4737f426c067704b49ba1",
+  "dot_voice_relay.mjs": "2f2f26916a655c29af29a78e402b3061cb9446d34f8e451bb25a131a74245502",
+  "dot_voice_service.py": "ef2f156239b2f93f691a5cc438af5f67c9cfe6b2fec044ee8ea84b0c8601476a",
   "dot_voice_worker.py": "6b7cf5f3530e34e280317852de46b0947115c0730264cf2523aca83e1c02e94c",
   "voice_pipeline.py": "407c67912bb77a12c3b9420bff78565425c6bb43da5720b3aa7b6ca478ac1f5b"
 }

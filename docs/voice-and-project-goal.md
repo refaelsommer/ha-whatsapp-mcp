@@ -130,3 +130,5 @@ Short candidate da1b8201 passed 83 Node checks and four outer protocol tests loc
 - [x] Stage [per-attempt recognition activity](voice-progress.md#recognition-activity-in-the-staged-long-worker), ordered status snapshots and bounded stall detection in the existing pipeline. Exercise delayed success, concurrent activity, real stall, hard expiry, retry and exhaustion on synthetic parts.
 - [x] Verify 20-part ordering and signed bilingual notices including gaps, translation handoff and all-gap rejection using synthetic inputs.
 - [ ] Validate the candidate on the sealed cloud independently of the owner's test, calibrate the activity limit, and resolve the outstanding 45-minute marker comparison before any long-path promotion. Keep the r79 service pinned to its original package.
+
+All five CI checks passed for the isolated long worker at 745e28ac after aligning the deadline fixtures with real slot status. Further long-path work is queued pending owner acceptance of the short trial. At the latest readback r79 remained armed without a consumed marker or a new delivery receipt. Do not send another readiness alert or consume the test on the owner's behalf.

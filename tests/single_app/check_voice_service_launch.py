@@ -105,7 +105,9 @@ class ServiceLaunch(unittest.TestCase):
     def setUpClass(cls):
         root = Path(cls.enterClassContext(tempfile.TemporaryDirectory())).resolve()
         cls.directory, cls.python, cls.pin = bundle(root)
-        cls.clip = PreparedClip(_encode(b'\x00\x40'*16000), 0, 1000)
+        pcm = b'\x00\x40'*16000
+        cls.clip = PreparedClip(_encode(pcm), 0, len(pcm))
+        assert cls.clip.end_ms == 1000
 
     def launch(self, *, pin=None, language='en', width=8, lease=240, hard=600, extra_env=None):
         self.now = int(time.time())

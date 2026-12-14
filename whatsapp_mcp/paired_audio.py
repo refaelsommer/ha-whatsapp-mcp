@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import re
 from voice_audio import LIMIT_SCHEMA, CHUNK_BYTES
+from voice_stages import MAX_WINDOW_PARTS
 
 from assignments import require_owner
 from chat_alias import alias_for_chat
@@ -26,10 +27,12 @@ def direct_schema(common):
         'For an explicit transcription request, call progress_action=preflight once after accepted owner '
         'start before private runtime checks, without part, offsets or digest. Notice only, no audio or renewal. '
         'Require state=preflight, then verify the private runtime before reading. '
-        'For staged notices use progress_action=read on every read. For the fully released part use verify '
+        'For staged notices use progress_action=read on every read. Only these reads accept window, '
+        'the maximum number of outstanding parts (default 1). Keep the same window on all reads, '
+        'including continuations. For each fully released part use verify '
         'with part and part_sha256 to check current access without consuming bytes, renewing or advancing. '
         'Require state=authorized. After locally recognizing each verified '
-        'part report recognized with its part and part_sha256 before the next read. For an isolated failure '
+        'part report recognized with its part and part_sha256 in order before advancing the window. For an isolated failure '
         'on a fully verified part report gap with that same part and digest and failure_stage decode or '
         'recognition. Continue only after state=reported, label gaps in the final reply. Report stopped '
         'on terminal local failure or translating after all parts if translation starts. Reports return '
@@ -44,6 +47,8 @@ def direct_schema(common):
     entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
     entry['inputSchema']['properties']['byte_offset'] = dict(type='integer',minimum=0,default=0)
     entry['inputSchema']['properties']['part'] = dict(type='integer',minimum=0,maximum=19,default=0)
+    entry['inputSchema']['properties']['window'] = dict(type='integer',minimum=1,maximum=MAX_WINDOW_PARTS,default=1,
+        description='Only for progress_action=read. Omit on preflight, verification and reports.')
     entry['annotations'] = {'readOnlyHint': False}
     return entry
 
@@ -91,6 +96,8 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     progress_action = args.get('progress_action')
+    if 'window' in args and (not direct or progress_action != 'read' or not 1 <= args['window'] <= MAX_WINDOW_PARTS):
+        raise ValueError('Invalid audio window')
     if progress_action == 'preflight' and any(field in args for field in ('part','byte_offset','byte_limit')):
         raise ValueError('Unexpected preflight arguments')
     if progress_action == 'gap' and args.get('failure_stage') not in ('decode', 'recognition'):
@@ -170,4 +177,5 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                                  alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,
                                  byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
-                                 failure_stage=args.get("failure_stage"))
+                                 failure_stage=args.get("failure_stage"),
+                                 **({'window': args['window']} if 'window' in args else {}))

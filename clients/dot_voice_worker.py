@@ -127,7 +127,13 @@ def _decode(data, deadline):
     return pcm
 
 
-def _load_model(folder, hashes):
+MAX_WINDOW_PARTS = 8
+
+
+def _load_model(folder, hashes, *, num_workers=1, cpu_threads=2):
+    _require(type(num_workers) is int and type(cpu_threads) is int and
+             ((num_workers, cpu_threads) == (1, 2) or
+              (1 <= num_workers <= MAX_WINDOW_PARTS and cpu_threads == 1)), 'model')
     os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
     if version('faster-whisper') != '1.2.1' or set(hashes) != MODEL_FILES or hashes['model.bin'] != WEIGHTS:
         raise Failure('model')
@@ -145,8 +151,8 @@ def _load_model(folder, hashes):
         if digest.hexdigest() != hashes[filename]:
             raise Failure('model')
     from faster_whisper import WhisperModel
-    return WhisperModel(str(root), device='cpu', compute_type='int8', cpu_threads=2,
-                         num_workers=1, local_files_only=True)
+    return WhisperModel(str(root), device='cpu', compute_type='int8', cpu_threads=cpu_threads,
+                         num_workers=num_workers, local_files_only=True)
 
 
 def _recognize(model, pcm, language, metrics=None):
@@ -171,9 +177,9 @@ def _recognize(model, pcm, language, metrics=None):
     return text
 
 
-def _child(incoming, outgoing, folder, hashes, language, timing):
+def _child(incoming, outgoing, folder, hashes, language, timing, *, model=None):
     """A single invocation owns this process. Retain no part or text between calls."""
-    model = None
+    shared = model is not None
     wait = MAX_LEASE_SECONDS
     try:
         while incoming.poll(wait):
@@ -202,7 +208,7 @@ def _child(incoming, outgoing, folder, hashes, language, timing):
             del pcm, text
             if stage and stage != 'recognition_resource':
                 return
-            wait = _remaining(deadline)
+            wait = MAX_LEASE_SECONDS if shared else _remaining(deadline)
     except (Failure, EOFError, OSError):
         pass
     finally:

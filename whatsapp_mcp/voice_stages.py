@@ -1,9 +1,11 @@
 """One ordered Dot recognition report per fully released part. No audio or transcript storage."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import monotonic
 
 from invocation_timing import CHAT_LEASE_SECONDS
 from whisper_client import TranscriptionError
+
+MAX_WINDOW_PARTS = 8
 
 # Disjoint from the deployed 0..101 one-phase journal.
 PREFLIGHT = 199
@@ -55,44 +57,71 @@ class Recognition:
     worker: object
     source: tuple
     total: int
+    window: int = 1
     completed: int = 0
     gaps: int = 0
-    digest: str = ''
-    waiting: bool = False
     terminal: bool = False
     expires: float = 0
+    outstanding: dict[int, str] = field(default_factory=dict)
+    partial_digest: str = ''
+    final_digest: str = ''
+
+    def __post_init__(self):
+        if type(self.window) is not int or not 1 <= self.window <= MAX_WINDOW_PARTS:
+            raise TranscriptionError('AUDIO_PART_UNAVAILABLE')
 
     @property
     def processed(self):
         return self.completed + self.gaps
 
+    def can_release(self, part):
+        """Partial pages share the next slot. Only an ordered commit frees a slot."""
+        return (not self.terminal and (not self.expires or monotonic() < self.expires)
+                and type(part) is int and part == self.processed + len(self.outstanding)
+                and part < self.total and len(self.outstanding) < self.window)
+
     def released(self, part, digest, complete=True):
-        if self.waiting or self.terminal or part != self.processed or part >= self.total:
+        if (not self.can_release(part) or not digest
+                or self.partial_digest and digest != self.partial_digest):
             raise TranscriptionError('AUDIO_PART_UNAVAILABLE')
-        self.digest = digest
-        self.waiting = complete
+        if complete:
+            self.outstanding[part] = digest
+            self.partial_digest = ''
+        else:
+            self.partial_digest = digest
         self.expires = monotonic() + CHAT_LEASE_SECONDS
 
-    def report(self, worker, source, part, digest, action, *, failure_stage=None):
-        if (worker is not self.worker or source != self.source or self.terminal or
-                monotonic() >= self.expires or not digest or digest != self.digest):
+    def verify_part(self, worker, source, part, digest):
+        if (worker is not self.worker or source != self.source or self.terminal
+                or monotonic() >= self.expires or type(part) is not int
+                or not digest or self.outstanding.get(part) != digest):
             raise TranscriptionError('AUDIO_REPORT_INVALID')
-        if action == 'translating' and self.completed and self.processed == self.total and part == self.total - 1:
+
+    def report(self, worker, source, part, digest, action, *, failure_stage=None):
+        if (worker is not self.worker or source != self.source or self.terminal
+                or monotonic() >= self.expires or type(part) is not int or not digest):
+            raise TranscriptionError('AUDIO_REPORT_INVALID')
+        if (action == 'translating' and self.completed and self.processed == self.total
+                and part == self.total - 1 and digest == self.final_digest):
             self.terminal = True
             return 'translate', None
-        if part != self.processed or (not self.waiting and action != 'stopped'):
+        if part != self.processed:
             raise TranscriptionError('AUDIO_REPORT_INVALID')
-        if action == 'stopped':
+        if action == 'stopped' and self.outstanding.get(part, self.partial_digest) == digest:
             self.terminal = True
+            self.outstanding.clear()
+            self.partial_digest = ''
             return 'stop', None
+        if self.outstanding.get(part) != digest:
+            raise TranscriptionError('AUDIO_REPORT_INVALID')
         if action == 'gap' and failure_stage in ('decode', 'recognition'):
             self.gaps += 1
         elif action == 'recognized':
             self.completed += 1
         else:
             raise TranscriptionError('AUDIO_REPORT_INVALID')
-        self.waiting = False
-        if self.processed < self.total:
-            self.digest = ''
+        del self.outstanding[part]
+        if self.processed == self.total:
+            self.final_digest = digest
         self.expires = monotonic() + CHAT_LEASE_SECONDS
         return 'recognition', 100 * self.completed // self.total

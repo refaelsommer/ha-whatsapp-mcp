@@ -5,7 +5,7 @@ from threading import Event, Lock, Thread
 from time import monotonic
 
 from invocation_timing import CHAT_LEASE_SECONDS
-from voice_stages import Recognition
+from voice_stages import MAX_WINDOW_PARTS, Recognition
 from voice_pipeline import MeasuredProgress
 from drive_jobs import PROGRESS_INCREMENT_PERCENT
 
@@ -65,9 +65,9 @@ class VoiceJobs:
     def verify_part(self, slot, worker, source, part, digest):
         with self.lock:
             tracker = self._tracker(slot, source)
-            if (not tracker or tracker.worker is not worker or tracker.terminal
-                    or not tracker.waiting or tracker.processed != part or tracker.digest != digest):
+            if not tracker:
                 raise voice.TranscriptionError('AUDIO_REPORT_INVALID')
+            tracker.verify_part(worker, source, part, digest)
 
     def report(self, slot, worker, source, part, digest, action, *, failure_stage=None):
         with self.lock:
@@ -106,7 +106,11 @@ class VoiceJobs:
                     del self.current[slot]
                     return
 
-    def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None, byte_offset=0, byte_limit=CHUNK_BYTES, staged=False):
+    def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None,
+             byte_offset=0, byte_limit=CHUNK_BYTES, staged=False, window=1):
+        if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
+                or (window != 1 and not staged) or (staged and part is None)):
+            raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
         with self.lock:
             job = self.current.get(slot)
             if job and (job['worker'] is not worker or job['source'] != source):
@@ -114,12 +118,17 @@ class VoiceJobs:
             if part is not None and (type(part) is not int or not 0 <= part < voice.PROGRESS_PARTS
                                      or (part or byte_offset) and (not job or not job['done'].is_set())):
                 raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+            if job and (job['window'] != window or job['staged'] != staged):
+                raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
             if staged:
                 tracker = self._tracker(slot, source)
-                if tracker and tracker.source == source and (tracker.worker is not worker or tracker.waiting
-                        or tracker.terminal or tracker.processed != part or tracker.processed == tracker.total):
+                if tracker:
+                    if (not job or tracker.worker is not worker or tracker.window != window
+                            or not tracker.can_release(part)):
+                        raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                elif part or byte_offset:
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
-                if part and (not tracker or tracker.source != source):
+                if job and (part != job.get('next_part', 0) or byte_offset != job.get('byte_offset', 0)):
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
             if offset is not None and (type(offset) is not int or offset < 0 or offset % PAGE_CHARS):
                 raise voice.TranscriptionError('TRANSCRIPT_OFFSET_INVALID')
@@ -129,13 +138,16 @@ class VoiceJobs:
             if renew:
                 renew()
             if not job:
-                job = dict(worker=worker, source=source, done=Event(), consumed=Event(), percent=0, direct=part is not None)
+                job = dict(worker=worker, source=source, done=Event(), consumed=Event(), percent=0,
+                           direct=part is not None, staged=staged, window=window)
                 thread = Thread(target=copy_context().run, args=(self._run, slot, job, compute), daemon=True)
                 thread.start()
                 self.current[slot] = job
         if not job['done'].wait(WAIT_SECONDS):
             pending = dict(error_code='TRANSCRIPTION_PREPARING', state='processing',
                            retry_after_seconds=POLL_SECONDS)
+            if window > 1:
+                pending['window'] = window
             if not staged:
                 pending['progress_percent'] = job['percent']
             return pending
@@ -148,16 +160,20 @@ class VoiceJobs:
                 if byte_offset != job.get('byte_offset',0):
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
                 result = dict(chunk(value[part],byte_offset,byte_limit), part=part, parts=len(value))
-                job['idle_deadline'] = monotonic() + CHAT_LEASE_SECONDS
-                job['byte_offset'] = result.get('next_byte_offset',0)
+                # After a wait, revalidate under the lock before moving either cursor.
                 if staged:
-                    if not part and not byte_offset:
-                        self.reports[slot, source] = Recognition(worker, source, len(value))
-                    tracker = self.reports.get((slot, source))
-                    if not tracker or (byte_offset and monotonic() >= tracker.expires):
-                        raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                    tracker = self._tracker(slot, source)
+                    if tracker is None:
+                        if part or byte_offset:
+                            raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                        tracker = Recognition(worker, source, len(value), window=window)
+                        self.reports[slot, source] = tracker
                     tracker.released(part, result['part_sha256'], result['part_complete'])
                     result['gaps'] = tracker.gaps
+                    if window > 1:
+                        result['window'] = window
+                job['idle_deadline'] = monotonic() + CHAT_LEASE_SECONDS
+                job['byte_offset'] = result.get('next_byte_offset',0)
                 if not result['part_complete']:
                     return result
                 if part + 1 < len(value):
@@ -186,8 +202,11 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1):
     """Independently require standing media access, even on an accepted reply lane."""
+    if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
+            or window != 1 and (progress_action != 'read' or part is None)):
+        return dict(error_code='AUDIO_PART_UNAVAILABLE')
     if not legacy_permissions.CHAT.fullmatch(jid):
         return dict(error_code='READ_NOT_GRANTED')
     if alias is None:
@@ -314,7 +333,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 result['failure_stage'] = failure_stage
             return result
         return workers.voice_jobs.read(ref, worker, source, compute, offset if event_ref and part is None else None,
-                                       renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit, staged=staged)
+                                       renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit, staged=staged, window=window)
 
     try:
         # Scoped invocation results live only in the in-flight job. Keep the native
@@ -329,7 +348,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         if part is not None:
             # Keep the ready notice for a large part even on a single wide page. Keep recognition
             # coverage unchanged until a verified report. Never hold the job lock here.
-            if staged and progress_action == 'read' and notify and value['part_bytes'] > min(CHUNK_BYTES, value['byte_count']):
+            if (staged and progress_action == 'read' and window == 1 and notify
+                    and value['part_bytes'] > min(CHUNK_BYTES, value['byte_count'])):
                 if not byte_offset or value['part_complete']:
                     notify(stage='part_ready' if value['part_complete'] else 'sending_part',
                            part=part+1, total=value['parts'], gaps=value['gaps'])

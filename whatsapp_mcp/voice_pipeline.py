@@ -136,33 +136,42 @@ class TranscriptionPipeline:
                 0 <= part.index < part.total <= 20 and self.total in (0, part.total) and
                 part.start_ms == self.next_ms and part.start_ms < part.end_ms <= 2700000, 'sequence')
         self.total = part.total
-        for index in range(len(RETRY_DELAYS)+1):
+        result = process_one(part, attempt, authorize=authorize, deadline=deadline,
+                             local=local, allow_silence=allow_silence)
+        if isinstance(result, Gap):
+            self.gaps.append(result)
+        else:
+            self.samples += result.samples
+            self.completed += 1
+        self.next_ms = part.end_ms
+        self.closed = part.index + 1 == part.total
+        return result
+
+
+def process_one(part, attempt, *, authorize, deadline, local=False, allow_silence=False):
+    """Run one admitted part. The caller owns ordering and commits its result."""
+    for index in range(len(RETRY_DELAYS)+1):
+        authorized(authorize, deadline)
+        try:
+            value = attempt(deadline)
+        except Failure as exc:
+            reason = str(exc)
+            if local and reason in LOCAL_TRANSIENT:
+                if index < len(RETRY_DELAYS):
+                    delay = RETRY_DELAYS[index]
+                    require(remaining(deadline) > delay, 'lease_deadline')
+                    sleep(delay)
+                    continue
+            elif not (allow_silence and reason == 'no_speech' and part.total > 1):
+                raise
             authorized(authorize, deadline)
-            try:
-                value = attempt(deadline)
-            except Failure as exc:
-                reason = str(exc)
-                if local and reason in LOCAL_TRANSIENT:
-                    if index < len(RETRY_DELAYS):
-                        delay = RETRY_DELAYS[index]
-                        require(remaining(deadline) > delay, 'lease_deadline')
-                        sleep(delay)
-                        continue
-                elif not (allow_silence and reason == 'no_speech' and part.total > 1):
-                    raise
-                authorized(authorize, deadline)
-                result = Gap(part.index, part.total, part.digest, reason, part.start_ms, part.end_ms)
-                self.gaps.append(result)
-            else:
-                require(isinstance(value, Attempt) and isinstance(value.text, str)
-                        and value.text.strip() and value.samples > 0, 'no_speech')
-                authorized(authorize, deadline)
-                result = Result(part.index, part.total, part.digest, value.samples, value.text, value.language)
-                self.samples += value.samples
-                self.completed += 1
-            self.next_ms = part.end_ms
-            self.closed = part.index + 1 == part.total
-            return result
+            result = Gap(part.index, part.total, part.digest, reason, part.start_ms, part.end_ms)
+        else:
+            require(isinstance(value, Attempt) and isinstance(value.text, str)
+                    and value.text.strip() and value.samples > 0, 'no_speech')
+            authorized(authorize, deadline)
+            result = Result(part.index, part.total, part.digest, value.samples, value.text, value.language)
+        return result
 
 
 class Pending:

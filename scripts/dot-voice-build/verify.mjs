@@ -32,6 +32,6 @@ try {
   }
   const start=readFileSync(join(dir,'../../tests/single_app/check_voice_start.mjs'),'utf8')
     .replaceAll(/\.\.\/\.\.\/clients\/dot_voice_(?:start|ready)\.mjs/g,'./compact.mjs')
-  writeFileSync(join(tmp,'start.mjs'),start)
+  writeFileSync(join(tmp,'start.mjs'),start.replace('../../clients/dot_voice_renew.mjs',new URL('../../clients/dot_voice_renew.mjs',import.meta.url).href))
   execFileSync(process.execPath,['--test',...tests,join(tmp,'start.mjs')],{stdio:'inherit',cwd:tmp})
 } finally { rmSync(tmp,{recursive:true,force:true}) }

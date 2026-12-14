@@ -188,3 +188,18 @@ The staged private Dot worker uses a [fixed-temperature beam search](voice-perfo
 A verified private launcher can be ready before the terminal returns control. Request `yield_time_ms=1500` on the single initial interactive launch. A yield is neither readiness nor a deadline. For launchers using one printable ASCII attestation line ending in LF, [readVoiceReady](../clients/dot_voice_ready.mjs) checks the session, framing and deadline. Supply the authenticated launcher-specific attestation validator, a synchronous live authorization check, and an absolute deadline in milliseconds that excludes the cleanup reserve. The initial process must already have its independent hard limit. Never accept a generic ready string from an unverified process.
 
 Only an incomplete line may trigger up to two bounded empty drains of the same session. Keep the raw provider result intact and budget enough output tokens to detect truncation. Wait for each operation to settle. Never relaunch on an uncertain response. Require the complete attestation before writing anything to that child. On failure the owning adapter must close and verify the original process after the last exchange settles, or explicitly mark cleanup uncertain. The separate public fixture proof and private launch must each meet these checks.
+
+### Bind startup renewal before public proof
+
+For the staged [renewal binding](../clients/dot_voice_renew.mjs), capture the accepted preparing response and trusted route in the same retained cell **before** starting public work. Bind the real callable even if the original lease currently looks ample. Never substitute a placeholder that throws when the cell reaches private launch.
+
+```js
+const renew = bindVoiceRenewal(accepted, route, freshAssignmentSnapshot,
+  originalOwnerFenceStillCurrent, automationLease)
+// Complete every fresh proof and verify the separate child has exited.
+const expiry = await voiceStartLease(accepted, renew)
+```
+
+The trusted controller supplies the original executor token, exact native or stable paired prefix, account reference, generation stamp and verified assignment revision in `route`. The live predicate rechecks the original authorized owner, source, destination and active deadlines. The snapshot reader obtains the unwrapped current authenticated `automation_list({}).assignment_snapshot` only when renewal is needed. Reject ambiguous envelopes. Match one configured entry and its single responder key with unchanged revision, effective Dot assignment, route type and generation. The automation lease callback accepts exactly the one renewal request and returns the original tool envelope. Keep all bindings in the private hosted controller and never expose them to the worker.
+
+If startup reports `renew_transport` with `renew.attempted === false`, no lease request was attempted. Report a local inability to establish the renewal binding. If true, submission was attempted but its outcome is unknown. Never infer rejection or retry. This distinction does not change the existing 75-second launch threshold or 15-second reserve.

@@ -58,3 +58,38 @@ assert.equal(drains,2)
 let stamp=0
 await assert.rejects(readVoiceReady(ready('READY\n'),{...options,now:()=>stamp,
   attest:async()=>{stamp=21000;return true}}),/startup_unconfirmed/)
+
+import {bindVoiceRenewal} from '../../clients/dot_voice_renew.mjs'
+for(const prefix of ['person_a__','person_b__','paired_phone__']){
+  const paired=prefix==='paired_phone__', key=paired?'fixture-paired':'fixture-native'
+  const route={account_ref:'fixture',generation_stamp:'a'.repeat(64),prefix,revision:5,executor_token:'x'.repeat(32)}
+  const entry={account_ref:route.account_ref,generation_stamp:route.generation_stamp,tool_prefix:paired?'other__':prefix,stable_tool_prefix:paired?prefix:undefined,
+    invocation_configured:true,scope:paired?'self_only':'approved_routes',responder_keys:[key]}
+  const a={accounts:[entry],revision:5,direct_responder:'dot'}
+  const original={...accepted,state:'preparing'}
+  let reads=0,writes=0
+  const make=(data=a,live=()=>true)=>bindVoiceRenewal(original,route,async()=>{reads++;return data},live,args=>{
+    writes++
+    assert.deepEqual(args,{operation:'renew',key,executor_token:route.executor_token,epoch:3})
+    return text(ok)
+  },clock)
+  const callback=make()
+  assert.equal(await voiceStartLease({...original,lease_expires:start+222},callback,clock),start+222)
+  assert.equal(reads,0)
+  assert.equal(callback.attempted,false)
+  assert.equal(await voiceStartLease(original,callback,clock),ok.expires)
+  assert.equal(callback.attempted,true)
+  await assert.rejects(callback(),/renew_binding/)
+  for(const bad of [{revision:6},{direct_responder:'other'},{pending_context_activation:{}},
+      {accounts:[entry,entry]},{accounts:[]}, ...[{generation_stamp:'b'.repeat(64)},
+      {account_ref:'different'},{responder_keys:[]},{responder_keys:[key,key]},
+      {invocation_configured:false},{scope:'other'},paired?{stable_tool_prefix:null}:{tool_prefix:'other__'}]
+      .map(change=>({accounts:[{...entry,...change}]}))]){
+    const refused=make({...a,...bad})
+    await assert.rejects(voiceStartLease(original,refused,clock),/renew_transport/)
+    assert.equal(refused.attempted,false)
+  }
+  let checked=0
+  await assert.rejects(make(a,()=>++checked===1)(),/renew_binding/)
+  assert.equal(writes,1)
+}

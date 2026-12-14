@@ -23,7 +23,7 @@ import venv
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'whatsapp_mcp'))
-from voice_audio import PreparedClip, WIDE_CHUNK_BYTES, _encode, chunk
+from voice_audio import CHECK_PCM_BYTES, PreparedClip, WIDE_CHUNK_BYTES, _encode, chunk
 
 FILES = ('dot_voice_service.py', 'dot_voice_node.mjs', 'dot_voice_host.mjs',
          'dot_voice_authority.mjs', 'dot_voice_courier.mjs', 'dot_voice_relay.mjs',
@@ -202,13 +202,14 @@ except BaseException as exc:
         data = '' if reply is None else json.dumps(dict(id=self.request_id,reply=reply))+'\n'
         deadline = time.monotonic()+15
         while time.monotonic() < deadline:
-            self.send(data)
-            data = ''
+            self.send(data[:32000])
+            data = data[32000:]
             response = self.receive()
             self.assertEqual(response['seq'],self.sequence)
             frame = response['data']
             self.assertEqual(response['sha256'],sha256(frame.encode()).hexdigest())
             if frame:
+                self.assertFalse(data, 'unexpected command before complete reply')
                 self.assertEqual(frame.count('\n'),1)
                 self.assertTrue(frame.endswith('\n'))
                 value = json.loads(frame)
@@ -234,19 +235,28 @@ except BaseException as exc:
         self.ready('relay-v1')
         self.single_part_roundtrip()
 
-    def single_part_roundtrip(self):
+    def test_relay_fragmented_page_and_continuation(self):
+        raw = (ROOT / 'whatsapp_mcp' / 'audio_check_wide.ogg').read_bytes()
+        self.assertGreater(len(raw), WIDE_CHUNK_BYTES)
+        self.ready('relay-v1')
+        self.single_part_roundtrip(PreparedClip(raw,0,CHECK_PCM_BYTES))
+
+    def single_part_roundtrip(self, clip=None):
+        clip = self.clip if clip is None else clip
         self.assertEqual(self.exchange(),dict(id=1,command=['next',0,0]))
-        page = dict(chunk(self.clip,0,WIDE_CHUNK_BYTES),part=0,parts=1,window=8,
-                    lease_expires=self.expiry)
-        digest = page['part_sha256']
+        digest = sha256(clip).hexdigest()
+        for index, offset in enumerate(range(0,len(clip),WIDE_CHUNK_BYTES), start=1):
+            page = dict(chunk(clip,offset,WIDE_CHUNK_BYTES),part=0,parts=1,window=8,
+                        lease_expires=self.expiry)
+            expected = ['check',0,digest] if page['part_complete'] else ['next',0,offset+WIDE_CHUNK_BYTES]
+            self.assertEqual(self.exchange(page),dict(id=index+1,command=expected))
         authorized = dict(state='authorized',part=0,part_sha256=digest)
-        self.assertEqual(self.exchange(page),dict(id=2,command=['check',0,digest]))
-        self.assertEqual(self.exchange(authorized),dict(id=3,command=['check',0,digest]))
-        self.assertEqual(self.exchange(authorized),dict(id=4,command=['result',0,digest]))
+        self.assertEqual(self.exchange(authorized),dict(id=index+2,command=['check',0,digest]))
+        self.assertEqual(self.exchange(authorized),dict(id=index+3,command=['result',0,digest]))
         final = self.exchange(dict(state='reported',stage='recognition',completed=1,gaps=0,
             progress_percent=100,part=0,part_sha256=digest,lease_expires=self.expiry))
         self.assertEqual(final['op'],'done')
-        self.assertEqual(final['outcome']['results'],[dict(part=0,start_ms=0,end_ms=1000,
+        self.assertEqual(final['outcome']['results'],[dict(part=0,start_ms=0,end_ms=clip.end_ms,
                                                            text='synthetic result')])
         self.stop(0)
 
@@ -286,9 +296,11 @@ except BaseException as exc:
         self.stop(2)
 
     def test_reject_bad_digest(self):
-        self.ready()
-        self.send(corrupt=True)
-        self.assertNotEqual(self.proc.wait(timeout=10),0)
+        for mode in (None,'relay-v1'):
+            with self.subTest(mode=mode):
+                self.ready(mode)
+                self.send(corrupt=True)
+                self.assertNotEqual(self.proc.wait(timeout=10),0)
 
     def assert_refused(self, **options):
         self.launch(**options)

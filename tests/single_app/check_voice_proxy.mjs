@@ -54,3 +54,24 @@ test('public server reasons survive a second cleanup failure without leaking pay
   await assert.rejects(probe({id:1,args:read},{call}),e=>!e.error_code && !e.failed_stage &&
     !e.limit_seconds && !JSON.stringify(e).includes('private'))
 })
+
+test('a pending first read needs no terminal poll and a late reply cannot resume after abort',async()=>{
+  const controller=new AbortController()
+  let reads=0,writes=0,calls=0,release,entered
+  const started=new Promise(r=>{entered=r})
+  const pending=new Promise(r=>{release=r})
+  const result=probe({},{
+    signal:controller.signal,
+    readLine:async()=>{reads++;return JSON.stringify({id:1,args:read})},
+    writeLine(){writes++},
+    call(){calls++;entered();return pending}
+  })
+  await started
+  await new Promise(r=>setImmediate(r))
+  assert.equal(reads,1)
+  controller.abort()
+  await assert.rejects(result,{code:'cancelled',cleanup_confirmed:true})
+  release({state:'processing',window:8,lease_expires:leaseExpires(),retry_after_seconds:1})
+  await new Promise(r=>setImmediate(r))
+  assert.deepEqual([calls,reads,writes],[1,1,0])
+})

@@ -88,6 +88,9 @@ function session(t, mode) {
   async function call(args) {
     const {part, progress_action:action} = args
     calls.push(action)
+    // Model the RPC times separately from the physical terminal round trip.
+    if (short && process.env.DOT_TEST_RPC === '1')
+      await new Promise(resolve => setTimeout(resolve, {read:1900, verify:2000, recognized:2100}[action]))
     if (mode === 'success' && action === 'read' && part === 1) {
       assert.equal(current,0)
       held = true

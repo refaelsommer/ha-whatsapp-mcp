@@ -6,6 +6,8 @@ import {voiceFailureDetail} from './dot_voice_host.mjs'
 export async function runVoiceProxy({call, leaseExpires, width, readLine, writeLine, close, ptyStatus, signal}) {
   const page = 196608, slots = new Map(), busy = new Set(), receipts = [], ranges = []
   const fields = 'state window lease_expires retry_after_seconds error_code part parts part_sha256 part_complete part_start_ms part_end_ms next_part byte_offset next_byte_offset byte_count part_bytes chunk_sha256 mime_type audio_base64 stage completed gaps progress_percent failure_stage'.split(' ')
+  // Resume ordinary reads well before the 80 s sealed supervisor idle limit.
+  const quietMs = 20000
   const began = Date.now(), cap = began + 3600000
   let timer, resolve, reject, stopped = false, expiry = 0, seq = 0, part = 0, offset = 0, total, gaps = 0
   const done = new Promise((yes,no) => {resolve=yes; reject=no})
@@ -149,7 +151,20 @@ export async function runVoiceProxy({call, leaseExpires, width, readLine, writeL
         throw e
       }
       check(!m.op && m.id===++seq && m.args && typeof m.args==='object')
-      exchange(seq,m.args).catch(safeFail)
+      // Until part zero is released, no other part can need verification.
+      // With a confirmed single part the next worker step also depends on
+      // this reply. Avoid a competing ping while the MCP call is in flight.
+      // For a slow call resume normal reads only, never retry the exchange.
+      const serial = part === 0 || total === 1
+      const task = exchange(seq,m.args)
+      if (serial) {
+        let wake
+        try {
+          await Promise.race([task,done,new Promise(r=>{wake=setTimeout(r,quietMs)})])
+        } finally { clearTimeout(wake) }
+        if (stopped) return
+      }
+      task.catch(safeFail)
     }
   }
   function safeFail(e) {

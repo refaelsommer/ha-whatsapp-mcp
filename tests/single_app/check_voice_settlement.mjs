@@ -67,13 +67,14 @@ const id={part:0,part_sha256:'a'.repeat(64)}
 const verify={...id,progress_action:'verify'}
 async function badReceipt(validLease) {
   const requests=[read,verify,verify,{...id,progress_action:'recognized'}]
-  let n=0,next
+  let n=0,next,queued=false
   const pending=()=>new Promise(resolve=>{next=resolve})
   return run({readLine:async()=>{
-    if (n) await pending()
+    if (n && !queued) await pending()
+    queued=false
     if (n===requests.length) throw Error('private wire')
     return JSON.stringify({id:n+1,args:requests[n++]})
-  },writeLine(){next()},close(){throw Error('private cleanup')},
+  },writeLine(){if (next) { next(); next=undefined } else queued=true},close(){throw Error('private cleanup')},
   call({progress_action:op}) {
     if (op==='read') return {...id,window:8,parts:1,part_complete:true,byte_offset:0,
       lease_expires:lease(),part_start_ms:0,part_end_ms:9000}

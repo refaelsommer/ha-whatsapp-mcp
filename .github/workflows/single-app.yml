@@ -36,7 +36,7 @@ jobs:
           python3 tests/single_app/check_voice_raw_terminal.py
           node tests/single_app/check_voice_pty.mjs
           node tests/single_app/check_voice_proxy.mjs
-          node tests/single_app/check_voice_node.mjs
+          DOT_TEST_RPC=1 node tests/single_app/check_voice_node.mjs
           node tests/single_app/check_voice_start.mjs
           node tests/single_app/check_voice_settlement.mjs
           node --experimental-global-webcrypto tests/single_app/check_dot_voice_host.mjs

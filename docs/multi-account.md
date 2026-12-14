@@ -8,7 +8,8 @@
 - [x] Dot independently verified a single 5 MiB synthetic original-file page through the hosted connection in approximately 11.3 seconds. This measures one page only.
 - [ ] Dot instruction readback and matching MCP backup. The hosted test did not change the saved rules.
 - [x] Grok acknowledged the private handoff in its durable inbox.
-- [ ] Grok hosted page verification, instruction readback and MCP backup.
+- [x] Grok MCP backup revision 84 read back with the 800 MiB recording limit and 5 MiB page guidance.
+- [ ] Verify Grok native parity and the separate hosted page test.
 - [ ] Authorized Person A real recording transfer remains unverified. Person B live acceptance remains waived.
 
 ### Audio page size measurements

@@ -1,5 +1,7 @@
 # Project rules
 
+For [early short-note preparation](docs/voice-whole-note.md#early-preparation), test dispatch, the HA journal and the private recognizer separately and together with synthetic speech. Preserve original SELF authority, fixed expiry, both proofs, cancellation and final receipt checks. Keep consumed trials closed. Distinguish a local dispatch test from a supported native event binding.
+
 Dot 0.0.248 uses [one private session](docs/voice-progress.md#private-session-speedup) per invocation and processes one part at a time. For the [0.0.249 candidate](docs/voice-progress.md#parallel-recognition-candidate), test serial compatibility, ordered reports, capacity, cancellation, revocation and the hosted worker before opting in.
 
 On .247 check [early Dot status](docs/voice-progress.md#early-status-on-dot) before private setup. Test no bytes, no lease extension, no duplicate send and one receipt through recognition.

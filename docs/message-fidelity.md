@@ -102,6 +102,8 @@ For the same English recording, the Dot request adds `{"part":0,"byte_offset":0}
 
 ### Direct listening on Dot
 
+The [early short-note controls](voice-whole-note.md#early-preparation) are unreleased, primary native SELF only and absent from 0.0.249. The accepted request and verified audio reference identify the selection. No recording is included in start. Only a subsequent authorized audio read may release bytes.
+
 **Set up the actual hosted responder.** Refresh the connector and verify the appropriate `get_invocation_audio` tool. Run `check_audio_playback({})` with the synthetic sample before accessing private audio. Reassemble it using the procedure below and confirm the spoken words in a fresh offline process. The sample has one part and multiple chunks at the default size. Check that the scheduled responder can attach the correct private computer. If the runtime, model or bytes are unavailable, stop and explain. Never use HA Whisper or an outside speech service for Dot.
 
 The tested private Dot setup uses Faster-Whisper 1.2.1 and multilingual `Systran/faster-whisper-small` revision `536b0662742c02347bc0e980a01041f333bce120` (weights SHA-256 `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671`). Provision the isolated environment and verify all model files before using any private recording. Require the actual hosted responder to verify its private computer and open the model offline with `local_files_only=True`. An interactive test on another host is insufficient. If either is missing, stop and explain.

@@ -20,6 +20,8 @@ From 0.0.227 the hosted Grok owner start uses the shared quote reader for an exa
 
 For managed owner history see [timeline diagnostics](context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
 
+For long recordings, distinguish setup, delivery and private compute using the [timing procedure](voice-performance.md). Do not start multiple real part reads under the single-part contract.
+
 ## Pairing, backups and responder handoff
 
 1. On an explicit owner request to add an account by QR (הוספת חשבון וואטסאפ), use the source account’s [pairing procedure](owner-phone-pairing.md#grok-and-dot-procedure) once. Only `ready` permits the introduction. Never handle the QR yourself.

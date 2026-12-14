@@ -29,7 +29,7 @@ def delayed_child(reader, writer, *args):
     # Exceed the old local poll budget and the normal capacity of an IPC pipe.
     seq, _, _ = reader.recv()
     time.sleep(60)
-    writer.send((seq, None, 'fixture'*25000))
+    writer.send((seq, None, 'fixture'*25000, None))
     reader.close()
     writer.close()
 
@@ -37,8 +37,16 @@ def delayed_child(reader, writer, *args):
 def synthetic_child(*args):
     # Real spawned worker and protocol. Count model loads inside that process.
     load = Mock(return_value=object())
-    def recognize(model, pcm, language):
+    def recognize(model, pcm, language, metrics=None):
         assert model is load.return_value and pcm and language == 'en'
+        if metrics is not None:
+            from types import SimpleNamespace
+            def segments():
+                yield SimpleNamespace(text='private', temperature=0.0)
+                time.sleep(0.025)  # Recognition must include consuming the iterator.
+                yield SimpleNamespace(text='continuation', temperature=0.4)
+                yield SimpleNamespace(text='final')
+            return ' '.join(worker._segment_text(segments(), metrics))
         return str(load.call_count)
     with patch.object(worker, '_load_model', load), patch.object(worker, '_recognize', recognize):
         worker._child(*args)
@@ -46,7 +54,7 @@ def synthetic_child(*args):
 
 def stale_child(reader, writer, *args):
     sequence, _, _ = reader.recv()
-    writer.send((sequence - 1, None, 'stale'))
+    writer.send((sequence - 1, None, 'stale', None))
     reader.close()
     writer.close()
 
@@ -83,6 +91,7 @@ class LocalWorker(unittest.TestCase):
             self.assertNotIn('synthetic', repr(result))
         self.assertEqual(self.session.samples, worker.RATE * 1176)
         self.assertEqual(self.fake.call_count, 20)
+        self.assertIsNone(self.session.last_timing)
 
     def test_server_reports_follow_private_completion(self):
         jobs, identity = VoiceJobs(), object()
@@ -248,6 +257,42 @@ class LocalWorker(unittest.TestCase):
             self.assertTrue(session._recognizer.closed)
             with self.assertRaises(ValueError):
                 child.is_alive()  # Process handle was closed too.
+
+    def test_private_timing_observes_iteration_and_reuse(self):
+        self.infer_patch.stop()
+        def authorize():
+            time.sleep(0.01)
+            return True
+        with patch.object(worker, '_child', synthetic_child), worker.Session('/fixture', {}, 'en', timing=True) as session:
+            for i in range(2):
+                result = session.process(list(packets(self.clip, i, 2)), authorize=authorize,
+                                         lease_expires=time.time()+290)
+                self.assertEqual(result.text, 'private continuation final')
+                timing = session.last_timing
+                self.assertEqual(set(timing), {'total_ms', 'authorize_ms', 'assemble_ms', 'decode_ms',
+                                              'exchange_ms', 'model_ms', 'model_cpu_ms', 'recognition_ms',
+                                              'recognition_cpu_ms', 'model_loads', 'recognition_attempts',
+                                              'segments', 'temperature_segments', 'positive_temperature_segments'})
+                self.assertTrue(all(type(n) is int and n >= 0 for n in timing.values()))
+                self.assertEqual(timing['model_loads'], 1-i)
+                self.assertEqual(timing['recognition_attempts'], 1)
+                self.assertEqual(timing['segments'], 3)
+                self.assertEqual(timing['temperature_segments'], 2)
+                self.assertEqual(timing['positive_temperature_segments'], 1)
+                self.assertGreaterEqual(timing['recognition_ms'], 24)
+                self.assertGreaterEqual(timing['authorize_ms'], 19)
+                self.assertGreaterEqual(timing['exchange_ms'], timing['recognition_ms'])
+                self.assertGreaterEqual(timing['total_ms'], timing['exchange_ms'] + timing['authorize_ms'])
+
+    def test_timing_reset_on_denial(self):
+        with worker.Session('/fixture', {}, timing=True) as session:
+            session.process(list(packets(self.clip, 0, 2)), authorize=lambda:True, lease_expires=time.time()+290)
+            previous = session.last_timing
+            with self.assertRaisesRegex(worker.Failure, 'authorization'):
+                session.process(list(packets(self.clip, 1, 2)), authorize=lambda:False, lease_expires=time.time()+290)
+            self.assertIsNot(previous, session.last_timing)
+            self.assertEqual(session.last_timing['decode_ms'], 0)
+            self.assertEqual(session.last_timing['recognition_attempts'], 0)
 
     def test_warm_child_revocation_and_explicit_stop(self):
         self.infer_patch.stop()

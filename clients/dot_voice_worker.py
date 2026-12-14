@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import subprocess
 from threading import Lock, Thread
+from time import perf_counter_ns, process_time_ns
 from concurrent.futures import Future
 
 
@@ -28,6 +29,40 @@ RATE = 16000
 MAX_SECONDS = 2700
 MAX_PART_SECONDS = MAX_SECONDS // 20 + 2
 DECODE_TIMEOUT = 30
+
+
+_CHILD_CLOCKS = ('model', 'model_cpu', 'recognition', 'recognition_cpu')
+_CHILD_COUNTS = ('model_loads', 'recognition_attempts', 'segments', 'temperature_segments',
+                 'positive_temperature_segments')
+_LOCAL_CLOCKS = ('total', 'authorize', 'assemble', 'decode', 'exchange')
+
+
+def _measure(metrics, stage, operation, *args):
+    """Accumulate nanoseconds over confirmed retries. CPU spans child threads."""
+    if metrics is None:
+        return operation(*args)
+    start = perf_counter_ns()
+    if stage in _CHILD_CLOCKS:
+        cpu = process_time_ns()
+    try:
+        return operation(*args)
+    finally:
+        metrics[stage] += perf_counter_ns() - start
+        if stage in _CHILD_CLOCKS:
+            metrics[stage + '_cpu'] += process_time_ns() - cpu
+
+
+def _segment_text(segments, metrics):
+    # Positive final temperature is observable, the number of decoder retries
+    # is not. Never keep a segment or its tokens in diagnostics.
+    for segment in segments:
+        if metrics is not None:
+            metrics['segments'] += 1
+            temperature = getattr(segment, 'temperature', None)
+            if type(temperature) in (float, int) and 0 <= temperature <= 1:
+                metrics['temperature_segments'] += 1
+                metrics['positive_temperature_segments'] += int(temperature > 0)
+        yield segment.text.strip()
 
 
 def _assemble(chunks, index, total):
@@ -114,7 +149,7 @@ def _load_model(folder, hashes):
                          num_workers=1, local_files_only=True)
 
 
-def _recognize(model, pcm, language):
+def _recognize(model, pcm, language, metrics=None):
     import numpy as np
     audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768
     # Remove only leading/trailing silence. Keep quiet gaps between speakers.
@@ -126,7 +161,7 @@ def _recognize(model, pcm, language):
     try:
         segments, _ = model.transcribe(audio, language=language, beam_size=5,
                                        condition_on_previous_text=False, vad_filter=False)
-        text = ' '.join(segment.text.strip() for segment in segments).strip()
+        text = ' '.join(_segment_text(segments, metrics)).strip()
     except OSError as exc:
         # Only a confirmed local resource error, never an ambiguous pipe failure.
         if exc.errno == errno.EAGAIN:
@@ -136,29 +171,34 @@ def _recognize(model, pcm, language):
     return text
 
 
-def _child(incoming, outgoing, folder, hashes, language):
+def _child(incoming, outgoing, folder, hashes, language, timing):
     """A single invocation owns this process. Retain no part or text between calls."""
     model = None
     wait = MAX_LEASE_SECONDS
     try:
         while incoming.poll(wait):
             sequence, deadline, pcm = incoming.recv()
+            metrics = dict.fromkeys(_CHILD_CLOCKS + _CHILD_COUNTS, 0) if timing else None
             stage = 'model'
             text = ''
             try:
                 _remaining(deadline)
                 if model is None:
-                    model = _load_model(folder, hashes)
+                    if timing:
+                        metrics['model_loads'] += 1
+                    model = _measure(metrics, 'model', _load_model, folder, hashes)
                 _remaining(deadline)
                 stage = 'recognition'
-                text = _recognize(model, pcm, language)
+                if timing:
+                    metrics['recognition_attempts'] += 1
+                text = _measure(metrics, 'recognition', _recognize, model, pcm, language, metrics)
                 _remaining(deadline)
                 stage = None
             except Failure as exc:
                 stage = str(exc)
             except Exception:
                 pass  # Never send exception details or PCM to the controller.
-            outgoing.send((sequence, stage, text if not stage else ''))
+            outgoing.send((sequence, stage, text if not stage else '', metrics))
             del pcm, text
             if stage and stage != 'recognition_resource':
                 return
@@ -185,6 +225,7 @@ class _Recognizer:
     def __init__(self, config):
         self.config = config
         self.child = self.outgoing = self.incoming = None
+        self.metrics = None
         self.sequence = 0
         self.deadline = None
         self.lock = Lock()
@@ -245,9 +286,13 @@ class _Recognizer:
             pump = Thread(target=_exchange, args=(self.outgoing, self.incoming, request, frame), daemon=True)
             pump.start()
         try:
-            sequence, error, text = frame.result(timeout=_remaining(deadline))
+            sequence, error, text, metrics = frame.result(timeout=_remaining(deadline))
             _remaining(deadline)
             _require(sequence == self.sequence, 'incomplete_frame')
+            if self.metrics is not None:
+                for key in _CHILD_CLOCKS + _CHILD_COUNTS:
+                    if isinstance(metrics, dict) and type(metrics.get(key)) is int:
+                        self.metrics[key] += metrics[key]
             if error:
                 raise Failure(error)
             return text
@@ -269,10 +314,16 @@ class Session:
 
     authorize() must verify the original live invocation and return exactly True.
     Only confirmed transient local failures can reuse an already verified part.
+    Opt into last_timing with timing=True. Read after polling, before next submit.
+    exchange_ms contains child model and recognition time (including iteration).
+    CPU time counts all child threads. Missing child replies have no child timings.
+    total_ms excludes fetch before submit, controller polling and report latency.
     """
-    def __init__(self, model_dir, verified_hashes, language=None):
+    def __init__(self, model_dir, verified_hashes, language=None, *, timing=False):
         _require(language in (None, 'he', 'en'), 'language')
-        self._recognizer = _Recognizer((model_dir, dict(verified_hashes), language))
+        self._timing = timing is True
+        self.last_timing = None
+        self._recognizer = _Recognizer((model_dir, dict(verified_hashes), language, self._timing))
         self.pipeline = TranscriptionPipeline()
         self._decoded_samples = 0
         self.failed = False
@@ -302,6 +353,7 @@ class Session:
 
     def submit(self, chunks, *, lease_expires, authorize):
         _require(self._lock.acquire(False), 'busy')
+        self.last_timing = None
         try:
             deadline = self.pipeline.lease_deadline(lease_expires)
             _require(callable(authorize), 'authorization')
@@ -316,13 +368,20 @@ class Session:
         return self.submit(chunks, lease_expires=lease_expires, authorize=authorize).poll(MAX_LEASE_SECONDS)
 
     def _process(self, chunks, deadline, authorize):
+        metrics = None
+        if self._timing:
+            started = perf_counter_ns()
+            metrics = dict.fromkeys(_LOCAL_CLOCKS + _CHILD_CLOCKS + _CHILD_COUNTS, 0)
+            self._recognizer.metrics = metrics
+            check = authorize
+            authorize = lambda: _measure(metrics, 'authorize', check)
         try:
             index = self.completed + len(self.gaps)
             _require(not self.failed and not self.pipeline.closed and not self._recognizer.closed, 'closed')
             self.failed = True
             authorize_assembly(chunks, authorize, deadline)
             try:
-                data, part = _assemble(chunks, index, self.pipeline.total)
+                data, part = _measure(metrics, 'assemble', _assemble, chunks, index, self.pipeline.total)
             except Failure:
                 raise
             except Exception:
@@ -333,13 +392,14 @@ class Session:
                 stage = 'decode'
                 try:
                     if pcm is None:
-                        pcm = _decode(data, limit)
+                        pcm = _measure(metrics, 'decode', _decode, data, limit)
                         count = len(pcm) // 2
                         _require(abs(count*1000/RATE-(part.end_ms-part.start_ms)) <= 1, 'duration')
                         _require(self._decoded_samples + count <= RATE * MAX_SECONDS, 'duration')
                         self._decoded_samples += count
                     stage = 'recognition'
-                    return Attempt(_infer(pcm, self._recognizer, limit), len(pcm)//2)
+                    text = _measure(metrics, 'exchange', _infer, pcm, self._recognizer, limit)
+                    return Attempt(text, len(pcm)//2)
                 except Failure:
                     raise
                 except Exception:
@@ -352,4 +412,11 @@ class Session:
         finally:
             if self.failed or self.pipeline.closed:
                 self._recognizer.close(abort=self.failed)
+            if metrics is not None:
+                self._recognizer.metrics = None
+                metrics['total'] = perf_counter_ns() - started
+                # Explicit numeric allowlist, no IDs, offsets or absolute times.
+                self.last_timing = {key + '_ms': metrics[key] // 1_000_000
+                                    for key in _LOCAL_CLOCKS + _CHILD_CLOCKS}
+                self.last_timing.update({key: metrics[key] for key in _CHILD_COUNTS})
             self._lock.release()

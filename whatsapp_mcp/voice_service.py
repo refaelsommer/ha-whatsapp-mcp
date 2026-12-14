@@ -23,6 +23,32 @@ PAGE_CHARS = 6000
 READY_SECONDS = 120
 
 
+# Measure from the end of the last edit so slow writes cannot queue more writes.
+PREPARATION_EDIT_INTERVAL_SECONDS = 3.0
+
+
+class PreparationNotices:
+    """Per-job sampling of intermediate edits only. No delayed sends or cached grants."""
+    def __init__(self, verify, notify):
+        self.verify = verify
+        self.notify = notify
+        self.next_edit = {}
+
+    def __call__(self, event):
+        self.verify()
+        if not self.notify:
+            return
+        stage = event.stage
+        if stage not in ('download', 'split'):
+            raise ValueError('Unexpected preparation stage')
+        if 0 < event.measured < event.total and monotonic() < self.next_edit.get(stage, 0):
+            return
+        part, total = (event.measured, event.total) if stage == 'split' else (None, None)
+        self.notify(event.percent, stage=stage, part=part, total=total, gaps=0)
+        if event.measured:
+            self.next_edit[stage] = monotonic() + PREPARATION_EDIT_INTERVAL_SECONDS
+
+
 class VoiceJobs:
     """One bounded task per account, shared by identical polls only."""
     def __init__(self):
@@ -228,6 +254,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 if not staged:
                     return prepare(client, jid, mid)
                 announce('start')
+                preparation_notice = PreparationNotices(verify, notify)
                 last = -1
                 def received(count, total):
                     nonlocal last
@@ -235,11 +262,11 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                     step = event.percent - event.percent % PROGRESS_INCREMENT_PERCENT
                     if step > last:
                         last = step
-                        measured(event)
+                        preparation_notice(event)
                     if count == total:
                         announce('prepare')
                 def encoded(count, total):
-                    measured(MeasuredProgress('split', count, total))
+                    preparation_notice(MeasuredProgress('split', count, total))
                 clips = prepare(client, jid, mid, download_progress=received, encoded=encoded)
                 measured(MeasuredProgress('recognition', 0, len(clips)))
                 return clips

@@ -11,6 +11,37 @@ import voice_service as service
 import voice_window as window
 
 
+class PreparationNotices(unittest.TestCase):
+    def test_slow_edits_do_not_block_each_bucket(self):
+        clock = [100.]
+        sent = []
+        def notify(percent, **fields):
+            sent.append((fields['stage'], percent))
+            clock[0] += 4
+        check = Mock()
+        notice = service.PreparationNotices(check, notify)
+        with patch.object(service, 'monotonic', side_effect=lambda: clock[0]):
+            for phase, first in [('download', 0), ('split', 1)]:
+                for n in range(first, 21):
+                    notice(service.MeasuredProgress(phase, n, 20))
+        self.assertEqual(sent, [('download', 0), ('download', 5), ('download', 100),
+                                ('split', 5), ('split', 100)])
+        self.assertEqual(check.call_count, 41)
+
+    def test_slow_work_updates_and_revocation_during_suppression(self):
+        notify, check = Mock(), Mock()
+        notice = service.PreparationNotices(check, notify)
+        with patch.object(service, 'monotonic', return_value=1) as now:
+            notice(service.MeasuredProgress('split', 1, 20))
+            now.return_value += service.PREPARATION_EDIT_INTERVAL_SECONDS
+            notice(service.MeasuredProgress('split', 2, 20))
+            check.side_effect = RuntimeError('revoked')
+            with self.assertRaisesRegex(RuntimeError, 'revoked'):
+                notice(service.MeasuredProgress('split', 3, 20))
+        self.assertEqual(notify.call_count, 2)
+        self.assertEqual(check.call_count, 3)
+
+
 class VoiceJobs(unittest.TestCase):
     def test_staged_reports_keep_separate_sources_after_final_read(self):
         jobs = service.VoiceJobs()

@@ -12,6 +12,8 @@ Only after the actual hosted connector and bridge verify both pages of `check_au
 
 Submit only already released, ordered in-memory pages as a list or tuple. Lazy iterators still need authorization before iteration. Require exact online verification before decode, each retry and release. The last callback can serve as the pre-report check only when immediately followed by that report in the same execution with unchanged authorization, part and digest. Verify afresh after any intervening delay or yield. HA independently checks the report. Keep the pending handle across yields and service callbacks immediately. Record stage elapsed times without identifiers or media. Grok retains its HA transcription provider.
 
+For the [preparation and timing candidate](voice-performance.md#preparation-and-timing-candidate), intermediate download and splitting percentages may be skipped when work advances faster than edits. The first and last measured updates remain visible when delivery succeeds. Recognition still reports every completed part. Keep the installed protocol until the candidate passes host verification.
+
 ## Early status on Dot
 
 From 0.0.247, after an accepted owner start, check the live route, exact audio quote or direct audio reaction and explicit intent. For transcription or a translation that requires listening, make the first eligible audio call **before** attaching the private computer, loading the model or running the synthetic speech test. Use the same account-qualified `get_invocation_audio` with `progress_action="preflight"`, the original invocation fields and paired identity where applicable. Omit part, offsets, limits, digest and failure stage. Do not send notices for unrelated replies, ambiguous requests or mere mentions of audio.

@@ -234,7 +234,7 @@ function hosted(prefix,fault='') {
       }
       return {structuredContent:await o.call({progress_action:action,...rest})}
     }}
-  const run=bindVoiceWake({accepted,scope,route,tools,manifest,deadline:o.deadline,language:'he',
+  const input={accepted,scope,route,tools,manifest,deadline:o.deadline,language:'he',
     current:()=>active&&o.current(),signal:o.signal,translate:true,
     async attest(){
       order.push('attest')
@@ -261,8 +261,8 @@ function hosted(prefix,fault='') {
       active=false
       return {receipt:'synthetic',reactions:{'✅':'accepted'},action_state:'complete',
         lease_released:fault!=='uncertain'}
-    }})
-  return {run,stats,order,submitted:()=>submitted}
+    }}
+  return {run:bindVoiceWake(input),input,stats,order,submitted:()=>submitted}
 }
 for(const prefix of ['person_a__','person_b__','paired_phone__']){
   test(prefix+'overlaps public acquisition with attestation and binds one exact finish',{timeout:2000},async()=>{
@@ -295,3 +295,72 @@ test('preflight refusal returns only safe details before starting either prerequ
   assert.deepEqual(h.order,['preflight'])
   assert.equal(h.submitted(),0)
 })
+
+import {bindConnectedVoice} from '../../clients/dot_voice_connected.mjs'
+function connected(prefix,fault=''){
+  const h=hosted(prefix,fault)
+  const {input,stats,order}=h
+  const {accepted,route,tools}=input
+  accepted.checkpoint_revision=17
+  const host='private-fixture',installation={host,manifest,supervisorSha:bad,pythonSha:bad,
+    python:'/bin/fixture-python',bundle:'/private/fixture'}
+  let activeHost='desktop',proved,submitted=0
+  const connector={
+    ...tools,automation_assignments:tools.snapshot,automation_lease:tools.renew,
+    check_audio_playback:async args=>({structuredContent:await input.fixture(args)}),
+    [prefix+'invocation_finish']:async args=>{
+      submitted++
+      assert.deepEqual(args,{chat_jid:accepted.chat_jid,message_id:accepted.message_id,
+        executor_token:route.executor_token,epoch:1,text:'🤖 synthetic',release_lease:true,
+        checkpoint_revision:17,checkpoint:{synthetic:true},...(prefix==='paired_phone__'?
+          {account_ref:route.account_ref,generation_stamp:route.generation_stamp}:{})})
+      return {structuredContent:await input.finish(args.text)}
+    }}
+  const terminal={
+    currentHost:()=>activeHost,
+    attach:async id=>{
+      assert.equal(id,host)
+      assert.equal(order[0],'preflight')
+      activeHost=fault==='wrong-host'?'desktop':host
+    },
+    async exec_command({cmd,tty}){
+      assert.equal(activeHost,host)
+      for(const secret of [route.executor_token,accepted.chat_jid,accepted.event_ref,accepted.message_id])
+        assert.equal(cmd.includes(secret),false)
+      if(!tty) {
+        proved=await input.attest()
+        return {exit_code:0,output:proved.nonce()+'\n'+proved.nonce()+'\n'}
+      }
+      const [pin,language,width,expiry,limit,nonce,mode]=cmd.split(' ').slice(-7)
+      assert.equal(pin,manifest)
+      return proved.launch({op:'launch',mode,language,nonce,width:+width,
+        lease_expires:+expiry,deadline:+limit})
+    },
+    write_stdin:async({session_id,chars})=>{
+      assert.ok(!chars.includes(route.executor_token))
+      const r=await proved.exchange({op:'exchange',session_id,chars})
+      if(fault==='drift'&&stats.stops.length===2)activeHost='desktop'
+      return r
+    }}
+  return {run:bindConnectedVoice({...input,connector,installation,terminal,
+    checkpoint:()=>({checkpoint:{synthetic:true},checkpoint_revision:fault==='lane'?16:17})}),
+    submitted:()=>submitted,stats}
+}
+for(const prefix of ['person_a__','person_b__','paired_phone__']){
+  test('connected '+prefix+' binds provider, proof, original MCP source, translation and finish',{timeout:2500},async()=>{
+    const t=connected(prefix)
+    assert.equal((await t.run()).delivered,true)
+    assert.equal(t.submitted(),1)
+    assert.equal(t.stats.stops.length,2)
+    await assert.rejects(t.run(),/already_consumed/)
+  })
+}
+for(const fault of ['wrong-host','drift','lane','uncertain']){
+  test('connected caller prevents fallback or resend on '+fault,{timeout:2500},async()=>{
+    const t=connected('paired_phone__',fault)
+    await assert.rejects(t.run())
+    await assert.rejects(t.run(),/already_consumed/)
+    assert.equal(t.submitted(),fault==='uncertain'?1:0)
+    if(fault==='wrong-host')assert.deepEqual(t.stats.launches,[])
+  })
+}

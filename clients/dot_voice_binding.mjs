@@ -214,3 +214,16 @@ export function bindInvocationAudio({accepted,route,scope,tools,current,now=Date
   })
   return Object.freeze({preflight,call,renew})
 }
+
+// Public fixture carries binary only in structuredContent. Do not extract it
+// from an alternative text block or trust a conflicting metadata sibling.
+export async function readVoiceFixture(checkAudioPlayback,args) {
+  try {
+    check(keysForFixture(args))
+    return unpack(await checkAudioPlayback({byte_offset:args.byte_offset,byte_limit:PAGE}))
+  } catch { throw Error('public_fetch') }
+}
+function keysForFixture(args) {
+  return record(args) && [0,PAGE].includes(args.byte_offset) &&
+    exact(args,{byte_offset:args.byte_offset,byte_limit:PAGE})
+}

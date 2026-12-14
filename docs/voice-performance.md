@@ -378,3 +378,9 @@ A second isolated rehearsal kept the same installed service and caller. Dot was 
 | Cleanup confirmed | 85.366 | 0.189 |
 
 The cell took 24.333 seconds. Inside the runner, public proof took 5.598 seconds and mock short processing took 12.263 seconds. These two intervals include service readiness. Both exact anchors and closures passed again. Mock revocation withheld delivery. No live account calls occurred. The pre-cell interval accounted for 71.5% of the observed wait. The 23.987 seconds between operations has no narrower attribution. A future hosted adapter should bring pin verification and independent public acquisition into one retained cell while requiring both checks before launching either process. Measure separate time to first tool, attachment, admission and final delivery on a real wake.
+
+### Scheduling trial with overlapping checks
+
+Using the same retained synthetic installation on December 14, the 1.452 s local pin check overlapped 1.451 s of the 4.128 s public sample fetch. The measured staging step took 0.582 s, runner 20.643 s and cleanup 7.376 s. The whole successful cell took 32.730 s. Both anchors matched and mock delivery was refused on revocation.
+
+The total from coordination notice to confirmed cleanup was 270.335 s, including 237.605 s before that successful cell. The desktop was initially selected, reattachment took 4.120 s and the first preparation attempt used an incorrect path for the retained dependency index. It stopped before staging or running the service. Only the corrected attempt launched the rehearsal. This differs from the already-attached warm trial and does not establish a speedup. The [connected caller](voice-progress.md#connected-owner-caller-candidate) uses explicit private paths and requires host verification before launching the service.

@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 15, 2026 · 0.0.257 candidate
+
+- [x] Reproduced repeated owner dispatch after acceptance and tested delayed claims, failures, restart and explicit resend offline.
+- [ ] Verify installed version and correlate the next ordinary slow wake using [dispatch timings](invocation-triggers.md#owner-dispatch). The historical delay remains unattributed.
+
 ## December 15, 2026 · 0.0.256 deployment
 
 - [x] All five [release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49576814807) passed on `895c6c31`, including AMD64 and ARM64. The update requested an app backup. HA reported installed version 0.0.256 with no update in progress. Queues were idle immediately before and after. Three accounts returned through the connector and appeared logged in. The active responder stayed Grok.

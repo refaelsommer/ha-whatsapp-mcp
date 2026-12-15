@@ -191,3 +191,5 @@ def publish(accounts, ref, marker, event_ref, slack, *, generation=None):
             if origin:
                 payload.update(requester_identity(ref,generation,origin[0],'owner',None,owner[0],event_ref))
     post_webhook(url,secret,payload)
+    if event_ref and payload.get('caller_kind') == 'owner':
+        return 'grok_accepted'

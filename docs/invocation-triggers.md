@@ -1,5 +1,13 @@
 # Manage invocation names and reactions
 
+## Owner dispatch
+
+Starting with 0.0.257, a new queued owner source triggers an immediate eligibility check. Existing queue order, activation, lease, journal and expiry checks still apply. A Grok HTTP 2xx or validated Slack success stops the 45-second automatic retry for that exact attempt across restarts. Transport acceptance does not prove execution. The source stays in the queue until normal completion or expiry. If accepted but unclaimed, reconcile with the responder before using the dashboard resend. A late response cannot cancel an explicit resend.
+
+A rejection, timeout or crash before durable acknowledgment can still produce another wake with the same reference. Keep the existing source deduplication and single reservation. Member delivery is unchanged.
+
+For a slow start correlate the short SHA-256 event hash across `owner_dispatch` stages (queued, dispatch, accepted, start_handler) and Grok `owner_webhook`. Compare source time, enqueue, attempt number, POST start, send, HTTP status and duration, and start-handler entry in UTC milliseconds. A gap after HTTP acceptance and before start includes downstream scheduling and return transit. It cannot identify one component alone. No message body, raw reference, endpoint or credential is required.
+
 ## Editing dashboard lists
 
 Version 0.0.256 keeps add and delete errors inside the existing popup for names, reactions and chat IDs. Correct a duplicate in place or cancel to return to the same filtered list. If the save cannot be confirmed, refresh the list before submitting again. The browser requests JSON for these forms and refreshes only after a confirmed save. Existing form tokens, account generation and server validation remain required.

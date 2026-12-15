@@ -41,6 +41,7 @@ class InvocationSourceSocket:
 
     def __init__(self, sock, accounts, ref, generation, on_source=None, queue_routes=None, member_provider=None):
         self.member_provider = member_provider
+        self.queue_dirty = False
         self.queue_routes = queue_routes or {}
         self.sock = sock
         self.on_source = on_source
@@ -127,6 +128,10 @@ class InvocationSourceSocket:
             print('Invocation source recording unavailable', flush=True)
             return b''
         if inserted:
+            if chat in self.queue_routes:
+                from invocation_queue import trace_wake
+                self.queue_dirty = True
+                trace_wake(event_ref, "queued", source_ms=int(source.timestamp()*1000))
             self.pending_refs = {k:v for k,v in self.pending_refs.items() if v[1]>=now-INVOCATION_WINDOW_SECONDS}
             self.pending_refs[event_ref] = (chat, now)
         if inserted and self.on_source:

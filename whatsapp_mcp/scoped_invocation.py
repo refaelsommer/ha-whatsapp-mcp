@@ -407,6 +407,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         entered = time.time_ns() // 1_000_000
         exact_event = None
         if name == START and 'event_ref' in args:
+            from invocation_queue import trace_wake
+            trace_wake(args['event_ref'], "start_handler", entered_ms=entered)
             if 'chat_jid' in args or 'message_id' in args:
                 raise ValueError('Choose one invocation source')
             with closing(approvals.accounts.connect()) as db:

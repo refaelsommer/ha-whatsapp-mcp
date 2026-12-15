@@ -74,7 +74,8 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         def slack():
             if event_ref is None:
                 return post_signal(url, text, bot_token, channel)
-            return post_signal(url, text, bot_token, channel, event_ref)
+            post_signal(url, text, bot_token, channel, event_ref)
+            return "dot_accepted"
         if routing:
             import responder
             return responder.publish(*routing,text,event_ref,slack,generation=getattr(event_socket,'generation',None))
@@ -124,15 +125,22 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         except OSError:
             break
         if (account_label is not None and isinstance(event_socket, InvocationSourceSocket)
-                and time.monotonic() - last_queue_poll >= QUEUE_POLL_SECONDS):
+                and (event_socket.queue_dirty or time.monotonic() - last_queue_poll >= QUEUE_POLL_SECONDS)):
+            event_socket.queue_dirty = False
             last_queue_poll = time.monotonic()
-            from invocation_queue import next_wake
+            from invocation_queue import accept_wake, next_wake, trace_wake
             for responder in set(event_socket.queue_routes.values()):
                 try:
-                    item = next_wake(event_socket.accounts,responder,event_socket.ref,event_socket.generation)
+                    scope = (event_socket.accounts, responder, event_socket.ref, event_socket.generation)
+                    ticket = {}
+                    item = next_wake(*scope, ticket=ticket)
                     if item:
                         chat, ref = item
-                        publish(invocation_marker(account_label, [registry.register(chat)]), ref)
+                        trace_wake(ref, 'dispatch', attempt=ticket['attempt'], queued_ms=ticket['queued_ms'])
+                        outcome = publish(invocation_marker(account_label, [registry.register(chat)]), ref)
+                        if outcome in ('grok_accepted', 'dot_accepted'):
+                            recorded = accept_wake(*scope, ref, ticket=ticket)
+                            trace_wake(ref, outcome, recorded=recorded)
                 except (ValueError, RuntimeError, OSError, HTTPException, SlackRejected, sqlite3.Error):
                     print("Queued invocation wake pending", flush=True)
         if dispatcher is not None and time.monotonic() - last_invocation >= INVOCATION_POLL_SECONDS:

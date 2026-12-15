@@ -5,6 +5,7 @@ import json
 import logging
 import sqlite3
 import subprocess
+import time
 from typing import NamedTuple, Optional, Tuple
 
 from invocation_identity import LANE_CHILD_ACTION, QUEUE_ACTION_MATCH, UNCERTAIN_LANE_CHILD, invocation_action_key
@@ -17,8 +18,10 @@ def install(db):
         account TEXT NOT NULL, generation TEXT NOT NULL, chat TEXT NOT NULL,
         action TEXT NOT NULL UNIQUE, event_ref TEXT NOT NULL, deadline INTEGER NOT NULL,
         next_wake INTEGER NOT NULL DEFAULT 0)""")
-    if "resend_version" not in {row[1] for row in db.execute("PRAGMA table_info(invocation_queue)")}:
-        db.execute("ALTER TABLE invocation_queue ADD COLUMN resend_version INTEGER NOT NULL DEFAULT 0")
+    columns = {row[1] for row in db.execute("PRAGMA table_info(invocation_queue)")}
+    for column in ('resend_version', 'wake_attempt', 'queued_ms'):
+        if column not in columns:
+            db.execute(f"ALTER TABLE invocation_queue ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_lanes (
         lane TEXT PRIMARY KEY, responder TEXT NOT NULL, account TEXT NOT NULL,
         generation TEXT NOT NULL, chat TEXT NOT NULL, UNIQUE(responder,account,generation,chat))""")
@@ -43,11 +46,12 @@ def enqueue(db, responder, account, generation, chat, action, ref, deadline):
     db.execute('DELETE FROM emptied_invocations WHERE deadline < unixepoch()')
     if was_emptied(db, action):
         return
-    db.execute(f"""INSERT INTO invocation_queue AS q(responder,account,generation,chat,action,event_ref,deadline)
-        VALUES(?,?,?,?,?,?,?) ON CONFLICT(action) DO UPDATE SET
-        event_ref=excluded.event_ref, deadline=excluded.deadline, next_wake=0
-        WHERE NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH})""",
-        (responder, account, generation, chat, action, ref, deadline))
+    db.execute(f"""INSERT INTO invocation_queue AS q(responder,account,generation,chat,action,event_ref,deadline,queued_ms)
+        VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(action) DO UPDATE SET
+        event_ref=excluded.event_ref, deadline=excluded.deadline, next_wake=0,
+        queued_ms=excluded.queued_ms, wake_attempt=0
+        WHERE q.event_ref!=excluded.event_ref AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH})""",
+        (responder, account, generation, chat, action, ref, deadline, time.time_ns() // 1_000_000))
 
 
 def was_emptied(db, action):
@@ -371,7 +375,40 @@ def use_chat_lanes(db, responder):
         "SELECT 1 FROM invocation_lanes WHERE responder=? LIMIT 1", (responder,)).fetchone())
 
 
-def next_wake(accounts, responder, account, generation):
+def trace_wake(event_ref, stage, **fields):
+    if not isinstance(event_ref, str) or not event_ref:
+        return
+    try:
+        print(json.dumps(dict(event='owner_dispatch', event_hash=hashlib.sha256(event_ref.encode()).hexdigest()[:16],
+                              stage=stage, at_ms=time.time_ns() // 1_000_000, **fields)), flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+def _schedule(db, action, now, ticket):
+    # The timer recovers an unacknowledged attempt, never an accepted POST.
+    db.execute('UPDATE invocation_queue SET next_wake=?,wake_attempt=wake_attempt+1 WHERE action=?',
+               (now + QUEUE_REWAKE_SECONDS, action))
+    if ticket is not None:
+        seq, version, attempt, queued, due = db.execute(
+            'SELECT seq,resend_version,wake_attempt,queued_ms,next_wake FROM invocation_queue WHERE action=?',
+            (action,)).fetchone()
+        ticket.update(seq=seq, version=version, attempt=attempt, queued_ms=queued or None, due=due)
+
+
+def accept_wake(accounts, responder, account, generation, event_ref, *, ticket):
+    """Keep the FIFO entry for start. Only acknowledge this exact outbound attempt."""
+    with closing(accounts.connect()) as db, db:
+        return db.execute(f"""UPDATE invocation_queue AS q SET next_wake=deadline+1
+            WHERE responder=? AND account=? AND generation=? AND event_ref=?
+            AND seq=? AND resend_version=? AND wake_attempt=? AND next_wake=?
+            AND deadline>=unixepoch()
+            AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH})""",
+            (responder, account, generation, event_ref, ticket['seq'], ticket['version'],
+             ticket['attempt'], ticket['due'])).rowcount == 1
+
+
+def next_wake(accounts, responder, account, generation, *, ticket=None):
     from context_repository import awaiting_activation
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -384,7 +421,7 @@ def next_wake(accounts, responder, account, generation):
             _prune_queue(db, responder)
             for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
                 if (ref,gen) == (account,generation):
-                    db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now + QUEUE_REWAKE_SECONDS,action))
+                    _schedule(db, action, now, ticket)
                     return chat,event_ref
             return None
         row = head(db, responder)
@@ -396,7 +433,7 @@ def next_wake(accounts, responder, account, generation):
             (responder,now,responder)).fetchone():
             return None
         # A crash or lost Slack acknowledgment can repeat a wake, never a reservation.
-        db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now + QUEUE_REWAKE_SECONDS,row[3]))
+        _schedule(db, row[3], now, ticket)
         return row[2], row[4]
 
 def chat_heads(db, responder, now):

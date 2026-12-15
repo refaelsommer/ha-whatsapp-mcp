@@ -1,3 +1,7 @@
+## 0.0.257
+
+- Stop automatic owner wake repeats after confirmed acceptance. Check newly queued work immediately and record dispatch timings without message content.
+
 ## 0.0.256
 
 - Show list errors inside the dashboard popup and keep the entered trigger available for correction.

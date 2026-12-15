@@ -10,6 +10,12 @@
 - [x] All five [Linux release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49488478915) passed at `19504a1c`, including packaged AMD64 and ARM64. The same candidate on the private hosted worker transcribed a synthetic 420 s recording in one job using seven checked pages. All three anchors matched with zero edits in 940 words. Recognition took 62.734 s and local completion took 72.591 s. The 5,229-character result reached the mock output.
 - [ ] Verify actual full-length WhatsApp delivery separately when Dot is assigned. Do not switch responders for this check.
 
+## Multipart duration
+
+The multipart encoder distributes the full decoded recording across at most 20 parts. A 19:36 note averages 58.8 seconds per part. A 45:00 note averages 135 seconds, with up to two seconds of variation for pause selection. The final part ends at the last sample. Preserve the 800 MiB source and 2,700-second duration limits. Each multipart Ogg is bounded at 500 KiB. Follow the returned byte offsets through each part and verify its digest before advancing. Check contiguous timestamps and final duration before claiming complete coverage.
+
+The 0.0.253 synthetic test `python3 -B tests/single_app/check_voice_audio.py -k independent_blocks_cover_entire_voice_once` verified exact total decoded sample counts through 45 minutes. It does not exercise responder inference or delivery.
+
 ## Local transcription progress
 
 **0.0.252.** Verify hosted discovery first. Grok owner invocations use the original account’s `get_invocation_audio` and Grok’s private Faster-Whisper only. No HA Whisper fallback or second recognizer. Preflight once on the accepted fence. Require `state=preflight` and `notice_confirmed=true`. For Grok this initializes downloading at zero. Preserve private runtime checks. Validate both pages of the synthetic `check_audio_playback` control with `byte_limit=196608` on Grok as well as Dot. Use the [whole-note protocol](#whole-voice-notes) with staged reads, two verifications per part and ordered recognized reports. Grok suppresses automatic Dot part notices and supplies measured progress separately. Never mix these with Dot’s automatic notices. A failed local job receives an honest original finish, never a partial success.

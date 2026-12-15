@@ -421,7 +421,9 @@ class InvocationProviderTests(unittest.TestCase):
                 self._exercise_owner_finish(prefix)
 
     def test_dense_note_single_original_reply(self):
-        self._exercise_owner_finish('person_a', dense=True)
+        for size in (6988, 8189, 8190, 8191):
+            with self.subTest(transcript_codepoints=size):
+                self._exercise_owner_finish('person_a', dense=size)
 
     def _exercise_owner_finish(self, prefix, dense=False):
         from datetime import datetime, timezone
@@ -583,7 +585,9 @@ class InvocationProviderTests(unittest.TestCase):
                     workers = SimpleNamespace(voice_jobs=jobs, running={ref:worker})
                     catalog = CloudCatalog([bind(endpoint, dict(profile,token='a'*64),
                         SimpleNamespace(accounts=accounts,root=root), library, workers=workers)])
-                    transcript = 'begin ' + 'א' * 6978 + ' end'
+                    sample = 'שלום world 😀\n'
+                    transcript = 'begin ' + (sample * dense)[:dense-10] + ' end'
+                    self.assertEqual(len(transcript),dense)
                     final.update(text='🤖 ' + transcript, release_lease=True)
                     def finish(**changes):
                         return catalog.call_tool(f'{prefix}__invocation_finish', dict(final,**changes))
@@ -606,11 +610,19 @@ class InvocationProviderTests(unittest.TestCase):
                     self.assertFalse(jobs.whole_note_completed(ref,worker,'generation',chat,'different'))
                     self.assertFalse(jobs.whole_note_completed(ref,object(),'generation',chat,event_ref))
                     self.assertFalse(jobs.whole_note_completed(ref,worker,'generation','other',event_ref))
-                    result = finish()['structuredContent']
+                    # A later message makes the actual owner finish quote the invocation.
+                    with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(
+                            returncode=0,stdout='{"verified":true,"later_message":true}')):
+                        if dense > 8190:
+                            with self.assertRaises(ValueError):
+                                finish(text=transcript)
+                            self.assertFalse(any(c.args[0]=='send_message' for c in send.call_args_list))
+                            return
+                        result = finish(text=transcript)['structuredContent']
                     self.assertTrue(result['lease_released'])
                     self.assertEqual(result['receipt'],'sent')
                     self.assertEqual([c.args[1] for c in send.call_args_list if c.args[0]=='send_message'],
-                                     [dict(recipient=chat,text=final['text'])])
+                                     [dict(recipient=chat,text=final['text'],reply_to='source')])
                     return
                 for first_dispatch in (True, False):
                     submitted = dict(final,text='  Final') if first_dispatch else dict(final,release_lease=True)

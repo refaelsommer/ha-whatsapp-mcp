@@ -28,7 +28,9 @@ class Contract(unittest.TestCase):
 
     def test_single_reply_frames(self):
         digest = '1'*64
-        for text in ('a'*6988, 'א'*6988, 'a'+'😀'*8189):
+        mixed = 'שלום world 😀\n' * 700
+        for text in ('a'*6988, 'א'*6988, 'a'+'😀'*8189,
+                     *(mixed[:size] for size in (6988, 8189, 8190))):
             with self.subTest(length=len(text)):
                 port = note.Port('a'*32, int(time.time())+300)
                 frames, output = [], bytearray()

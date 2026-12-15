@@ -1,5 +1,14 @@
 # Single-app WhatsApp MCP migration
 
+## December 15, 2026 · 0.0.256 deployment
+
+- [x] All five [release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49576814807) passed on `895c6c31`, including AMD64 and ARM64. The update requested an app backup. HA reported installed version 0.0.256 with no update in progress. Queues were idle immediately before and after. Three accounts returned through the connector and appeared logged in. The active responder stayed Grok.
+- [x] Checked both deployed trigger popups read-only. Isolated Chromium tests exercised duplicate errors, network failures and successful saves in English and Hebrew at 360 and 1280 px. Simulated owner lifecycle tests cover all ten slots and delayed receipts.
+- [x] Paused Dot native instructions matched MCP backups for the responder (r88), change watcher (r21) and daily schedule (r25). Existing seven-minute support and the two scheduled audio checks accept .256. Dot discovery still lacked local terminal progress and video tools. Keep server-managed notices under server control.
+- [ ] Grok acknowledged the contract and reported schedule references 21 and 25. Check the newly saved Grok responder, rollback, runtime and wrapper snapshots independently before restoring. The earlier watcher backup still expected revision 18.
+- [ ] Confirm live handset ordering and a [terminal transcription notice](voice-progress.md#terminal-transcription-notices) separately from responder installation. No private recordings or test messages were sent during deployment.
+
+
 **0.0.255.** [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.

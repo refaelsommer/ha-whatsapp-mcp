@@ -1,6 +1,6 @@
 # Message fidelity for Dot
 
-**0.0.256 candidate.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
+**0.0.256.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
 
 **0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 

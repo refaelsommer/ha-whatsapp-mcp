@@ -10,6 +10,14 @@
 - [x] All five [Linux release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49488478915) passed at `19504a1c`, including packaged AMD64 and ARM64. The same candidate on the private hosted worker transcribed a synthetic 420 s recording in one job using seven checked pages. All three anchors matched with zero edits in 940 words. Recognition took 62.734 s and local completion took 72.591 s. The 5,229-character result reached the mock output.
 - [ ] Verify actual full-length WhatsApp delivery separately when Dot is assigned. Do not switch responders for this check.
 
+## Proposed owner video transcription
+
+Pending scope approval. Version 0.0.254 binds invocation audio only to an available audio quote or direct audio reaction. Do not route videos to this tool or enable a fallback.
+
+- [ ] Specify explicit transcription intent for a verified video quote, direct reaction or owner-authored video caption. Bind the exact source and media type at start and recheck on every operation. Reject ambiguous targets and preserve existing audio-only checks.
+- [ ] Verify isolated audio extraction, missing audio and malformed containers. Test the proposed 800 MiB, 2,700 s and 20 variable-length part limits. Confirm progress, retry hints, digests, continuous coverage and original-chat delivery.
+- [ ] Verify local-only recognition and both responder contracts before rollout. Record the actual version, schema and failure codes after validation.
+
 ## Multipart duration
 
 The multipart encoder distributes the full decoded recording across at most 20 parts. A 19:36 note averages 58.8 seconds per part. A 45:00 note averages 135 seconds, with up to two seconds of variation for pause selection. The final part ends at the last sample. Preserve the 800 MiB source and 2,700-second duration limits. Each multipart Ogg is bounded at 500 KiB. Follow the returned byte offsets through each part and verify its digest before advancing. Check contiguous timestamps and final duration before claiming complete coverage.

@@ -93,13 +93,13 @@ class CloudListener(unittest.TestCase):
             self.assertIn('error',call('check_audio_playback',path='private'))
             for hidden in ('person_a__transcribe_message','person_a_on_person_b__transcribe_message'):
                 self.assertIn('error',call(hidden))
-            for name in voice_outcome.INVOCATION_TOOLS:
-                server.dot = name not in voice_outcome.DIRECT
-                catalog.call_tool.reset_mock()
-                self.assertIn('error',call(name))
-                catalog.call_tool.assert_not_called()
-                server.dot = not server.dot
-                if server.dot:
+            for server.dot in (False, True):
+                for name in voice_outcome.HA_INVOCATION:
+                    catalog.call_tool.reset_mock()
+                    self.assertIn('error',call(name))
+                    catalog.call_tool.assert_not_called()
+            for name in voice_outcome.DIRECT:
+                for server.dot in (False, True):
                     for body,expected in [
                             (dict(state='authorized'), 'authorized'),
                             (dict(state='reported'), 'reported'),

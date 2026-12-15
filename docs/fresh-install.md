@@ -1,6 +1,6 @@
 # Install WhatsApp MCP and connect a responder
 
-**Unreleased 0.0.253.** [Dot seven-minute candidate](voice-progress.md#dot-seven-minute-candidate) extends only native owner staged reads with window one. Preserve 0.0.252 for Grok and paired routes. Do not activate the app or responder separately.
+**0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
 
 For 0.0.251 [original audio retrieval](message-fidelity.md#retrieve-an-original-recording), refresh the connector and check for `byte_offset` and `byte_limit` on `get_approved_chat_media`. Verify a complete synthetic transfer through the intended client before choosing a larger page size.
 

@@ -1,6 +1,15 @@
 # Single-app WhatsApp MCP migration
 
-**Unreleased 0.0.253.** [Dot seven-minute candidate](voice-progress.md#dot-seven-minute-candidate) extends only native owner staged reads with window one. Preserve 0.0.252 for Grok and paired routes. Do not activate the app or responder separately.
+**0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
+
+## December 15, 2026 · Seven-minute Dot rollout
+
+- [x] [Five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49488478915) passed on app source `19504a1c`. Main `8c2a88ab` adds the corrected instruction planner with identical app source.
+- [x] Supervisor verified the app backup and 0.0.253 started. The dashboard showed empty queues before and after. The connector returned the same Grok assignment and three pins. Dot remained paused throughout.
+- [x] Hosted synthetic 420-second recognition passed. Check [staging and delivery limits](voice-progress.md#dot-seven-minute-candidate).
+- [x] [Main checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49491819930) passed. Dot verified the installed worker, native instructions and matching portable r84 after the coordinated single-writer save while paused. The scheduler has no atomic version precondition. No Grok lease or switch was used.
+- [x] Both responders received the release contract. Grok acknowledged mailbox receipt.
+- [ ] Verify Grok’s independent runtime readback and a live full-length Dot reply separately. Wait for owner selection and completed handoff before a Dot test.
 
 ## December 15, 2026 · Grok local transcription
 

@@ -1,4 +1,4 @@
-## 0.0.253 · Unreleased
+## 0.0.253
 
 - Extend native Dot owner single-job transcription above 300 through 420 seconds. Keep the existing five-minute limits, Grok and paired behavior. Require coordinated responder rollout.
 

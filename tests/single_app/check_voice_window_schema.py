@@ -1,4 +1,4 @@
-"""Offline checks for Dot's optional staged audio read window."""
+"""Offline checks for the optional staged audio read window."""
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -30,9 +30,11 @@ class VoiceWindowSchema(TestCase):
                                  ['integer', 1, 8, 1])
                 if name.startswith('paired_phone__'):
                     self.assertTrue({'account_ref', 'generation_stamp'} <= set(schema['required']))
+                self.assertIn(name, discovered)
+            elif name.endswith(('__transcribe_invocation_audio','__transcribe_message')):
                 self.assertNotIn(name, discovered)
                 with self.assertRaises(ValueError):
-                    grok.call_tool(name, dict(progress_action='read', window=2))
+                    grok.call_tool(name, {})
             else:
                 self.assertNotIn('window', schema['properties'])
         host.call_tool.assert_not_called()

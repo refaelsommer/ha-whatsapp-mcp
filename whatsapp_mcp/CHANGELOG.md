@@ -1,5 +1,7 @@
 ## 0.0.256
 
+- Catch up a missing 👀 before 🤔 when owner start wins the receipt race on a linked account. Preserve single-attempt delivery and the existing ✅ delay.
+
 - Report a localized completion, cancellation or bounded failure reason on the current audio notice. Reject conflicting transcription restarts.
 
 ## 0.0.255

@@ -3,11 +3,12 @@ from contextlib import closing
 from hashlib import sha256
 from threading import BoundedSemaphore
 import time
+import sqlite3
 
 from keyed_locks import KeyedLocks
 from invocation_provider import mark_reply_ready
 from invocation_feedback import InvocationTyping, start_receipt_worker
-from invocation_timing import OWNER_RECEIPT_WORKERS
+from invocation_timing import OWNER_RECEIPT_WORKERS, READY_REACTION_GAP_SECONDS
 from invocation_identity import fenced_action, invocation_action_key
 
 
@@ -27,12 +28,19 @@ class InvocationSession:
     def reaction_lock(self, generation, chat):
         return _reaction_order.for_key((self.ref, generation, chat))
 
-    def claim_receipt(self, action, failed=False):
+    def claim_receipt(self, action, failed=False, *, starting=None):
         """One durable claim across the first-chat socket and ordinary scoped tool."""
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
-            if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
+            # Background workers must never overwrite thinking. Only the fresh
+            # reservation holder can fill a missed receipt before its own thinking.
+            delivery = db.execute('SELECT automation,epoch,state FROM invocation_delivery WHERE action=?',
+                                  (action,)).fetchone()
+            if starting is None:
+                if delivery is not None:
+                    return False
+            elif failed or delivery is None or tuple(delivery) != (*starting, 'starting'):
                 return False
             # Before both transports shared this claim, the fixed notice journal
             # alone could hold an accepted or uncertain receipt or a later phase.
@@ -96,6 +104,14 @@ class InvocationSession:
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with self.reaction_lock(generation, chat):
+                if event and getattr(self.provider, 'reactions', False) and result.get('may_execute'):
+                    try:
+                        if self.claim_receipt(action, starting=(runtime, epoch)):
+                            reactions["👀"] = self.provider.reaction(chat, source_id, "👀")
+                            if reactions["👀"] in ('accepted', 'unconfirmed'):
+                                time.sleep(READY_REACTION_GAP_SECONDS)
+                    except sqlite3.Error:
+                        print('Invocation receipt claim unavailable', flush=True)
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):

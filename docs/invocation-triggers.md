@@ -2,6 +2,8 @@
 
 ## First chat receipt
 
+In the 0.0.256 candidate, if a background receipt worker is delayed or busy, the fresh owner start can claim an unattempted 👀 under its exact account, generation, chat, source and event. It waits 550 ms after accepted or unconfirmed catch-up before 🤔. An existing claim, including uncertain delivery, prevents resending. Verify ✅ separately before final dispatch. The worker must support signed reactions and have them enabled. Handset display can differ from provider acceptance.
+
 In 0.0.255, a fresh verified owner name or configured reaction can receive 👀 before that chat has an installed invocation route. The existing worker checks the exact owner event and target before sending the fixed receipt. This grants no additional access. Receipt processing uses the same event identity across route activation and suppresses duplicate or late feedback once delivery starts. A missing indicator does not prove that the request failed. Never replay the invocation to recover an indicator.
 
 

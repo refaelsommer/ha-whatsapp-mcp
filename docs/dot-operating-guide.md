@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-**0.0.256 candidate.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
+**0.0.256 candidate.** Check [owner reaction ordering](invocation-triggers.md#first-chat-receipt) on each linked account with delayed receipt workers. [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
 
 **0.0.255.** [First chat receipt](invocation-triggers.md#first-chat-receipt) covers names and reaction triggers. [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 

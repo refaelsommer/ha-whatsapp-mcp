@@ -3,6 +3,7 @@
 ## December 15, 2026 · 0.0.257 candidate
 
 - [x] Reproduced repeated owner dispatch after acceptance and tested delayed claims, failures, restart and explicit resend offline.
+- [x] All five [Linux jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49610284955) passed for the candidate, including packaged AMD64 and ARM64.
 - [ ] Verify installed version and correlate the next ordinary slow wake using [dispatch timings](invocation-triggers.md#owner-dispatch). The historical delay remains unattributed.
 
 ## December 15, 2026 · 0.0.256 deployment

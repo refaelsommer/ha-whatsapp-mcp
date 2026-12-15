@@ -1,4 +1,5 @@
 """Ingress form handlers for account setup, chat approval and removal."""
+import json
 import subprocess
 from html import escape
 
@@ -22,15 +23,24 @@ def create(handler, form):
 
 
 def edit_signals(handler, form):
+    popup = handler.headers.get('Accept') == 'application/json'
+
+    def failure(status, message):
+        if popup:
+            return handler.reply(status, json.dumps({'error': message}), 'application/json')
+        return handler.reply(status, escape(message))
+
     parts = handler.path.strip('/').split('/')
     if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')
             or not handler.valid_form(form, 'value', 'generation')):
-        return handler.reply(403, handler.tr('dashboard.invalid_list_request'))
+        return failure(403, handler.tr('dashboard.invalid_list_request'))
     _, ref, kind, action = parts
     try:
         handler.server.signal_lists.edit(ref, form['generation'][0], kind, form['value'][0], action == 'add')
     except ValueError as error:
-        return handler.reply(400, escape(handler.tr(str(error))))
+        return failure(400, handler.tr(str(error)))
+    if popup:
+        return handler.reply(200, json.dumps({'saved': True}), 'application/json')
     return handler.redirect(f'../../../setup/{ref}?list={kind}')
 
 

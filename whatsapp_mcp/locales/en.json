@@ -328,6 +328,7 @@
   "dashboard.shared_tunnel": "Shared tunnel",
   "dashboard.signals.chat_id_restart": "Changes take effect at the next app restart. Chat IDs here configure signal routing.",
   "dashboard.signals.emoji_auto": "Separate emoji with commas. Changes apply automatically.",
+  "dashboard.signals.save_failed": "Could not confirm the change. Refresh the list before trying again.",
   "dashboard.signals.emoji_help": "Separate emoji with commas. 👀, 🤔, ✅ and ❌ are reserved for progress.",
   "dashboard.signals.invalid_emoji": "Enter individual emoji separated by commas. Lifecycle reactions are reserved.",
   "dashboard.signals.restart": "Changes take effect at the next app restart.",

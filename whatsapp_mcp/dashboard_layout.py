@@ -74,6 +74,8 @@ def render(data, path, params, lang, tr, interactive, script_nonce):
         scripts.append(views.APPROVAL_REFRESH)
     if route=='settings' or 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and params.get('add') == '1'):
         scripts.append(views.MEMBER_DIALOG)
+    if 'class="panel signal-panel"' in data:
+        scripts.append(views.SIGNAL_FORMS)
     if route == 'queues':
         scripts.append(views.QUEUE_REFRESH)
     if route == 'settings':

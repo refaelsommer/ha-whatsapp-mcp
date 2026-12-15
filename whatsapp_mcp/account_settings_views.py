@@ -57,6 +57,8 @@ _SIGNAL_FIELDS = {
 def signal_panel(ref, name, kind, generation, rows, params, token, tr):
     label, add_title, search_title, entry_hint = _SIGNAL_FIELDS[kind]
     hidden = hidden_inputs(dict(token=token, generation=generation))
+    feedback = (f'<p class="form-failure" role="alert" tabindex="-1" hidden '
+                f'data-failed="{escape(tr("dashboard.signals.save_failed"))}"></p>')
     items = []
     for idx, (value, alias) in enumerate(rows.items()):
         if not views.matches(params.get('q', ''), value, alias):
@@ -67,7 +69,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
                   f'<h2 id="{popup}-title">{tr("dashboard.delete")} · {tr(label)}?</h2>'
                   f'<p><bdi>{escape(value)}</bdi> · <bdi>{escape(name)}</bdi></p>'
                   f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
-                  f'{hidden_input("value", value)}<div class="actions">'
+                  f'{hidden_input("value", value)}{feedback}<div class="actions">'
                   f'{dismiss_button(popup, tr("dashboard.cancel"))}'
                   f'{submit_button(tr("dashboard.confirm_delete"), "remove")}</div></form></div>')
         details = f'<small><bdi>{escape(alias)}</bdi></small>' if alias else ''
@@ -86,6 +88,6 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
             f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
             f'<label>{tr(label)}<input name="value" required{limits} maxlength="{MAX_SIGNAL_VALUE_CHARS}" '
             f'autocomplete="off" dir="{direction}" aria-describedby="signal-format"></label>'
-            f'<small id="signal-format">{tr(entry_hint)}</small>'
+            f'<small id="signal-format">{tr(entry_hint)}</small>{feedback}'
             f'<div class="actions">{dismiss_button("add", tr("dashboard.cancel"))}'
             f'{submit_button(tr("dashboard.add"))}</div></form></div></section>')

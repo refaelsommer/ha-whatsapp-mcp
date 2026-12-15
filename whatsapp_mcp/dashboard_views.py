@@ -136,6 +136,49 @@ def list_navigation(route, params, nonce):
     }})();
     </script>""" + f'<script nonce="{nonce}">' + LIVE_SEARCH + '</script>'
 
+SIGNAL_FORMS = """
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!form.matches('.signal-panel [popover] form[method="post"]')) return;
+  event.preventDefault();
+  if (form.hasAttribute('aria-busy')) return;
+  const note = form.querySelector('.form-failure');
+  const field = form.querySelector('input[name=value]:not([type=hidden])');
+  const submit = event.submitter;
+  form.setAttribute('aria-busy','true');
+  note.hidden = true;
+  if (submit) submit.disabled = true;
+  try {
+    const response = await fetch(form.action, {
+      method:'POST', body:new URLSearchParams(new FormData(form)),
+      headers:{Accept:'application/json'}, redirect:'error', signal:AbortSignal.timeout(15000)
+    });
+    const result = await response.json();
+    if (response.ok && result.saved === true) {
+      location.reload();
+      return;
+    }
+    note.textContent = typeof result.error === 'string' && result.error || note.dataset.failed;
+  } catch {
+    note.textContent = note.dataset.failed;
+  } finally {
+    form.removeAttribute('aria-busy');
+    if (submit) submit.disabled = false;
+  }
+  if (!form.isConnected) return;
+  note.hidden = false;
+  if (field) {
+    field.setAttribute('aria-invalid','true');
+    field.focus();
+    field.select();
+    field.addEventListener('input', () => {
+      field.removeAttribute('aria-invalid');
+      note.hidden = true;
+    }, {once:true});
+  } else note.focus();
+});
+"""
+
 LIVE_SEARCH = """
 (() => {
   const form = document.querySelector('form.filter');
@@ -155,6 +198,7 @@ LIVE_SEARCH = """
       const next = page.querySelector('form.filter');
       if (!next) throw new Error('List unavailable');
       if (controller.signal.aborted) return;
+      if (form.closest('.signal-panel')?.querySelector(':popover-open')) return;
       // Keep the focused search input and keyboard while replacing its results.
       const results = document.createDocumentFragment();
       while (next.nextElementSibling && next.nextElementSibling.tagName !== 'SCRIPT')

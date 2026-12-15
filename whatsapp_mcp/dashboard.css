@@ -118,6 +118,8 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .account-tabs a[aria-current=true] {border-inline-start:3px solid var(--accent);box-shadow:none}
 .signal-panel > .section-heading {align-items:center;margin-block-end:8px}
 .signal-panel > .note {margin:0 0 16px}
+.form-failure {margin:12px 0;padding:10px 12px;border-inline-start:3px solid var(--danger);border-radius:6px;background:var(--page);color:var(--danger);overflow-wrap:anywhere}
+.signal-panel input[aria-invalid=true] {border-color:var(--danger)}
 .signal-panel [popover] small {color:var(--muted)}
 .signal-panel .list-cell {display:grid;grid-template-columns:minmax(0,1fr) auto}
 .signal-panel [popover] .actions {flex-wrap:wrap}

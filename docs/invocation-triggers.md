@@ -1,5 +1,9 @@
 # Manage invocation names and reactions
 
+## Editing dashboard lists
+
+The 0.0.256 candidate keeps add and delete errors inside the existing popup for names, reactions and chat IDs. Correct a duplicate in place or cancel to return to the same filtered list. If the save cannot be confirmed, refresh the list before submitting again. The browser requests JSON for these forms and refreshes only after a confirmed save. Existing form tokens, account generation and server validation remain required.
+
 ## First chat receipt
 
 In the 0.0.256 candidate, if a background receipt worker is delayed or busy, the fresh owner start can claim an unattempted 👀 under its exact account, generation, chat, source and event. It waits 550 ms after accepted or unconfirmed catch-up before 🤔. An existing claim, including uncertain delivery, prevents resending. Verify ✅ separately before final dispatch. The worker must support signed reactions and have them enabled. Handset display can differ from provider acceptance.

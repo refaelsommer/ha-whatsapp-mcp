@@ -10,6 +10,7 @@ from contextlib import closing
 
 
 MAX_PICKER_CHAT_RESULTS = 50
+QUEUE_PREVIEW_CHARS = 160
 
 
 def name_words(value):
@@ -78,6 +79,19 @@ def reaction_summaries(db, jid, ids, limit=24):
 
 
 def query(db, args):
+    if args['operation'] == 'queue_previews':
+        # Only the owner's exact source version. A reaction target is not the request text.
+        previews = {}
+        for seq,mid,kind,seconds in args['targets']:
+            row = db.execute("""SELECT substr(text,1,?) FROM messages
+                WHERE chat_jid=? AND message_id=? AND deleted=0 AND from_me=1 AND forwarded=0
+                AND (expires_at=0 OR expires_at>unixepoch()) AND
+                ((?='new' AND timestamp=? AND edited_at=0) OR (?='edit' AND edited_at=?))""",
+                (QUEUE_PREVIEW_CHARS+1,args['jid'],mid,kind,seconds,kind,seconds)).fetchone()
+            if row and isinstance(row[0],str):
+                text = ' '.join(row[0].split())
+                previews[str(seq)] = text[:QUEUE_PREVIEW_CHARS] + ('…' if len(row[0])>QUEUE_PREVIEW_CHARS else '')
+        return previews
     if args['operation'] == 'attachment_visible':
         row = db.execute("SELECT media_type FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
                          "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",

@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+**0.0.255.** [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 
 **0.0.252.** [Local transcription progress](voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 

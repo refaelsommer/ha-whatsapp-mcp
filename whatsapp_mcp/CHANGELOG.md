@@ -1,5 +1,7 @@
 ## 0.0.255
 
+- Open Messages on each queue to review active requests and their individual status without changing the queue.
+
 - Extract audio from MP4 videos through 45 minutes for authorized owner transcription and approved chat media reads. Keep ordinary previews unchanged.
 
 ## 0.0.254

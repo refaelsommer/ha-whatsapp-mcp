@@ -407,6 +407,82 @@ setInterval(() => refreshInbox(), 5000);
 
 QUEUE_REFRESH = """
 const queueList = document.querySelector('.queue-list');
+const messageRequests = new WeakMap();
+async function loadMessages(panel, after='') {
+  if (messageRequests.has(panel)) return;
+  const controller = new AbortController();
+  messageRequests.set(panel,controller);
+  const timeout = setTimeout(()=>controller.abort(),20000);
+  const body = panel.querySelector('.queue-messages-body');
+  const status = panel.querySelector('[role=status]');
+  const refresh = panel.querySelector('[data-queue-refresh]');
+  const more = panel.querySelector('[data-queue-after]');
+  const through = panel.dataset.through;
+  status.textContent = status.dataset.loading;
+  body.setAttribute('aria-busy','true');
+  refresh.disabled = more.disabled = true;
+  try {
+    const query = new URLSearchParams({through,after:after || '0'});
+    const response = await fetch('queue-messages?' + query,{cache:'no-store',signal:controller.signal});
+    if (!response.ok) throw Error();
+    const page = new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.queue-message-page');
+    if (!page || page.dataset.through !== through) throw Error();
+    if (controller.signal.aborted) throw Error();
+    if (!panel.matches(':popover-open')) return;
+    for (const stamp of page.querySelectorAll('time.event-time')) {
+      if (!Number.isFinite(Date.parse(stamp.dateTime))) stamp.remove();
+    }
+    formatEventTimes(page);
+    const append = after && page.querySelector('.queue-message');
+    if (after && !append) {
+      // The remaining rows may have completed while the dialog was open.
+      body.replaceChildren();
+      more.hidden = true;
+      messageRequests.delete(panel);
+      return loadMessages(panel);
+    }
+    if (append) body.append(page);
+    else body.replaceChildren(page);
+    more.dataset.queueAfter = page.dataset.next;
+    more.hidden = !page.dataset.next;
+    status.textContent = '';
+    if (append) {
+      page.tabIndex = -1;
+      page.focus({preventScroll:true});
+      page.scrollIntoView({block:'start'});
+    } else body.scrollTop = 0;
+  } catch {
+    if (messageRequests.get(panel) === controller) {
+      body.replaceChildren();
+      more.hidden = true;
+      more.dataset.queueAfter = '';
+      status.textContent = status.dataset.failed;
+    }
+  } finally {
+    clearTimeout(timeout);
+    if (messageRequests.get(panel) === controller) {
+      messageRequests.delete(panel);
+      body.removeAttribute('aria-busy');
+      refresh.disabled = more.disabled = false;
+    }
+  }
+}
+queueList.addEventListener('toggle',event=>{
+  const panel = event.target;
+  if (!panel.matches('.queue-messages')) return;
+  if (event.newState === 'open') loadMessages(panel);
+  else {
+    messageRequests.get(panel)?.abort();
+    messageRequests.delete(panel);
+    panel.querySelector('.queue-messages-body').replaceChildren();
+    panel.querySelector('[role=status]').textContent = '';
+    panel.querySelector('[data-queue-after]').hidden = true;
+  }
+},true);
+queueList.addEventListener('click',event=>{
+  const button = event.target.closest('[data-queue-refresh],[data-queue-after]');
+  if (button) loadMessages(button.closest('.queue-messages'),button.dataset.queueAfter);
+});
 let refreshingQueue = false;
 function reviewingQueue() {
   return queueList.querySelector(':popover-open, details[open]');

@@ -4,6 +4,43 @@ from html import escape
 from dashboard_controls import dismiss_button, hidden_inputs, list_cell, popover_button, submit_button
 
 
+def _messages_button(card, tr):
+    popup = f'messages-{card.through}'
+    title = tr('dashboard.messages')
+    return (popover_button(popup, title, 'queue-messages-open') +
+            f'<div popover id="{popup}" class="queue-messages" data-through="{card.through}" '
+            f'role="dialog" aria-labelledby="{popup}-title">'
+            f'<div class="queue-messages-head"><div><h2 id="{popup}-title">{escape(title)} · '
+            f'<bdi>{escape(card.chat_name)}</bdi></h2><small><bdi>{escape(card.account_name)}</bdi>'
+            f' · <bdi>{escape(card.responder)}</bdi></small></div>'
+            f'{dismiss_button(popup, tr("dashboard.close"))}</div>'
+            f'<div class="queue-messages-body" tabindex="0" role="region" aria-labelledby="{popup}-title"></div>'
+            f'<div role="status" data-loading="{escape(tr("dashboard.queue.loading"))}" '
+            f'data-failed="{escape(tr("dashboard.queue.load_failed"))}"></div>'
+            f'<div class="actions"><button type="button" class="open" data-queue-refresh>'
+            f'{escape(tr("dashboard.refresh_list"))}</button>'
+            f'<button type="button" data-queue-after hidden>{escape(tr("dashboard.queue.more"))}</button></div></div>')
+
+
+def queue_messages(page, tr):
+    rows = []
+    for message in page.messages:
+        kind = tr('dashboard.queue.kind.' + message.kind)
+        state = tr('dashboard.queue.status.' + message.status)
+        stamp = escape(message.timestamp)
+        time = f'<time class="event-time" datetime="{stamp}">{stamp}</time>' if stamp else ''
+        preview = (f'<div class="queue-preview" dir="auto">{escape(message.preview)}</div>'
+                   if message.preview else f'<small>{escape(tr("dashboard.queue.no_preview"))}</small>')
+        rows.append(f'<li class="queue-message"><div class="queue-message-meta">'
+                    f'<strong>{escape(kind)}</strong>{time}'
+                    f'<span class="queue-message-status" data-state="{escape(message.status)}">{escape(state)}</span>'
+                    f'</div>{preview}</li>')
+    body = (f'<ol>{"".join(rows)}</ol>' if rows else
+            f'<p>{escape(tr("dashboard.queue.no_messages"))}</p>')
+    after = page.next_after if page.next_after is not None else ''
+    return f'<div class="queue-message-page" data-through="{page.through}" data-next="{after}">{body}</div>'
+
+
 def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False):
     style = 'danger' if danger else ''
     return (popover_button(popup, label, style) +
@@ -18,7 +55,7 @@ def queue_list(cards, token, tr):
     rows = []
     for card in cards:
         seq = card.through
-        buttons = []
+        buttons = [_messages_button(card, tr)]
         if card.resend is not None:
             source, event, version = card.resend
             buttons.append(_confirmation(f'resend-{seq}', f'resend-title-{seq}', tr('dashboard.resend_trigger'), card.chat_name,

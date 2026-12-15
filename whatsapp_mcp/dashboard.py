@@ -171,6 +171,19 @@ class Handler(BaseHTTPRequestHandler):
             body = chat_permission_views.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             title = tr("dashboard.pending_chat_approvals")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + body, 'chat-permissions'))
+        if path == '/queue-messages':
+            query = parse_qs(self.path.partition('?')[2], keep_blank_values=True)
+            if (any(len(query.get(key, [])) != 1 or not dashboard_queues.QUEUE_NUMBER.fullmatch(query[key][0])
+                    for key in ('through','after')) or set(query)-{'through','after','lang'}):
+                return self.reply(400,tr('dashboard.invalid_queue_form'))
+            through, after = int(query['through'][0]), int(query['after'][0])
+            if not 0 <= after < through:
+                return self.reply(400,tr('dashboard.invalid_queue_form'))
+            try:
+                page = invocation_queue.queue_messages(self.server.accounts,through,after,workers=self.server.workers)
+            except sqlite3.Error:
+                return self.reply(503,tr('dashboard.queue.journal_unavailable'))
+            return self.reply(200,queue_views.queue_messages(page,tr))
         if path in ('/queues','/queue-list'):
             body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
             body += booking_review.panel(self.server,tr,queue_only=True)[1]

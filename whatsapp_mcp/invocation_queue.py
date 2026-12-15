@@ -3,6 +3,8 @@ from contextlib import closing
 import hashlib
 import json
 import logging
+import sqlite3
+import subprocess
 from typing import NamedTuple, Optional, Tuple
 
 from invocation_identity import LANE_CHILD_ACTION, QUEUE_ACTION_MATCH, UNCERTAIN_LANE_CHILD, invocation_action_key
@@ -62,6 +64,108 @@ class QueueCard(NamedTuple):
     resend: Optional[Tuple[int, str, int]]
 
 
+_ACTIVE_QUEUE_ROW = f"""(q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
+            WHERE {QUEUE_ACTION_MATCH} AND a.state!='complete'))
+        AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH} AND a.state='complete')"""
+QUEUE_PAGE_SIZE = 25
+
+
+class QueueMessage(NamedTuple):
+    seq: int
+    kind: str
+    status: str
+    timestamp: str
+    preview: str
+
+
+class QueuePage(NamedTuple):
+    messages: Tuple[QueueMessage, ...]
+    next_after: Optional[int]
+    through: int
+
+
+def _message_snapshot(accounts, through, after, workers):
+    """Resolve only the active rows of the displayed queue, up to its snapshot bound."""
+    import chat_permissions
+    import legacy_permissions
+    from chat_alias import alias_for_chat
+    with closing(accounts.connect()) as db:
+        db.execute('BEGIN')
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'invocation_queue' not in tables:
+            return [], None
+        anchor = db.execute(f"""SELECT q.responder,q.account,q.generation,q.chat
+            FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+            WHERE q.seq=? AND q.account NOT IN (SELECT ref FROM deleting) AND {_ACTIVE_QUEUE_ROW}""",
+            (through,)).fetchone()
+        if not anchor:
+            return [], None
+        _, ref, generation, chat = anchor
+        event_fields, event_join = 'NULL,NULL,NULL,NULL', ''
+        if 'invocation_event_refs' in tables:
+            event_fields = "e.kind,e.source_time,e.message_id,CAST(strftime('%s',substr(e.source_time,1,19)||'Z') AS INTEGER)"
+            event_join = """LEFT JOIN invocation_event_refs e ON e.ref=q.event_ref
+                AND e.account=q.account AND e.generation=q.generation AND e.chat=q.chat"""
+        rows = db.execute(f"""SELECT q.seq,q.action,q.event_ref,{event_fields},
+            CASE WHEN count(a.key)>1 THEN 'uncertain'
+                 WHEN a.state IS NULL THEN 'waiting'
+                 WHEN a.state!='reserved' OR d.state IN ('interrupted','confirmed','cancelled') THEN 'uncertain'
+                 WHEN d.state='finishing' THEN 'dispatching'
+                 WHEN o.state IN ('queued','processing') THEN o.state
+                 WHEN d.state IN ('starting','preparing') THEN d.state
+                 ELSE 'reserved' END
+            FROM invocation_queue q {event_join}
+            LEFT JOIN automation_actions a ON {QUEUE_ACTION_MATCH}
+            LEFT JOIN invocation_delivery d ON d.action=q.action AND d.automation=a.key
+            LEFT JOIN invocation_outbox o ON o.action=q.action AND o.runtime=a.key AND o.epoch=d.epoch
+                AND o.account=q.account AND o.generation=q.generation AND o.chat=q.chat
+            WHERE q.responder=? AND q.account=? AND q.generation=? AND q.chat=?
+                AND q.seq>? AND q.seq<=? AND {_ACTIVE_QUEUE_ROW}
+            GROUP BY q.seq ORDER BY q.seq LIMIT ?""", (*anchor,after,through,QUEUE_PAGE_SIZE+1)).fetchall()
+        # The dashboard can see queue state independently of archive access.
+        worker = getattr(workers,'running',{}).get(ref)
+        token = getattr(workers,'profiles',{}).get(ref,{}).get('token')
+        if (not worker or not token or worker.process.poll() is not None
+                or not {'shared_chat_permissions','revoked_legacy_scopes'} <= tables
+                or legacy_permissions.blocked(db,ref,generation,'message_context','chat_jid',chat)):
+            return rows, None
+        binding = (ref,generation,alias_for_chat(token,ref,generation,chat))
+        if chat_permissions.account_role(db,ref,generation) in ('read','write') or any(
+                chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')):
+            return rows, (ref,generation,chat,worker)
+        return rows, None
+
+
+def queue_messages(accounts, through, after=0, *, workers=None):
+    """Fetch a bounded page without consuming events, advancing the queue or storing text."""
+    from archive_client import query
+    rows, access = _message_snapshot(accounts,through,after,workers)
+    previews = {}
+    if access:
+        ref,generation,chat,worker = access
+        targets = [[seq,mid,kind,seconds] for seq,action,_,kind,stamp,mid,seconds,_ in rows[:QUEUE_PAGE_SIZE]
+                   if kind in ('new','edit') and mid and seconds is not None
+                   and invocation_action_key(ref,generation,chat,mid,(kind,stamp)) == action]
+        if targets:
+            try:
+                values = query(workers.storage,ref,dict(operation='queue_previews',jid=chat,targets=targets))
+            except (OSError,ValueError,subprocess.SubprocessError):
+                values = {}
+            # Never hold the journal transaction during archive I/O. Drop stale previews.
+            current, check = _message_snapshot(accounts,through,after,workers)
+            if (check and check[:3]==access[:3] and check[3] is worker and isinstance(values,dict)):
+                previews = {row[0]:values.get(str(row[0])) for row in rows if row in current}
+            rows = current
+    messages = []
+    for seq,_,_,kind,stamp,_,_,status in rows[:QUEUE_PAGE_SIZE]:
+        preview = previews.get(seq)
+        if kind not in ('new','edit','reaction'):
+            kind, stamp = 'unknown', ''
+        messages.append(QueueMessage(seq,kind,status,stamp or '',
+                                     preview if isinstance(preview,str) else ''))
+    return QueuePage(tuple(messages), messages[-1].seq if len(rows)>QUEUE_PAGE_SIZE else None, through)
+
+
 def _grouped_queues(db):
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if 'invocation_queue' not in tables:
@@ -75,9 +179,7 @@ def _grouped_queues(db):
             count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH})) AS waiting,
             count(*) AS total,max(q.seq) AS through,q.account,q.generation,q.chat,min(q.seq) AS first
         FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
-        WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
-            WHERE {QUEUE_ACTION_MATCH} AND a.state!='complete'))
-        AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH} AND a.state='complete')
+        WHERE {_ACTIVE_QUEUE_ROW}
         GROUP BY q.responder,q.account,q.generation,q.chat"""
 
 

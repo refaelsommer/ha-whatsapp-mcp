@@ -1,8 +1,20 @@
 # Single-app WhatsApp MCP migration
 
-**0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+**0.0.255.** [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
+
+## Queue messages
+
+Open **Queues → Messages** beside a chat to see the active requests for that responder and account, oldest first. Each row shows the trigger, time and individual status. Read up to 25 at a time. Refresh the queue list to include new arrivals. The view is read-only. Opening it never sends, retries, clears or acknowledges a request.
+
+Text previews depend on existing access and an exact local source match. Missing text does not mean the message was empty. The list excludes finished work and does not fetch media or browse the chat. Use the action history to investigate completed work.
+
+## December 15, 2026 · Video speech and queue review
+
+- [x] [Video release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49545499774) passed on both packaged architectures, including exact 45-minute extraction and over-limit rejection.
+- [x] Private schedule adapter decoded the synthetic boundary locally with mocked recognition. See [schedule audio](../clients/schedule_audio/README.md) for host verification.
+- [ ] Verify the combined dashboard build and deployed schema, both responder configurations and a real authorized outcome separately.
 
 ## December 15, 2026 · Ready reaction timing
 

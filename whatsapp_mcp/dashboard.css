@@ -291,6 +291,28 @@ button[data-remove] {color:var(--danger)}
 .queue-counts dd {font-variant-numeric:tabular-nums}
 .queue-list .cell-actions > button:not(.danger) {background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .queue-list .cell-actions > button.danger {color:var(--danger);background:var(--surface);border:1px solid var(--danger)}
+.queue-list .cell-actions > button.queue-messages-open {background:var(--action);color:white;border-color:var(--action)}
+.queue-messages:popover-open {
+  display:flex;flex-direction:column;gap:16px;width:min(36rem,calc(100% - 32px));
+  max-height:85dvh;padding:clamp(14px,3vw,24px);overflow-wrap:anywhere;
+}
+.queue-messages-head,.queue-message-meta {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.queue-messages-head > div {flex:1 1 8rem;min-width:0}
+.queue-messages-head h2 {margin:0}
+.queue-messages small,.queue-message-meta time,.queue-messages [role=status] {color:var(--muted);font-size:.875rem}
+.queue-messages [role=status]:empty,.queue-messages [hidden] {display:none}
+.queue-messages-body {overflow:auto;overscroll-behavior:contain;min-height:0}
+.queue-messages-body:empty {display:none}
+.queue-message-page:focus-visible {outline-offset:-3px}
+.queue-message-page ol {margin:0;padding:0;list-style:none}
+.queue-message {padding:12px 4px;border-block-start:1px solid var(--line)}
+.queue-message-meta {font-size:.9rem;margin-block-end:6px}
+.queue-message-status {padding:3px 10px;border-radius:16px;background:var(--soft);color:var(--accent);font-weight:600;margin-inline-start:auto}
+.queue-message-status[data-state=waiting] {background:var(--page);color:var(--muted)}
+.queue-message-status[data-state=uncertain] {background:var(--page);color:var(--danger)}
+.queue-preview {white-space:pre-wrap;unicode-bidi:plaintext}
+.queue-messages .actions {flex-wrap:wrap}
+.queue-messages .actions button {flex:1 1 auto}
 @media(max-width:600px){
   .directory .list-cell {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
   .directory .cell-actions {grid-column:2;grid-row:1 / 3}

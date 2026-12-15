@@ -11,6 +11,19 @@ DELIVERY_LOCKS = KeyedLocks()
 LOCAL_START = 1000
 LOCAL_TRANSCRIBE = LOCAL_START + 101
 LOCAL_FINAL = LOCAL_TRANSCRIBE + 101
+# Distinct durable values make exact terminal repeats idempotent. Never renumber.
+LOCAL_DONE = LOCAL_FINAL + 1
+LOCAL_CANCELLED = LOCAL_FINAL + 2
+FAILURE_STEPS = {
+    'PROCESSING_FAILED': LOCAL_FINAL + 3,
+    'ASR_BUSY': LOCAL_FINAL + 4,
+    'ASR_TIMEOUT': LOCAL_FINAL + 5,
+    'NO_AUDIO_STREAM': LOCAL_FINAL + 6,
+    'AUDIO_REPORT_INVALID': LOCAL_FINAL + 7,
+    'DOWNLOAD_FAILED': LOCAL_FINAL + 8,
+    'DECODE_FAILED': LOCAL_FINAL + 9,
+    'RECOGNITION_FAILED': LOCAL_FINAL + 10,
+}
 EDIT_INTERVAL_SECONDS = 3
 EDIT_WINDOW_SECONDS = 15 * 60
 from accounts import account_is_current
@@ -54,7 +67,16 @@ def _reserve(accounts, ref, generation, job, step):
             db.execute('INSERT INTO voice_notices VALUES (?,?,NULL,?,1,unixepoch())', (job,generation,step))
             return (None,)
         previous, receipt, reserved, age = row
-        if step >= LOCAL_START:
+        if step > LOCAL_FINAL:
+            if reserved or not valid_receipt(receipt):
+                return 'uncertain'
+            if previous == step:
+                return 'duplicate'
+            if not stages.PREFLIGHT <= previous < LOCAL_FINAL:
+                return 'invalid'
+            if step == LOCAL_DONE and previous not in (LOCAL_TRANSCRIBE+100, stages.RECOGNIZE+100, stages.TRANSLATE):
+                return 'invalid'
+        elif step >= LOCAL_START:
             if reserved or not valid_receipt(receipt):
                 return 'uncertain'
             if previous < LOCAL_START or step < previous or previous >= LOCAL_FINAL:
@@ -94,10 +116,26 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
         return None
     job = notice_job(ref, generation, chat, source_id, event_ref)
 
-    def notify(percent=None, *, stage=None, part=None, total=None, gaps=0, local_stage=None, verify=None):
+    def notify(percent=None, *, stage=None, part=None, total=None, gaps=0, local_stage=None, verify=None, reason=None):
         if local_stage is not None:
-            step = (LOCAL_START if local_stage == 'downloading' else LOCAL_TRANSCRIBE) + percent
-            result = dispatch(step, 'voice.local.'+local_stage, percent, verify=verify)
+            key = 'voice.local.' + local_stage
+            if local_stage in ('done','cancelled','failed'):
+                if percent is not None or (reason is not None and reason not in FAILURE_STEPS):
+                    return dict(error_code='AUDIO_PROGRESS_INVALID')
+                if local_stage == 'failed':
+                    code = reason or 'PROCESSING_FAILED'
+                    key += '.' + code.lower()
+                    step = FAILURE_STEPS[code]
+                elif reason is None:
+                    step = LOCAL_DONE if local_stage == 'done' else LOCAL_CANCELLED
+                else:
+                    return dict(error_code='AUDIO_PROGRESS_INVALID')
+            elif (local_stage in ('downloading','transcribing') and reason is None
+                  and type(percent) is int and 0 <= percent <= 100 and percent % PROGRESS_INCREMENT_PERCENT == 0):
+                step = (LOCAL_START if local_stage == 'downloading' else LOCAL_TRANSCRIBE) + percent
+            else:
+                return dict(error_code='AUDIO_PROGRESS_INVALID')
+            result = dispatch(step, key, percent, verify=verify)
             if result is True:
                 return dict(ok=True, state='updated')
             if result in ('duplicate', 'throttled'):

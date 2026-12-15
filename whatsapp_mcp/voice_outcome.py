@@ -28,7 +28,7 @@ _STAGES = {
                     'NO_SPEECH_RECOGNIZED'),
     'encode': 'AUDIO_ENCODE_FAILED AUDIO_ENCODE_TIMEOUT',
     'paging': 'AUDIO_REPORT_INVALID AUDIO_PART_UNAVAILABLE TRANSCRIPT_PAGE_EXPIRED TRANSCRIPT_OFFSET_INVALID',
-    'capacity': 'TRANSCRIPTION_BUSY',
+    'capacity': 'TRANSCRIPTION_BUSY AUDIO_RUN_ACTIVE',
     'processing': 'TRANSCRIPTION_PREPARING TRANSCRIPTION_FAILED',
 }
 STAGE = {code:stage for stage,codes in _STAGES.items() for code in codes.split()}

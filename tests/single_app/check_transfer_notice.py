@@ -225,6 +225,59 @@ class VoiceNoticeTests(unittest.TestCase):
                 ['send_message']+['edit_transfer_notice']*case+['send_message','edit_transfer_notice'])
             self.assertEqual(self.operations[-1][1]['message_id'],'replacement')
 
+    def test_terminal_notices_are_localized_signed_and_irreversible(self):
+        from voice_progress import FAILURE_STEPS
+        cases = [('failed', reason) for reason in FAILURE_STEPS] + [('cancelled', None), ('done', None)]
+        for locale in ('en','he'):
+            for index, (stage, reason) in enumerate(cases):
+                with self.subTest(locale=locale, stage=stage, reason=reason):
+                    self.operations.clear()
+                    event = ('1' if locale=='en' else '2') + f'{index:031x}'
+                    notify = self.callback(event,locale)
+                    def step(stage, percent=None, reason=None):
+                        return notify(percent, local_stage=stage, reason=reason, verify=lambda:None)
+                    self.assertEqual(step(stage, reason=reason)['error_code'],'AUDIO_PROGRESS_INVALID')
+                    self.assertTrue(step('downloading',0)['ok'])
+                    self.assertEqual(step('done')['error_code'],'AUDIO_PROGRESS_INVALID')
+                    if stage == 'done':
+                        for name, pct in [('downloading',100),('transcribing',0),('transcribing',100)]:
+                            self.assertTrue(step(name,pct)['ok'])
+                    self.assertEqual(step(stage,reason=reason),dict(ok=True,state='updated'))
+                    count = len(self.operations)
+                    self.assertEqual(step(stage,reason=reason),dict(ok=True,state='duplicate'))
+                    for later in ('cancelled','done','failed'):
+                        if later != stage:
+                            self.assertEqual(step(later)['error_code'],'AUDIO_PROGRESS_INVALID')
+                    self.assertEqual(step('transcribing',100)['error_code'],'AUDIO_PROGRESS_INVALID')
+                    self.assertEqual(len(self.operations),count)
+                    op, payload = self.operations[-1]
+                    self.assertEqual(op,'edit_transfer_notice')
+                    text = payload['text']
+                    self.assertTrue(text.startswith('🤖 '))
+                    self.assertNotIn('%',text)
+                    self.assertLessEqual(len(text.encode('utf-8')),256)
+                    self.assertIn('התמלול' if locale=='he' else 'Transcription',text)
+                    if reason == 'ASR_BUSY':
+                        self.assertIn('עמוס' if locale=='he' else 'busy',text)
+                    fields = ['notice-edit-v1',self.ref,payload['job'],self.chat,'receipt','source',text,str(payload['expires'])]
+                    proof = hmac.new(bytes.fromhex(self.key),chr(0).join(fields).encode(),hashlib.sha256).hexdigest()
+                    self.assertEqual(payload['proof'],proof)
+
+    def test_terminal_staged_failure_and_ambiguous_receipt(self):
+        notify = make_voice_progress(self.accounts,self.provider,self.ref,'generation',self.chat,
+                                     'source','c'*32,'en',self.access,direct=True)
+        self.assertTrue(notify(stage='preflight'))
+        self.assertEqual(notify(local_stage='failed',reason='NO_AUDIO_STREAM',verify=lambda:None)['state'],'updated')
+        self.assertIn('no audio track',self.operations[-1][1]['text'])
+        notify = self.callback()
+        self.assertTrue(notify(0,local_stage='downloading',verify=lambda:None)['ok'])
+        self.rpc.side_effect = TimeoutError()
+        failure = notify(local_stage='failed',reason='ASR_TIMEOUT',verify=lambda:None)
+        self.assertEqual(failure['error_code'],'AUDIO_NOTICE_UNCONFIRMED')
+        count = self.rpc.call_count
+        self.assertEqual(notify(local_stage='failed',reason='ASR_TIMEOUT',verify=lambda:None),failure)
+        self.assertEqual(self.rpc.call_count,count)
+
     def test_external_progress(self):
         from contextlib import closing
         for locale, event, expected in [('he','e'*32,'🤖 מוריד… 0%'), ('en','f'*32,'🤖 Downloading… 0%')]:

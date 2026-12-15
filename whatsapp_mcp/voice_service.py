@@ -55,6 +55,7 @@ class VoiceJobs:
         self.lock = Lock()
         self.current = {}
         self.reports = {}
+        self.opening = set()
 
     def _tracker(self, slot, source):
         now = monotonic()
@@ -71,6 +72,17 @@ class VoiceJobs:
                        and worker is not None and report.worker is worker and report.expires > now
                        and report.window == report.total == report.completed == 1
                        and report.extended_dot and report.gaps == 0 and bool(report.final_digest)
+                       for (ref, source), report in self.reports.items())
+
+    def recognition_complete(self, slot, worker, generation, chat, mid, event):
+        """Trusted completion evidence for the exact source, never just a transfer."""
+        with self.lock:
+            now = monotonic()
+            return any(ref == slot and len(source) == 6 and source[:3] == (generation, chat, mid)
+                       and source[-2:] == ('staged', event) and report.source == source
+                       and worker is not None and report.worker is worker and report.expires > now
+                       and report.total == report.completed > 0 and report.gaps == 0
+                       and bool(report.final_digest)
                        for (ref, source), report in self.reports.items())
 
     def verify_part(self, slot, worker, source, part, digest):
@@ -122,6 +134,42 @@ class VoiceJobs:
         if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
                 or (window != 1 and not staged) or (staged and part is None)):
             raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+        # Sources for invocation audio are (generation, chat, media, language, mode, event).
+        # A first-page poll can resume after PREPARING, but never in parallel or
+        # after the cursor has advanced. Keep the claim across the unlocked wait.
+        opening = part == 0 and byte_offset == 0 and isinstance(source, tuple) and len(source) == 6
+        if opening:
+            owner = (slot, source[0], source[-1])
+            with self.lock:
+                if owner in self.opening:
+                    raise voice.TranscriptionError('AUDIO_RUN_ACTIVE')
+                job = self.current.get(slot)
+                if job and self._same_event(job['source'], source) and (
+                        job['source'] != source or job['window'] != window or
+                        job.get('next_part') or job.get('byte_offset')):
+                    raise voice.TranscriptionError('AUDIO_RUN_ACTIVE')
+                # The transfer slot is freed at the final page, before local ASR
+                # reports. Changing language or mode cannot start a second job.
+                for (ref, key), report in self.reports.items():
+                    if ref == slot and self._same_event(key, source) and report.expires > monotonic():
+                        if not report.terminal and report.processed < report.total:
+                            raise voice.TranscriptionError('AUDIO_RUN_ACTIVE')
+                        raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                self.opening.add(owner)
+        try:
+            return self._read(slot, worker, source, compute, offset, renew, part, byte_offset,
+                              byte_limit, staged, window)
+        finally:
+            if opening:
+                with self.lock:
+                    self.opening.discard(owner)
+
+    @staticmethod
+    def _same_event(key, source):
+        return isinstance(key, tuple) and len(key) == 6 and (key[0], key[-1]) == (source[0], source[-1])
+
+    def _read(self, slot, worker, source, compute, offset, renew, part, byte_offset,
+              byte_limit, staged, window):
         with self.lock:
             job = self.current.get(slot)
             if job and (job['worker'] is not worker or job['source'] != source):

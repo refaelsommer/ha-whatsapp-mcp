@@ -1,3 +1,7 @@
+## 0.0.256
+
+- Report a localized completion, cancellation or bounded failure reason on the current audio notice. Reject conflicting transcription restarts.
+
 ## 0.0.255
 
 - Restore 👀 for verified owner names and configured reaction triggers on first contact. Suppress late and duplicate receipt attempts across chat activation.

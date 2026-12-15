@@ -765,6 +765,12 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call(direct,**fence,progress_action='preflight'),
                              dict(state='preflight',notice_confirmed=True))
             self.assertEqual(report('downloading',0)['state'],'duplicate')
+            for invalid in (dict(stage='downloading'), dict(stage='done',percent=100),
+                            dict(stage='failed',reason='arbitrary text'),dict(stage='cancelled',reason='ASR_BUSY')):
+                with self.assertRaises(ValueError):
+                    self.runtime.call_tool(progress,dict(fence,**invalid))
+            rejected = self.runtime.call_tool(progress,dict(fence,stage='done'))
+            self.assertEqual(rejected['structuredContent']['error_code'],'AUDIO_PROGRESS_INVALID')
             with patch('voice_audio.prepare',return_value=(b'fixture',)) as prepare, \
                  patch('voice_transcription.transcribe_stream',side_effect=AssertionError('HA ASR')):
                 page = call(direct,**fence,progress_action='read',part=0,byte_offset=0,byte_limit=196608)
@@ -779,6 +785,10 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call(direct,**part,progress_action='verify')['state'],'authorized')
             self.assertEqual(call(direct,**part,progress_action='recognized')['completed'],1)
             self.assertEqual(report('transcribing',100)['state'],'updated')
+            if ref == 'person-a':
+                self.assertEqual(call(progress, **fence,stage='done')['state'],'updated')
+                self.assertEqual(call(progress, **fence,stage='done')['state'],'duplicate')
+                self.assertEqual(self.progress_edits[-1],(ref,'🤖 Transcription complete.'))
             self.assertNotIn(prefix+'transcribe_invocation_audio',self.schema)
             with self.assertRaises(ValueError):
                 self.runtime.call_tool(prefix+'transcribe_invocation_audio',fence)
@@ -820,7 +830,11 @@ class HostedCatalog(unittest.TestCase):
                 end = waiting.result()['structuredContent']
             self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
-            self.assertIn((ref,'🤖 Processing ended.'), self.progress_edits)
+            if ref == 'person-a':
+                self.assertNotIn((ref,'🤖 Processing ended.'),self.progress_edits)
+                self.assertEqual(self.progress_edits.count((ref,'🤖 Transcription complete.')),1)
+            else:
+                self.assertIn((ref,'🤖 Processing ended.'), self.progress_edits)
             late = dict(stage='transcribing',percent=100,**{k:start[k] for k in
                        ('epoch','chat_jid','message_id','executor_token','event_ref')})
             self.assertTrue(self.runtime.call_tool(prefix+'invocation_audio_progress',late)['isError'])

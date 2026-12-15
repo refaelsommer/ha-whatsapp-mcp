@@ -368,7 +368,7 @@ class PairingTests(TestCase):
                         self.assertNotIn('audio_base64',str(denied))
                         chat_permissions.set_account_role(self.accounts,self.target,generation,'read')
                     self.assertEqual(listen(byte_offset=96*1024)['structuredContent']['next_part'],1)
-                    self.assertEqual(listen(part=0)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual(listen(part=0)['structuredContent']['error_code'],'AUDIO_RUN_ACTIVE')
                     self.assertEqual(listen(part=1)['structuredContent']['audio_base64'],'bGFzdA==')
                     self.assertEqual(listen(part=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
                     self.assertEqual([c.args[0] for c in progress.return_value.call_args_list],[50,100])
@@ -411,6 +411,7 @@ class PairingTests(TestCase):
                     first = staged()
                     expected_ui = 'en' if chat != self.phone and kind=='edit' else 'he'
                     self.assertEqual(progress.call_args.args[7],expected_ui)
+                    self.assertEqual(staged()['error_code'], 'AUDIO_RUN_ACTIVE')
                     digest = dict(part_sha256=first['part_sha256'])
                     self.assertEqual(first['next_part'],1)
                     self.assertEqual(staged('verify',**bad)['error_code'],'AUDIO_REPORT_INVALID')

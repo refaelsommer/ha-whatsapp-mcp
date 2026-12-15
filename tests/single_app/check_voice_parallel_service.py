@@ -10,6 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 import voice_service as service
+import voice_outcome
 from whisper_client import TranscriptionError
 
 
@@ -69,6 +70,77 @@ class ParallelService(unittest.TestCase):
                 with self.assertRaises(TranscriptionError):
                     self.report(19, digest, 'translating')
                 self.assertFalse(self.jobs.current)
+
+    def test_overlapping_first_reads_refuse_before_renew_or_second_compute(self):
+        started, release = Event(), Event()
+
+        def compute(_):
+            started.set()
+            release.wait(5)
+            return (b'a' * (service.CHUNK_BYTES + 1),)
+
+        work = Mock(side_effect=compute)
+        with ThreadPoolExecutor(1) as pool:
+            first = pool.submit(self.jobs.read, 'a', self.worker, self.source, work,
+                                renew=self.renew, part=0, staged=True)
+            try:
+                self.assertTrue(started.wait(5))
+                with self.assertRaisesRegex(TranscriptionError, '^AUDIO_RUN_ACTIVE$'):
+                    self.read(0, 1)
+                self.assertEqual(self.renew.call_count, 1)
+            finally:
+                release.set()
+            page = first.result(timeout=5)
+        self.assertFalse(self.jobs.opening)
+        with self.assertRaisesRegex(TranscriptionError, '^AUDIO_RUN_ACTIVE$'):
+            self.read(0, 1)
+        last = self.read(0, 1, byte_offset=page['next_byte_offset'])
+        self.assertTrue(last['part_complete'])
+        self.assertNotIn('a', self.jobs.current)
+        for language, mode in [('auto', 'staged'), ('he', 'staged'), ('auto', 'direct')]:
+            source = self.source[:3] + (language, mode, 'event')
+            with self.assertRaisesRegex(TranscriptionError, '^AUDIO_RUN_ACTIVE$'):
+                self.jobs.read('a', self.worker, source, work, renew=self.renew,
+                               part=0, staged=mode == 'staged')
+        work.assert_called_once()
+        self.assertEqual(self.renew.call_count, 2)
+        identity = ('a', self.worker, 'generation', 'chat', 'audio', 'event')
+        self.assertFalse(self.jobs.recognition_complete(*identity))
+        self.report(0, last['part_sha256'])
+        self.assertTrue(self.jobs.recognition_complete(*identity))
+        for idx in range(len(identity)):
+            other = list(identity)
+            other[idx] = 'other'
+            self.assertFalse(self.jobs.recognition_complete(*other))
+        with self.assertRaisesRegex(TranscriptionError, '^AUDIO_PART_UNAVAILABLE$'):
+            self.read(0, 1)
+        self.jobs.reports['a', self.source].expires = 0
+        self.assertFalse(self.jobs.recognition_complete(*identity))
+
+    def test_renew_exception_releases_start_guard(self):
+        self.renew.side_effect = TranscriptionError('READ_NOT_GRANTED')
+        with self.assertRaisesRegex(TranscriptionError, 'READ_NOT_GRANTED'):
+            self.read(0)
+        self.assertFalse(self.jobs.opening)
+        self.renew.side_effect = None
+        self.assertEqual(self.read(0)['part'], 0)
+
+    def test_consecutive_gaps_require_order_and_exact_digest(self):
+        self.clips = self.clips[:3]
+        a, b = [self.read(i)['part_sha256'] for i in range(2)]
+        with self.assertRaisesRegex(TranscriptionError, 'AUDIO_REPORT_INVALID'):
+            self.report(1, b, 'gap', failure_stage='decode')
+        self.assertEqual(self.report(0, a, 'gap', failure_stage='decode'),
+                         ('recognition', 0, 3, 0, 1))
+        for index, digest, stage in [(0, a, 'decode'), (1, a, 'decode'), (1, b, 'transfer')]:
+            with self.assertRaisesRegex(TranscriptionError, 'AUDIO_REPORT_INVALID'):
+                self.report(index, digest, 'gap', failure_stage=stage)
+        self.assertEqual(self.report(1, b, 'gap', failure_stage='recognition'),
+                         ('recognition', 0, 3, 0, 2))
+        last = self.read(2)
+        self.assertEqual(last['gaps'], 2)
+        self.assertEqual(self.report(2, last['part_sha256']), ('recognition', 33, 3, 1, 2))
+        self.assertFalse(self.jobs.recognition_complete('a', self.worker, 'generation', 'chat', 'audio', 'event'))
 
     def test_pending_fixes_width_before_first_release(self):
         ready = Event()
@@ -216,6 +288,10 @@ class ParallelService(unittest.TestCase):
             a, b = [call('read', i)['part_sha256'] for i in range(2)]
             self.assertEqual([c.kwargs['stage'] for c in notify.call_args_list], ['start', 'recognition'])
             notify.reset_mock()
+            duplicate = call('read', 0)
+            self.assertEqual(duplicate, dict(error_code='AUDIO_RUN_ACTIVE'))
+            self.assertEqual(voice_outcome.outcome(duplicate), dict(
+                state='failed', failed_stage='capacity', error_code='AUDIO_RUN_ACTIVE'))
             self.assertEqual(call('verify', 1, b)['state'], 'authorized')
             self.assertEqual(call('recognized', 1, b)['error_code'], 'AUDIO_REPORT_INVALID')
             access.return_value = 'READ_NOT_GRANTED'

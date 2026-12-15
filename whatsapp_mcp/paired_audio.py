@@ -20,13 +20,19 @@ PROGRESS_TOOL = 'invocation_audio_progress'
 
 
 def progress_schema(common):
+    from voice_progress import FAILURE_STEPS
     entry = tool(PROGRESS_TOOL,
         'Report measured local recognition progress for the active owner audio invocation. '
         'Copy the original start fields. Begin downloading at 0, reach 100, then transcribing at 0 through 100. '
-        'Use multiples of 5. One server notice. No lease renewal. Finish once with invocation_finish.',
+        'Use percent in multiples of 5 only on those stages. Before invocation_finish and while authorized, '
+        'close the existing notice with done (all recognition reports accepted, no gaps), failed (optional '
+        'reason code), or cancelled. Omit percent on terminal stages. No renewal, cancellation of work or '
+        'final reply. Finish once with invocation_finish.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$'),
-         'stage':dict(type='string',enum=['downloading','transcribing']),
-         'percent':dict(type='integer',enum=list(range(0,101,5)))})
+         'stage':dict(type='string',enum=['downloading','transcribing','failed','done','cancelled'])})
+    entry['inputSchema']['properties'].update(
+        percent=dict(type='integer',enum=list(range(0,101,5)), description='Required for downloading and transcribing only.'),
+        reason=dict(type='string',enum=list(FAILURE_STEPS),description='Only for failed. Defaults to PROCESSING_FAILED.'))
     entry['annotations'] = {'readOnlyHint':False}
     return entry
 
@@ -135,6 +141,9 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     from voice_progress import make_voice_progress, trace_notice
     entry = progress_schema(common) if local else direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
+    if local and (('percent' in args) != (args['stage'] in ('downloading','transcribing'))
+                  or ('reason' in args and args['stage'] != 'failed')):
+        raise ValueError('Invalid progress stage fields')
     progress_action = args.get('progress_action')
     if 'window' in args and (not direct or progress_action != 'read' or not 1 <= args['window'] <= MAX_WINDOW_PARTS):
         raise ValueError('Invalid audio window')
@@ -228,9 +237,14 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     if local:
         if not notify:
             return dict(error_code='AUDIO_NOTICE_UNAVAILABLE')
+        def local_notice(verify):
+            if args['stage'] == 'done' and not workers.voice_jobs.recognition_complete(
+                    ref, workers.running.get(ref), generation, chat, mid, event_ref):
+                return dict(error_code='AUDIO_PROGRESS_INVALID')
+            return notify(args.get('percent'), local_stage=args['stage'], reason=args.get('reason'), verify=verify)
         return transcribe_authorized(accounts, workers, ref, generation, chat, mid, 'auto',
             check_access, alias=alias_for_chat(token, ref, generation, chat), event_ref=event_ref,
-            **media_options, local_notice=lambda verify: notify(args['percent'], local_stage=args['stage'], verify=verify))
+            **media_options, local_notice=local_notice)
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
                                  alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,

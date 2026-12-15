@@ -51,6 +51,11 @@ class SlackOutcomeTests(TestCase):
             with self.assertRaises(ValueError):
                 slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', 'not-an-event-ref')
 
+    @staticmethod
+    def queued(*scope, ticket):
+        ticket.update(attempt=1, queued_ms=1000, version=0, seq=1, due=46)
+        return '1@g.us', 'a'*32
+
     def test_queue_wake_obeys_optional_account_label(self):
         from worker_signals import InvocationSourceSocket
         for label, expected in [('', 'DOT-WA-INVOKE SELF'), ('invalid label', None),
@@ -58,6 +63,7 @@ class SlackOutcomeTests(TestCase):
             with self.subTest(label=label), TemporaryDirectory() as directory:
                 stop = Event()
                 receiver = Mock(spec=InvocationSourceSocket)
+                receiver.queue_dirty = False
                 receiver.queue_routes = {'chat':'routine'}
                 receiver.accounts = Mock()
                 receiver.ref, receiver.generation = 'person-a', 'fixture'
@@ -66,12 +72,13 @@ class SlackOutcomeTests(TestCase):
                     raise socket.timeout()
                 receiver.recv.side_effect = receive
                 with patch.object(slack_signal, 'post_signal') as post, patch(
-                        'invocation_queue.next_wake', return_value=('1@g.us','a'*32)) as wake:
+                        'invocation_queue.next_wake', side_effect=self.queued) as wake, patch('invocation_queue.accept_wake', return_value=True) as accepted:
                     slack_signal.run('', 'https://hooks.slack.com/services/A/B/C', '', stop,
                                      extra='{"SELF":"1@g.us"}', event_socket=receiver,
                                      account_label=label, registry_path=Path(directory)/'registry.json')
                 markers = [call.args[1] for call in post.call_args_list]
                 self.assertEqual(markers, ['DOT-HA-TEST', expected] if expected else ['DOT-HA-TEST'])
+                self.assertEqual(accepted.call_count, int(expected is not None))
                 self.assertEqual(wake.call_count, int(expected is not None))
 
     def test_only_complete_slack_acknowledgements_confirm_delivery(self):
@@ -135,17 +142,19 @@ class SlackOutcomeTests(TestCase):
         stop.is_set.side_effect = [False, False, True]
         receiver = Mock(spec=InvocationSourceSocket)
         receiver.recv.side_effect = socket.timeout
+        receiver.queue_dirty = False
         receiver.queue_routes = {'1@g.us': 'responder'}
         receiver.accounts = Mock()
         receiver.ref, receiver.generation = 'person-a', 'fixture'
         with TemporaryDirectory() as directory, patch.object(slack_signal.time, 'monotonic', side_effect=range(100)), patch(
-                'invocation_queue.next_wake', return_value=('1@g.us', 'a' * 32)), patch.object(
+                'invocation_queue.next_wake', side_effect=self.queued), patch('invocation_queue.accept_wake', return_value=True) as accepted, patch.object(
                 slack_signal, 'post_signal', side_effect=[None, BadStatusLine('invalid'), None]) as post:
             slack_signal.run('', 'https://hooks.slack.com/services/A/B/C', '', stop,
                              extra='{"SELF":"1@g.us"}', event_socket=receiver,
                              registry_path=Path(directory)/'registry.json')
         self.assertEqual([c.args[1] for c in post.call_args_list],
                          ['DOT-HA-TEST', 'DOT-WA-INVOKE SELF', 'DOT-WA-INVOKE SELF'])
+        accepted.assert_called_once()
         receiver.close.assert_called_once()
 
     def test_permanent_rejection(self):

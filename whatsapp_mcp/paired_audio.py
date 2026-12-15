@@ -207,4 +207,6 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                                  byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
                                  failure_stage=args.get("failure_stage"),
+                                 **({'extended_dot':True} if direct and not enrolled and caller.get()=='dot'
+                                    and progress_action=='read' and args.get('window',1)==1 else {}),
                                  **({'window': args['window']} if 'window' in args else {}))

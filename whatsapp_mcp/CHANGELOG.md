@@ -1,3 +1,7 @@
+## 0.0.253 · Unreleased
+
+- Extend native Dot owner single-job transcription above 300 through 420 seconds. Keep the existing five-minute limits, Grok and paired behavior. Require coordinated responder rollout.
+
 ## 0.0.252
 
 - Grok owner invocations use verified local audio retrieval. Remove HA Whisper invocation tools from Grok. Prefer edits and replace an expired local notice once per confirmed window.

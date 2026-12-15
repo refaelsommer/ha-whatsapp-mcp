@@ -65,6 +65,7 @@ class Recognition:
     outstanding: dict[int, str] = field(default_factory=dict)
     partial_digest: str = ''
     final_digest: str = ''
+    extended_dot: bool = False
 
     def __post_init__(self):
         if type(self.window) is not int or not 1 <= self.window <= MAX_WINDOW_PARTS:

@@ -1,5 +1,14 @@
 # Recording progress on Dot
 
+## Dot seven-minute candidate
+
+Local 0.0.253 candidate on connector 0.0.252 at `809a9e7d`. No live installation. Native Dot owner default staged window only. An 11 s or 300 s clip retains a 1 MiB prepared cap and 4,096-character finish. Above 300 through 420 s the encoder keeps 24 kb/s and permits 1,310,720 bytes. One complete gap-free recognition tied to the same live worker, event, generation and chat allows synchronous delivery through 8,192 Unicode code points including `🤖 `. A 421 s recording does not enter this adapter. Grok and paired accounts retain their previous limits.
+
+- [x] Synthetic preparation, page integrity, timing boundaries and simulated quoted finish. Mixed Hebrew, English, emoji and newlines at 6,988, 8,189 and 8,190 body characters each produce one intact quoted reply when a quote is required. An 8,191-character body produces no send. Existing adjacent-message quote policy remains unchanged.
+- [x] Offline instruction and rollback rehearsal using the registry encoder on a synthetic definition. Use the exact UTF-8 [appendix](../tests/isolated-note/dot-253-appendix.md) for both copies. The bundled index covers the adapter, decoder and public control.
+- [ ] Before any promotion, verify current private runtime pins and separate candidate installation, actual native and portable parity, revision, record capacity, queue idle and assignment. Capture both originals and the .252 server artifact. Under exclusive maintenance, publish the matched server and both instruction copies with version guards. Verify digests, scopes, unchanged assignments and readiness before reopening. These are separate writes. If incomplete, keep traffic fenced, compare versions again and restore the .252 server plus original runtime and instruction bytes with a new portable revision. Never reset checkpoints or replay media.
+- [ ] Packaged checks on this exact build, fresh hosted recognition and actual full-length WhatsApp delivery remain unverified. Prior isolated 420 s recognition and private Unicode frame results do not prove remote delivery.
+
 ## Local transcription progress
 
 **0.0.252.** Verify hosted discovery first. Grok owner invocations use the original account’s `get_invocation_audio` and Grok’s private Faster-Whisper only. No HA Whisper fallback or second recognizer. Preflight once on the accepted fence. Require `state=preflight` and `notice_confirmed=true`. For Grok this initializes downloading at zero. Preserve private runtime checks. Validate both pages of the synthetic `check_audio_playback` control with `byte_limit=196608` on Grok as well as Dot. Use the [whole-note protocol](#whole-voice-notes) with staged reads, two verifications per part and ordered recognized reports. Grok suppresses automatic Dot part notices and supplies measured progress separately. Never mix these with Dot’s automatic notices. A failed local job receives an honest original finish, never a partial success.

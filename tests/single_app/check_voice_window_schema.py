@@ -88,6 +88,8 @@ class VoiceWindowSchema(TestCase):
                     self.execute(enrolled=enrolled, progress_action='read', **args)
                     call = self.service.call_args
                     self.assertEqual(call.args[5], mid)
+                    self.assertEqual(call.kwargs.get('extended_dot',False),
+                                     not enrolled and args.get('window',1)==1)
                     self.assertEqual('window' in call.kwargs, 'window' in args)
                     self.assertEqual(call.kwargs.get('window'), args.get('window'))
                 self.service.reset_mock()

@@ -769,6 +769,8 @@ class HostedCatalog(unittest.TestCase):
                 page = call(direct,**fence,progress_action='read',part=0,byte_offset=0,byte_limit=196608)
                 self.assertEqual(page['audio_base64'],'Zml4dHVyZQ==')
                 self.assertTrue(prepare.call_args.kwargs['whole_short'])
+                self.assertNotIn('extended_dot',prepare.call_args.kwargs)
+                self.assertEqual(self.schema[prefix+'invocation_finish']['inputSchema']['properties']['text']['maxLength'],4096)
                 part = dict(fence,part=0,part_sha256=page['part_sha256'])
                 self.assertEqual(call(direct,**part,progress_action='verify')['state'],'authorized')
             self.assertEqual(report('downloading',100)['state'],'updated')

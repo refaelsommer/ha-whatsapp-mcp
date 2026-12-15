@@ -32,6 +32,9 @@ class GrokRuntime:
         if audio_transfer.supports_probe(self.catalog):
             entries.extend(deepcopy([audio_transfer.PROBE,voice_audio.CHECK]))
         for entry in entries:
+            if entry['name'] in ('person_a__invocation_finish','person_b__invocation_finish'):
+                from scoped_invocation import TOOLS
+                entry['inputSchema']['properties']['text'] = deepcopy(TOOLS[1]['inputSchema']['properties']['text'])
             if entry['name'].endswith('__invocation_start'):
                 entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
         return entries + (self.member.list_tools() if self.member else [])

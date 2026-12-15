@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+**Unreleased 0.0.253.** [Dot seven-minute candidate](voice-progress.md#dot-seven-minute-candidate) extends only native owner staged reads with window one. Preserve 0.0.252 for Grok and paired routes. Do not activate the app or responder separately.
+
 For 0.0.251 [original audio retrieval](message-fidelity.md#retrieve-an-original-recording), refresh the connector and check for `byte_offset` and `byte_limit` on `get_approved_chat_media`. Verify a complete synthetic transfer through the intended client before choosing a larger page size.
 
 In 0.0.250, [ordinary Dot transcription](voice-progress.md#whole-voice-notes) keeps recordings through five minutes in one recognition job on the default staged route. Use the matching private worker and verify every page. Existing owner access and Grok behavior stay unchanged.

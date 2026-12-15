@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**Unreleased 0.0.253.** [Dot seven-minute candidate](voice-progress.md#dot-seven-minute-candidate) extends only native owner staged reads with window one. Preserve 0.0.252 for Grok and paired routes. Do not activate the app or responder separately.
+
 ## December 15, 2026 · Grok local transcription
 
 - [x] Implement [account-qualified progress](voice-progress.md#local-transcription-progress). Synthetic coverage includes both native accounts, enrolled routes, scope loss, duplicate and throttled updates, both languages, one signed receipt and queued finish.

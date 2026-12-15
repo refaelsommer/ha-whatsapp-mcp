@@ -62,6 +62,17 @@ class VoiceJobs:
             del self.reports[key]
         return self.reports.get((slot, source))
 
+    def whole_note_completed(self, slot, worker, generation, chat, event):
+        """Only the living worker's single staged report for this invocation qualifies."""
+        with self.lock:
+            now = monotonic()
+            return any(ref == slot and len(source) == 6 and source[:2] == (generation, chat)
+                       and source[-2:] == ('staged', event) and report.source == source
+                       and worker is not None and report.worker is worker and report.expires > now
+                       and report.window == report.total == report.completed == 1
+                       and report.extended_dot and report.gaps == 0 and bool(report.final_digest)
+                       for (ref, source), report in self.reports.items())
+
     def verify_part(self, slot, worker, source, part, digest):
         with self.lock:
             tracker = self._tracker(slot, source)
@@ -167,6 +178,7 @@ class VoiceJobs:
                         if part or byte_offset:
                             raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
                         tracker = Recognition(worker, source, len(value), window=window)
+                        tracker.extended_dot = bool(getattr(value[part], 'extended_dot', False))
                         self.reports[slot, source] = tracker
                     tracker.released(part, result['part_sha256'], result['part_complete'])
                     result['gaps'] = tracker.gaps
@@ -202,7 +214,7 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None, window=1, local_notice=None):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1, local_notice=None, extended_dot=False):
     """Independently require standing media access, even on an accepted reply lane."""
     if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
             or window != 1 and (progress_action != 'read' or part is None)):
@@ -287,7 +299,8 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 def encoded(count, total):
                     preparation_notice(MeasuredProgress('split', count, total))
                 clips = prepare(client, jid, mid, download_progress=received, encoded=encoded,
-                                whole_short=window == 1)
+                                whole_short=window == 1,
+                                **({"extended_dot":True} if extended_dot and window == 1 else {}))
                 measured(MeasuredProgress('recognition', 0, len(clips)))
                 return clips
             return voice.transcribe_stream(WorkerTextClient(ref, worker.token), jid, mid, language,

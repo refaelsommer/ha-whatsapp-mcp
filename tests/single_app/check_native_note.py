@@ -55,19 +55,40 @@ class SingleNote(unittest.TestCase):
         guard.start()
 
     def test_speech(self):
-        for seconds in (11, 30, 60, 299, 300, 301):
+        for seconds in (11, 30, 60, 299, 300, 301, 420, 421):
             with self.subTest(seconds=seconds):
                 client = response_client(speech(seconds), 'audio/ogg')
-                if seconds > 300:
-                    clips = audio.prepare(client, *self.origin[:2], whole_short=True)
+                if seconds > 420:
+                    clips = audio.prepare(client, *self.origin[:2], whole_short=True, extended_dot=True)
                     self.assertEqual(len(clips), 20)
                     self.assertEqual(clips[-1].end_ms, seconds * 1000)
                     client.connection.assert_called_once()
                     continue
                 with patch.object(audio, 'pcm_parts', side_effect=AssertionError('split')):
-                    clip, = audio.prepare(client, *self.origin[:2], whole_short=True)
+                    clip, = audio.prepare(client, *self.origin[:2], whole_short=True, extended_dot=True)
                 client.connection.assert_called_once()
                 self.assertEqual((clip.start_ms, clip.end_ms), (0, seconds * 1000))
+                self.assertEqual(clip.extended_dot, seconds > 300)
+                if seconds == 420:
+                    self.assertGreater(len(clip), audio.NOTE_BYTES)
+                    self.assertLessEqual(len(clip), audio.EXTENDED_NOTE_BYTES)
+                # Exercise the actual job cursor and recognition receipt used by finish.
+                from voice_service import VoiceJobs
+                jobs, worker = VoiceJobs(), object()
+                source = ('generation','chat','quote','auto','staged','event')
+                offset = 0
+                while True:
+                    page = jobs.read('slot',worker,source,lambda report:(clip,),part=0,
+                                     byte_offset=offset,byte_limit=audio.WIDE_CHUNK_BYTES,staged=True)
+                    if page['part_complete']:
+                        break
+                    offset = page['next_byte_offset']
+                digest = sha256(clip).hexdigest()
+                self.assertEqual(page['part_sha256'],digest)
+                jobs.verify_part('slot',worker,source,0,digest)
+                self.assertFalse(jobs.whole_note_completed('slot',worker,'generation','chat','event'))
+                jobs.report('slot',worker,source,0,digest,'recognized')
+                self.assertEqual(jobs.whole_note_completed('slot',worker,'generation','chat','event'),seconds>300)
                 expected = dict(language='en', transcript='synthetic beginning through end')
                 native, finish = Mock(return_value=expected), Mock()
                 simulate(clip, native, finish, lambda: self.origin, self.origin)
@@ -78,6 +99,10 @@ class SingleNote(unittest.TestCase):
                 ], input=native.call_args.args[0], timeout=30)
                 self.assertEqual(len(decoded), seconds * 32000)
                 finish.assert_called_once_with(self.origin[0], expected)
+
+    def test_baseline_still_splits(self):
+        client = response_client(speech(301), 'audio/ogg')
+        self.assertEqual(len(audio.prepare(client,*self.origin[:2],whole_short=True)),20)
 
     def test_scope_and_cancellation(self):
         clip = b'x' * (audio.WIDE_CHUNK_BYTES + 1)

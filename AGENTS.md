@@ -1,5 +1,7 @@
 # Project rules
 
+**Unreleased 0.0.253.** [Dot seven-minute candidate](docs/voice-progress.md#dot-seven-minute-candidate) extends only native owner staged reads with window one. Preserve 0.0.252 for Grok and paired routes. Do not activate the app or responder separately.
+
 **0.0.252.** [Local transcription progress](docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 
 For recording transfer changes, test the shared listener and the production Grok runtime separately with `check_audio_transfer`. Keep the discovery-only catalog and member permissions unchanged. Record each responder’s hosted result, instruction readback and corresponding MCP backup verification separately. Preserve assignment and paused state. The 800 MiB file limit does not extend transcription duration.

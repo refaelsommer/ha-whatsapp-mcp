@@ -23,10 +23,13 @@ import tty
 PUBLIC_SHA = '2d6c573f05c293861d0af18856308c7fea3b775bcc79193fb2387128230bd2e5'
 ANCHOR = 'fe5e6363a56ebef074bdf3c2250f94e3add4c296320b210ea4985c4854461c4f'
 PAGE = 196608
-MAX_BYTES = 1024 * 1024
+MAX_BYTES = 1280 * 1024
 HEADER = Struct('!I32s')  # Duration (ms), raw SHA-256. EOF bounds the media.
 FRAME = 32000
 MAX_REPLY = 15000
+MAX_CHILD_REPLY = 100 * 1024  # Escaped JSON, 8190 astral code points plus timings.
+MAX_TRANSCRIPT = 8190  # Includes room for the server-added robot and space.
+TEXT_BLOCK = 9600  # 12800 ASCII characters before frame metadata.
 RESERVE = 15
 MIN_START = 75
 CHILD_TIMINGS = {'warm_start_ms', 'model_ready_ms', 'model_ms', 'decode_ms', 'recognition_ms'}
@@ -65,8 +68,10 @@ class Note:
         same(page, part=0, parts=1, part_start_ms=0, byte_offset=offset, gaps=0,
              mime_type='audio/ogg')
         fresh(page)  # A new server expiry never changes the process deadline.
-        for key, maximum in [('part_bytes', MAX_BYTES), ('part_end_ms', 300000)]:
+        for key, maximum in [('part_bytes', MAX_BYTES), ('part_end_ms', 420000)]:
             check(type(page.get(key)) is int and 0 < page[key] <= maximum, key)
+        if page['part_end_ms'] <= 300000:
+            check(page['part_bytes'] <= 1024 * 1024, 'part_bytes')
         digest = page.get('part_sha256')
         check(type(digest) is str and re.fullmatch('[a-f0-9]{64}', digest), 'part_sha256')
         if not offset:
@@ -197,11 +202,11 @@ def run_child(service, config, language, end, acquire, *, warm=False):
             ready, _, _ = select.select([read_fd, 0], [], [], max(0, end-monotonic()))
             check(0 not in ready, 'cancelled')  # no legal input during inference
             check(read_fd in ready, 'deadline')
-            chunk = os.read(read_fd, MAX_REPLY)
+            chunk = os.read(read_fd, MAX_CHILD_REPLY)
             if not chunk:
                 break
             buf.extend(chunk)
-            check(len(buf) <= MAX_REPLY, 'result_size')
+            check(len(buf) <= MAX_CHILD_REPLY, 'result_size')
         exits = service.reap({'worker':pid}, end)
         status = exits.get(pid)
         pid = None
@@ -277,6 +282,24 @@ class Port:
         return value
 
 
+def deliver(port, unique, digest, text):
+    """One transcript after the report. Fragment only the local wire if needed."""
+    if len(wire(text)) < MAX_REPLY-256:
+        port.emit('done', closed=True, part_sha256=digest, text=text)
+        return
+    data = text.encode('utf-8')
+    checksum = sha256(data).hexdigest()
+    for offset in range(0, len(data), TEXT_BLOCK):
+        block = data[offset:offset + TEXT_BLOCK]
+        port.emit('text_block', part_sha256=digest, text_sha256=checksum,
+                  byte_offset=offset, total=len(data),
+                  data=base64.b64encode(block).decode('ascii'))
+        ack = port.receive(unique)
+        check(set(ack) == {'text_sha256','next_byte_offset'}, 'text_ack')
+        same(ack, text_sha256=checksum, next_byte_offset=offset + len(block))
+    port.emit('done', closed=True, part_sha256=digest, text_sha256=checksum, total=len(data))
+
+
 def operate(port, service, config, pin, language):
     sample = Path(__file__).with_name('audio_check_wide.ogg')
     service.verify(sample, PUBLIC_SHA)
@@ -303,13 +326,13 @@ def operate(port, service, config, pin, language):
     text = private['text']
     check(type(text) is str and text.strip() and not re.search(r'[\x00-\x08\x0b-\x1f\x7f]', text),
           'result_text')
-    check(len(wire(text)) < MAX_REPLY-256, 'result_size')
+    check(len(text) <= MAX_TRANSCRIPT and text.encode('utf-8'), 'result_size')
     port.emit('recognized', part_sha256=note.digest, metrics=private['metrics'])
     final = port.receive(service.unique)
     check(set(final) == {'verify','report'} and type(final['report']) is dict, 'final')
     authorization(final['verify'], note.digest)
     receipt(final['report'], note.digest)
-    port.emit('done', closed=True, part_sha256=note.digest, text=text)
+    deliver(port, service.unique, note.digest, text)
 
 
 def main(service_path, pin, until, language, nonce):

@@ -33,7 +33,7 @@ Managed `context_db_recall` uses the current lease to distinguish an original me
 
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
 
-HA spaces enabled ✅ reactions and text replies by 400 ms. Use the delivery receipt to confirm success. If backup status reports `reason=scope_review`, preserve the verified slot and [review the scope](context-handoff.md#when-a-backup-needs-scope-review).
+HA spaces enabled ✅ reactions and text replies by 550 ms. Use the delivery receipt to confirm success. If backup status reports `reason=scope_review`, preserve the verified slot and [review the scope](context-handoff.md#when-a-backup-needs-scope-review).
 
 For an explicit “Delete for everyone” request on Person A, use
 `person_a__write_approved_chat` with the verified chat alias,
@@ -447,7 +447,7 @@ In 0.0.186 a newly accepted owner invocation returns `owner_name`, the display n
 
 For a question about an earlier transfer code, check permitted history in the originating group, the relevant replies, and any available authorized usage records. Report the last confirmed status when coverage is incomplete. A saved code can have been used or expired since it was saved. Keep the code out of status replies and logs.
 
-From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending. Release 0.0.203 waits 400 ms after the ready reaction attempt before dispatching text. HA owns this delay. Disabled reactions incur no delay.
+From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending. Release 0.0.254 waits 550 ms after the ready reaction attempt before dispatching text. HA owns this delay. Disabled reactions incur no delay.
 
 **Maintenance branch · member wake delivery.** For the hosted webhook that includes the question and rules, HA connects before claiming the event and rechecks the destination and grant after preparation. A connection refusal leaves the event eligible while fresh. After a POST with a lost response, HA retains the original claim. The Slack member marker still carries only the event reference.
 

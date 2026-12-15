@@ -1,3 +1,7 @@
+## 0.0.254
+
+- Wait 550 ms after an accepted or unconfirmed ✅ before dispatching owner and member replies. Disabled reactions add no delay.
+
 ## 0.0.253
 
 - Extend native Dot owner single-job transcription above 300 through 420 seconds. Keep the existing five-minute limits, Grok and paired behavior. Require coordinated responder rollout.

@@ -39,7 +39,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 | Replace a hosted bot | [Restore instructions, runtime and data](docs/context-handoff.md#restore-on-a-fresh-bot) separately. Verify the actual route and receipt before retiring the previous installation. |
 | Check an approved group member’s context | [Authorized Users](docs/authorized-users.md#managed-group-history) separates recent WhatsApp messages from retained invocation history and describes the grant controls. |
 
-**Backup-only mode** (0.0.219 and later) keeps the switch disabled. A successful backup does not authorize migration. A job reporting `scope_review` needs a [scope check](docs/context-handoff.md#when-a-backup-needs-scope-review) before another attempt. HA owns reactions, with 400 ms between an enabled ✅ and text dispatch. Confirm delivery by receipt.
+**Backup-only mode** (0.0.219 and later) keeps the switch disabled. A successful backup does not authorize migration. A job reporting `scope_review` needs a [scope check](docs/context-handoff.md#when-a-backup-needs-scope-review) before another attempt. HA owns reactions, with 550 ms between an enabled ✅ and text dispatch. Confirm delivery by receipt.
 
 **Optional in 0.0.220.** The [HA reader for both responders](docs/context-handoff.md#ha-reader-for-both-responders) takes over history reads and writes after the first managed return to Grok. HA verifies the selected database before [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment). Check the [deployment evidence](docs/multi-account.md) before attempting a switch. For installations that keep Grok-local history, see [external worker verification](clients/README.md#private-grok-readiness-client).
 

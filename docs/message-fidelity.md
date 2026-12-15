@@ -141,6 +141,8 @@ Distinguish unsupported declared type (`AUDIO_FORMAT_UNSUPPORTED`), unrecognized
 
 ### Grok speech recognition in Home Assistant
 
+**Historical for invocations through 0.0.251.** From 0.0.252 use [Grok local transcription](voice-progress.md#local-transcription-progress) exclusively for invoked owner recordings. No HA Whisper fallback.
+
 Install and start the official Whisper app with a multilingual model, enable automatic boot and verify private Wyoming connectivity at `core-whisper:10300`. No public port or model installation on Grok is required. Refresh Grok’s connector and check its own account-qualified tools. Do not substitute Dot’s audio reader.
 
 1. Add `language` for the **spoken** language (`en`, `he` or `auto`, the default). For English to Hebrew use `en`. HA streams the Ogg/Opus recording privately and recognizes it in portions.

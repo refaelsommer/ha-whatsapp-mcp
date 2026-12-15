@@ -1,4 +1,4 @@
-"""One private, receipt-bound progress notice per verified owner audio request."""
+"""One current receipt-bound progress notice per verified owner audio request."""
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -12,9 +12,10 @@ LOCAL_START = 1000
 LOCAL_TRANSCRIBE = LOCAL_START + 101
 LOCAL_FINAL = LOCAL_TRANSCRIBE + 101
 EDIT_INTERVAL_SECONDS = 3
+EDIT_WINDOW_SECONDS = 15 * 60
 from accounts import account_is_current
 from drive_jobs import PROGRESS_INCREMENT_PERCENT, valid_receipt
-from scoped_progress import edit_notice
+from scoped_progress import edit_notice, EditWindowClosed
 from translation import translate
 
 
@@ -38,6 +39,10 @@ def _reserve(accounts, ref, generation, job, step):
             job TEXT PRIMARY KEY, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE,
             receipt TEXT, step INTEGER NOT NULL, reserved INTEGER NOT NULL, updated INTEGER NOT NULL)""")
         db.execute('DELETE FROM voice_notices WHERE updated < unixepoch()-?', (NOTICE_RETENTION_SECONDS,))
+        # Separate table preserves the original journal layout for rollback.
+        db.execute('''CREATE TABLE IF NOT EXISTS voice_notice_clock (
+            job TEXT PRIMARY KEY REFERENCES voice_notices(job) ON DELETE CASCADE,
+            sent INTEGER NOT NULL)''')
         row = db.execute('SELECT step,receipt,reserved,unixepoch()-updated FROM voice_notices WHERE job=? AND generation=?',
                          (job,generation)).fetchone()
         if row is None:
@@ -66,6 +71,10 @@ def _reserve(accounts, ref, generation, job, step):
                 or (previous < stages.PREFLIGHT and (previous >= 100 or step >= stages.PREFLIGHT))):
             return
         db.execute('UPDATE voice_notices SET reserved=1,step=?,updated=unixepoch() WHERE job=?', (step,job))
+        if step >= LOCAL_START and db.execute(
+                'SELECT 1 FROM voice_notice_clock WHERE job=? AND unixepoch()-sent>=?',
+                (job, EDIT_WINDOW_SECONDS)).fetchone():
+            return (None,)
         return (receipt,)
 
 
@@ -133,8 +142,16 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
                 return
             outcome = 'edit_unconfirmed' if receipt else 'send_unconfirmed'
             if receipt:
-                edit_notice(provider.endpoint, provider.reaction_key, job, chat, source_id, receipt, text)
-            else:
+                try:
+                    edit_notice(provider.endpoint, provider.reaction_key, job, chat, source_id, receipt, text)
+                except EditWindowClosed:
+                    if step < LOCAL_START or not verify:
+                        raise
+                    provider.verify_send_scope(chat, source_id)
+                    verify()
+                    receipt = None
+            sending = not receipt
+            if sending:
                 receipt = provider.send(chat, text, source_id)
                 if not valid_receipt(receipt):
                     trace_notice(outcome)
@@ -142,6 +159,8 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
                 trace_notice('preflight_receipt' if step == stages.PREFLIGHT else 'initial_receipt')
             outcome = 'journal_unconfirmed'
             with closing(accounts.connect()) as db, db:
+                if sending and step >= LOCAL_START:
+                    db.execute('INSERT OR REPLACE INTO voice_notice_clock VALUES (?,unixepoch())', (job,))
                 db.execute('UPDATE voice_notices SET receipt=?,reserved=0 WHERE job=? AND generation=? AND step=?',
                            (receipt,job,generation,step))
             return True

@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-**Candidate only.** [Local transcription progress](docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
+**0.0.252.** [Local transcription progress](docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 
 **0.0.251** supports [approved original recording downloads](docs/message-fidelity.md#retrieve-an-original-recording) up to **800 MiB**. Dot and Grok should verify 5 MiB pages on their respective connections using the synthetic probe. The file limit is independent of transcription duration. See [deployment and client verification](docs/multi-account.md#december-15-2026--approved-recording-retrieval).
 
@@ -26,7 +26,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
-| Transcribe or translate a voice note | [Compare the two workflows](docs/message-fidelity.md#transcribe-a-voice-note). [Dot](docs/message-fidelity.md#direct-listening-on-dot) receives verified audio and runs its own private recognizer. [Grok](docs/message-fidelity.md#grok-speech-recognition-in-home-assistant) gets text from HA Whisper. Both accept up to 45 minutes and 800 MiB. [Configure early status and separate download and transcription progress on Dot](docs/voice-progress.md). |
+| Transcribe or translate a voice note | [Compare the two workflows](docs/message-fidelity.md#transcribe-a-voice-note). [Dot](docs/message-fidelity.md#direct-listening-on-dot) receives verified audio and runs its own private recognizer. [Grok](docs/voice-progress.md#local-transcription-progress) retrieves verified audio and transcribes locally without HA Whisper. File acceptance does not establish recognition capacity. [Configure early status and separate download and transcription progress on Dot](docs/voice-progress.md). |
 | Retrieve a recording for private processing | [Download approved audio](docs/message-fidelity.md#retrieve-an-original-recording) in 0.0.251. Up to 800 MiB per file, 5 MiB per page by default and at most. |
 | Inspect an incoming WhatsApp video | [Read sampled video frames](docs/message-fidelity.md#inspect-an-incoming-video) for approved MP4 clips up to 800 MiB in 0.0.240. The attachment reader can report progress while HA prepares the preview. |
 | Let an enrolled owner get replies in other chats | [Use dashboard Write permissions](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). MCP verifies each request and binds the reply to its source chat. |

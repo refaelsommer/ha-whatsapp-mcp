@@ -4,6 +4,7 @@ import json
 import sqlite3
 
 import audio_transfer
+import voice_outcome
 from assignments import PREFIX, RESPONDER
 from member_contract import TOOL_NAMES
 from responder_context import grok_request
@@ -19,7 +20,7 @@ class GrokRuntime:
     def list_tools(self):
         sync = getattr(self.catalog,'context_sync',None)
         managed = getattr(getattr(sync,'service',None),'managed_return',False)
-        entries = [deepcopy(t) for t in self.catalog.list_tools() if not t['name'].endswith('__get_invocation_audio') and (managed or t['name']!='context_db_search')]
+        entries = [deepcopy(t) for t in self.catalog.list_tools() if voice_outcome.allowed(t['name'], False) and (managed or t['name']!='context_db_search')]
         if sync and sync.service and 'grok' not in sync.service.managed:
             from context_sync import BACKUP_START
             entries.append(deepcopy(BACKUP_START))
@@ -35,7 +36,7 @@ class GrokRuntime:
         return entries + (self.member.list_tools() if self.member else [])
 
     def call_tool(self, name, args):
-        if not isinstance(name, str) or name.endswith('__get_invocation_audio'):
+        if not voice_outcome.allowed(name, False):
             raise ValueError('Invalid tool name')
         if name == audio_transfer.PROBE['name'] and audio_transfer.supports_probe(self.catalog):
             return audio_transfer.probe(args)

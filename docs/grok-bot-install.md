@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**Candidate only.** [Local transcription progress](voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
+**0.0.252.** [Local transcription progress](voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 
 From 0.0.238 HA can [include linked accounts automatically](context-handoff.md#automatic-history-for-linked-accounts). Refresh the directory after enrollment. For a paired phone require its exact current account, generation and SELF route. Use only the active HA binding and accepted owner invocation for recent context and same-chat search. If history is unavailable, answer from verified current evidence and disclose the gap. Never borrow another route or claim coverage before enrollment. After managed return, keep local SQLite reads and writes off. Existing group-member rules still require separate grants.
 
@@ -45,7 +45,7 @@ For an uncertain result reconcile the target before another attempt.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-**Owner voice requests · 0.0.245.** [Configure HA Whisper for Grok](message-fidelity.md#grok-speech-recognition-in-home-assistant). On a fresh authorized owner quote or audio reaction, use the native account’s `transcribe_invocation_audio` or the enrolled route’s `paired_phone__transcribe_message`. Copy the [exact invocation fields](message-fidelity.md#choose-the-tool-by-account-and-request). Set `language` to the spoken language. Grok receives transcript text for Ogg/Opus and translates it when asked. Dot’s extra input formats and audio chunk reader are separate.
+**Historical only through 0.0.251.** [Configure HA Whisper for Grok](message-fidelity.md#grok-speech-recognition-in-home-assistant). On a fresh authorized owner quote or audio reaction, use the native account’s `transcribe_invocation_audio` or the enrolled route’s `paired_phone__transcribe_message`. Copy the [exact invocation fields](message-fidelity.md#choose-the-tool-by-account-and-request). Set `language` to the spoken language. Grok receives transcript text for Ogg/Opus and translates it when asked. Dot’s extra input formats and audio chunk reader are separate.
 
 HA edits recognition progress. Follow [polling and delivery rules](message-fidelity.md#poll-read-and-answer). Read all pages using `next_offset` within 120 seconds of completion. Report gaps and terminal failures even when the connector reports successful transport. After restoring a definition, verify both HA’s private recognizer and Grok’s hosted tool discovery.
 

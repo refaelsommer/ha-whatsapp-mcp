@@ -2,7 +2,10 @@
 
 ## Local transcription progress
 
-**Candidate only.** Wait for release and hosted discovery. For one verified owner audio request processed by a local engine, the caller can report measured progress without starting recognition in HA. Use only the same account's `person_a__invocation_audio_progress`, `person_b__invocation_audio_progress`, or registered `paired_phone__invocation_audio_progress`. Do not mix this path with HA recognition, staged Dot notices, Drive progress or separate sends and edits.
+**0.0.252.** Verify hosted discovery first. Grok owner invocations use the original account’s `get_invocation_audio` and Grok’s private Faster-Whisper only. No HA Whisper fallback or second recognizer. Preflight once on the accepted fence. Require `state=preflight` and `notice_confirmed=true`. For Grok this initializes downloading at zero. Preserve private runtime checks. Use the [whole-note protocol](#whole-voice-notes) with staged reads, two verifications per part and ordered recognized reports. Grok suppresses automatic Dot part notices and supplies measured progress separately. Never mix these with Dot’s automatic notices. A failed local job receives an honest original finish, never a partial success.
+
+Prefer signed edits. Once 15 minutes have elapsed since confirmed notice creation, or the worker explicitly returns `EDIT_WINDOW_CLOSED`, recheck authorization and send one replacement at the current measured point. Subsequent edits use its new receipt. Edits do not restart the clock. An uncertain send or edit blocks further progress writes. Never post a replacement after the final reply.
+For one verified owner audio request processed by a local engine, the caller can report measured progress without starting recognition in HA. Use only the same account's `person_a__invocation_audio_progress`, `person_b__invocation_audio_progress`, or registered `paired_phone__invocation_audio_progress`. Do not mix this path with HA recognition, staged Dot notices, Drive progress or separate sends and edits.
 
 Copy the accepted invocation's `chat_jid`, `message_id` (invocation, not recording), `event_ref`, `executor_token` and `epoch`. The paired route also requires the verified current assignment's `account_ref` and `generation_stamp`. Add only `stage` and `percent`. No free text, recipient, recording identifier or notice receipt is accepted.
 

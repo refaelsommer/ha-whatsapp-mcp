@@ -1,6 +1,6 @@
 # Goal and implementation plan — Person A and Person B
 
-## December 15, 2026 · Local transcription progress candidate
+## December 15, 2026 · Grok local transcription
 
 - [x] Implement [account-qualified progress](voice-progress.md#local-transcription-progress). Synthetic coverage includes both native accounts, enrolled routes, scope loss, duplicate and throttled updates, both languages, one signed receipt and queued finish.
 - [ ] Release, refresh hosted catalogs, confirm matching responder instructions and MCP backups. Verify one approved Person A invocation separately. Person B live acceptance remains waived.

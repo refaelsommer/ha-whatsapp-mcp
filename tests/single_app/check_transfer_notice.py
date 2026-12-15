@@ -191,6 +191,40 @@ class VoiceNoticeTests(unittest.TestCase):
         return make_voice_progress(self.accounts,self.provider,self.ref,'generation',
                                    self.chat,'source',event,language,self.access)
 
+    def test_local_edit_window_rollover(self):
+        from contextlib import closing
+        for case, event in enumerate(('a'*32,'b'*32,'c'*32)):
+            self.operations.clear()
+            self.rpc.side_effect = self.worker
+            notify = self.callback(event)
+            def step(stage, pct):
+                return notify(pct, local_stage=stage, verify=lambda:None)
+            self.assertTrue(step('downloading',0)['ok'])
+            if case == 0:
+                with closing(self.accounts.connect()) as db, db:
+                    db.execute('UPDATE voice_notice_clock SET sent=unixepoch()-901')
+            def rpc(tool,args):
+                response = self.worker(tool,args)
+                if tool == 'edit_transfer_notice' and args['message_id']=='receipt':
+                    if case == 2:
+                        raise TimeoutError()
+                    return dict(isError=True,structuredContent=dict(error_code='EDIT_WINDOW_CLOSED'))
+                if tool in ('send_message','edit_transfer_notice'):
+                    response['structuredContent']['id']='replacement'
+                return response
+            self.rpc.side_effect = rpc
+            result = step('downloading',100)
+            if case == 2:
+                self.assertEqual(result['error_code'],'AUDIO_NOTICE_UNCONFIRMED')
+                self.assertFalse(step('transcribing',0).get('ok'))
+                self.assertEqual(len(self.operations),2)
+                continue
+            self.assertTrue(result['ok'])
+            self.assertTrue(step('transcribing',0)['ok'])
+            self.assertEqual([op for op,_ in self.operations],
+                ['send_message']+['edit_transfer_notice']*case+['send_message','edit_transfer_notice'])
+            self.assertEqual(self.operations[-1][1]['message_id'],'replacement')
+
     def test_external_progress(self):
         from contextlib import closing
         for locale, event, expected in [('he','e'*32,'🤖 מוריד… 0%'), ('en','f'*32,'🤖 Downloading… 0%')]:

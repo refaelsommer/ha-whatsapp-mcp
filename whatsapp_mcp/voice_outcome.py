@@ -8,12 +8,13 @@ def allowed(name, dot):
         return False
     if dot:
         return not name.endswith(('__transcribe_message', '__transcribe_invocation_audio'))
-    return not name.endswith('__get_invocation_audio')
+    return name not in HA_INVOCATION
 
 
-INVOCATION_TOOLS = DIRECT | frozenset({'paired_phone__transcribe_message',
+HA_INVOCATION = frozenset({'paired_phone__transcribe_message',
                               'person_a__transcribe_invocation_audio',
                               'person_b__transcribe_invocation_audio'})
+INVOCATION_TOOLS = DIRECT | HA_INVOCATION
 _STAGES = {
     'authorization': 'READ_NOT_GRANTED AUDIO_SOURCE_UNAVAILABLE ACCOUNT_UNAVAILABLE',
     'download': ('ATTACHMENT_UNAVAILABLE AUDIO_BUSY AUDIO_DOWNLOAD_FAILED AUDIO_DOWNLOAD_TIMEOUT '

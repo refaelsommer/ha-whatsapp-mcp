@@ -1,4 +1,6 @@
-## Unreleased
+## 0.0.252
+
+- Grok owner invocations use verified local audio retrieval. Remove HA Whisper invocation tools from Grok. Prefer edits and replace an expired local notice once per confirmed window.
 
 - Add invocation_audio_progress for externally transcribed owner audio with one localized signed notice, measured 5% steps and finalization after confirmed delivery.
 

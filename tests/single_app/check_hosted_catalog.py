@@ -101,7 +101,7 @@ class HostedCatalog(unittest.TestCase):
                 ops |= {'account_permissions','edit_message','drive_report_upload','message_reactions'}
             routes.append(dict(ref=ref, tools=sorted(ops)))
             sessions[ref] = SimpleNamespace(process=SimpleNamespace(poll=lambda:None),token=ref*8)
-            archive = sqlite3.connect(':memory:')
+            archive = sqlite3.connect(':memory:', check_same_thread=False)
             self.addCleanup(archive.close)
             archive.executescript('CREATE TABLE chats(jid,name); CREATE TABLE messages(seq INTEGER,chat_jid,'
                 'message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded);')
@@ -759,18 +759,26 @@ class HostedCatalog(unittest.TestCase):
             for invalid in [dict(epoch=fence['epoch']+1),dict(event_ref='f'*32),dict(executor_token='b'*48)]:
                 rejected = self.runtime.call_tool(progress, dict(fence,**invalid,stage='downloading',percent=0))
                 self.assertTrue(rejected['isError'])
-            self.assertEqual(report('downloading',0), dict(ok=True,state='updated'))
+            direct = prefix+'get_invocation_audio'
+            self.assertIn(direct,self.schema)
+            self.assertEqual(call(direct,**fence,progress_action='preflight'),
+                             dict(state='preflight',notice_confirmed=True))
             self.assertEqual(report('downloading',0)['state'],'duplicate')
+            with patch('voice_audio.prepare',return_value=(b'fixture',)) as prepare, \
+                 patch('voice_transcription.transcribe_stream',side_effect=AssertionError('HA ASR')):
+                page = call(direct,**fence,progress_action='read',part=0,byte_offset=0,byte_limit=196608)
+                self.assertEqual(page['audio_base64'],'Zml4dHVyZQ==')
+                self.assertTrue(prepare.call_args.kwargs['whole_short'])
+                part = dict(fence,part=0,part_sha256=page['part_sha256'])
+                self.assertEqual(call(direct,**part,progress_action='verify')['state'],'authorized')
             self.assertEqual(report('downloading',100)['state'],'updated')
             self.assertEqual(report('transcribing',0)['state'],'updated')
+            self.assertEqual(call(direct,**part,progress_action='verify')['state'],'authorized')
+            self.assertEqual(call(direct,**part,progress_action='recognized')['completed'],1)
             self.assertEqual(report('transcribing',100)['state'],'updated')
-            with patch('voice_transcription.transcribe_stream',return_value=dict(language='en',transcript='fixture')) as decode:
-                speech = call(prefix+'transcribe_invocation_audio',**fence,language='en')
-                self.assertEqual(speech['message_id'],'voice')
-                self.assertEqual(decode.call_args.args[1:], (jid,'voice','en'))
-            self.assertNotIn(prefix+'get_invocation_audio',self.schema)
+            self.assertNotIn(prefix+'transcribe_invocation_audio',self.schema)
             with self.assertRaises(ValueError):
-                self.runtime.call_tool(prefix+'get_invocation_audio',fence)
+                self.runtime.call_tool(prefix+'transcribe_invocation_audio',fence)
             self.voice_quotes.remove(ref)
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
             self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))

@@ -185,6 +185,16 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         notify = None
     else:
         notify = make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
+    if direct and caller.get() == 'grok':
+        # Grok measures local stages. Never interleave the Dot part notices.
+        if progress_action == 'preflight':
+            def initial_notice(verify):
+                result = notify(0, local_stage='downloading', verify=verify) if notify else {}
+                return dict(state='preflight', notice_confirmed=result.get('ok') is True)
+            return transcribe_authorized(accounts, workers, ref, generation, chat, mid, 'auto',
+                check_access, alias=alias_for_chat(token, ref, generation, chat), event_ref=event_ref,
+                local_notice=initial_notice)
+        notify = None
     if local:
         if not notify:
             return dict(error_code='AUDIO_NOTICE_UNAVAILABLE')

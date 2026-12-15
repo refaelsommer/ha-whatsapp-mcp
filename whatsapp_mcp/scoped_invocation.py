@@ -294,7 +294,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     def dispatch(name,args):
         history = get_history()
         local = name == paired_audio.PROGRESS_TOOL and (native_audio or enrolled)
-        direct = name == paired_audio.DIRECT_TOOL and (native_audio or enrolled) and caller.get() == 'dot'
+        direct = name == paired_audio.DIRECT_TOOL and (native_audio or enrolled) and caller.get() in ('dot','grok')
         if local or direct or (name == paired_audio.TOOL and enrolled) or (name == paired_audio.NATIVE_TOOL and native_audio):
             value = paired_audio.execute(approvals.accounts, workers, ref, generation, args, COMMON, scope,
                                          source_verifier, session.provider, enrolled, profile['token'], direct=direct, local=local)

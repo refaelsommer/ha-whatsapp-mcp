@@ -9,15 +9,16 @@
 - [x] Hosted synthetic 420-second recognition passed. Check [staging and delivery limits](voice-progress.md#dot-seven-minute-candidate).
 - [x] [Main checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49491819930) passed. Dot verified the installed worker, native instructions and matching portable r84 after the coordinated single-writer save while paused. The scheduler has no atomic version precondition. No Grok lease or switch was used.
 - [x] Both responders received the release contract. Grok acknowledged mailbox receipt.
-- [ ] Verify Grok’s independent runtime readback and a live full-length Dot reply separately. Wait for owner selection and completed handoff before a Dot test.
+- [ ] Verify a live full-length Dot reply separately. Wait for owner selection and completed handoff before a Dot test.
 
 ## December 15, 2026 · Grok local transcription
 
 - [x] Implement [account-qualified progress](voice-progress.md#local-transcription-progress). Synthetic coverage includes both native accounts, enrolled routes, scope loss, duplicate and throttled updates, both languages, one signed receipt and queued finish.
 - [x] [Five release jobs passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49426246231) at `41add19e`. HA verified 0.0.252 started, update complete, queue idle before and after. Grok remains the active responder. The app update requested backup.
 - [x] Synthetic tests verified notice rollover on confirmed expiry, subsequent edits on the replacement and no replacement on timeout.
-- [x] Sent both responders the release contract. Grok’s mailbox acknowledged the local-only instructions and follow-up. The existing Grok backup still contains the old tool exclusion and HA fallback. The saved loader also references an outdated revision range. This is backup evidence only.
-- [ ] Verify the active Grok loader, private worker, page format, progress reporting and matching backup before a WhatsApp test. Confirm hosted catalog refresh and both responder rule/backup readbacks. Verify one approved Person A invocation separately. Person B live acceptance remains waived.
+- [x] Grok confirmed hosted discovery of scoped audio and progress tools for native and paired routes. Grok reports local-only recognition with no HA Whisper fallback. One prepared stream through 300 seconds retains the 1 MiB cap. For longer input follow returned offsets and part order. Dot’s seven-minute extension does not apply.
+- [x] Independently matched the MCP routine r86 instruction and definition hashes, rollback r28 and the reported digest prefixes for shared rules r35 and local runtime r3.
+- [ ] Grok reported that the live private routine still references the previous cache digest, requiring a full load. Confirm the native pin after reconciliation. Verify actual worker execution, progress and same-chat delivery separately on one approved Person A invocation. Person B live acceptance remains waived.
 
 ## December 15, 2026 · Approved recording retrieval
 

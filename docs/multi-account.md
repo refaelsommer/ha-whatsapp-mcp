@@ -14,7 +14,11 @@ Text previews depend on existing access and an exact local source match. Missing
 
 - [x] [Video release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49545499774) passed on both packaged architectures, including exact 45-minute extraction and over-limit rejection.
 - [x] Private schedule adapter decoded the synthetic boundary locally with mocked recognition. See [schedule audio](../clients/schedule_audio/README.md) for host verification.
-- [ ] Verify the combined dashboard build and deployed schema, both responder configurations and a real authorized outcome separately.
+- [x] [Combined release](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49548391888) passed all five jobs at `cf5361ee`. Verified Supervisor backup, 0.0.255 started and queue idle after installation. Responder assignment and pins unchanged.
+- [x] Browser fixture verified English and Hebrew at 360 and 1366 px, paging, empty results, stale data removal and escaping. Seven synthetic first-contact checks covered owner names and reactions, route activation, pending approval and rejected or repeated events. Actual phone display remains unverified.
+- [x] Sealed schedule adapter on private Linux recovered three speech markers in a sparse 45-minute synthetic Opus recording. Local time 193.426 seconds including 181.894 seconds of recognition. A wrong release digest returned no text. This does not measure continuous speech or end-to-end performance.
+- [x] Paused Dot native instructions matched the responder backup at r86 and the two schedule backups at r20 and r24. Existing voice behavior preserved. The scheduled private runner accepts verified Ogg/Opus up to 9 MiB and 2,700 seconds.
+- [ ] Dot hosted discovery still needs a refresh for video. Until it exposes the new operations, leave MP4 pending. Grok acknowledged the handoff, with native installation and matching backups still unconfirmed. Verify each real authorized outcome separately.
 
 ## December 15, 2026 · Ready reaction timing
 

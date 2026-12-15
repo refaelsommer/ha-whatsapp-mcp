@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+
 **0.0.252.** [Local transcription progress](voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 
 From 0.0.238 HA can [include linked accounts automatically](context-handoff.md#automatic-history-for-linked-accounts). Refresh the directory after enrollment. For a paired phone require its exact current account, generation and SELF route. Use only the active HA binding and accepted owner invocation for recent context and same-chat search. If history is unavailable, answer from verified current evidence and disclose the gap. Never borrow another route or claim coverage before enrollment. After managed return, keep local SQLite reads and writes off. Existing group-member rules still require separate grants.

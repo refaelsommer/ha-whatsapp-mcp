@@ -1,5 +1,7 @@
 # Message fidelity for Dot
 
+**0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+
 Dot 0.0.248 uses [one private session](voice-progress.md#private-session-speedup) per invocation and processes one part at a time. The [0.0.249 candidate](voice-progress.md#parallel-recognition-candidate) allows multiple complete parts to await recognition. Each page and result retains its own integrity and access checks.
 
 **0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.

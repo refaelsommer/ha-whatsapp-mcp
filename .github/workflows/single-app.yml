@@ -93,7 +93,11 @@ jobs:
       - run: python3 tests/single_app/check_codex_sends.py
       - run: python3 tests/single_app/check_slack_rejection.py
       - run: python3 tests/single_app/check_chat_permissions.py
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python3 tests/single_app/check_hosted_catalog.py
+      - run: python3 tests/single_app/check_invocation_video.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_onboarding.py
   packaged:
@@ -129,6 +133,11 @@ jobs:
           docker run --rm --network none -e PYTHONPATH=/app/single
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_video_preview.py
+      - name: Verify extracted audio through the MP4 duration limit
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_video_audio.py
       - name: Verify approved recording pages and byte limits with packaged ffprobe
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single

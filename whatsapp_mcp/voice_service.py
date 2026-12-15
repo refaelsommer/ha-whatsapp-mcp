@@ -214,8 +214,10 @@ class VoiceJobs:
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
                           *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES,
-                          progress_action=None, part_digest=None, failure_stage=None, window=1, local_notice=None, extended_dot=False):
+                          progress_action=None, part_digest=None, failure_stage=None, window=1, local_notice=None, extended_dot=False, video=False):
     """Independently require standing media access, even on an accepted reply lane."""
+    if video and (not event_ref or (part is None and local_notice is None)):
+        return dict(error_code='UNSUPPORTED_AUDIO_FORMAT')
     if (type(window) is not int or not 1 <= window <= MAX_WINDOW_PARTS
             or window != 1 and (progress_action != 'read' or part is None)):
         return dict(error_code='AUDIO_PART_UNAVAILABLE')
@@ -249,7 +251,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                                                               jid=jid, message_id=mid))
         if not kind:
             raise voice.TranscriptionError('ATTACHMENT_UNAVAILABLE')
-        if kind not in ('audio', 'document'):
+        if kind not in (('video',) if video else ('audio', 'document')):
             raise voice.TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
         error = check_access()
         if error:
@@ -283,7 +285,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 from voice_audio import prepare
                 client = WorkerTextClient(ref, worker.token)
                 if not staged:
-                    return prepare(client, jid, mid)
+                    return prepare(client, jid, mid, **({"video":True} if video else {}))
                 announce('start')
                 preparation_notice = PreparationNotices(verify, notify)
                 last = -1
@@ -299,7 +301,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
                 def encoded(count, total):
                     preparation_notice(MeasuredProgress('split', count, total))
                 clips = prepare(client, jid, mid, download_progress=received, encoded=encoded,
-                                whole_short=window == 1,
+                                whole_short=window == 1, **({"video":True} if video else {}),
                                 **({"extended_dot":True} if extended_dot and window == 1 else {}))
                 measured(MeasuredProgress('recognition', 0, len(clips)))
                 return clips
@@ -381,7 +383,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
     except voice.TranscriptionError as exc:
         error = str(exc)
         result = dict(error_code=error)
-        if error == 'AUDIO_TOO_LARGE':
+        if error in ('AUDIO_TOO_LARGE','VIDEO_TOO_LARGE'):
             from worker_download import MAX_BYTES
             result['limit_bytes'] = MAX_BYTES
         if error == 'AUDIO_DURATION_UNSUPPORTED':

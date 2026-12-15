@@ -1,4 +1,4 @@
-"""Original audio for approved aliases. One private spool per reader, never a full JSON blob."""
+"""Original or MP4-derived audio for approved aliases. One active transfer per reader."""
 import base64
 import hashlib
 import os
@@ -7,8 +7,9 @@ import time
 
 from chat_payloads import result
 from scoped_client import MAX_INLINE_AUDIO_BYTES
+import video_audio
 from voice_format import MIMES, TranscriptionError, inspect_audio
-from worker_download import MAX_BYTES, DownloadError, download, private_file
+from worker_download import MAX_BYTES, READ_BYTES, DownloadError, download, private_file
 
 PAGE_BYTES = 5 * 1024 * 1024
 PAGE_FIELDS = dict(byte_offset=dict(type='integer', minimum=0, maximum=MAX_BYTES-1),
@@ -22,6 +23,21 @@ def failure(code, **details):
     return result(dict(error_code=code, **details), True)
 
 
+def extract_track(client, jid, mid, output):
+    with private_file() as source:
+        download(client, jid, mid, source, 'VIDEO', {'video/mp4'})
+        duration = video_audio.extract(source, output)
+    size = output.seek(0, os.SEEK_END)
+    if not 0 < size <= video_audio.MAX_AUDIO_BYTES:
+        raise TranscriptionError('VIDEO_AUDIO_FAILED')
+    output.seek(0)
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: output.read(READ_BYTES), b''):
+        digest.update(chunk)
+    return dict(bytes=size, sha256=digest.hexdigest(), mime_type='audio/ogg',
+                source_kind='video', duration_ms=duration)
+
+
 class AudioTransfer:
     def __init__(self):
         self.changed = threading.Condition()
@@ -32,15 +48,19 @@ class AudioTransfer:
             self.current = None
             self.changed.notify_all()
 
-    def _run(self, job, client, jid, mid):
+    def _run(self, job, client, jid, mid, video):
         try:
             with private_file() as source:
-                metadata = {}
-                size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata)
-                identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
-                inspect_audio(source, metadata['mime'], identity)
+                if video:
+                    meta = extract_track(client, jid, mid, source)
+                else:
+                    metadata = {}
+                    size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata)
+                    identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
+                    inspect_audio(source, metadata['mime'], identity)
+                    meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'])
                 with self.changed:
-                    job.update(source=source, size=size, digest=digest, mime=metadata['mime'])
+                    job.update(source=source, meta=meta)
                     self._serve(job)
                 return
         except DownloadError as exc:
@@ -65,20 +85,21 @@ class AudioTransfer:
                 return
             self.changed.wait(left)
 
-    def read(self, worker, client, jid, mid, offset, limit, legacy):
+    def read(self, worker, client, jid, mid, offset, limit, legacy, *, video=False):
+        key = (jid, mid, video)
         with self.changed:
             job = self.current
-            if job and (job['worker'] is not worker or job['key'] != (jid, mid)):
+            if job and (job['worker'] is not worker or job['key'] != key):
                 return failure('AUDIO_BUSY')
             if not job:
                 if offset:
                     return failure('AUDIO_TRANSFER_EXPIRED')
                 if not capacity.acquire(blocking=False):
                     return failure('AUDIO_BUSY')
-                job = dict(worker=worker, key=(jid, mid), ready=threading.Event(), cursor=0)
+                job = dict(worker=worker, key=key, ready=threading.Event(), cursor=0)
                 self.current = job
                 try:
-                    threading.Thread(target=self._run, args=(job, client, jid, mid), daemon=True).start()
+                    threading.Thread(target=self._run, args=(job, client, jid, mid, video), daemon=True).start()
                 except RuntimeError:
                     capacity.release()
                     self._drop(job)
@@ -94,7 +115,7 @@ class AudioTransfer:
                 return job['error']
             if offset not in (job['cursor'], job.get('last')):
                 return failure('AUDIO_OFFSET_INVALID')
-            size = job['size']
+            size = job['meta']['bytes']
             count = min(limit, size-offset)
             try:
                 data = os.pread(job['source'].fileno(), count, offset)
@@ -104,7 +125,7 @@ class AudioTransfer:
                 self._drop(job)
                 return failure('AUDIO_INCOMPLETE')
             end = offset + count
-            meta = dict(mime_type=job['mime'], bytes=size, sha256=job['digest'])
+            meta = job['meta'].copy()
             if end == size:
                 self._drop(job)
             else:

@@ -33,7 +33,9 @@ def progress_schema(common):
 
 def direct_schema(common):
     entry = tool(DIRECT_TOOL,
-        'Retrieve the exact owner quote or direct reaction audio as playable Ogg/Opus, no speech recognition. '
+        'Retrieve owner quote or direct reaction audio/video, or a direct video with an explicit transcription '
+        'caption (source_media_type=video). MP4 up to 45 minutes and 800 MiB. Only playable Ogg/Opus '
+        'audio is returned for local recognition. NO_AUDIO_STREAM is terminal. '
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
         'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
         'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
@@ -84,23 +86,48 @@ def schema(common, *, native=False):
     return entry
 
 
-def audio_source(verified, event_ref, kind):
+def video_command(row, names):
+    """Require a command in the owner request, never in quoted content."""
+    if row.get('from_me') is not True or not isinstance(row.get('text'), str):
+        return False
+    text = row['text'].strip()
+    for name in sorted((n.strip() for n in names if n.strip()), key=len, reverse=True):
+        if text[:len(name)].casefold() == name.casefold() and not text[len(name):len(name)+1].isalnum():
+            command = text[len(name):].lstrip(' ,:.-!?،\t\r\n')
+            return bool(re.match(r'(?:(?:please|בבקשה|נא)[,\s]+)?(?:transcribe|תמלל[וי]?|תתמלל[וי]?|לתמלל|תמלול)\b',
+                                 command, re.I))
+    return False
+
+
+def _selection(verified, event_ref, kind):
     """Bind the verified selection at start. Never redirect to a different quote on a later poll."""
     if not event_ref:
-        return None, None
+        return None, None, None
     quote = verified.get('reply_to') or {}
     direct = verified.get('target_message') or {}
-    if kind == 'reaction' and direct.get('media_type') == 'audio':
+    if kind == 'reaction' and direct.get('media_type') in ('audio', 'video'):
+        media = direct['media_type']
         origin, mid = 'reaction', direct.get('id')
-    elif quote.get('status') == 'available' and quote.get('media_type') == 'audio':
+    elif quote.get('status') == 'available' and (quote.get('media_type') == 'audio'
+            or (kind in ('new','edit') and verified.get('video_command') and quote.get('media_type') == 'video')):
+        media = quote['media_type']
         origin, mid = 'quote', quote.get('message_id')
+    elif kind in ('new','edit') and not quote and verified.get('source_media_type') == 'video':
+        origin, mid, media = 'caption', verified.get('source_video_id'), 'video'
     else:
-        return None, None
+        return None, None, None
     if not isinstance(mid,str) or not MESSAGE_ID.fullmatch(mid):
-        return None, None
+        return None, None, None
     # Store a digest only, alongside the existing action’s exact account, chat and epoch fence.
     binding = [caller.get(), event_ref, verified.get('owner_reply_scope','native'), origin, mid]
-    return mid, sha256(json.dumps(binding,separators=(',',':')).encode()).hexdigest()
+    if media == 'video':
+        binding.append(media)
+    return mid, sha256(json.dumps(binding,separators=(',',':')).encode()).hexdigest(), media
+
+
+def audio_source(verified, event_ref, kind):
+    mid, digest, _ = _selection(verified, event_ref, kind)
+    return mid, digest
 
 
 def execute(accounts, workers, ref, generation, args, common, scope, source_verifier, provider, enrolled, token, *, direct=False, local=False):
@@ -155,9 +182,9 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
         verified = verify()
         if not verified.get('verified'):
             return None
-        mid, digest = audio_source(verified, event_ref, kind)
+        mid, digest, media = _selection(verified, event_ref, kind)
         if digest == binding and fence() == (kind, stamp, binding, language):
-            return mid, language
+            return mid, language, media == 'video'
 
     try:
         selected = selection()
@@ -178,7 +205,10 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     def extend():
         return renew(accounts, ref, generation, scope[chat]['automation'], args)
 
-    mid, language = selected
+    mid, language, video = selected
+    if video and not (direct or local):
+        return dict(error_code='UNSUPPORTED_AUDIO_FORMAT')
+    media_options = {'video': True} if video else {}
     from worker_policy import voice_notices_enabled
     if not voice_notices_enabled(workers.profiles.get(ref,{})):
         trace_notice('fixture_restricted')
@@ -193,20 +223,20 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
                 return dict(state='preflight', notice_confirmed=result.get('ok') is True)
             return transcribe_authorized(accounts, workers, ref, generation, chat, mid, 'auto',
                 check_access, alias=alias_for_chat(token, ref, generation, chat), event_ref=event_ref,
-                local_notice=initial_notice)
+                local_notice=initial_notice, **media_options)
         notify = None
     if local:
         if not notify:
             return dict(error_code='AUDIO_NOTICE_UNAVAILABLE')
         return transcribe_authorized(accounts, workers, ref, generation, chat, mid, 'auto',
             check_access, alias=alias_for_chat(token, ref, generation, chat), event_ref=event_ref,
-            local_notice=lambda verify: notify(args['percent'], local_stage=args['stage'], verify=verify))
+            **media_options, local_notice=lambda verify: notify(args['percent'], local_stage=args['stage'], verify=verify))
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
                                  alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,
                                  byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES),
                                  progress_action=progress_action, part_digest=args.get("part_sha256"),
-                                 failure_stage=args.get("failure_stage"),
+                                 failure_stage=args.get("failure_stage"), **media_options,
                                  **({'extended_dot':True} if direct and not enrolled and caller.get()=='dot'
                                     and progress_action=='read' and args.get('window',1)==1 else {}),
                                  **({'window': args['window']} if 'window' in args else {}))

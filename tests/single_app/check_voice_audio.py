@@ -100,6 +100,20 @@ class DirectVoiceTests(unittest.TestCase):
                     pcm = self.decode(clip)
                     self.assertAlmostEqual(len(pcm) / voice.PCM_BYTES_PER_SECOND, duration, delta=0.15)
 
+    def test_video_only_on_explicit_direct_route(self):
+        data = tone('mp4', 'aac', video=True)
+        with patch.object(voice, 'recognize') as recognize:
+            client = response_client(data, 'video/mp4')
+            clip, = voice_audio.prepare(client, 'example@g.us', 'video', whole_short=True, video=True)
+            self.assertIn(b'OpusHead', clip[:100])
+            self.assertAlmostEqual(len(self.decode(clip)) / voice.PCM_BYTES_PER_SECOND, 1, delta=0.15)
+            self.assertNotIn(b'ftyp', clip[:100])
+            with self.assertRaisesRegex(voice.TranscriptionError, '^VIDEO_FORMAT_UNSUPPORTED$'):
+                voice_audio.prepare(response_client(data, 'audio/mp4'), 'example@g.us', 'video', video=True)
+            with self.assertRaisesRegex(voice.TranscriptionError, '^AUDIO_SINGLE_STREAM_REQUIRED$'):
+                voice_audio.prepare(response_client(data, 'video/mp4'), 'example@g.us', 'video')
+            recognize.assert_not_called()
+
     def test_reject_non_audio_and_truncation_before_encoding(self):
         audio = tone('ipod', 'aac')
         for case, data, mime, length, reason in (

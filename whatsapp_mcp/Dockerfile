@@ -25,7 +25,7 @@ COPY account_inventory.py context_accounts.py context_sync.py context_repository
      scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
      signal_lists.py trigger_policy.py trigger_requests.py watch_registry.py slack_signal.py slack_transport.py stage_account.py \
      transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
-     audio_transfer.py video_preview.py worker_download.py voice_window.py voice_pipeline.py voice_stages.py voice_service.py voice_outcome.py voice_audio.py voice_format.py voice_progress.py paired_audio.py voice_transcription.py whisper_client.py worker_entry.py http_response.py worker_http.py \
+     audio_transfer.py video_preview.py video_audio.py worker_download.py voice_window.py voice_pipeline.py voice_stages.py voice_service.py voice_outcome.py voice_audio.py voice_format.py voice_progress.py paired_audio.py voice_transcription.py whisper_client.py worker_entry.py http_response.py worker_http.py \
      worker_media.py worker_archive_policy.py worker_policy.py worker_sessions.py worker_signals.py worker_snapshots.py \
      workers.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

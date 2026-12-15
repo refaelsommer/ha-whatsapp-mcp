@@ -10,13 +10,19 @@
 - [x] All five [Linux release jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49488478915) passed at `19504a1c`, including packaged AMD64 and ARM64. The same candidate on the private hosted worker transcribed a synthetic 420 s recording in one job using seven checked pages. All three anchors matched with zero edits in 940 words. Recognition took 62.734 s and local completion took 72.591 s. The 5,229-character result reached the mock output.
 - [ ] Verify actual full-length WhatsApp delivery separately when Dot is assigned. Do not switch responders for this check.
 
-## Proposed owner video transcription
+## Video speech
 
-Pending scope approval. Version 0.0.254 binds invocation audio only to an available audio quote or direct audio reaction. Do not route videos to this tool or enable a fallback.
+Starting in 0.0.255 the worker downloads the original MP4 once per preparation, up to 800 MiB. MCP probes the container and decodes the audio in private temporary storage. The responder receives only speech-track audio. A 45-minute track at 24 kb/s is about 8.1 MB plus container overhead before Base64. This saves traffic from HA to the responder. It does not reduce the initial WhatsApp download. Require a video stream and one supported audio track. Reject over 2,700 seconds, including excessive decoded samples. A missing track returns `NO_AUDIO_STREAM`, invalid extraction can return `VIDEO_AUDIO_FAILED`, and excessive duration returns `AUDIO_DURATION_UNSUPPORTED`. Silence is not evidence of an event.
 
-- [ ] Specify explicit transcription intent for a verified video quote, direct reaction or owner-authored video caption. Bind the exact source and media type at start and recheck on every operation. Reject ambiguous targets and preserve existing audio-only checks.
-- [ ] Verify isolated audio extraction, missing audio and malformed containers. Test the proposed 800 MiB, 2,700 s and 20 variable-length part limits. Confirm progress, retry hints, digests, continuous coverage and original-chat delivery.
-- [ ] Verify local-only recognition and both responder contracts before rollout. Record the actual version, schema and failure codes after validation.
+### Explicit requests
+
+Use the existing account-qualified `get_invocation_audio` for an authenticated owner transcription request on a verified video quote, supported direct reaction or direct video caption with the configured trigger and explicit transcription command. Check the start's `reply_to.media_type`, `target_message.media_type` or `source_media_type` respectively. Keep the same source, grant, generation, original lease and progress protocol. Use the existing prepared audio pages and checked recognition reports. See [multipart duration](#multipart-duration). Require complete coverage before claiming a complete transcript. Preserve the original same-chat finish. Never redirect to HA Whisper. Verify local runner capacity and delivery limits separately.
+
+### Background scheduling
+
+For an already approved schedule group, use the account-qualified `get_approved_chat_media` under standing access with the exact alias and message ID. Use `audio_output=video_audio` for MP4 or `audio_output=base64` for original recordings, `byte_offset=0` and `byte_limit=5242880`. On `AUDIO_PREPARING`, wait `retry_after_seconds` and poll the same request. Validate each structured Base64 page, byte offsets, lengths, chunk and aggregate SHA-256. Follow only `next_byte_offset` through `complete`. For extracted tracks require `source_kind=video`, `mime_type=audio/ogg` and valid `duration_ms`. The original is discarded after extraction. Unfinished transfers expire after 120 seconds idle. Normal video previews are unchanged.
+
+Only process new eligible messages. Check private scheduled recognition capability first. Never create an owner invocation to read scheduled media. Combine speech, captions and related replies as data under the existing photo rules. The change watcher alone upserts confirmed events and tasks using shared source/event identity. The daily job reconciles them. Keep uncertain or incomplete items pending for bounded review. Discard raw media and transcripts. No standalone transcript or progress posts. Verify each responder’s native rules, portable backups and actual hosted recognition separately.
 
 ## Multipart duration
 

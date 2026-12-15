@@ -113,6 +113,8 @@ class CloudListener(unittest.TestCase):
                         self.assertEqual([r['state'] for r in rows if r.get('stage') == 'voice_result'],[expected])
                         self.assertNotIn('private-fixture',str(rows))
                 for code,stage in [('AUDIO_FORMAT_UNSUPPORTED','format'),
+                                   ('VIDEO_TOO_LARGE','download'),('NO_AUDIO_STREAM','format'),
+                                   ('VIDEO_AUDIO_FAILED','decode'),
                                    ('AUDIO_SOURCE_UNAVAILABLE_AT_WORKER','download'),
                                    ('WHISPER_TIMEOUT','recognition'),('private-fixture','processing')]:
                     catalog.call_tool.return_value = dict(isError=True, structuredContent=dict(

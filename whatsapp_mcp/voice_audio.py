@@ -54,9 +54,9 @@ EXTENDED_NOTE_BYTES = 1280 * 1024  # 24 kb/s plus container overhead.
 NOTE_BYTES = 1024 * 1024  # 900 kB of CBR audio plus Ogg framing.
 
 
-def prepare(client, jid, mid, *, download_progress=None, encoded=None, whole_short=False, extended_dot=False):
+def prepare(client, jid, mid, *, download_progress=None, encoded=None, whole_short=False, extended_dot=False, video=False):
     """Keep one download. Only the default staged Dot route opts into whole notes."""
-    with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress) as (pcm, size):
+    with decoded_stream(client, jid, mid, direct=True, download_progress=download_progress, **({"video":True} if video else {})) as (pcm, size):
         if whole_short and size <= (DOT_NOTE_SECONDS if extended_dot else NOTE_SECONDS) * PCM_BYTES_PER_SECOND:
             samples = pcm.read(size)
             if len(samples) != size:

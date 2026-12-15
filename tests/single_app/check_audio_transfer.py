@@ -7,7 +7,9 @@ import json
 from pathlib import Path
 import secrets
 import struct
+import subprocess
 import sys
+import tempfile
 from threading import Thread
 from time import monotonic, sleep
 import unittest
@@ -89,6 +91,74 @@ class Transfer(unittest.TestCase):
         self.connection.request.assert_not_called()
         self.assertEqual(self.read()['structuredContent']['error_code'], 'AUDIO_TOO_LARGE')
         self.assertEqual(self.body.pos, 0)
+
+    def video_source(self, content):
+        self.reader.archive = Mock(return_value='video')
+        self.setup_source(len(content))
+        self.body.getheader = {'Content-Length':str(len(content)), 'X-Media-Type':'video/mp4'}.__getitem__
+        self.body.read = Mock(side_effect=[content])
+
+    def test_video_audio(self):
+        with tempfile.TemporaryFile() as mp4:
+            subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','color=s=32x32:r=5',
+                            '-f','lavfi','-i','sine=d=1:r=16000','-t','1','-c:v','mpeg4','-c:a','aac',
+                            '-f','mp4','-fd','1','fd:'], stdout=mp4, check=True)
+            mp4.seek(0)
+            self.video_source(mp4.read())
+        self.assertEqual(self.read()['structuredContent']['error_code'], 'AUDIO_FORMAT_UNSUPPORTED')
+        args = dict(audio_output='video_audio')
+        first = self.read(**args, byte_limit=1024)
+        page = first['structuredContent']
+        self.assertEqual(page['next_byte_offset'], 1024)
+        self.assertEqual(self.read(**args, byte_offset=1025)['structuredContent']['error_code'], 'AUDIO_OFFSET_INVALID')
+        self.reader.archive.return_value = 'audio'
+        self.assertEqual(self.read(byte_offset=1024)['structuredContent']['error_code'], 'AUDIO_BUSY')
+        self.reader.archive.return_value = 'video'
+        last = self.read(**args, byte_offset=1024)
+        self.assertTrue(last['structuredContent']['complete'])
+        data = b''
+        for reply in (first, last):
+            p = reply['structuredContent']
+            self.assertEqual([item['type'] for item in reply['content']], ['text'])
+            self.assertNotIn('base64', reply['content'][0]['text'])
+            self.assertEqual((p['source_kind'],p['mime_type'],p['duration_ms']), ('video','audio/ogg',1000))
+            part = b64decode(p['base64'], validate=True)
+            self.assertEqual(p['chunk_sha256'], sha256(part).hexdigest())
+            data += part
+        self.assertEqual(data[:4], b'OggS')
+        self.assertIn(b'OpusHead', data)
+        self.assertEqual((len(data),sha256(data).hexdigest()), (page['bytes'],page['sha256']))
+        self.assertEqual(self.read(**args,byte_offset=1024)['structuredContent']['error_code'], 'AUDIO_TRANSFER_EXPIRED')
+        self.connection.request.assert_called_once()
+
+    def test_video_gates(self):
+        args = dict(audio_output='video_audio')
+        self.assertEqual(self.read(**args)['structuredContent']['error_code'], 'VIDEO_FORMAT_UNSUPPORTED')
+        self.connection.request.assert_not_called()
+        self.video_source(b'broken')
+        self.assertEqual(self.read(**args)['structuredContent']['error_code'], 'VIDEO_AUDIO_FAILED')
+        for code in ('NO_AUDIO_STREAM', 'AUDIO_DURATION_UNSUPPORTED'):
+            self.video_source(b'silent')
+            with patch.object(transfer.video_audio, 'extract', side_effect=transfer.TranscriptionError(code)):
+                self.assertEqual(self.read(**args)['structuredContent']['error_code'], code)
+
+    def test_video_revocation(self):
+        self.video_source(b'fixture')
+        def extract(source, output):
+            output.write(b'private')
+            return 1000
+        with patch.object(transfer.video_audio, 'extract', side_effect=extract):
+            args = dict(audio_output='video_audio')
+            self.assertEqual(self.read(**args,byte_limit=2)['structuredContent']['next_byte_offset'], 2)
+            self.reader.archive.side_effect = ['video', None]
+            hidden = self.read(**args, byte_offset=2, byte_limit=2)
+            self.assertEqual(hidden['structuredContent']['error_code'], 'ATTACHMENT_UNAVAILABLE')
+            self.assertNotIn('base64', str(hidden))
+            self.reader.archive.side_effect = None
+            self.reader._authorized_worker.side_effect = [self.worker, self.worker, None]
+            denied = self.read(**args,byte_offset=4)
+            self.assertEqual(denied['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+            self.assertNotIn('base64', str(denied))
 
     def test_legacy_and_revocation(self):
         self.setup_source(196608)

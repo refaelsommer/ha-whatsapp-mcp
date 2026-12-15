@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+**0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
 
 For 0.0.251 [original audio retrieval](message-fidelity.md#retrieve-an-original-recording), refresh the connector and check for `byte_offset` and `byte_limit` on `get_approved_chat_media`. Verify a complete synthetic transfer through the intended client before choosing a larger page size.

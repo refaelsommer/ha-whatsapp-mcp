@@ -33,7 +33,7 @@ START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. If unclear use the conversation language.'}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
@@ -214,6 +214,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         # Use the already verified source only. Never infer UI language from the audio or quote.
                         from owner_phone_policy import request_language
                         text = verified.get('source_text') or rows[0].get('text')
+                        if paired_audio.video_command(rows[0], names):
+                            verified['video_command'] = True
+                            if rows[0].get('media_type') == 'video' and not rows[0].get('reply_to'):
+                                verified.update(source_media_type='video', source_video_id=mid)
                         if isinstance(text, str):
                             verified['voice_locale'] = request_language(text, names, None)
                     if event[0]=='reaction':
@@ -229,7 +233,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     if field == 'target_message' and target_required:
                         continue
                     item = verified.pop(field, None)
-                    if item and item.get('media_type') == 'audio':
+                    if item and item.get('media_type') in ('audio','video'):
                         verified[field] = {k:item[k] for k in ('status','message_id','id','media_type') if k in item}
             if retire_obsolete and event_ref and (verified.get('deleted') or verified.get('superseded')):
                 retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)

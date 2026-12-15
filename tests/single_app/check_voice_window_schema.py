@@ -73,6 +73,44 @@ class VoiceWindowSchema(TestCase):
         self.verify.assert_not_called()
         self.service.assert_not_called()
 
+    def test_owner_caption_selector(self):
+        row = dict(media_type='video', from_me=True, text='Bot, please transcribe this video')
+        for text in (row['text'], 'רובי תמלל את הסרטון', 'Bot: transcribe'):
+            self.assertTrue(paired_audio.video_command(dict(row, text=text), ['Bot','רובי']))
+        for edit in (dict(from_me=False),
+                     dict(text='Bot, what time?'),dict(text="Bot do not transcribe"),dict(text='Other transcribe')):
+            self.assertFalse(paired_audio.video_command(dict(row, **edit), ['Bot']))
+
+    def test_video_reselection_and_no_ha_recognition(self):
+        for kind, source, mid in (
+                ('new', dict(video_command=True,reply_to=dict(status='available', media_type='video', message_id='quoted')), 'quoted'),
+                ('edit', dict(source_media_type='video', source_video_id='source'), 'source'),
+                ('reaction', dict(target_message=dict(media_type='video', id='reaction')), 'reaction')):
+            verified = dict(verified=True, **source)
+            event = (kind, 'stamp')
+            selected, digest = paired_audio.audio_source(verified, self.request['event_ref'], kind)
+            self.assertEqual(selected, mid)
+            self.accounts.connect.return_value.execute.return_value.fetchone.return_value = (*event, digest, 'en')
+            self.verify.return_value = (event, lambda: verified)
+            action = paired_audio.invocation_action_key('person-b', 'generation', self.request['chat_jid'], 'source', event)
+            with patch('paired_audio.require_owner'), patch('paired_audio.require_active_owner', return_value=action), \
+                    patch('paired_audio.awaiting_activation', return_value=False), patch('voice_progress.make_voice_progress'):
+                self.service.reset_mock()
+                self.assertEqual(self.execute(direct=False)['error_code'], 'UNSUPPORTED_AUDIO_FORMAT')
+                self.service.assert_not_called()
+                for command in ('preflight','read'):
+                    self.execute(progress_action=command)
+                    self.assertTrue(self.service.call_args.kwargs['video'])
+                    self.assertEqual(self.service.call_args.args[5], mid)
+                check = self.service.call_args.args[7]
+                self.assertIsNone(check())
+                verified.clear()
+                verified.update(verified=True, reply_to=dict(status='available', media_type='audio', message_id=mid))
+                self.assertEqual(check(), 'AUDIO_SOURCE_UNAVAILABLE')
+                self.service.reset_mock()
+                self.assertEqual(self.execute(progress_action='read')['error_code'], 'AUDIO_SOURCE_UNAVAILABLE')
+                self.service.assert_not_called()
+
     def test_pass_only_explicit_read_window_on_verified_source(self):
         quote = dict(status='available', media_type='audio', message_id='audio')
         verified = dict(verified=True, reply_to=quote)

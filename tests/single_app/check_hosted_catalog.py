@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -134,7 +135,7 @@ class HostedCatalog(unittest.TestCase):
         def archive_call(argv, **kw):
             ref = list(CHAT)[kw['user']-63000]
             return SimpleNamespace(returncode=0,stdout=json.dumps(query(self.archives[ref], json.loads(kw['input']))))
-        self.enterContext(patch('named_chats.subprocess.run',side_effect=archive_call))
+        self.enterContext(patch('archive_client.subprocess', wraps=subprocess)).run.side_effect = archive_call
         schemas = {entry['name']:entry for entry in json.loads((ROOT/'docs/pinned-tool-catalog.json').read_text())}
         def transport(client, method, params):
             ref = client.ref
@@ -1034,6 +1035,51 @@ class HostedCatalog(unittest.TestCase):
                 reply = self.invoke('person_a__write_approved_chat', alias=alias, operation='send_media', arguments=image)
                 self.assertEqual(reply['id'], 'receipt')
 
+    def test_approved_video_audio_on_both_native_accounts(self):
+        def download(client, jid, mid, source, kind, mimes):
+            self.assertEqual((jid, mid, kind, mimes), (CHAT[client.ref], 'source', 'VIDEO', {'video/mp4'}))
+            subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','color=s=32x32:r=5',
+                            '-f','lavfi','-i','sine=d=1:r=16000','-t','1','-c:v','mpeg4','-c:a','aac',
+                            '-f','mp4','-fd','1','fd:'], stdout=source, check=True)
+            source.seek(0)
+            raw = source.read()
+            source.seek(0)
+            return len(raw), hashlib.sha256(raw).hexdigest()
+
+        worker = self.enterContext(patch('audio_transfer.download', side_effect=download))
+        for ref, prefix in (('person-a', 'person_a__'), ('person-b', 'person_b__')):
+            self.archives[ref].execute("UPDATE messages SET media_type='video' WHERE message_id='source'")
+            name = prefix + 'get_approved_chat_media'
+            props = self.schema[name]['inputSchema']['properties']
+            self.assertIn('video_audio', props['audio_output']['enum'])
+            alias = self.invoke(prefix + 'resolve_chat_by_name', name='Fixture')['alias']
+            args = dict(alias=alias, message_id='source', audio_output='video_audio', byte_limit=2048, byte_offset=0)
+            data = b''
+            for index in range(2):
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'individual')
+                denied = self.runtime.call_tool(name, args)['structuredContent']
+                self.assertEqual(denied['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('base64', denied)
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+                response = self.runtime.call_tool(name, args)
+                p = response['structuredContent']
+                self.assertEqual([item['type'] for item in response['content']], ['text'])
+                self.assertEqual(json.loads(response['content'][0]['text']),
+                                 {k:v for k,v in p.items() if k != 'base64'})
+                self.assertNotIn("error_code", p, p.get("error_code"))
+                self.assertEqual((p['source_kind'],p['mime_type'],p['duration_ms']), ('video','audio/ogg',1000))
+                part = base64.b64decode(p['base64'], validate=True)
+                self.assertEqual((p['byte_offset'],p['byte_count']), (len(data),len(part)))
+                self.assertEqual(p['chunk_sha256'], hashlib.sha256(part).hexdigest())
+                data += part
+                self.assertEqual(p['complete'], index == 1)
+                if not index:
+                    args['byte_offset'] = p['next_byte_offset']
+            self.assertEqual(data[:4], b'OggS')
+            self.assertIn(b'OpusHead', data)
+            self.assertEqual((len(data),hashlib.sha256(data).hexdigest()), (p['bytes'],p['sha256']))
+        self.assertEqual(worker.call_count, 2)
+
     def test_approved_audio_pages_follow_native_and_delegated_permissions(self):
         from account_inventory import paired_tools
         paired = {tool['name'] for tool in paired_tools(enrollment=True, triggers=True)}
@@ -1066,6 +1112,7 @@ class HostedCatalog(unittest.TestCase):
                 alias = self.invoke(prefix + 'resolve_chat_by_name', name='Fixture')['alias']
                 chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
             self.assertEqual(props['byte_limit']['maximum'], limit)
+            self.assertIn('video_audio', props['audio_output']['enum'])
             self.assertEqual(props['byte_offset']['maximum'], 800 * 1024 * 1024 - 1)
             args = dict(alias=alias, message_id='source', audio_output='base64', byte_limit=limit, byte_offset=0)
             request = dict(self.origin, target_arguments=args) if delegated else args

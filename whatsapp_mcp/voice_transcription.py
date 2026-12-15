@@ -145,15 +145,20 @@ def _recognize(pcm, size, language, progress, *, authorize=lambda: True):
 
 
 @contextmanager
-def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
+def decoded_stream(client, jid, mid, *, direct=False, download_progress=None, video=False):
     """Read exactly one attachment through the worker, without an inline JSON size cap."""
     with _slot(), private_file() as pcm:
         with private_file() as source:
             try:
                 from voice_format import MIMES, trace
                 metadata = {}
-                types = MIMES if direct else {'audio/ogg', 'audio/opus', 'application/ogg'}
-                download(client, jid, mid, source, 'AUDIO', types, metadata=metadata, progress=download_progress)
+                if video:
+                    if not direct:
+                        raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')
+                    download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, progress=download_progress)
+                else:
+                    types = MIMES if direct else {'audio/ogg', 'audio/opus', 'application/ogg'}
+                    download(client, jid, mid, source, 'AUDIO', types, metadata=metadata, progress=download_progress)
             except DownloadError as exc:
                 code = str(exc)
                 if direct and code == 'AUDIO_FORMAT_UNSUPPORTED':
@@ -161,7 +166,11 @@ def decoded_stream(client, jid, mid, *, direct=False, download_progress=None):
                 if code == 'AUDIO_SOURCE_UNAVAILABLE':
                     code = 'AUDIO_SOURCE_UNAVAILABLE_AT_WORKER'
                 raise TranscriptionError(code) from None
-            size = _decode(source, pcm, mime=metadata["mime"] if direct else None)
+            if video:
+                from video_audio import decode_pcm
+                size = decode_pcm(source, pcm)
+            else:
+                size = _decode(source, pcm, mime=metadata["mime"] if direct else None)
         yield pcm, size
 
 

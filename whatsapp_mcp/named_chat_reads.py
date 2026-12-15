@@ -96,9 +96,9 @@ class ApprovedChatReads:
             legacy = 'byte_offset' not in args and 'byte_limit' not in args
             if (type(offset) is not int or not 0 <= offset < MAX_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
-                    or (not legacy and output != 'base64')
+                    or (not legacy and output == 'native')
                     or set(args) - {'alias', 'message_id', 'audio_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
-                    or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64')):
+                    or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
             visibility = dict(operation='attachment_visible', jid=jid, message_id=mid)
@@ -118,7 +118,11 @@ class ApprovedChatReads:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
-            if output == 'base64':
+            if output == 'video_audio':
+                if kind != 'video':
+                    return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'), True)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, video=True)
+            elif output == 'base64':
                 if kind not in ('audio', 'document'):
                     return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)
                 response = self.audio.read(worker, client, jid, mid, offset, limit, legacy)

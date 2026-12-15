@@ -1,3 +1,7 @@
+## 0.0.255
+
+- Extract audio from MP4 videos through 45 minutes for authorized owner transcription and approved chat media reads. Keep ordinary previews unchanged.
+
 ## 0.0.254
 
 - Wait 550 ms after an accepted or unconfirmed ✅ before dispatching owner and member replies. Disabled reactions add no delay.

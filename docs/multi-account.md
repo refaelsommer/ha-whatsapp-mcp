@@ -6,6 +6,7 @@
 
 - [x] [Five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49515875469) passed at `f9f736b2`. Supervisor confirmed the backup and 0.0.254 started. The queue was empty before and after the update. Grok stayed active and Dot paused.
 - [x] Owner and member text replies use the same 550 ms gap after accepted or unconfirmed ✅. Disabled reactions skip the gap. No media or responder timing change is required.
+- [x] Verified identical voice code. Paused Dot r85 and its portable copy now accept 0.0.253 and 0.0.254 for the existing seven-minute route. Grok’s release notice was queued.
 - [ ] Phone preview order remains unverified. Server acknowledgment does not establish display order.
 
 ## December 15, 2026 · Seven-minute Dot rollout

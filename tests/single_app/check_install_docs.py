@@ -67,7 +67,7 @@ class InstallDocs(unittest.TestCase):
     def test_voice_examples_match_responder_schemas(self):
         from account_inventory import paired_tools
         from automation_schema import validate
-        from paired_audio import direct_schema, schema
+        from paired_audio import direct_schema, schema, progress_schema
         from scoped_invocation import COMMON
         from voice_outcome import allowed
 
@@ -78,17 +78,18 @@ class InstallDocs(unittest.TestCase):
         common.update(executor_token='x'*48, chat_jid='15550100001@s.whatsapp.net',
                       message_id='ABCDEF', event_ref='a'*32)
         examples = [json.loads(value) for value in re.findall(r'`(\{[^\n`]+\})`', section)]
-        self.assertEqual(examples, [{'part':0, 'byte_offset':0}, {'language':'en'}])
+        self.assertEqual(examples, [{'progress_action':'read','part':0,'byte_offset':0,'byte_limit':196608}, {'stage':'transcribing','percent':35}])
         enrolled = {t['name']:t for t in paired_tools()}
         for prefix in ('person_a__', 'person_b__', 'paired_phone__'):
             paired = prefix == 'paired_phone__'
-            for dot, extra in zip((True, False), examples):
-                spec = direct_schema(COMMON) if dot else schema(COMMON, native=not paired)
+            for dot, extra in [(True,examples[0]), (False,examples[0]), (False,examples[1])]:
+                spec = progress_schema(COMMON) if 'stage' in extra else direct_schema(COMMON)
                 name = prefix + spec['name']
                 with self.subTest(name=name):
-                    self.assertIn(f'`{name}`', section)
+                    if 'stage' not in extra:
+                        self.assertIn(f'`{name}`', section)
                     self.assertTrue(allowed(name, dot))
-                    self.assertFalse(allowed(name, not dot))
+                    self.assertFalse(allowed(prefix+schema(COMMON,native=not paired)['name'],dot))
                     args = {**common, **extra}
                     if paired:
                         spec = enrolled[name]

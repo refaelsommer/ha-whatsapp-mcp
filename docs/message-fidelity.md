@@ -100,9 +100,9 @@ For the opt-in 0.0.246 Dot controller see [recording progress](voice-progress.md
 
 | Source of the accepted owner request | Dot | Grok |
 | --- | --- | --- |
-| Person A | `person_a__get_invocation_audio` | `person_a__transcribe_invocation_audio` |
-| Person B | `person_b__get_invocation_audio` | `person_b__transcribe_invocation_audio` |
-| Automatically enrolled phone | `paired_phone__get_invocation_audio` | `paired_phone__transcribe_message` |
+| Person A | `person_a__get_invocation_audio` | `person_a__get_invocation_audio` |
+| Person B | `person_b__get_invocation_audio` | `person_b__get_invocation_audio` |
+| Automatically enrolled phone | `paired_phone__get_invocation_audio` | `paired_phone__get_invocation_audio` |
 
 Both paths require a fresh owner `invocation_start` in `preparing`. HA selects the direct audio reaction target or the available recording quoted by the verified source. An enrolled owner can use their own SELF chat or an [approved origin](owner-phone-pairing.md#replies-on-an-enrolled-phone). HA rechecks the same account generation, exact chat, standing Read or Write, media restrictions, attachment visibility and live lease. Quote metadata alone cannot authorize a download. Members cannot use these owner operations. Never search adjacent messages, change accounts or bypass a denial.
 
@@ -118,7 +118,7 @@ Copy these common arguments from the accepted start. Use the **invocation messag
 }
 ```
 
-For the same English recording, the Dot request adds `{"part":0,"byte_offset":0}`. The Grok request adds `{"language":"en"}`. Ask for Hebrew in the WhatsApp message, even though the spoken language is English. Both paths enforce **45 minutes and 800 MiB**. The [approved attachment reader](#retrieve-an-original-recording) has separate paging fields and limits.
+After preflight and runtime verification, both responders add `{"progress_action":"read","part":0,"byte_offset":0,"byte_limit":196608}`. Grok reports [local progress](voice-progress.md#local-transcription-progress) using the same account prefix and common arguments, for example `{"stage":"transcribing","percent":35}`. Select the spoken language locally. Translate separately when requested. Do not use HA Whisper for invoked notes.
 
 ### Direct listening on Dot
 

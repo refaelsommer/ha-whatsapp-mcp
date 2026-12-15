@@ -20,8 +20,13 @@ def post_webhook(url, secret, payload):
                  outcome='transport_error', phase='connect')
     try:
         post_prepared_webhook(url, secret, lambda: payload, owner_trace=trace)
-    except TimeoutError:
-        trace['outcome'] = 'timeout'
+    except OSError as exc:
+        if isinstance(exc, TimeoutError):
+            trace['outcome'] = 'timeout'
+        # Do not accelerate credential failures, throttling, or an accepted POST.
+        status = trace['http_status']
+        if status is None or status in (408, 500, 502, 503, 504):
+            exc.owner_transient = True
         raise
     finally:
         trace['duration_ms'] = (time.monotonic_ns() - started) // 1_000_000

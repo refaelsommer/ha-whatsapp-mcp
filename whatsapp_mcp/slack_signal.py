@@ -95,6 +95,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     invocations = set()
     uncertain = set()
     last_invocation = -float("inf")
+    queue_waits = {}
     last_queue_poll = -float("inf")
     next_activity = -float("inf")
     event_socket.settimeout(SOCKET_POLL_SECONDS)
@@ -128,16 +129,22 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                 and (event_socket.queue_dirty or time.monotonic() - last_queue_poll >= QUEUE_POLL_SECONDS)):
             event_socket.queue_dirty = False
             last_queue_poll = time.monotonic()
-            from invocation_queue import accept_wake, next_wake, trace_wake
+            from invocation_queue import accept_wake, log_wait_changes, next_wake, retry_transient, trace_wake
             for responder in set(event_socket.queue_routes.values()):
                 try:
                     scope = (event_socket.accounts, responder, event_socket.ref, event_socket.generation)
                     ticket = {}
                     item = next_wake(*scope, ticket=ticket)
+                    log_wait_changes(queue_waits.setdefault(responder, {}), ticket.get("waits", {}))
                     if item:
                         chat, ref = item
                         trace_wake(ref, 'dispatch', attempt=ticket['attempt'], queued_ms=ticket['queued_ms'])
-                        outcome = publish(invocation_marker(account_label, [registry.register(chat)]), ref)
+                        try:
+                            outcome = publish(invocation_marker(account_label, [registry.register(chat)]), ref)
+                        except OSError as exc:
+                            if getattr(exc, 'owner_transient', False):
+                                retry_transient(*scope, ref, ticket=ticket)
+                            raise
                         if outcome in ('grok_accepted', 'dot_accepted'):
                             recorded = accept_wake(*scope, ref, ticket=ticket)
                             trace_wake(ref, outcome, recorded=recorded)

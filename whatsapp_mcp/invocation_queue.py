@@ -9,7 +9,7 @@ import time
 from typing import NamedTuple, Optional, Tuple
 
 from invocation_identity import LANE_CHILD_ACTION, QUEUE_ACTION_MATCH, UNCERTAIN_LANE_CHILD, invocation_action_key
-from invocation_timing import QUEUE_REWAKE_SECONDS
+from invocation_timing import MAX_WAKE_WAIT_TRACES, OWNER_TRANSIENT_RETRY_SECONDS, QUEUE_REWAKE_SECONDS
 
 
 def install(db):
@@ -397,15 +397,40 @@ def _schedule(db, action, now, ticket):
 
 
 def accept_wake(accounts, responder, account, generation, event_ref, *, ticket):
-    """Keep the FIFO entry for start. Only acknowledge this exact outbound attempt."""
+    return _finish_attempt(accounts, responder, account, generation, event_ref, ticket, None)
+
+
+def retry_transient(accounts, responder, account, generation, event_ref, *, ticket):
+    attempt = ticket['attempt']
+    if 1 <= attempt <= len(OWNER_TRANSIENT_RETRY_SECONDS):
+        delay = OWNER_TRANSIENT_RETRY_SECONDS[attempt-1]
+        if _finish_attempt(accounts, responder, account, generation, event_ref, ticket, delay):
+            trace_wake(event_ref, 'retry_scheduled', delay_seconds=delay)
+
+
+def _finish_attempt(accounts, responder, account, generation, event_ref, ticket, delay):
+    """Only adjust the matching timer. Every retry still passes normal admission."""
     with closing(accounts.connect()) as db, db:
-        return db.execute(f"""UPDATE invocation_queue AS q SET next_wake=deadline+1
+        return db.execute(f"""UPDATE invocation_queue AS q SET next_wake=CASE WHEN ? IS NULL THEN deadline+1 ELSE min(next_wake, unixepoch()+?) END
             WHERE responder=? AND account=? AND generation=? AND event_ref=?
             AND seq=? AND resend_version=? AND wake_attempt=? AND next_wake=?
             AND deadline>=unixepoch()
             AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH})""",
-            (responder, account, generation, event_ref, ticket['seq'], ticket['version'],
+            (delay, delay, responder, account, generation, event_ref, ticket['seq'], ticket['version'],
              ticket['attempt'], ticket['due'])).rowcount == 1
+
+
+def log_wait_changes(previous, current):
+    """One bounded, process-local sample per change, outside the queue transaction."""
+    now = time.monotonic_ns()
+    for ref, (reason, since) in list(previous.items()):
+        if current.get(ref) != reason:
+            trace_wake(ref, 'wait_ended', reason=reason, observed_ms=(now-since)//1_000_000)
+            del previous[ref]
+    for ref, reason in current.items():
+        if ref not in previous:
+            previous[ref] = reason, now
+            trace_wake(ref, 'waiting', reason=reason)
 
 
 def next_wake(accounts, responder, account, generation, *, ticket=None):
@@ -415,15 +440,20 @@ def next_wake(accounts, responder, account, generation, *, ticket=None):
         cancel_expired_preparations(db, responder)
         # Preserve the original deadline and wake budget until native activation.
         if awaiting_activation(db):
+            if ticket is not None:
+                ticket['waits'] = {ref: 'activation' for ref, in db.execute(
+                    'SELECT event_ref FROM invocation_queue WHERE responder=? AND account=? AND generation=? ORDER BY seq LIMIT ?',
+                    (responder, account, generation, MAX_WAKE_WAIT_TRACES))}
             return None
         now, = db.execute('SELECT unixepoch()').fetchone()
         if use_chat_lanes(db, responder):
             _prune_queue(db, responder)
-            for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
-                if (ref,gen) == (account,generation):
-                    _schedule(db, action, now, ticket)
-                    return chat,event_ref
-            return None
+            heads = chat_heads(db, responder, now, scope=(account, generation), ticket=ticket)
+            if not heads:
+                return None
+            _, _, chat, action, event_ref = heads[0]
+            _schedule(db, action, now, ticket)
+            return chat, event_ref
         row = head(db, responder)
         if not row or row[:2] != (account, generation):
             return None
@@ -436,9 +466,9 @@ def next_wake(accounts, responder, account, generation, *, ticket=None):
         _schedule(db, row[3], now, ticket)
         return row[2], row[4]
 
-def chat_heads(db, responder, now):
+def chat_heads(db, responder, now, *, scope=None, ticket=None):
     """Return the oldest fresh, unfinished source for each account-bound destination."""
-    return db.execute(f"""
+    rows = db.execute(f"""
         WITH pending AS (
             SELECT q.*,l.lane, journal.state AS action_state, row_number() OVER (
                 PARTITION BY q.account,q.generation,q.chat ORDER BY q.seq
@@ -449,9 +479,26 @@ def chat_heads(db, responder, now):
             AND (q.deadline>=? OR journal.state IN ('reserved','uncertain'))
             AND (journal.state IS NULL OR journal.state!='complete')
         )
-        SELECT account,generation,chat,action,event_ref FROM pending
-        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane) AND a.state!='complete' AND NOT (a.key IS pending.lane AND {UNCERTAIN_LANE_CHILD})) ORDER BY seq
-    """,(responder,now,now,now)).fetchall()
+        SELECT account,generation,chat,action,event_ref, CASE
+            WHEN position!=1 THEN 'predecessor'
+            WHEN action_state IS NOT NULL THEN 'journal'
+            WHEN next_wake>? THEN CASE WHEN next_wake>deadline THEN 'awaiting_claim' ELSE 'timer' END
+            WHEN EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) THEN 'lease'
+            WHEN EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane)
+                AND a.state!='complete' AND NOT (a.key IS pending.lane AND {UNCERTAIN_LANE_CHILD})) THEN 'unresolved_action'
+        END FROM pending ORDER BY seq
+    """,(responder,now,now,now))
+    eligible, waits = [], {}
+    for row in rows:
+        if scope is not None and row[:2] != scope:
+            continue
+        if row[5] is None:
+            eligible.append(row[:5])
+        elif len(waits) < MAX_WAKE_WAIT_TRACES:
+            waits[row[4]] = row[5]
+    if ticket is not None:
+        ticket['waits'] = waits
+    return eligible
 
 
 def interrupted_dispatches(accounts):

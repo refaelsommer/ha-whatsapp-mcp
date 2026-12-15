@@ -92,6 +92,28 @@ class OwnerDispatch(unittest.TestCase):
                        (RESPONDER, 'action-'+self.event))
         self.assertEqual(queue.next_wake(reopened, RESPONDER, self.a, 'ga'), (self.chat, 'c'*32))
 
+    def test_transient_retries_are_fast_but_bounded(self):
+        for outcome, delay in [(TimeoutError(), 3), (503, 5), (503, 45)]:
+            self.assertEqual(self.publish(outcome), [self.event])
+            self.store.now += delay - 1
+            self.assertEqual(self.publish(200), [])
+            self.store.now += 1
+        self.assertEqual(self.publish(200), [self.event])
+        self.store.now += 90
+        self.assertEqual(self.publish(200), [])
+
+    def test_throttled_wake_is_not_accelerated(self):
+        self.assertEqual(self.publish(429), [self.event])
+        self.store.now += 10
+        self.assertEqual(self.publish(200), [])
+
+    def test_wait_diagnostics_distinguish_fifo_and_claim(self):
+        self.enqueue(self.a, 'ga', 'c'*32)
+        self.assertEqual(self.publish(200), [self.event])
+        ticket = {}
+        self.assertIsNone(queue.next_wake(self.store, RESPONDER, self.a, 'ga', ticket=ticket))
+        self.assertEqual(ticket['waits'], {self.event: 'awaiting_claim', 'c'*32: 'predecessor'})
+
     def test_failed_transport_reuses_reference_until_accepted(self):
         for outcome in (TimeoutError(), 503, 202):
             self.assertEqual(self.publish(outcome), [self.event])

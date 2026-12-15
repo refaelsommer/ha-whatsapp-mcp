@@ -10,6 +10,8 @@ STALE_QUEUE_DISPLAY_SECONDS = 24 * 60 * 60
 
 # Recover an owner wake only while transport acceptance is unconfirmed.
 QUEUE_REWAKE_SECONDS = 45
+OWNER_TRANSIENT_RETRY_SECONDS = (3, 5)
+MAX_WAKE_WAIT_TRACES = 64
 ROUTE_ACTIVATION_REWAKE_SECONDS = 8
 
 # Per-account limits on background reaction checks.

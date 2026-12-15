@@ -45,9 +45,7 @@ For an uncertain result reconcile the target before another attempt.
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-**Historical only through 0.0.251.** [Configure HA Whisper for Grok](message-fidelity.md#grok-speech-recognition-in-home-assistant). On a fresh authorized owner quote or audio reaction, use the native account’s `transcribe_invocation_audio` or the enrolled route’s `paired_phone__transcribe_message`. Copy the [exact invocation fields](message-fidelity.md#choose-the-tool-by-account-and-request). Set `language` to the spoken language. Grok receives transcript text for Ogg/Opus and translates it when asked. Dot’s extra input formats and audio chunk reader are separate.
-
-HA edits recognition progress. Follow [polling and delivery rules](message-fidelity.md#poll-read-and-answer). Read all pages using `next_offset` within 120 seconds of completion. Report gaps and terminal failures even when the connector reports successful transport. After restoring a definition, verify both HA’s private recognizer and Grok’s hosted tool discovery.
+**Owner voice requests from 0.0.252.** Use [Grok local transcription](voice-progress.md#local-transcription-progress). Verify the selected account’s `get_invocation_audio` and `invocation_audio_progress`, the public speech control and the private local recognizer. Never call HA Whisper for an invocation, even after a timeout. Use one original finish and disclose gaps. Verify the effective native rule and revision-checked MCP backup after changes.
 
 For other authorized quoted-message requests, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
 

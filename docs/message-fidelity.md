@@ -85,16 +85,12 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 For the opt-in 0.0.246 Dot controller see [recording progress](voice-progress.md).
 
-**Owner workflow · 0.0.245 and 0.0.246.** Reply directly to the recording in WhatsApp. Start with the configured invocation name, then say what you want. For example, “Assistant, translate this English voice note into Hebrew in clear paragraphs.” Ask for a transcript if you want the original words, a translation for another language, or a summary for the main points.
+**Owner workflow · 0.0.252.** Reply directly to the recording in WhatsApp. Start with the configured invocation name, then say what you want. For example, “Assistant, translate this English voice note into Hebrew in clear paragraphs.” Ask for a transcript if you want the original words, a translation for another language, or a summary for the main points.
 
-| Question | [Dot](#direct-listening-on-dot) | [Grok](#grok-speech-recognition-in-home-assistant) |
-| --- | --- | --- |
-| Where is speech recognized? | In Dot’s own managed cloud computer with offline Faster-Whisper. | Inside Home Assistant (HA) using its private Whisper app. |
-| What does MCP return? | Verified audio chunks. Dot reconstructs and recognizes each part. | Transcript text in pages. Grok receives no audio through this operation. |
-| Who translates? | Dot translates the speech it recognized. | Grok translates the text HA returned. |
-| What input works? | Supported single-stream recordings, including M4A, MP3 and Ogg. | Ogg/Opus voice notes. Dot’s extra input formats do not apply. |
-| What does progress measure? | With the 0.0.246 controller, download uses measured bytes when available, splitting counts prepared parts and transcription starts over at zero. Only recognized parts count. Legacy clients measure transfer alone. | Audio processed by HA’s recognizer. Grok may still be translating at 100%. |
-| What must be installed? | FFmpeg, verified model files and the private Dot runtime described below. | The HA Whisper app with a multilingual model and its private Wyoming service. |
+Both responders receive verified Ogg/Opus pages under the accepted invocation. Each uses its own private Faster-Whisper runtime and translates the resulting text if requested. HA prepares audio and manages receipts. Neither responder uses HA Whisper for owner invocations. Supported inputs include single-stream Ogg, M4A and MP3. A transport page is not a recognition job.
+
+- [Dot](#direct-listening-on-dot) retains automatic staged notices.
+- [Grok](voice-progress.md#local-transcription-progress) reports measured download and transcription progress to HA. Never switch engines on failure.
 
 ### Choose the tool by account and request
 

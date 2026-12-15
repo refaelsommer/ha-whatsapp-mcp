@@ -3,7 +3,9 @@
 ## December 15, 2026 · Grok local transcription
 
 - [x] Implement [account-qualified progress](voice-progress.md#local-transcription-progress). Synthetic coverage includes both native accounts, enrolled routes, scope loss, duplicate and throttled updates, both languages, one signed receipt and queued finish.
-- [ ] Release, refresh hosted catalogs, confirm matching responder instructions and MCP backups. Verify one approved Person A invocation separately. Person B live acceptance remains waived.
+- [x] [Five release jobs passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49426246231) at `41add19e`. HA verified 0.0.252 started, update complete, queue idle before and after. Grok remains the active responder. The app update requested backup.
+- [x] Synthetic tests verified notice rollover on confirmed expiry, subsequent edits on the replacement and no replacement on timeout.
+- [ ] Confirm hosted catalog refresh and both responder rule/backup readbacks. Verify one approved Person A invocation separately. Person B live acceptance remains waived.
 
 ## December 15, 2026 · Approved recording retrieval
 

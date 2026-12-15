@@ -6,6 +6,7 @@ from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
 from invocation_feedback import start_receipt_worker
 from invocation_timing import APPROVAL_RECEIPT_WORKERS, FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from account_delegation import delegations
+from accounts import account_is_current
 from invocation_identity import requester_identity
 from contextlib import closing
 import paired_audio
@@ -247,21 +248,40 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
 
     receipt_slots = BoundedSemaphore(APPROVAL_RECEIPT_WORKERS)
 
+    def approval_eyes(chat, mid, event, language='en'):
+        # source_verifier includes the linked display name. The private worker
+        # accepts only the trigger kind, original timestamp and Unix seconds.
+        action = invocation_action_key(ref,generation,chat,mid,event[:2])
+        with session.reaction_lock(generation,chat):
+            with closing(approvals.accounts.connect()) as db:
+                if not account_is_current(db,ref,generation):
+                    return 'skipped'
+                outcome = db.execute("SELECT outcome FROM invocation_approval_notices WHERE action=? AND phase='eyes'",
+                                     (action,)).fetchone()
+                if outcome:
+                    return outcome[0]
+                if db.execute("SELECT 1 FROM participant_sources WHERE account=? AND generation=? AND chat=? "
+                              "AND message_id=? AND kind=? AND source_time=?",
+                              (ref,generation,chat,mid,*event[:2])).fetchone():
+                    return 'skipped'
+            if not session.claim_receipt(action):
+                return 'skipped'
+            return notices.mark(ref,generation,chat,mid,event[:3],'eyes',language)
+
     def mark_unapproved_receipt(chat, mid):
         try:
             event, _ = source_verifier(chat, mid)
             valid = archive_query(dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                                        jid=chat,message_id=mid,names=names))
             if valid.get('verified'):
-                notices.mark(ref,generation,chat,mid,event,'eyes')
+                approval_eyes(chat, mid, event)
         except (ValueError, OSError, subprocess.TimeoutExpired):
             print('Approval receipt unavailable', flush=True)
 
     if source_handlers is not None:
         def receive(chat, mid, failed=False):
             if chat not in scope and not failed and profile.get('token'):
-                start_receipt_worker(receipt_slots, mark_unapproved_receipt, chat, mid)
-                return
+                return start_receipt_worker(receipt_slots, mark_unapproved_receipt, chat, mid)
             if chat in scope and session.provider.reactions:
                 event, verify = source_verifier(chat, mid)
                 return session.receive(generation, chat, mid, verify, failed=failed,event=event[:2])
@@ -445,8 +465,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
                 if states.get('write') == 'pending':
                     event = (*exact_event[2:],event[0])
-                    outcomes = {phase:notices.mark(ref,generation,chat,mid,event,phase,args['language'])
-                                for phase in ('eyes','thinking','notice')}
+                    outcomes = {'eyes':approval_eyes(chat,mid,event,args['language'])}
+                    for phase in ('thinking','notice'):
+                        outcomes[phase] = notices.mark(ref,generation,chat,mid,event,phase,args['language'])
                     value['approval_notice'] = outcomes
                     value['instruction'] = 'HA handles the quoted approval notice. Stop here without finish, a separate send or retry.'
                 return dict(isError=True,structuredContent=value,content=[dict(type='text',text=json.dumps(value))])

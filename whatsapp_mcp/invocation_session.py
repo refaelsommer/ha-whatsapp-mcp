@@ -11,6 +11,11 @@ from invocation_timing import OWNER_RECEIPT_WORKERS
 from invocation_identity import fenced_action, invocation_action_key
 
 
+# Account-local policy reloads can replace a session while its receipt worker is
+# still running. Serialize the old and new transports for the same destination.
+_reaction_order = KeyedLocks()
+
+
 class InvocationSession:
     def __init__(self, library, provider):
         self.library = library
@@ -18,7 +23,25 @@ class InvocationSession:
         self.ref = provider.endpoint.ref
         self.indicator = InvocationTyping(provider)
         self.receive_slots = BoundedSemaphore(OWNER_RECEIPT_WORKERS)
-        self.reaction_order = KeyedLocks()
+
+    def reaction_lock(self, generation, chat):
+        return _reaction_order.for_key((self.ref, generation, chat))
+
+    def claim_receipt(self, action, failed=False):
+        """One durable claim across the first-chat socket and ordinary scoped tool."""
+        with closing(self.library.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
+            if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
+                return False
+            # Before both transports shared this claim, the fixed notice journal
+            # alone could hold an accepted or uncertain receipt or a later phase.
+            if (not failed and db.execute("SELECT 1 FROM sqlite_master WHERE name='invocation_approval_notices'").fetchone()
+                    and db.execute('SELECT 1 FROM invocation_approval_notices WHERE action=?',(action,)).fetchone()):
+                return False
+            return bool(db.execute('INSERT INTO invocation_seen VALUES (?,?) ON CONFLICT(action) '
+                'DO UPDATE SET failed=1 WHERE excluded.failed=1 AND invocation_seen.failed=0',
+                (action,int(failed))).rowcount)
 
     def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
@@ -28,16 +51,9 @@ class InvocationSession:
                     return
                 self.provider.verify_send_scope(chat, source_id)
                 action = invocation_action_key(self.ref, generation, chat, source_id,event)
-                with self.reaction_order.for_key(chat), closing(self.library.accounts.connect()) as db, db:
-                    db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
-                    if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
+                with self.reaction_lock(generation, chat):
+                    if not self.claim_receipt(action, failed):
                         return
-                    claimed = db.execute('INSERT INTO invocation_seen VALUES (?,?) ON CONFLICT(action) '
-                        'DO UPDATE SET failed=1 WHERE excluded.failed=1 AND invocation_seen.failed=0',
-                        (action,int(failed))).rowcount
-                    if not claimed:
-                        return
-                    db.commit()
                     self.provider.reaction(chat, source_id, "❌" if failed else "👀")
             except Exception:
                 print('Invocation receipt indicator unavailable', flush=True)
@@ -79,7 +95,7 @@ class InvocationSession:
             reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
-            with self.reaction_order.for_key(chat):
+            with self.reaction_lock(generation, chat):
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):

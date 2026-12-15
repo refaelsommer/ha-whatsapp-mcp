@@ -1,6 +1,6 @@
 # Project rules
 
-**0.0.255.** [Queue messages](docs/multi-account.md#queue-messages) shows the status of each active request. [Video speech](docs/voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
+**0.0.255.** [First chat receipt](docs/invocation-triggers.md#first-chat-receipt) covers names and reaction triggers. [Queue messages](docs/multi-account.md#queue-messages) shows the status of each active request. [Video speech](docs/voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 
 **0.0.254.** Keep the 550 ms ready-reaction delay in the shared provider. Test accepted, unconfirmed and disabled reactions. Responders must not add a second delay or reaction.
 

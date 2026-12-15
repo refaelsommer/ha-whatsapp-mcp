@@ -1,5 +1,10 @@
 # Manage invocation names and reactions
 
+## First chat receipt
+
+In 0.0.255, a fresh verified owner name or configured reaction can receive 👀 before that chat has an installed invocation route. The existing worker checks the exact owner event and target before sending the fixed receipt. This grants no additional access. Receipt processing uses the same event identity across route activation and suppresses duplicate or late feedback once delivery starts. A missing indicator does not prove that the request failed. Never replay the invocation to recover an indicator.
+
+
 Available from 0.0.234 on configured native owner routes and automatically enrolled SELF routes. The account must have a live invocation worker, private connector and automation library. Refresh hosted tools after installing. A new trigger changes how existing authorized users can invoke the account. It never grants access to a chat, history or another account.
 
 ## Use it in WhatsApp

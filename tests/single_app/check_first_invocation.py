@@ -1,0 +1,192 @@
+"""Cold and installed owner routes with real source admission and fake worker IPC."""
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from accounts import Accounts
+from automation_library import AutomationLibrary
+import chat_permissions
+from cloud_catalog import AccountEndpoint, CloudCatalog
+from invocation_identity import invocation_action_key
+import read_requests
+from scoped_invocation import bind
+from worker_signals import InvocationSourceSocket
+from signal_lists import SignalLists
+from trigger_policy import Declined
+
+
+class FirstInvocation(unittest.TestCase):
+    chat = '222@g.us'
+    generation = 'generation'
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.accounts = Accounts(self.root)
+        self.ref = self.accounts.add('Person A', self.generation)
+        self.library = AutomationLibrary(self.accounts, [self.ref])
+        self.library.call('automation_save', dict(key='example', revision=0, definition=dict(
+            schema_version=1, name='Example', instructions='Reply once', accounts=[self.ref],
+            triggers=[], dependencies=[], routes=[], extensions={}, intended_enabled=True)))
+        chat_permissions.initialize(self.accounts)
+        chat_permissions.set_account_role(self.accounts, self.ref, self.generation, 'write')
+        with closing(self.accounts.connect()) as db, db:
+            read_requests.tables(db)
+        self.stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        self.seconds = int(datetime.fromisoformat(self.stamp.replace('Z', '+00:00')).timestamp())
+        self.reactions = []
+        self.verified = True
+        for target, callback in [('approval_notices.post_notice', self.notice),
+                                 ('scoped_invocation.archive_client.query', self.query),
+                                 ('invocation_session.InvocationTyping.start', None)]:
+            mock = patch(target, side_effect=callback)
+            self.addCleanup(mock.stop)
+            mock.start()
+
+    def notice(self, path, uid, payload):
+        self.reactions.append(('notice', payload['Phase'], payload['Chat'], payload['Source'],
+                               payload['Kind'], payload['Stamp']))
+        return True
+
+    def query(self, path, ref, args):
+        if args['operation'] == 'chat_label':
+            return 'Fixture'
+        self.assertEqual(args['operation'], 'verify_invocation')
+        self.assertEqual(args['jid'], self.chat)
+        self.assertEqual(args['source_seconds'], self.seconds)
+        return dict(verified=self.verified, later_message=False)
+
+    def dispatch(self, name, args):
+        mid = args.get('message_id', args.get('reply_to'))
+        if name == 'check_text_send':
+            return dict(structuredContent=dict(jid=self.chat, reply_chat_jid=self.chat,
+                reply_id=mid, allow_send=True, recipient_allowed=True))
+        if name == 'set_invocation_reaction':
+            self.reactions.append(('provider', args['emoji'], args['chat_jid'], mid))
+            return dict(structuredContent=dict(chat_jid=self.chat, message_id=mid, removed=False))
+        self.assertEqual(name, 'message_context')
+        return dict(structuredContent=dict(chat_jid=self.chat, target_index=0,
+            messages=[dict(id=mid, chat_jid=self.chat, from_me=True, text='Example hello')]))
+
+    def bind(self, known):
+        chats = ['111@g.us'] + ([self.chat] if known else [])
+        tools = {'react', 'invocation_start', 'invocation_finish', 'message_context', 'typing', 'send_message'}
+        endpoint = AccountEndpoint(self.ref, tools, lambda: [], self.dispatch)
+        profile = dict(token='fixture', notice_edit_key='11' * 32, invocation_reactions=True,
+                       cloud_write_preflight=True, invocation_source_events=True,
+                       send_recipients=chats, signal={'invocation_names':'Example'},
+                       invocation_routes={c:dict(automation='example', editable=False, quote_required=True)
+                                          for c in chats})
+        handlers = {}
+        approvals = SimpleNamespace(accounts=self.accounts, root=self.root)
+        self.catalog = CloudCatalog([bind(endpoint, profile, approvals, self.library, handlers)])
+        self.handler = handlers[self.ref]
+
+    def wait(self, thread):
+        if thread is not None:
+            thread.join(5)
+            self.assertFalse(thread.is_alive())
+
+    def admit(self, kind, mid, *, deliver=True):
+        sock = Mock()
+        sock.recv.return_value = f'SOURCE1 {kind} {self.stamp} {mid} {self.chat}'.encode()
+        workers = []
+
+        def receive(chat, source):
+            workers.append(self.handler(chat, source))
+        receiver = InvocationSourceSocket(sock, self.accounts, self.ref, self.generation,
+                                          receive if deliver else None)
+        receiver.recv(256)
+        receiver.recv(256)  # repeated exact source datagram
+        self.assertEqual(len(workers), int(deliver))
+        for worker in workers:
+            self.wait(worker)
+        ref = receiver.reference_for([('INVOKE:' + self.chat).encode()])
+        self.assertTrue(ref)
+        return ref
+
+    def start(self, ref):
+        return self.catalog.call_tool('person_a__invocation_start',
+            dict(event_ref=ref, epoch=0, language='en'))['structuredContent']
+
+    def exercise(self, kind, known):
+        self.bind(known)
+        ref = self.admit(kind, 'first')
+        self.wait(self.handler(self.chat, 'first'))
+        expected = (('provider', '👀', self.chat, 'first') if known else
+                    ('notice', 'eyes', self.chat, 'first', kind, self.seconds))
+        self.assertEqual(self.reactions, [expected])
+        if not known:
+            self.assertEqual(self.start(ref)['operations']['write'], 'approved')
+            self.bind(True)
+            self.wait(self.handler(self.chat, 'first'))
+        self.assertEqual(self.start(ref)['message_id'], 'first')
+        self.wait(self.handler(self.chat, 'first'))
+        self.assertEqual(self.reactions, [expected, ('provider', '🤔', self.chat, 'first')])
+        self.admit(kind, 'second')
+        self.assertEqual(self.reactions[2:], [('provider', '👀', self.chat, 'second')])
+
+    def test_first_named(self):
+        self.exercise('new', False)
+
+    def test_first_reaction(self):
+        self.exercise('reaction', False)
+
+    def test_known_named(self):
+        self.exercise('new', True)
+
+    def test_known_reaction(self):
+        self.exercise('reaction', True)
+
+    def test_lifecycle_reactions_excluded_from_trigger_snapshot(self):
+        lists = SignalLists(self.accounts, {self.ref: {'signal': {'invocation_names': 'Example'}}})
+        with closing(self.accounts.connect()) as db, db:
+            lists.change(db, self.ref, self.generation, 'reactions', '🔔', True)
+            for emoji in ('👀', '🤔', '✅', '❌'):
+                for value in (emoji, emoji + '\ufe0f', '🔥,' + emoji):
+                    with self.subTest(value=value), self.assertRaisesRegex(Declined, 'invalid_reaction'):
+                        lists.change(db, self.ref, self.generation, 'reactions', value, True, batch=True)
+        with patch('signal_lists.publish_worker_snapshot') as publish:
+            path = self.root / 'reactions.json'
+            allowed = lists.publish_reactions(self.ref, path, 501, {})
+            self.assertEqual(set(allowed), {'🔔'})
+            publish.assert_called_once_with(path, 501, allowed)
+
+    def test_unapproved_owner_reaction_no_duplicate_notice(self):
+        chat_permissions.set_account_role(self.accounts, self.ref, self.generation, 'individual')
+        self.bind(False)
+        ref = self.admit('reaction', 'pending')
+        result = self.start(ref)
+        self.assertEqual(result['operations']['write'], 'pending')
+        self.wait(self.handler(self.chat, 'pending'))
+        self.assertEqual([entry[1] for entry in self.reactions], ['eyes', 'thinking', 'notice'])
+
+    def test_refuse_spoof_and_late_feedback(self):
+        self.bind(False)
+        self.verified = False
+        self.admit('new', 'invalid')
+        self.verified = True
+        for mid in ('participant', 'started', 'thinking'):
+            self.admit('reaction', mid, deliver=False)
+            action = invocation_action_key(self.ref, self.generation, self.chat, mid, ('reaction', self.stamp))
+            with closing(self.accounts.connect()) as db, db:
+                if mid == 'participant':
+                    db.execute('INSERT INTO participant_sources VALUES(?,?,?,?,?,?,?)',
+                        (self.ref, self.generation, self.chat, mid, 'reaction', self.stamp, 'fixture'))
+                elif mid == 'started':
+                    db.execute("INSERT INTO invocation_delivery(action, state) VALUES(?, 'starting')", (action,))
+                else:
+                    db.execute("INSERT INTO invocation_approval_notices VALUES(?, 'thinking', 'accepted')", (action,))
+            self.wait(self.handler(self.chat, mid))
+        self.assertEqual(self.reactions, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

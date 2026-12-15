@@ -76,6 +76,7 @@ jobs:
       - run: python3 tests/single_app/check_member_rules.py
       - run: python3 tests/single_app/check_member_review.py
       - run: python3 tests/single_app/check_invocation_provider.py
+      - run: python3 tests/single_app/check_first_invocation.py
       - run: python3 tests/single_app/check_transfer_notice.py
       - run: python3 tests/single_app/check_upload_progress.py
       - run: python3 -m unittest discover -s tests -p test_drive_delivery.py

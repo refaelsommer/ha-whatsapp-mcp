@@ -2,6 +2,12 @@
 
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
 
+## December 15, 2026 · Ready reaction timing
+
+- [x] [Five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49515875469) passed at `f9f736b2`. Supervisor confirmed the backup and 0.0.254 started. The queue was empty before and after the update. Grok stayed active and Dot paused.
+- [x] Owner and member text replies use the same 550 ms gap after accepted or unconfirmed ✅. Disabled reactions skip the gap. No media or responder timing change is required.
+- [ ] Phone preview order remains unverified. Server acknowledgment does not establish display order.
+
 ## December 15, 2026 · Seven-minute Dot rollout
 
 - [x] [Five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49488478915) passed on app source `19504a1c`. Main `8c2a88ab` adds the corrected instruction planner with identical app source.

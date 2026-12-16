@@ -2,7 +2,7 @@
 
 **0.0.261.** [SQLite context health](context-handoff.md#sqlite-context-health) separates live managed database statistics from the verified snapshot.
 
-- [ ] Verify the running release and a read-only refresh on the active HA database. Confirm the same assignment and backup interval without starting a backup or switching responders.
+- [x] 2026-12-16 — Deployed [0.0.261](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/7) after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49757034323). Verified the running release, live aggregate checks in English and Hebrew, advancing check timestamps, and unchanged responder and snapshot interval. Tested automatic refresh and stale-status replacement in a synthetic browser. No context backup or responder switch triggered. Verified both Grok schedule readers against the revised shared definitions and matching paused Dot native and MCP copies. No change to responder capabilities.
 
 **0.0.260.** [Worker read initialization](agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
 

@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.264.** On [automation lookup](dot-automation-library.md#missing-or-inaccessible-automations), check for `state: "not_found"` before reading a definition or revision. Stop any action that depends on those rules. Preserve checkpoints. Do not reconnect, substitute cached instructions, or create a record on this result alone.
+
 **0.0.260.** [Worker read initialization](agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
 
 **0.0.259.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.

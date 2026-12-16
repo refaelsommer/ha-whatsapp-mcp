@@ -15,12 +15,25 @@ HA app 0.0.16 adds an opt-in private library. Set `automation_library_enabled: t
 
 Discover the executing agent’s live API before deployment. Apply only the intended native change, reopen the saved automation, then save its portable definition under the same MCP key using the current revision. Read it back and compare instructions, account bindings, routes, dependencies, schedule and enabled state with the reopened native record. Verify the snapshot digest using the procedure below. Record the revision and any unsupported capability. Preserve the independent checkpoint and existing subscriptions. For explicit WhatsApp invocations follow the [designated responder procedure](dot-operating-guide.md#combined-invocation-handling).
 
+## Missing or inaccessible automations
+
+From 0.0.264, when the library cannot show a matching record for an authenticated `automation_get` or `automation_revision` lookup, the listener returns HTTP 200 with `result.isError` set to `false`. Both `result.structuredContent` and the JSON in the text block carry the same result.
+
+```json
+{"state":"not_found","found":false,"reason":"No matching automation in the current library view."}
+```
+
+The result omits the revision and definition. An absent key and a record outside the current account bindings look identical. Check this state before processing a conditional read or comparing digests. A successful HTTP exchange alone cannot confirm a backup.
+
+Stop any dependent operation. If authorized, check the exact key with `automation_list` in the same library view. Never infer a global absence, a need to reconnect, or permission to overwrite or create. Use revision zero only for a separately authorized new definition. Invalid credentials still fail authentication. Writes, chat aliases and media permissions keep their existing behavior.
+
 ## APIs
 
 | Tool | Use |
 | --- | --- |
 | `automation_save` | Create with revision 0, or update with the last definition revision. Return the assigned revision. Identical retries are safe. |
 | `automation_list`, `automation_get` | Enumerate accessible keys and read their full definitions. |
+| `automation_revision` | Check the revision and digests of a visible record. Handle [missing results](#missing-or-inaccessible-automations) before comparing. |
 | `checkpoint_get`, `checkpoint_save` | Read progress or save it with its own revision and executor lease. Record unknown cursors explicitly. |
 | `automation_backup` | Read one consistent SQLite snapshot containing the definition, checkpoint, actions, revisions and SHA-256 digests. |
 | `automation_restore` | Supply the key, both snapshot digests and independently discovered capabilities. Returns a disabled-restore validation report including missing dependencies, connector setup and unresolved actions. The agent creates and verifies its own disabled scheduler entries. |

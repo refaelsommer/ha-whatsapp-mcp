@@ -2,6 +2,10 @@
 
 **0.0.259.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
+- [x] 2026-12-16 · 0.0.259 deployed from main `d668adb2` after 123 local checks and five CI jobs. Supervisor reported started, update entity matched, queues idle before and after. Synthetic 50-chat test verified one transaction, two inserts and no per-chat worker calls.
+- [x] Grok acknowledged receipt. Paused Dot responder and portable r90 matched. Its hosted catalog still lacked active-chat, video and progress discovery.
+- [ ] Verify active schedule writer reaction ordering, route eligibility and compatible shared source revisions before changing the paused schedule pair. No live chat test was sent.
+
 - [x] Both native Grok activity tools returned data on 0.0.258. The trial stopped during media retrieval with no report or checkpoint. No listener 401 was observed during the reported windows.
 - [ ] Verify hosted media error classification and group-size coverage after deployment. Unknown sizes and incomplete media stay pending.
 

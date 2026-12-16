@@ -170,7 +170,7 @@ On a broad media-enabled route, `alias_resolved` indicates an existing account a
 
 ## Authenticated tool failures
 
-From 0.0.266, authenticated `tools/call` operation failures formerly reported as generic JSON-RPC errors return HTTP 200 with `result.isError: true`. Read `result.structuredContent.error_code` and `reason`. Stop the affected work, preserve progress and reconcile any uncertain delivery. Do not reconnect or replay the request on a tool error. Existing voice outcome rules still apply. Protocol errors can still appear at the JSON-RPC level.
+From 0.0.266, authenticated `tools/call` operation failures formerly reported as generic JSON-RPC errors return HTTP 200 with `result.isError: true`. Read `result.structuredContent.error_code`, `reason` and `next_step` on these failures. The `automation_revision` output schema explicitly covers both a visible revision and a scoped negative result. Stop the affected work, preserve progress and reconcile any uncertain delivery. Do not reconnect or replay the request on a tool error. Existing voice outcome rules still apply. Protocol errors can still appear at the JSON-RPC level.
 
 Check the tool-specific result even when `isError` is false. A [missing checkpoint](dot-automation-library.md#missing-or-inaccessible-automations) stops the run. A successful automation metadata probe establishes only that probe's reachability. It cannot establish checkpoint visibility, worker health or chat access.
 

@@ -36,7 +36,7 @@ def tool(name, description, properties):
 
 REVISION_TOOL = tool('automation_revision', 'Check the current saved rules revision and SHA-256 digests without downloading instructions.', {'key': KEY})
 REVISION_TOOL['annotations'] = {'readOnlyHint': True}
-REVISION_TOOL['outputSchema'] = {
+REVISION_RECORD = {
     'type': 'object', 'additionalProperties': False,
     'required': ['key','revision','instructions_sha256','definition_sha256','updated_at'],
     'properties': {'key': KEY, 'revision': REVISION,
@@ -45,6 +45,12 @@ REVISION_TOOL['outputSchema'] = {
                    'updated_at': {'type':['string','null'], 'description':'UTC definition save time, null for legacy definitions until their next change.'}}}
 
 
+# A scoped miss is a successful lookup, so strict hosts validate it too.
+REVISION_TOOL['outputSchema'] = {'type':'object', 'oneOf':[REVISION_RECORD, {
+    'type':'object', 'additionalProperties':False, 'required':['state','found','reason'],
+    'properties':{'state':{'const':'not_found'}, 'found':{'const':False}, 'reason':TEXT}
+}]}
+
 TOOLS = [
     REVISION_TOOL,
     tool('automation_assignment_ack','Acknowledge the current assignment revision after native state readback. Scoped to the authenticated responder.',{'revision':REVISION}),
@@ -52,7 +58,7 @@ TOOLS = [
     tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
     tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
     tool('automation_save', 'Create with revision zero or update with last read revision. Store portable non-secret metadata only.', {'key':KEY,'revision':REVISION,'definition':DEFINITION}),
-    tool('checkpoint_get', 'Read durable execution checkpoint and unresolved actions.', {'key':KEY}),
+    tool('checkpoint_get', 'Read durable execution checkpoint and unresolved actions. On found=false stop and preserve state. Never treat not_found as an empty checkpoint.', {'key':KEY}),
     tool('checkpoint_save', 'Save verified checkpoint with current lease and checkpoint revision.', {'key':KEY,**FENCE,'revision':REVISION,'checkpoint':OBJECT}),
     tool('automation_lease', 'Claim, renew or release one automation. Generate a private random executor token of at least 32 characters per executor. Never export it.', {'key':KEY,**FENCE,'operation':{'type':'string','enum':['claim','renew','release']}}),
     tool('automation_action', 'Reserve a stable action before sending; only a newly reserved action may proceed. Record completion or reconcile an uncertain outcome.', {'key':KEY,**FENCE,'action_key':KEY,'operation':{'type':'string','enum':['reserve','complete','uncertain']},'evidence':OBJECT}),

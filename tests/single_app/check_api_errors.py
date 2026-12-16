@@ -110,7 +110,14 @@ class ToolErrors(unittest.TestCase):
                                  principals={b'Bearer synthetic': catalog})
         status, reply, _ = post(server, 'tools/list', {})
         self.assertEqual(status, 200)
-        names = {entry['name'] for entry in reply['result']['tools']}
+        entries = {entry['name']:entry for entry in reply['result']['tools']}
+        names = set(entries)
+        present, missing = entries['automation_revision']['outputSchema']['oneOf']
+        self.assertIn('revision', present['required'])
+        self.assertEqual(missing['properties']['state']['const'], 'not_found')
+        self.assertIs(missing['properties']['found']['const'], False)
+        self.assertFalse(missing['additionalProperties'])
+        self.assertEqual(set(missing['properties']), {'state','found','reason'})
         for prefix in ('person_a__', 'person_b__'):
             status, reply, _ = post(server, 'tools/call', dict(name=prefix+'list_active_chats',
                                                               arguments={'since':1, 'until':1}))
@@ -126,6 +133,14 @@ class ToolErrors(unittest.TestCase):
             if dot and name == audio_transfer.PROBE['name']:
                 target, attr = audio_transfer, 'probe'
             params = dict(name=name, arguments={'private-input': 'synthetic'})
+            with self.subTest(dot=dot, name=name, malformed_arguments=True):
+                with patch.object(target, attr) as dispatch:
+                    status, reply, log = post(server, 'tools/call', dict(name=name, arguments=['private-input']))
+                    self.assertEqual(status, 200)
+                    self.assertNotIn('private-', str(reply) + log)
+                    self.assertIs(reply['result']['isError'], True)
+                    self.assertEqual(reply['result']['structuredContent']['error_code'], 'INVALID_ARGUMENT')
+                    dispatch.assert_not_called()
             for fault in (ValueError, RuntimeError, KeyError):
                 with self.subTest(dot=dot, name=name, fault=fault.__name__):
                     with patch.object(target, attr, side_effect=fault('private-detail')) as dispatch:

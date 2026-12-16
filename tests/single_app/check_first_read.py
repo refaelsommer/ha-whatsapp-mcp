@@ -37,6 +37,53 @@ class FirstRead(unittest.TestCase):
             self.assertFalse(db.execute('SELECT 1 FROM named_read_requests').fetchall())
             return db.execute('SELECT account,generation,alias,jid FROM named_aliases').fetchall()
 
+    page = fixture.ActiveChats.page
+
+    def test_page_first_use(self):
+        self.archive.side_effect = lambda *args: fixture.ActiveChats.query(self, *args)
+        first = self.page(limit=2)
+        self.assertEqual(len(self.rows()), 2)
+        self.assertTrue(all(r['alias_resolved'] for r in first['chats']))
+        self.assertEqual(self.archive.call_count, 2)
+        self.page(limit=2, cursor=first['next_cursor'])
+        self.assertEqual(len(self.rows()), 3)
+        self.assertEqual(self.archive.call_count, 4)
+
+    def test_fifty_new_chats_one_transaction(self):
+        statements = []
+        connect = self.accounts.connect
+        def trace():
+            db = connect()
+            db.set_trace_callback(statements.append)
+            return db
+        ids = [f'1555010{i:04d}@s.whatsapp.net' for i in range(50)]
+        self.archive.side_effect = [ids, [dict(chat_jid=j, name='Example') for j in ids]]
+        with patch.object(self.accounts, 'connect', side_effect=trace):
+            self.endpoint.call_tool('list_chats', dict(limit=50))
+        self.assertEqual(self.archive.call_count, 2)
+        self.assertEqual(len(self.rows()), 50)
+        self.assertEqual(statements.count('BEGIN IMMEDIATE'), 1)
+        self.assertEqual(sum(q.startswith('INSERT OR IGNORE INTO named_') for q in statements), 2)
+
+    def test_list_mixed_page(self):
+        existing, fresh, blocked = fixture.JIDS
+        self.endpoint.call_tool(STATUS, dict(alias=self.alias(existing)))
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                       (self.ref, 'alpha', 'list_messages', 'chat_jid', blocked))
+        def query(root, ref, request):
+            if request['operation'] == 'all_chat_ids':
+                return fixture.JIDS
+            return [dict(chat_jid=j, name='New') for j in fixture.JIDS]
+        self.archive.side_effect = query
+        self.archive.reset_mock()
+        self.endpoint.call_tool('list_chats', {})
+        self.assertEqual(self.archive.call_count, 2)
+        self.assertCountEqual([row[3] for row in self.rows()], [existing, fresh])
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(dict(db.execute('SELECT alias,label FROM named_read_labels')),
+                             {self.alias(existing): 'Exact fixture', self.alias(fresh): 'New'})
+
     def test_first_use_each_entry(self):
         group, contact, lid = fixture.JIDS
         call = self.endpoint.call_tool

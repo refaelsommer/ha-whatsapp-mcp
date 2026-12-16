@@ -254,14 +254,17 @@ def bind(endpoint, profile, approvals, workers=None):
                                                  lambda jid: chat_alias(generation, jid), archive)
                     except ValueError:
                         return result(dict(error_code='INVALID_ARGUMENT'), True)
+                    if broad and shared and still_allowed():
+                        registration.ensure_page(page['chats'], permitted_chats, name)
                     if broad and catalog.CHAT_MEDIA in shared_names:
                         with closing(accounts.connect()) as db:
                             db.execute('BEGIN')
+                            saved = set(db.execute(
+                                'SELECT alias,jid FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
+                                'WHERE account=? AND generation=? AND alias IN (SELECT value FROM json_each(?))',
+                                (ref, generation, json.dumps([r['alias'] for r in page['chats']]))))
                             for row in page['chats']:
-                                row['alias_resolved'] = bool(db.execute(
-                                    'SELECT 1 FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
-                                    'WHERE account=? AND generation=? AND alias=? AND jid=?',
-                                    (ref, generation, row['alias'], row['chat_jid'])).fetchone())
+                                row['alias_resolved'] = (row['alias'], row['chat_jid']) in saved
                     if broad and 'group_info' in endpoint.allowed_tools:
                         with closing(accounts.connect()) as db:
                             blocked = legacy_permissions.revoked_targets(db, ref, generation, 'group_info', 'chat_jid')
@@ -272,6 +275,8 @@ def bind(endpoint, profile, approvals, workers=None):
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
                 if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
+                if shared and broad:
+                    registration.ensure_page(rows, permitted_chats, name)
                 return result(dict(chats=rows,coverage='observed_archive',**args))
             if name == 'search_contacts':
                 if set(args) != {'query'} or not query.strip():
@@ -292,10 +297,14 @@ def bind(endpoint, profile, approvals, workers=None):
                            and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', contact['jid'])]
                 if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
+                if shared and broad:
+                    registration.ensure_page(visible, permitted_chats, name)
                 return result(dict(contacts=visible))
             chats = archive(dict(operation='list_approved', permitted_jids=permitted_chats, query=query, limit=limit))
             if not still_allowed():
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            if shared and broad:
+                registration.ensure_page(chats, permitted_chats, name)
             return result(dict(chats=chats))
         if name == RESOLVE:
             display = args.get('name')

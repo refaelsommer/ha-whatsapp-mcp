@@ -1,3 +1,7 @@
+## 0.0.259
+
+- Surface local archive and mute flags, recently observed group sizes and existing media alias bindings. Return explicit media validation errors and trace affected operations without request arguments.
+
 ## 0.0.258
 
 - Add read-only active chat summaries by account and time window, including incoming-only conversations.

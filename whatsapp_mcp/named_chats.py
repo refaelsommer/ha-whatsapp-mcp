@@ -68,6 +68,7 @@ def bind(endpoint, profile, approvals, workers=None):
     chat_reads = ApprovedChatReads(accounts, workers, ref, bound_generation, all_access, archive, chat_alias) if shared else None
 
     write_service = ApprovedChatWrites(accounts, workers, endpoint, bound_generation, profile, all_access, chat_alias) if shared else None
+    group_counts = active_chats.GroupCounts()
     can_rank = 'list_messages' in endpoint.allowed_tools
     dashboard_reactions = shared and can_rank
     shared_tools = catalog.shared_schemas(endpoint.allowed_tools, write_service.operations) if shared else []
@@ -82,6 +83,8 @@ def bind(endpoint, profile, approvals, workers=None):
             row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
                              'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
         if not row or chat_alias(generation,row[0]) != alias:
+            if name == catalog.CHAT_MEDIA:
+                return result(dict(error_code='CHAT_ALIAS_UNRESOLVED'), True)
             raise ValueError('Resolve the exact chat first')
         jid,label = row
         if name in (catalog.CHAT_MEDIA, catalog.PROFILE_PICTURE):
@@ -159,7 +162,10 @@ def bind(endpoint, profile, approvals, workers=None):
                 binding = (ref, bound_generation, chat_alias(bound_generation, target))
                 fields = {k: v for k, v in args.items() if k != field}
                 if name in NATIVE_READS:
-                    return chat_reads.read_native(name, binding, target, fields, endpoint.call_tool)
+                    response = chat_reads.read_native(name, binding, target, fields, endpoint.call_tool)
+                    if name == 'group_info':
+                        group_counts.observe(all_chats_binding.get(), target, response)
+                    return response
                 return write_service.write_native(name, binding, target, fields)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
@@ -233,6 +239,18 @@ def bind(endpoint, profile, approvals, workers=None):
                                                  lambda jid: chat_alias(generation, jid), archive)
                     except ValueError:
                         return result(dict(error_code='INVALID_ARGUMENT'), True)
+                    if broad and catalog.CHAT_MEDIA in shared_names:
+                        with closing(accounts.connect()) as db:
+                            db.execute('BEGIN')
+                            for row in page['chats']:
+                                row['alias_resolved'] = bool(db.execute(
+                                    'SELECT 1 FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
+                                    'WHERE account=? AND generation=? AND alias=? AND jid=?',
+                                    (ref, generation, row['alias'], row['chat_jid'])).fetchone())
+                    if broad and 'group_info' in endpoint.allowed_tools:
+                        with closing(accounts.connect()) as db:
+                            blocked = legacy_permissions.revoked_targets(db, ref, generation, 'group_info', 'chat_jid')
+                        group_counts.project(all_chats_binding.get(), page['chats'], blocked)
                     if not still_allowed() or exclusions() != (denied, aliases):
                         return result(dict(error_code='READ_NOT_GRANTED'), True)
                     return result(page)

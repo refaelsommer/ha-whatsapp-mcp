@@ -128,7 +128,7 @@ def discover(endpoint, shared, shared_tools):
                                      limit=dict(type='integer', minimum=1, maximum=50))))
     if can_rank:
         tools.append(dict(schema(active_chats.NAME,
-            'List active authorized direct and group chats, including received-only. Unix seconds or zoned RFC3339 whole seconds [since,until), up to 31 days ending now or earlier. Direction filters chats. Both counts include automation. Observed archive only. Continue with next_cursor and unchanged filters.',
+            'List active authorized direct and group chats, including received-only. Unix seconds or zoned RFC3339 whole seconds [since,until), up to 31 days ending now or earlier. Direction filters chats. Both counts include automation. Archive and mute flags reflect the local worker. Participant counts are cached observations only, with Unix participant_count_observed_at. Null means unknown. Do not fan out group_info. Only alias_resolved=true indicates an existing media alias binding. Read access is checked independently. Observed archive only. Continue with next_cursor and unchanged filters.',
             ['since','until'], deepcopy(active_chats.FIELDS)), annotations={'readOnlyHint': True}))
         tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),deepcopy(RANK_SCHEMA)))
     extras = [tool for tool in TOOLS if not shared or tool['name'] != REQUEST]

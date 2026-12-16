@@ -1,5 +1,7 @@
 """Read-only activity summaries over the currently authorized worker archive."""
+from collections import OrderedDict
 from datetime import datetime
+from threading import Lock
 import hashlib
 import hmac
 import json
@@ -67,3 +69,51 @@ def page(args, query, permitted, scan_limit, route, token, alias, archive):
         after = jid
     return dict(chats=rows[:limit], next_cursor=sign(rows[limit-1]['chat_jid']) if len(rows)>limit else None,
                 coverage='observed_archive', scan_limit=scan_limit, **query)
+
+
+class GroupCounts:
+    """One in-memory cache per bound account endpoint. Never cache roster data."""
+    MAX_GROUPS = 1024
+    TTL_SECONDS = 3600
+
+    def __init__(self):
+        self.lock = Lock()
+        self.entries = OrderedDict()
+
+    def observe(self, route, jid, response):
+        if not jid.endswith('@g.us') or response.get('isError'):
+            return
+        data = response.get('structuredContent')
+        group = data.get('group') if isinstance(data, dict) else None
+        if not isinstance(group, dict) or group.get('jid') != jid or group.get('truncated'):
+            return
+        members = group.get('members')
+        if not isinstance(members, list) or not members:
+            return
+        identifiers = {m['jid'] for m in members if isinstance(m, dict) and isinstance(m.get('jid'), str)
+                       and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', m['jid'])}
+        if len(identifiers) != len(members):
+            return
+        key = route, jid
+        with self.lock:
+            self.entries[key] = time.monotonic(), int(time.time()), len(members)
+            self.entries.move_to_end(key)
+            if len(self.entries) > self.MAX_GROUPS:
+                self.entries.popitem(last=False)
+
+    def project(self, route, rows, denied):
+        with self.lock:
+            now = time.monotonic()
+            for row in rows:
+                row.update(participant_count=None, participant_count_observed_at=None)
+                jid = row['chat_jid']
+                key = route, jid
+                if jid in denied:
+                    self.entries.pop(key, None)
+                if key not in self.entries:
+                    continue
+                stamp, utc, count = self.entries[key]
+                if now-stamp >= self.TTL_SECONDS:
+                    del self.entries[key]
+                else:
+                    row.update(participant_count=count, participant_count_observed_at=utc)

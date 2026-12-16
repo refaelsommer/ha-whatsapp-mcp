@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             details['tool_error'] = True
             reason = body['result'].get('structuredContent', {}).get('reason')
             category = body['result'].get('structuredContent', {}).get('error_code')
-            if category in ('INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE'):
+            if category in ('INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE','CHAT_ALIAS_UNRESOLVED','READ_NOT_GRANTED','ATTACHMENT_UNAVAILABLE'):
                 details['category'] = category
             if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:
                 details['reason'] = reason
@@ -203,12 +203,14 @@ class Handler(BaseHTTPRequestHandler):
         elif method == 'tools/call':
             self.trace_operation = 'tools/call'
             for prefix in ('person_a__','person_b__','paired_phone__'):
-                for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status'):
+                for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status',
+                             'list_active_chats','group_info','list_messages','get_approved_chat_media'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
             if isinstance(params.get('name'), str) and params['name'] in voice_outcome.INVOCATION_TOOLS:
                 self.trace_operation = params['name']
-            if params.get('name') in ('automation_action','automation_lease','context_db_search'):
+            if params.get('name') in ('automation_action','automation_lease','context_db_search',
+                                      'automation_get','automation_save','automation_revision','checkpoint_get'):
                 self.trace_operation = params['name']
             if self.trace_operation.endswith('__invocation_finish'):
                 self.trace('dispatch')
@@ -316,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
                 'Account binding is immutable; use a new key','Revision conflict or library full','Unavailable automation'
             }:
                 return error(-32602, str(exc))
-            if self.trace_operation.endswith(('__write_approved_chat','__invocation_finish')) or self.trace_operation == 'automation_action':
+            if self.trace_operation.endswith(('__write_approved_chat','__invocation_finish','__get_approved_chat_media')) or self.trace_operation == 'automation_action':
                 value = dict(error_code='SCOPE_OR_INPUT_REJECTED',reason='The authenticated request failed operation, scope or input validation.')
                 return self.respond(200, {'jsonrpc':'2.0','id':identifier,'result':{'isError':True,
                     'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}})

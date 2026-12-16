@@ -746,6 +746,9 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(activity['chats'][0]['chat_jid'],jid)
             self.assertEqual(activity['chats'][0]['alias'],alias)
             self.assertEqual(activity['chats'][0]['messages_sent'],1)
+            self.assertTrue(activity['chats'][0]['alias_resolved'])
+            self.assertEqual(activity['chats'][0]['participant_count'],1)
+            self.assertIsInstance(activity['chats'][0]['participant_count_observed_at'],int)
             proposal = dict(chat_jid=jid,participant_jid='333@lid',owner_message_id='source')
             tool = prefix+'manage_invocation_permission'
             self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')

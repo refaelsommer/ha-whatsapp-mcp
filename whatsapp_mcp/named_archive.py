@@ -102,10 +102,17 @@ def active_chats(db, args):
             WHERE newest.chat_jid=m.chat_jid AND newest.deleted=0
               AND (newest.expires_at=0 OR newest.expires_at>unixepoch())
             ORDER BY newest.timestamp DESC,newest.seq DESC LIMIT :scan_limit)"""
+    # Worker chat flags reflect the latest local state, independent of the
+    # requested day. Older archives may lack one or both columns.
+    columns = {row[1] for row in db.execute("PRAGMA table_info(chats)")}
+    archived_sql = "c.archived" if "archived" in columns else "NULL"
+    muted_sql = ("CASE WHEN typeof(c.muted_until)='integer' AND c.muted_until>=-1 "
+                 "THEN c.muted_until=-1 OR c.muted_until>unixepoch() END"
+                 if "muted_until" in columns else "NULL")
     # One JSON parameter avoids the host-variable ceiling for large permission sets.
     # Direction controls eligibility only. Both counts describe the full window.
     rows = db.execute(f"""
-        SELECT m.chat_jid, (SELECT name FROM chats WHERE jid=m.chat_jid LIMIT 1),
+        SELECT m.chat_jid, c.name, {archived_sql}, {muted_sql},
                sum(m.from_me=0) AS received, sum(m.from_me=1) AS sent,
                min(m.timestamp), max(m.timestamp),
                count(*) FILTER (WHERE m.media_type='image'),
@@ -114,7 +121,7 @@ def active_chats(db, args):
                count(*) FILTER (WHERE m.media_type='document'),
                count(*) FILTER (WHERE m.text LIKE '%https://%' OR m.text LIKE '%http://%'
                                 OR m.text LIKE '%www.%')
-        FROM messages m
+        FROM messages m LEFT JOIN chats c ON c.jid=m.chat_jid
         WHERE m.chat_jid IN (SELECT value FROM json_each(:jids))
           AND m.deleted=0 AND (m.expires_at=0 OR m.expires_at>unixepoch())
           AND m.timestamp>=:since AND m.timestamp<:until AND m.from_me IN (0,1)
@@ -129,8 +136,9 @@ def active_chats(db, args):
                  messages_received=received, messages_sent=sent, owner_wrote=sent > 0,
                  first_message_ts=first, last_message_ts=last,
                  media_counts=dict(image=image, audio=audio, video=video, document=document, link=link),
-                 participant_count=None, archived=None, muted=None, limited=scan_limit is not None)
-            for jid, name, received, sent, first, last, image, audio, video, document, link in rows]
+                 participant_count=None, archived=bool(archived) if archived in (0, 1) else None,
+                 muted=bool(muted) if muted is not None else None, limited=scan_limit is not None)
+            for jid, name, archived, muted, received, sent, first, last, image, audio, video, document, link in rows]
 
 
 def query(db, args):

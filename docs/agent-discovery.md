@@ -160,3 +160,12 @@ For an owner invocation, read `owner_name` from the accepted start (0.0.186). Fo
 ### 2026-12-13 · Automatic phone enrollment candidate
 
 See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning requires a verified owner text invocation. HA sends the QR only to the invoking account’s verified SELF. Every other origin gets a notice after confirmed delivery. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.
+
+
+## Activity metadata
+
+From 0.0.259, `archived` and `muted` reflect the latest local chat state, independent of the query window. Missing or unsupported fields stay null. The archive does not store a membership roster. Successful authorized group reads can populate `participant_count` and `participant_count_observed_at` (Unix seconds) for broad readers. Each account endpoint keeps up to 1,024 counts in memory for one hour by route and chat. Rebinding or restarting clears the cache. No member identities are stored in it. Activity queries never issue roster requests. A cold cache cannot establish a size cutoff. Leave uncertain groups pending and stop bulk lookups on provider 429.
+
+On a broad media-enabled route, `alias_resolved` indicates an existing account and generation binding. Only true is positive evidence. It grants no access. Unresolved media aliases return the tool error `CHAT_ALIAS_UNRESOLVED`. Scoped media input or permission validation can return `SCOPE_OR_INPUT_REJECTED`. Stop on an unresolved source, verify existing authority and never substitute another chat.
+
+Correlate connector errors using the UTC time, operation and X-MCP-Request-ID. The listener distinguishes HTTP 401 from authenticated HTTP 200 carrying a tool or RPC error. A hosted authentication warning alone cannot identify the cause. Respect explicit no-retry responses and reconcile uncertain writes.

@@ -29,6 +29,12 @@ class CloudListener(unittest.TestCase):
                     return json.load(http.getresponse())
 
             media = 'person_a__get_approved_chat_media'
+            catalog.call_tool.side_effect = ValueError('private-fixture')
+            denied = call(media)['result']
+            self.assertTrue(denied['isError'])
+            self.assertEqual(denied['structuredContent']['error_code'], 'SCOPE_OR_INPUT_REJECTED')
+            self.assertNotIn('private-fixture', str(denied))
+            catalog.call_tool.side_effect = None
             for code, phrase in [('VIDEO_TOO_LARGE', 'compressed clip'),
                                  ('MEDIA_INLINE_TOO_LARGE', 'inline attachment limit'),
                                  ('VIDEO_SOURCE_UNAVAILABLE', 'does not prove'),
@@ -262,6 +268,13 @@ class CloudListener(unittest.TestCase):
             self.assertEqual(dispatch['request_id'],response['request_id'])
             self.assertNotIn('private-test',logs.getvalue())
             self.assertNotIn(token,logs.getvalue())
+            for operation in ('person_b__group_info','person_a__list_active_chats','automation_revision'):
+                safe_log = StringIO()
+                with redirect_stdout(safe_log):
+                    post('tools/call',dict(name=operation,arguments={'invalid':'private-test'}))
+                row = json.loads(safe_log.getvalue().splitlines()[-1])
+                self.assertEqual((row['operation'],row['authentication']), (operation,'accepted'))
+                self.assertNotIn('private-test',safe_log.getvalue())
             import base64
             info = post('initialize',{'protocolVersion':'2025-11-25'})[1]['result']['serverInfo']
             assert f'version: "{info["version"]}"' in Path(__file__).resolve().parents[2].joinpath('whatsapp_mcp/config.yaml').read_text()

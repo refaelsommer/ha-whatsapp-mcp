@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.263.** The [SQLite card](context-handoff.md#sqlite-context-health) keeps live metrics, backup interval and retention visible. Expand saved snapshots or database alerts for details. The [restore preview](context-handoff.md#review-a-restore) highlights message additions and removals alongside the current and proposed totals. Backup, restore and MCP contracts are unchanged.
+
+- [x] Checked the card, expanded controls and restore dialog at 1280 and 360 pixels in English and Hebrew. Verified field alignment, cancellation and confirmation with synthetic snapshots.
+- [ ] Verify the running version, dashboard labels and unchanged backup settings without starting a backup or restore.
+
 **0.0.262.** [Snapshot retention and restore](context-handoff.md#snapshot-retention-and-restore) adds a configurable count and a confirmation preview for managed context. The rolling 24-hour count includes stored user messages and assistant replies.
 
 - [x] 2026-12-16 — Deployed [0.0.262](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/8) after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49764179802). Verified the running version, rolling message labels, five-snapshot retention and unchanged 24-hour interval after restart. Preview, stale rejection, confirmation and undo were exercised on disposable databases only. No live restore, export or switch.

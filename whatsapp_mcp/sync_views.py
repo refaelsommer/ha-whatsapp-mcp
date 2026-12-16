@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from html import escape
 
-from dashboard_controls import post_button, hidden_inputs, submit_button
+from dashboard_controls import backup_setting, post_button, hidden_inputs, submit_button
 from runtime_config import MAX_BACKUP_HOURS
 from sync_view_model import LABELS, size_label
 
@@ -83,28 +83,25 @@ def health_panel(report, slot, hours, tr):
     if slot and slot[0] == report['bot']:
         delta = size - slot[1]
         sign = '+' if delta > 0 else '−' if delta < 0 else ''
-        comparison = f'<span>{label("difference")} <bdi dir="ltr">{sign}{size_label(abs(delta))}</bdi></span>'
+        comparison = f'<span class="db-fact">{label("difference")} <bdi dir="ltr">{sign}{size_label(abs(delta))}</bdi></span>'
     latest = timestamp(report['latest']) if report['latest'] is not None else label('empty')
     warnings = ''.join(f'<div class="db-state" data-state="warning">{note}</div>' for note in notes)
     return (f'<div class="db-report"><div class="db-state" data-state="ok">{label("ok")}'
             f' · <bdi dir="ltr">{elapsed:.1f} ms</bdi></div>{warnings}'
             f'<dl class="db-metrics">{stats}</dl><small>{label("counts")}</small>{comparison}'
-            f'<span>{label("latest")} · {latest}</span>'
-            f'<small>{label("checked")} · {timestamp(report["checked"])}</small></div>')
+            f'<span class="db-fact">{label("latest")} {latest}</span>'
+            f'<small class="db-fact">{label("checked")} {timestamp(report["checked"])}</small></div>')
 
 
 def schedule(model, slot, token, tr, hours, external, mode):
     state = model.schedule_status(hours,external,mode,slot)
     return (f'<form class="backup-schedule" method="post" action="context-interval">'
             f'{hidden_inputs(dict(token=token,previous=hours))}'
-            f'<fieldset {"disabled" if model.locked else ""}><legend>{tr("dashboard.grokbot_backup_schedule")}</legend>'
-            f'<div class="backup-row"><label for="backup-hours">{tr("dashboard.every")}</label>'
-            f'<div class="backup-value"><input id="backup-hours" name="hours" type="number" inputmode="numeric" '
-            f'aria-label="{tr("dashboard.backup_interval_in_hours")}" aria-describedby="backup-help" dir="ltr" '
-            f'required min="0" max="{MAX_BACKUP_HOURS}" step="1" value="{hours}">'
-            f'<span>{tr("dashboard.hours")}</span></div>{submit_button(tr("dashboard.save"))}</div></fieldset>'
-            f'<div class="backup-caption"><small id="backup-help">{tr("dashboard.set_to_0_to_turn_off")}</small>'
+            f'<div class="backup-caption"><strong>{tr("dashboard.grokbot_backup_schedule")}</strong>'
             f'<span class="schedule-state" data-running="{int(state=="dashboard.scheduled")}" role="status">{tr(state)}</span></div>'
+            + backup_setting(tr, 'backup-hours', 'hours', hours, 0, MAX_BACKUP_HOURS, 'backup-help',
+                             'dashboard.backup_interval_in_hours', model.locked)
+            + f'<small id="backup-help">{tr("dashboard.set_to_0_to_turn_off")}</small>'
             f'<small role="status" class="save-feedback" data-saved="{tr("dashboard.interval_saved")}" data-failed="{tr("dashboard.reload_to_check_the_saved_interval")}"></small></form>')
 
 
@@ -113,12 +110,12 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
     if slot:
         source, size, stamp, *version = slot
         unit = size_label(size)
-        summary = (f'<span><bdi>{LABELS[source]} · {unit}</bdi></span>'
-                   f'<span>{tr("dashboard.last_updated")} · {timestamp(stamp)}</span>')
+        summary = (f'<bdi>{LABELS[source]} · {unit}</bdi>'
+                   f'<span>{timestamp(stamp)}</span>')
     else:
         summary = f'<span>{tr("dashboard.no_verified_backup_yet")}</span>'
     if slot and version and version[0]:
-        summary += f'<span>{tr("dashboard.snapshot_format")} · SQLite v{int(version[0])}</span>'
+        summary += f'<bdi class="db-version" title="{tr("dashboard.snapshot_format")}">SQLite v{int(version[0])}</bdi>'
     icon = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" '
             'stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/>'
             '<path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>')
@@ -132,7 +129,7 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
     body = (f'<section class="db-slot"><strong>{icon}{escape(tr("dashboard.db.title"))}</strong>'
             f'<div class="db-live" data-error="{escape(tr("dashboard.db.error"))}">'
             f'{escape(tr("dashboard.db.loading"))}</div>'
-            f'<strong class="db-snapshot">{escape(tr("dashboard.db.snapshot"))}</strong>{summary}{action}'
+            f'<strong class="db-snapshot">{escape(tr("dashboard.db.snapshot"))}</strong><div class="db-copy">{summary}</div>{action}'
             f'{schedule(model,slot,token,tr,hours,external,mode)}{snapshots}</section>')
     if not phase:
         return body

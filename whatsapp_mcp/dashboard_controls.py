@@ -77,3 +77,12 @@ def scope_button(tr, popup, label, account, text, action, fields, *, revoke=Fals
             f'{dismiss_button(popup, tr("dashboard.cancel"))}'
             f'{submit_button(tr("dashboard.confirm_revocation" if revoke else "dashboard.confirm_approval"), "remove" if revoke else "")}'
             '</div></form></div>')
+
+
+def backup_setting(tr, field, name, value, minimum, maximum, hint, label, locked):
+    disabled = ' disabled' if locked else ''
+    return (f'<div class="backup-row"><label for="{field}">{escape(tr(label))}</label>'
+            f'<input type="number" id="{field}" name="{name}" inputmode="numeric" dir="ltr" '
+            f'required min="{minimum}" max="{maximum}" step="1" value="{value}" '
+            f'aria-describedby="{hint}"{disabled}>'
+            f'<button type="submit"{disabled}>{escape(tr("dashboard.save"))}</button></div>')

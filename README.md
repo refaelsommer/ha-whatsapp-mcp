@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.263.** In **Settings → WhatsApp responder → SQLite context**, check database health and recent activity at a glance. Adjust the interval and retention directly on the card. Choose a [saved snapshot](docs/context-handoff.md#review-a-restore) to compare message and chat counts before restoring.
+
 **0.0.262.** Under **Settings → WhatsApp responder → SQLite context**, [choose how many snapshots to keep and preview a restore](docs/context-handoff.md#snapshot-retention-and-restore). The rolling 24-hour count includes stored user messages and assistant replies. Set up [optional database health alerts](docs/context-handoff.md#database-health-alerts) to monitor the database while the dashboard is closed.
 
 **0.0.261.** Open **Settings → WhatsApp responder → SQLite context** for [live database health](docs/context-handoff.md#sqlite-context-health), storage, message counts and check time. **Verified snapshot** shows a separate recovery copy on the same HA storage.

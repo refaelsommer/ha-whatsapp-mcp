@@ -1,5 +1,7 @@
 ## 0.0.259
 
+- Register exact first-use chats across account APIs under existing full account Read/Write, preserving operation checks.
+
 - Surface local archive and mute flags, recently observed group sizes and existing media alias bindings. Return explicit media validation errors and trace affected operations without request arguments.
 
 ## 0.0.258

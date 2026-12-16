@@ -1,0 +1,153 @@
+"""First-use resolution only for verified archive targets with existing full access."""
+from contextlib import closing
+import unittest
+from unittest.mock import patch
+
+import check_active_chats as fixture
+from chat_alias import alias_for_chat
+from named_chat_catalog import CHAT_MEDIA, RESOLVE, STATUS
+
+
+class FirstRead(unittest.TestCase):
+    role = fixture.ActiveChats.role
+    bind = fixture.ActiveChats.bind
+
+    def setUp(self):
+        fixture.ActiveChats.setUp(self)
+        self.role('write')
+        self.media = self.enterContext(patch('named_chat_reads.ApprovedChatReads.read_media',
+                                             autospec=True, return_value={'structuredContent': {'ok': True}}))
+
+    def query(self, root, ref, request):
+        self.assertEqual(ref, self.ref)
+        if request == {'operation': 'all_chat_ids'}:
+            return fixture.JIDS
+        if request['operation'] == 'list_approved':
+            return [dict(chat_jid=j, name='Exact fixture') for j in request['permitted_jids'] if j in fixture.JIDS]
+        self.assertEqual(request['operation'], 'read')
+        self.assertEqual(request['jid'], fixture.JIDS[0])
+        return [{'text': 'synthetic'}]
+
+    def alias(self, jid, generation='alpha'):
+        return alias_for_chat('fixture', self.ref, generation, jid)
+
+    def rows(self):
+        with closing(self.accounts.connect()) as db:
+            self.assertFalse(db.execute('SELECT 1 FROM shared_chat_permissions').fetchall())
+            self.assertFalse(db.execute('SELECT 1 FROM named_read_requests').fetchall())
+            return db.execute('SELECT account,generation,alias,jid FROM named_aliases').fetchall()
+
+    def test_first_use_each_entry(self):
+        group, contact, lid = fixture.JIDS
+        call = self.endpoint.call_tool
+        listed = call('list_messages', dict(chat_jid=self.alias(group), limit=1))
+        self.assertEqual(listed['structuredContent']['messages'], [{'text': 'synthetic'}])
+        status = call(STATUS, dict(alias=self.alias(contact)))
+        self.assertEqual(status['structuredContent']['access'], 'standing')
+        args = dict(alias=self.alias(lid), message_id='fixture')
+        self.assertEqual(call(CHAT_MEDIA, args)['structuredContent'], {'ok': True})
+        self.media.assert_called_once()
+        self.assertEqual(self.media.call_args.args[1:], (CHAT_MEDIA, args, (self.ref, 'alpha', self.alias(lid)), lid))
+        self.assertEqual([c.args[2]['operation'] for c in self.archive.call_args_list],
+                         ['all_chat_ids', 'list_approved', 'read', 'all_chat_ids', 'list_approved', 'all_chat_ids', 'list_approved'])
+        self.assertCountEqual(self.rows(), [(self.ref, 'alpha', self.alias(j), j) for j in fixture.JIDS])
+
+    def test_exact_jid_requires_worker_match_and_type(self):
+        for jid in fixture.JIDS:
+            kind = 'group' if jid.endswith('@g.us') else 'contact'
+            args = dict(name=jid, chat_type=kind)
+            self.assertEqual(self.endpoint.call_tool(RESOLVE, args)['structuredContent']['alias'], self.alias(jid))
+        self.assertEqual(len(self.rows()), 3)
+        self.assertEqual(self.archive.call_count, 3)
+
+    def denied(self, jid, generation='alpha'):
+        alias = self.alias(jid, generation)
+        calls = [(STATUS, dict(alias=alias)), ('list_messages', dict(chat_jid=alias, limit=1)),
+                 (CHAT_MEDIA, dict(alias=alias, message_id='fixture'))]
+        if generation == 'alpha':
+            calls.append((RESOLVE, dict(name=jid, chat_type='group')))
+        for name, args in calls:
+            with self.subTest(name=name):
+                self.assertTrue(self.endpoint.call_tool(name, args).get('isError'))
+                self.assertEqual(self.rows(), [])
+        self.media.assert_not_called()
+
+    def test_unknown_and_wrong_generation(self):
+        self.denied('120000000000000009@g.us')
+        self.denied(fixture.JIDS[0], 'beta')
+        self.assertTrue(self.endpoint.call_tool(RESOLVE, dict(name=fixture.JIDS[0], chat_type='contact')).get('isError'))
+        self.assertEqual(self.rows(), [])
+
+    def test_read_only_or_individual_role(self):
+        for role in ('read', 'individual'):
+            self.role(role)
+            self.denied(fixture.JIDS[0])
+        self.archive.assert_not_called()
+
+    def test_operation_blocks(self):
+        jid = fixture.JIDS[0]
+        for operation, field, target in [('get_media', 'chat_jid', jid), ('list_messages', 'chat_jid', jid),
+                                         ('named archive read', 'alias', self.alias(jid))]:
+            with self.subTest(operation=operation):
+                with closing(self.accounts.connect()) as db, db:
+                    db.execute('DELETE FROM revoked_legacy_scopes')
+                    db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                               (self.ref, 'alpha', operation, field, target))
+                if operation == 'get_media':
+                    args = dict(alias=self.alias(jid), message_id='fixture')
+                    self.assertTrue(self.endpoint.call_tool(CHAT_MEDIA, args).get('isError'))
+                    self.media.assert_not_called()
+                    self.assertEqual(self.rows(), [])
+                else:
+                    self.denied(jid)
+
+    def test_shared_dispatch_and_labels(self):
+        import named_chat_catalog as catalog
+        from named_chats import bind
+        from cloud_catalog import AccountEndpoint
+        base = AccountEndpoint(self.ref, frozenset({RESOLVE, 'list_messages', 'send_message', 'group_info'}), list, None)
+        endpoint = bind(base, {'token':'fixture','policy':'{"grants":[]}'}, self.approvals, object())
+        jid = fixture.JIDS[0]
+        alias = self.alias(jid)
+        for name, args, method in [
+                (catalog.CHAT_WRITE, dict(alias=alias, operation='react', arguments={}), 'ApprovedChatWrites.write'),
+                (catalog.TEXT_SEND, dict(alias=alias, text='fixture'), 'ApprovedChatWrites.send_text'),
+                (catalog.REACTIONS, dict(chat_jid=alias, message_id='fake'), 'ApprovedChatReads.read_reactions'),
+                ('transcribe_message', dict(chat_jid=alias, message_id='fake'), 'voice_service.transcribe_authorized'),
+                ('list_messages', dict(chat_jid=jid, limit=1), 'ApprovedChatReads.read_native')]:
+            with self.subTest(name=name), patch('named_chats.'+method, return_value={}) as dispatch:
+                with closing(self.accounts.connect()) as db, db:
+                    db.execute('DELETE FROM named_read_labels')
+                    db.execute('DELETE FROM named_aliases')
+                endpoint.call_tool(name, args)
+                dispatch.assert_called_once()
+                self.assertEqual(self.rows(), [(self.ref, 'alpha', alias, jid)])
+                with closing(self.accounts.connect()) as db:
+                    self.assertEqual(db.execute('SELECT label FROM named_read_labels').fetchone()[0], 'Exact fixture')
+                self.archive.reset_mock()
+                endpoint.call_tool(STATUS, dict(alias=alias))
+                self.archive.assert_not_called()
+
+    def test_no_cross_account_registration(self):
+        from cloud_catalog import cross_account_call
+        token = cross_account_call.set(True)
+        try:
+            self.denied(fixture.JIDS[0])
+            self.archive.assert_not_called()
+        finally:
+            cross_account_call.reset(token)
+
+    def test_loss_during_lookup(self):
+        def revoke(*args):
+            self.role('individual')
+            return self.query(*args)
+        self.archive.side_effect = revoke
+        args = dict(alias=self.alias(fixture.JIDS[0]), message_id='fixture')
+        self.assertTrue(self.endpoint.call_tool(CHAT_MEDIA, args).get('isError'))
+        self.archive.assert_called_once()
+        self.media.assert_not_called()
+        self.assertEqual(self.rows(), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

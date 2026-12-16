@@ -26,7 +26,7 @@ def schema(name, description, required, properties):
                 additionalProperties=False, required=required, properties=properties))
 
 
-TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and chat_type=contact. Otherwise resolve an exact display name or recover an existing approved alias from its exact verified canonical chat JID. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
+TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and chat_type=contact. Otherwise resolve an exact display name or resolve an exact canonical chat JID with an existing binding or full account Read/Write. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
                 ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
                                chat_type=dict(type='string', enum=['group','contact']),match_mode=dict(type='string',enum=['exact','smart']))),
          schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
@@ -128,7 +128,7 @@ def discover(endpoint, shared, shared_tools):
                                      limit=dict(type='integer', minimum=1, maximum=50))))
     if can_rank:
         tools.append(dict(schema(active_chats.NAME,
-            'List active authorized direct and group chats, including received-only. Unix seconds or zoned RFC3339 whole seconds [since,until), up to 31 days ending now or earlier. Direction filters chats. Both counts include automation. Archive and mute flags reflect the local worker. Participant counts are cached observations only, with Unix participant_count_observed_at. Null means unknown. Do not fan out group_info. Only alias_resolved=true indicates an existing media alias binding. Read access is checked independently. Observed archive only. Continue with next_cursor and unchanged filters.',
+            'List active authorized direct and group chats, including received-only. Unix seconds or zoned RFC3339 whole seconds [since,until), up to 31 days ending now or earlier. Direction filters chats. Both counts include automation. Archive and mute flags reflect the local worker. Participant counts are cached observations only, with Unix participant_count_observed_at. Null means unknown. Do not fan out group_info. alias_resolved indicates a saved binding. Full account Read/Write can register an exact chat on first use. Read access is checked independently. Observed archive only. Continue with next_cursor and unchanged filters.',
             ['since','until'], deepcopy(active_chats.FIELDS)), annotations={'readOnlyHint': True}))
         tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),deepcopy(RANK_SCHEMA)))
     extras = [tool for tool in TOOLS if not shared or tool['name'] != REQUEST]

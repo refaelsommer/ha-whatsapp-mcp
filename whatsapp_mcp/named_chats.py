@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 
+from chat_registration import ChatRegistration, blocked_read
 from named_chat_reads import ApprovedChatReads
 from named_chat_writes import ApprovedChatWrites, TARGET_FIELDS
 import named_chat_catalog as catalog
@@ -65,6 +66,7 @@ def bind(endpoint, profile, approvals, workers=None):
         row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
         return bool(row and (not write or row[0]=='write'))
 
+    registration = ChatRegistration(accounts, ref, bound_generation, archive, chat_alias)
     chat_reads = ApprovedChatReads(accounts, workers, ref, bound_generation, all_access, archive, chat_alias) if shared else None
 
     write_service = ApprovedChatWrites(accounts, workers, endpoint, bound_generation, profile, all_access, chat_alias) if shared else None
@@ -79,6 +81,16 @@ def bind(endpoint, profile, approvals, workers=None):
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
         binding = (ref,generation,alias)
+        if generation != bound_generation:
+            raise ValueError('Account unavailable')
+        operation = {catalog.CHAT_MEDIA: 'get_media', catalog.PROFILE_PICTURE: 'get_profile_picture',
+                     catalog.TEXT_SEND: 'send_message', catalog.PERMISSION_REQUEST: 'list_messages'}.get(name)
+        if name == catalog.CHAT_WRITE:
+            operation = args.get('operation')
+            if not isinstance(operation, str) or operation not in write_service.operations:
+                raise ValueError('Invalid shared write')
+        field = 'jid' if name == catalog.PROFILE_PICTURE else TARGET_FIELDS.get(operation, 'chat_jid')
+        registration.ensure(alias, operation, field)
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
                              'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
@@ -120,6 +132,7 @@ def bind(endpoint, profile, approvals, workers=None):
             if (set(args)-{'chat_jid','message_id','language'} or not isinstance(target,str)
                     or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or language not in ('he','en','auto')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
+            registration.ensure(target, 'get_media')
             with closing(accounts.connect()) as db:
                 if re.fullmatch(ALIAS,target):
                     row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
@@ -148,6 +161,7 @@ def bind(endpoint, profile, approvals, workers=None):
                                      for g in json.loads(profile['policy']).get('grants', [])))
                 if pilot_chat and any(t['name'] == catalog.REACTIONS for t in endpoint.list_tools()):
                     return endpoint.call_tool(name,args)
+            registration.ensure(target, name)
             return chat_reads.read_reactions(target, mid, limit)
         if name in shared_names:
             generation = accounts.generation(ref)
@@ -159,6 +173,7 @@ def bind(endpoint, profile, approvals, workers=None):
             target = args.get(field)
             if (isinstance(target, str) and legacy_permissions.CHAT.fullmatch(target)
                     and (name != 'send_media' or ('data' in args and not args.get('path') and not args.get('source_url')))):
+                registration.ensure(target, name, field)
                 binding = (ref, bound_generation, chat_alias(bound_generation, target))
                 fields = {k: v for k, v in args.items() if k != field}
                 if name in NATIVE_READS:
@@ -289,16 +304,18 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             if shared and legacy_permissions.CHAT.fullmatch(display):
                 # A previously bound alias can outlive the contact's display name.
-                # Never create a binding, change a label or infer authority from a JID.
+                # First use requires an exact archive match under the local full grant.
                 alias = chat_alias(generation,display)
                 binding = (ref,generation,alias)
                 group = display.endswith('@g.us')
+                if generation == bound_generation and args.get('chat_type','group') == ('group' if group else 'contact'):
+                    registration.ensure(display, 'list_messages')
                 with closing(accounts.connect()) as db:
                     db.execute('BEGIN')
                     if (generation != bound_generation or not current()
                             or args.get('chat_type','group') != ('group' if group else 'contact')
                             or not chat_reads._can_read(db,binding)
-                            or legacy_permissions.blocked(db,ref,generation,'named archive read','alias',alias)
+                            or blocked_read(db,binding,display,'list_messages')
                             or not db.execute('SELECT 1 FROM named_aliases JOIN named_read_labels '
                                 'USING(account,generation,alias) WHERE account=? AND generation=? AND alias=? AND jid=?',
                                 (*binding,display)).fetchone()):
@@ -355,10 +372,16 @@ def bind(endpoint, profile, approvals, workers=None):
         if (set(args) - ({'alias'} if name==STATUS else {'chat_jid','limit','before_cursor'})
                 or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)):
             return result(dict(error_code='INVALID_ARGUMENT'),True)
+        if shared:
+            if generation != bound_generation:
+                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+            registration.ensure(alias, 'list_messages')
         grant = profile.get('named_read_grants',{}).get(alias)
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
+            if shared and row and blocked_read(db,(ref,generation,alias),row[0],'list_messages'):
+                return result(dict(error_code='READ_NOT_GRANTED'),True)
             if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                 grant = None
             dynamic = read_requests.active(db,ref,generation,alias)
@@ -396,6 +419,10 @@ def bind(endpoint, profile, approvals, workers=None):
             message.pop('cursor',None)
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if shared:
+            with closing(accounts.connect()) as db:
+                if blocked_read(db,(ref,generation,alias),row[0],'list_messages'):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
         if not broad_read and not standing and not dynamic:
             with closing(accounts.connect()) as db:
                 if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):

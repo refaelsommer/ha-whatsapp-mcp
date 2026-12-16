@@ -1,6 +1,6 @@
 # Goal and implementation plan — Person A and Person B
 
-**0.0.259 candidate.** Check [activity metadata](agent-discovery.md#activity-metadata) before requesting media. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
+**0.0.259 candidate.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
 - [x] Both native Grok activity tools returned data on 0.0.258. The trial stopped during media retrieval with no report or checkpoint. No listener 401 was observed during the reported windows.
 - [ ] Verify hosted media error classification and group-size coverage after deployment. Unknown sizes and incomplete media stay pending.

@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-**0.0.259 candidate.** Check [activity metadata](docs/agent-discovery.md#activity-metadata) before requesting media. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
+**0.0.259 candidate.** Check [activity metadata](docs/agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
 **0.0.258.** Discover [active chat windows](docs/agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
 

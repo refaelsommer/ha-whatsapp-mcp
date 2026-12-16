@@ -36,9 +36,10 @@ import dashboard_layout
 import dashboard_permissions
 import dashboard_queues
 import dashboard_responder
+import dashboard_snapshots
 
 
-SIMPLE_ACTIONS = dashboard_queues.PATHS | {
+SIMPLE_ACTIONS = dashboard_queues.PATHS | set(dashboard_snapshots.FIELDS) | {
     '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
@@ -314,6 +315,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.reply(400, self.tr('dashboard.invalid_account_form'))
         try:
+            if self.path in dashboard_snapshots.FIELDS:
+                return dashboard_snapshots.update(self, form)
             if self.path in dashboard_queues.PATHS:
                 return dashboard_queues.update(self, form)
             if self.path in dashboard_members.PATHS:

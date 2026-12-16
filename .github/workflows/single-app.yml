@@ -95,6 +95,10 @@ jobs:
       - run: python3 tests/single_app/check_install_docs.py
       - run: python3 tests/single_app/check_assignments.py
       - run: python3 tests/single_app/check_context_health.py
+      - run: python3 tests/single_app/check_snapshot_history.py
+      - run: python3 tests/single_app/check_snapshot_restore.py
+      - run: python3 tests/single_app/check_context_alerts.py
+      - run: python3 tests/single_app/check_dashboard_snapshots.py
       - run: python3 tests/single_app/check_context_sync.py
       - run: python3 tests/single_app/check_context_v5.py
       - run: python3 tests/single_app/check_automation_library.py

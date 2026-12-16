@@ -1,6 +1,9 @@
 # Single-app WhatsApp MCP migration
 
-**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+**0.0.262.** [Snapshot retention and restore](context-handoff.md#snapshot-retention-and-restore) adds a configurable count and a confirmation preview for managed context. The rolling 24-hour count includes stored user messages and assistant replies.
+
+- [ ] Verify the optional [local health webhook](context-handoff.md#database-health-alerts) and distinguish test submission from confirmed device receipt.
+- [ ] Verify the running version and read back the dashboard labels, retention setting and existing backup interval. Exercise changes, preview, confirmation and recovery on disposable data only.
 
 **0.0.261.** [SQLite context health](context-handoff.md#sqlite-context-health) separates live managed database statistics from the verified snapshot.
 

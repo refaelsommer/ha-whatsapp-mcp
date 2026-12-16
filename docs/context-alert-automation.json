@@ -1,0 +1,45 @@
+{
+  "alias": "WhatsApp MCP SQLite health notifications",
+  "description": "Local aggregate-only context health alerts and admin tests. Silent probe verifies the receiver without a phone notification.",
+  "mode": "queued",
+  "max": 10,
+  "triggers": [
+    {
+      "trigger": "webhook",
+      "webhook_id": "REPLACE_WITH_64_RANDOM_LOWERCASE_HEX_CHARACTERS",
+      "allowed_methods": [
+        "POST"
+      ],
+      "local_only": true
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ trigger.json is mapping and trigger.json.kind in ['test','issue','probe'] and trigger.json.state in ['ok','invalid','unavailable','busy','pending','external','timeout','overdue','missing','capacity','backup_failed'] and trigger.json.messages is integer and trigger.json.bytes is integer and trigger.json.elapsed_ms is integer }}"
+    }
+  ],
+  "actions": [
+    {
+      "if": [
+        {
+          "condition": "template",
+          "value_template": "{{ trigger.json.kind == 'probe' }}"
+        }
+      ],
+      "then": [
+        {
+          "stop": "Silent SQLite connectivity check"
+        }
+      ]
+    },
+    {
+      "action": "script.notify_free_text",
+      "data": {
+        "title": "{{ 'WhatsApp MCP · SQLite test' if trigger.json.kind == 'test' else 'WhatsApp MCP · SQLite warning' }}",
+        "critical": "{{ 8 <= now().hour < 22 }}",
+        "message": "{% set s = trigger.json %}{% set reasons = {'ok':'Database checks passed.', 'invalid':'Database validation failed. Preserve the last good snapshot.', 'unavailable':'Cannot open the active context. Check storage and the responder binding.', 'busy':'Database busy. Check for locks.', 'pending':'Database operation in progress.', 'external':'No managed context selected.', 'timeout':'Database check timed out. Check storage performance.', 'overdue':'Snapshot overdue. Check the backup schedule.', 'missing':'No verified snapshot. Create the first backup.', 'capacity':'Database reached the 200 MiB snapshot transfer limit.', 'backup_failed':'The last backup failed. Review the SQLite card.'} %}{{ reasons[s.state] }}{% if s.messages >= 0 and s.bytes >= 0 and s.elapsed_ms >= 0 %} {{ s.messages }} stored messages · {{ (s.bytes / 1024) | round(1) }} KiB · {{ s.elapsed_ms }} ms.{% endif %}"
+      }
+    }
+  ]
+}

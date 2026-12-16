@@ -1,6 +1,9 @@
 ## 0.0.262
 
-Clarify English and Hebrew SQLite labels and explain which messages count. No changes to data collection, refresh timing or backups.
+- Enable optional background health checks and a labeled notification test through a local Home Assistant webhook.
+- Choose how many verified SQLite snapshots to keep. The default is one. The backup interval stays independent.
+- Preview changes to managed responder history before confirming a restore. Keep a separate pre-restore safety copy.
+- Clarify English and Hebrew SQLite labels. The rolling 24-hour count includes stored user messages and assistant replies.
 
 ## 0.0.261
 

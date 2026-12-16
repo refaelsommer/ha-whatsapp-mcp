@@ -23,6 +23,7 @@ schema:
   invocation_approval_records: password?
   owner_phone_pairing: password?
   context_service: password?
+  context_alert_webhook: password?
   worker_cloud_policies: password?
   reserve_existing_accounts: bool
   shared_cloud_enabled: bool?

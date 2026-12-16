@@ -35,6 +35,10 @@ class ServicesProvider:
         workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists)
         return cls(accounts, profiles, lists, workers, WorkerSessions(workers), MemberRoster(storage))
 
+    def context_alerts(self, options):
+        from context_alerts import ContextAlerts
+        return ContextAlerts(self.accounts, options.get('context_alert_webhook'))
+
     def create_owner_pairing(self, options, routes, library):
         """Prepare optional owner routes before constructing the shared catalog."""
         if not options.get('owner_phone_pairing'):

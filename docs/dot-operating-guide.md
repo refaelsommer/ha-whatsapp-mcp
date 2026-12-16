@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+**0.0.262.** [Snapshot retention and restore](context-handoff.md#snapshot-retention-and-restore) are admin controls. A context restore cannot authorize a responder change, WhatsApp replay or new access. Continue to use the selected managed database. Do not infer a restore from a changed message count. [Health alerts](context-handoff.md#database-health-alerts) go through Home Assistant. Neither responder should duplicate them in WhatsApp.
 
 **0.0.261.** [SQLite context health](context-handoff.md#sqlite-context-health) is an administrator dashboard check. It grants no chat access. Use the active managed binding for recall. An unavailable check never authorizes fallback to a snapshot, local database or different account.
 

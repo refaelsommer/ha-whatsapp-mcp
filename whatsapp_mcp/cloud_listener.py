@@ -285,6 +285,15 @@ class Handler(BaseHTTPRequestHandler):
         except DefinitionError as exc:
             return error(-32602, str(exc))
         except ValueError as exc:
+            if (method == 'tools/call' and self.trace_operation in ('automation_get', 'automation_revision')
+                    and str(exc) == 'Unavailable automation'):
+                # Absent and out-of-view records must stay indistinguishable. An ordinary
+                # negative lookup avoids hosted sign-in prompts on generic RPC errors.
+                value = dict(state='not_found', found=False,
+                             reason='No matching automation in the current library view.')
+                result = dict(isError=False, structuredContent=value,
+                              content=[dict(type='text', text=json.dumps(value))])
+                return self.respond(200, dict(jsonrpc='2.0', id=identifier, result=result))
             if self.trace_operation.endswith('__invocation_start') and str(exc) in START_ERRORS:
                 return error(-32602, str(exc))
             if method == 'tools/call' and self.trace_operation.endswith('__invocation_finish') and str(exc) in FINISH_VALIDATION_ERRORS:

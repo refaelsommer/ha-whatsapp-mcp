@@ -325,6 +325,28 @@ class CloudListener(unittest.TestCase):
             self.assertEqual(calls,[('person-b','health')])
             from automation_library import AutomationLibrary
             catalog.library = AutomationLibrary(accounts, [a, b])
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT INTO dot_automations VALUES(?,?,?,?)',
+                           ('private-hidden', 1, json.dumps({a:'retired-generation'}), '{}'))
+                db.execute('INSERT INTO automation_digests VALUES(?,?,?,?,NULL)',
+                           ('private-hidden', 1, 'hidden', 'hidden'))
+            # A negative lookup is ordinary data in the authenticated library view.
+            for operation in ('automation_revision', 'automation_get'):
+                lookup = dict(name=operation, arguments={'key': 'private-missing'})
+                status, reply = post('tools/call', lookup)
+                self.assertEqual(status, 200)
+                self.assertNotIn('error', reply)
+                result = reply['result']
+                self.assertIs(result['isError'], False)
+                self.assertEqual(result['structuredContent'], dict(state='not_found', found=False,
+                    reason='No matching automation in the current library view.'))
+                self.assertEqual(json.loads(result['content'][0]['text']), result['structuredContent'])
+                hidden = dict(name=operation, arguments={'key': 'private-hidden'})
+                self.assertEqual(post('tools/call', hidden), (status, reply))
+                self.assertEqual(post('tools/call', lookup, 'wrong-credential')[0], 401)
+                self.assertIn('error', post('tools/call', dict(name=operation, arguments={}))[1])
+            self.assertIn('error', post('tools/call', dict(name='checkpoint_get',
+                                                           arguments={'key':'private-missing'}))[1])
             status, reply = post('tools/call', {'name': 'automation_lease', 'arguments': {
                 'key': 'example', 'operation': 'release', 'epoch': 1,
                 'executor_token': {'private-fixture': True}}})

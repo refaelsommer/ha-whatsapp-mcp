@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.264.** If an [automation lookup](../docs/dot-automation-library.md#missing-or-inaccessible-automations) returns `not_found`, check the key in **Automation backups** and verify the current account binding. This result alone requires no new sign-in.
+
 **0.0.263.** Edit the backup interval and retention directly on the SQLite card. Expand **Database alerts** to send a test notification. In [snapshot history](../docs/context-handoff.md#review-a-restore), select a copy to see the proposed counts and how many messages would be added or removed.
 
 **0.0.262.** [Keep and restore SQLite snapshots](../docs/context-handoff.md#snapshot-retention-and-restore) in **Settings → WhatsApp responder → SQLite context**. Choose 1–30 copies. With a 24-hour interval, 5 keeps the five most recent successful backups, including manual ones. Review the selected snapshot and the impact on stored messages before confirming. Restoring changes only managed responder context. The rolling 24-hour total includes stored user messages and assistant replies.

@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.264.** [Automation lookups](dot-automation-library.md#missing-or-inaccessible-automations) distinguish a missing result in the current library view from a failed sign-in.
+
+- [ ] Verify the release, authenticated lookups for both tools and unchanged authentication failure handling.
+- [ ] Check the hosted Dot and Grok results and whether either client displays a reconnect prompt. Record responder and backup compatibility separately.
+
 **0.0.263.** The [SQLite card](context-handoff.md#sqlite-context-health) keeps live metrics, backup interval and retention visible. Expand saved snapshots or database alerts for details. The [restore preview](context-handoff.md#review-a-restore) highlights message additions and removals alongside the current and proposed totals. Backup, restore and MCP contracts are unchanged.
 
 - [x] Checked the card, expanded controls and restore dialog at 1280 and 360 pixels in English and Hebrew. Verified field alignment, cancellation and confirmation with synthetic snapshots.

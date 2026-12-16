@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.266.** Check [tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint availability](dot-automation-library.md#missing-or-inaccessible-automations) before continuing a run. On either failure preserve progress and stop. Do not reconnect, retry or initialize empty state.
+
 **0.0.264.** On [automation lookup](dot-automation-library.md#missing-or-inaccessible-automations), check for `state: "not_found"` before reading a definition or revision. Stop any action that depends on those rules. Preserve checkpoints. Do not reconnect, substitute cached instructions, or create a record on this result alone.
 
 **0.0.262.** [Snapshot retention and restore](context-handoff.md#snapshot-retention-and-restore) are admin controls. A context restore cannot authorize a responder change, WhatsApp replay or new access. Continue to use the selected managed database. Do not infer a restore from a changed message count. [Health alerts](context-handoff.md#database-health-alerts) go through Home Assistant. Neither responder should duplicate them in WhatsApp.

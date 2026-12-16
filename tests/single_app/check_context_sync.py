@@ -985,7 +985,7 @@ class Handoff(unittest.TestCase):
                              'Content-Type':'application/json'})
                 reply = json.load(conn.getresponse())
                 if repeated and return_to_grok:
-                    self.assertEqual(reply['error']['message'],'Invocation already journaled')
+                    self.assertEqual(reply['result']['structuredContent']['reason'],'Invocation already journaled')
                     return reply
                 self.assertNotIn('error',reply)
                 return reply['result']['structuredContent']

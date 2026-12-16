@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.266.** [Authenticated tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint lookups](dot-automation-library.md#missing-or-inaccessible-automations).
+
+- [ ] 2026-12-17 — Verify deployment and hosted Dot and Grok behavior separately. Check synthetic negative lookups, preserved progress, safe error classification and connector prompts. Live acceptance pending.
+
 **0.0.265.** [Saved snapshots](context-handoff.md#review-a-restore) align restore buttons on the left in Hebrew and the right in English. Narrow layouts stack both actions below their respective details. Archive-only snapshots still have no action.
 
 - [x] 2026-12-16 — Deployed [0.0.265](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/11) after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49789562463). Verified the running dashboard serves the updated layout and both restore controls. Checked synthetic English and Hebrew layouts at 360, 430 and 1280 pixels. No live restore or context backup.

@@ -23,7 +23,11 @@ From 0.0.264, when the library cannot show a matching record for an authenticate
 {"state":"not_found","found":false,"reason":"No matching automation in the current library view."}
 ```
 
-The result omits the revision and definition. An absent key and a record outside the current account bindings look identical. Check this state before processing a conditional read or comparing digests. A successful HTTP exchange alone cannot confirm a backup.
+From 0.0.266, `checkpoint_get` returns the same negative result for a missing or invisible automation. It omits `checkpoint_revision`, `checkpoint` and `actions`. Stop without retrying or advancing progress. Never substitute a backup key for the execution key.
+
+A checkpoint read uses the exact visible automation key and requires no execution lease. A visible automation with no runtime state can legitimately return `checkpoint_revision: 0`, `checkpoint: {}` and `actions: []`. Require a valid revision, checkpoint object and actions array before using the result. Writes still require the current lease.
+
+The negative lookup result omits the revision and definition. An absent key and a record outside the current account bindings look identical. Check this state before processing a conditional read or comparing digests. A successful HTTP exchange alone cannot confirm a backup.
 
 Stop any dependent operation. If authorized, check the exact key with `automation_list` in the same library view. Never infer a global absence, a need to reconnect, or permission to overwrite or create. Use revision zero only for a separately authorized new definition. Invalid credentials still fail authentication. Writes, chat aliases and media permissions keep their existing behavior.
 

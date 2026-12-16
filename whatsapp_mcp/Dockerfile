@@ -12,7 +12,7 @@ RUN cp /cloud_provision.py /media_*.py ./
 COPY account_inventory.py context_accounts.py context_sync.py context_repository.py context_transport.py sync_view_model.py context_service.py context_audit.py context_health.py context_alerts.py snapshot_history.py snapshot_restore.py dashboard_snapshots.py context_readback.py context_handoff.py context_merge.py context_v5.sql owner_phone_policy.py sync_views.py owner_pairing.py accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
      approval_notice_client.py approval_notices.py assignment_notices.py assignments.py automation_library.py automation_schema.py automation_snapshot.py automation_state.py \
      backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_registration.py chat_payloads.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
-     cloud_listener.py codex_sends.py config.yaml config_json.py dashboard.css \
+     cloud_listener.py tool_failures.py codex_sends.py config.yaml config_json.py dashboard.css \
      dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \
      finish_repository.py grok_runtime.py grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
      invocation_feedback.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \

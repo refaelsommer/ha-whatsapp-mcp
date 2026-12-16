@@ -393,13 +393,13 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='READ_NOT_GRANTED'),True)
             if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                 grant = None
-            dynamic = read_requests.active(db,ref,generation,alias)
-            standing = shared and any(chat_permissions.state(db,(ref,generation,alias),role) == 'approved' for role in ('read','write'))
-            broad_read = all_access(db,generation)
+            broad_read = all_access(db, generation)
+            standing = shared and not broad_read and any(
+                chat_permissions.state(db, (ref,generation,alias), role) == 'approved' for role in ('read','write'))
+            dynamic = None if broad_read or standing else read_requests.active(db,ref,generation,alias)
             reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
                 legacy_permissions.blocked(db,ref,generation,catalog.REACTIONS,'chat_jid',row[0]))
         if broad_read or standing:
-            standing = standing and not broad_read
             now = int(time.time())
             grant = dict(since=0,until=now,expires_at=now+STANDING_READ_WINDOW_SECONDS,
                          max_messages=STANDING_PAGE_SIZE)

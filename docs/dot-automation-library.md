@@ -23,7 +23,7 @@ From 0.0.264, when the library cannot show a matching record for an authenticate
 {"state":"not_found","found":false,"reason":"No matching automation in the current library view."}
 ```
 
-From 0.0.266, `checkpoint_get` returns the same negative result for a missing or invisible automation. It omits `checkpoint_revision`, `checkpoint` and `actions`. Stop without retrying or advancing progress. Never substitute a backup key for the execution key.
+From 0.0.266, `checkpoint_get` returns the same negative result for a missing or invisible automation. It omits `checkpoint_revision`, `checkpoint` and `actions`. Stop without retrying or advancing progress. Resolve the exact logical `key` in `automation_assignments({})` and verify ownership and readiness. Use its returned `execution_key` for the checkpoint, lease and action journal. For a single-bot routine this can be the prefixed record name. Never construct a prefix or fall back to a backup by guessing. A visible first-run record can explicitly return `checkpoint_revision: 0`, an empty checkpoint and an empty action list. An unavailable record cannot.
 
 A checkpoint read uses the exact visible automation key and requires no execution lease. A visible automation with no runtime state can legitimately return `checkpoint_revision: 0`, `checkpoint: {}` and `actions: []`. Require a valid revision, checkpoint object and actions array before using the result. Writes still require the current lease.
 

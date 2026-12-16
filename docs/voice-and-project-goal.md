@@ -1,8 +1,10 @@
+# API error audit and prevention
+
+- [x] Every new or changed API — Require [actionable, privacy-safe failures](agent-discovery.md#safe-error-contract-for-new-apis), unchanged permission checks and explicit reconciliation for uncertain writes. Block release until `tests/single_app/check_api_errors.py` and operation-specific negative tests pass in CI.
+
+- [x] 0.0.266 — Verified [failure handling](agent-discovery.md#authenticated-tool-failures) in the catalog matrix and voice regression tests. Hosted checkpoint checks used synthetic keys. See [release coverage](multi-account.md) for scope and limitations.
+
 # Active goal · Fast transcription and two-way Codex project answers
-
-- [ ] Every new or changed API — Require [actionable, privacy-safe failures](agent-discovery.md#safe-error-contract-for-new-apis), unchanged permission checks and explicit reconciliation for uncertain writes. Block release until `tests/single_app/check_api_errors.py` and operation-specific negative tests pass in CI.
-
-- [ ] 0.0.266 — Verify [failure handling](agent-discovery.md#authenticated-tool-failures) preserves terminal voice outcomes and stops project requests on unavailable checkpoints without a second dispatch. Live acceptance pending.
 
 Both outcomes are required. Use multiple agents in parallel for independent work to reduce delivery time. This is a standing execution requirement for this goal. Keep one integration owner responsible for combining results, reviewing conflicts, checking the live queue and approving a single release path. Assign disjoint files and report measured evidence, blockers and remaining checks. No duplicate live calls or simultaneous production edits.
 

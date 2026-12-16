@@ -2,7 +2,8 @@
 
 **0.0.266.** [Authenticated tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint lookups](dot-automation-library.md#missing-or-inaccessible-automations).
 
-- [ ] 2026-12-17 — Verify deployment and hosted Dot and Grok behavior separately. Check synthetic negative lookups, preserved progress, safe error classification and connector prompts. Live acceptance pending.
+- [x] 2026-12-17 — Deployed [0.0.266](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/12) with an idle queue after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49919261576). Running version and empty queue verified. All 126 Grok and 113 Dot catalog names were covered by the synthetic matrix (127 and 119 including optional features). The matrix exercises the HTTP boundary with injected faults, not live execution of every operation.
+- [x] Both hosted clients returned a scoped missing checkpoint and a positive revision without a reconnect prompt. Grok and the Codex connector returned actionable validation errors. Dot skipped the integer-range probe. Confirmed matching paused native and portable copies, compatible active readers and unchanged assignment. The paused single-bot sweep now checks the authoritative execution key. No private sweep replay, real send or live calendar test. Individual historic call arguments were unavailable.
 
 **0.0.265.** [Saved snapshots](context-handoff.md#review-a-restore) align restore buttons on the left in Hebrew and the right in English. Narrow layouts stack both actions below their respective details. Archive-only snapshots still have no action.
 

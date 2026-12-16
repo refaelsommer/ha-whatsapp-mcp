@@ -168,7 +168,23 @@ From 0.0.259, `archived` and `muted` reflect the latest local chat state, indepe
 
 On a broad media-enabled route, `alias_resolved` indicates an existing account and generation binding. With full local account Read/Write, list, activity, ranking and contact results register eligible returned chats together before responding. The shared service uses one transaction per page with no per-chat worker requests. Cursor lookahead is excluded. A false flag means the binding is unsaved. With standing account-wide Read/Write, submit the original operation once. Shared chat registration checks the current account generation, exact local archive ID or unique computed alias, and operation blocks. It saves the archive label (stable alias if unavailable) without overwriting an existing label. Messages, context, media, profile, reactions, transcription, permission status and approved writes use this same registration service. Each handler still checks authorization. There is no grant creation, delegated registration, automatic retry or bypass of a scheduled destination pin. Unresolved media aliases return the tool error `CHAT_ALIAS_UNRESOLVED`. Scoped media input or permission validation can return `SCOPE_OR_INPUT_REJECTED`. Stop on an unresolved source, verify existing authority and never substitute another chat.
 
+## Authenticated tool failures
+
+From 0.0.266, authenticated `tools/call` operation failures formerly reported as generic JSON-RPC errors return HTTP 200 with `result.isError: true`. Read `result.structuredContent.error_code`, `reason` and `next_step` on these failures. The `automation_revision` output schema explicitly covers both a visible revision and a scoped negative result. Stop the affected work, preserve progress and reconcile any uncertain delivery. Do not reconnect or replay the request on a tool error. Existing voice outcome rules still apply. Protocol errors can still appear at the JSON-RPC level.
+
+Check the tool-specific result even when `isError` is false. A [missing checkpoint](dot-automation-library.md#missing-or-inaccessible-automations) stops the run. A successful automation metadata probe establishes only that probe's reachability. It cannot establish checkpoint visibility, worker health or chat access.
+
+On POST to `/mcp`, the listener rejects a supplied Origin header with HTTP 403 before checking credentials. Missing or invalid credentials return HTTP 401.
+
 Correlate connector errors using the UTC time, operation and X-MCP-Request-ID. The listener distinguishes HTTP 401 from authenticated HTTP 200 carrying a tool or RPC error. A hosted authentication warning alone cannot identify the cause. Respect explicit no-retry responses and reconcile uncertain writes.
+
+### Safe error contract for new APIs
+
+Every new or changed API must return enough detail to act safely. Give a stable error code, a specific reason, the failed stage or field when known and a safe next step. For example, identify a stale checkpoint revision and direct the caller to reconcile the current checkpoint under the same authorized scope. Distinguish confirmed rejection from an unknown write outcome. For an uncertain send, stop and check the original delivery receipt before considering any further action.
+
+Keep permission checks intact. Never reveal hidden resources, credentials, raw inputs, private content or exception text in errors or logs. Do not recommend switching accounts, widening grants, replaying a request or reconnecting on an application failure.
+
+CI must run `tests/single_app/check_api_errors.py` against the Dot and Grok catalogs. Include new optional tools in the fixtures. Check validation, service and unexpected failures, redaction, single dispatch and rejection before dispatch for invalid credentials. Add operation-specific tests for actionable guidance, permission boundaries and any ambiguous writes. The catalog matrix alone cannot prove a real handler gives the right advice.
 
 ## Worker read initialization
 

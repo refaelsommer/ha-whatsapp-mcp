@@ -12,7 +12,7 @@ import re
 import time
 
 
-from automation_schema import DefinitionError
+from tool_failures import START_ERRORS, FINISH_VALIDATION_ERRORS, failure, classify
 from cloud_catalog import CHAT_READS
 from translation import translate
 import voice_outcome
@@ -42,24 +42,6 @@ def read_failure_hint(params, detail=None):
     if code == 'VIDEO_SOURCE_UNAVAILABLE':
         return hint + ' ' + translate('responder.video_source', locale)
     return hint
-
-
-# These messages contain no request values and identify pre-dispatch corrections.
-FINISH_VALIDATION_ERRORS = frozenset({
-    'Use checkpoint_revision returned by invocation_start',
-    'Expected AI-identified final response',
-    'Choose one final response or cancellation',
-})
-
-START_ERRORS = frozenset({
-    'Invocation cleared from queue',
-    'Previous responder execution outstanding', 'Invocation already journaled',
-    'Unavailable invocation account', 'Unavailable automation', 'Choose one invocation source',
-    'Exact invocation source required', 'Existing executor token required',
-    'Use a unique invocation executor', 'Invalid executor', 'Invocation operation unavailable',
-    'Owner request unavailable in this group', 'Account unavailable', 'Invalid invocation source',
-    'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first',
-})
 
 
 class CloudServer(ThreadingHTTPServer):
@@ -109,7 +91,15 @@ class Handler(BaseHTTPRequestHandler):
                               **fields)), flush=True)
 
     def respond(self, status, body=None):
-        data = json.dumps(body).encode() if body is not None else b''
+        try:
+            data = json.dumps(body, allow_nan=False).encode() if body is not None else b''
+        except (TypeError, ValueError, RecursionError):
+            # Still before headers. Never write a second response on a transport failure.
+            if not isinstance(body, dict) or 'result' not in body:
+                raise
+            body = dict(body, result=failure('INVALID_TOOL_RESPONSE',
+                        'The response could not be encoded. Verify the original operation before any retry.'))
+            data = json.dumps(body).encode()
         details = {}
         if isinstance(body,dict) and 'error' in body:
             details['rpc_code'] = body['error']['code']
@@ -123,10 +113,15 @@ class Handler(BaseHTTPRequestHandler):
             details['tool_error'] = True
             reason = body['result'].get('structuredContent', {}).get('reason')
             category = body['result'].get('structuredContent', {}).get('error_code')
-            if category in ('INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE','CHAT_ALIAS_UNRESOLVED','READ_NOT_GRANTED','ATTACHMENT_UNAVAILABLE'):
+            if category in ('INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE','CHAT_ALIAS_UNRESOLVED','READ_NOT_GRANTED','ATTACHMENT_UNAVAILABLE',
+                            'INTERNAL_TOOL_ERROR','INVALID_TOOL_RESPONSE','WORKER_READ_UNAVAILABLE'):
                 details['category'] = category
             if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:
                 details['reason'] = reason
+        if self.trace_operation in ('checkpoint_get', 'automation_get', 'automation_revision') and isinstance(body, dict):
+            result = body.get('result') or {}
+            if (result.get('structuredContent') or {}).get('found') is False:
+                details['category'] = 'NOT_FOUND'
         self.trace('response',http_status=status,**details)
         self.send_response(status)
         self.send_header('X-MCP-Request-ID',self.trace_id)
@@ -195,6 +190,13 @@ class Handler(BaseHTTPRequestHandler):
         params = req.get('params', {})
         def error(code, message):
             return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'error':{'code':code, 'message':message}})
+        def tool_result(result):
+            return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'result':result})
+
+        if method == 'tools/call' and (not isinstance(params, dict)
+                or not isinstance(params.get('name'), str) or not params['name']
+                or not isinstance(params.get('arguments', {}), dict)):
+            return tool_result(failure('INVALID_ARGUMENT', 'Supply a tool name and an arguments object.'))
         if not isinstance(params, dict):
             return error(-32602, 'Invalid parameters')
         can_probe = catalog is self.server.catalog and audio_transfer.supports_probe(catalog)
@@ -210,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(params.get('name'), str) and params['name'] in voice_outcome.INVOCATION_TOOLS:
                 self.trace_operation = params['name']
             if params.get('name') in ('automation_action','automation_lease','context_db_search',
-                                      'automation_get','automation_save','automation_revision','checkpoint_get'):
+                                      'automation_get','automation_save','automation_revision','automation_list','checkpoint_get'):
                 self.trace_operation = params['name']
             if self.trace_operation.endswith('__invocation_finish'):
                 self.trace('dispatch')
@@ -237,8 +239,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = voice_audio.sample(params.get('arguments', {}))
             elif method == 'tools/call':
                 if not voice_outcome.allowed(params.get('name'), self.server.dot):
-                    return error(-32602, 'Unsupported audio operation')
+                    return tool_result(failure('REQUEST_DENIED', 'Unsupported audio operation on this connection.'))
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if (not isinstance(result, dict) or not isinstance(result.get('content', []), list)
+                        or not isinstance(result.get('structuredContent', {}), dict)):
+                    return tool_result(failure('INVALID_TOOL_RESPONSE',
+                        'Invalid service response. Verify the original operation before any retry.'))
                 if self.trace_operation in voice_outcome.INVOCATION_TOOLS:
                     detail = result.get('structuredContent') or {}
                     if detail.get('error_code') or result.get('isError'):
@@ -259,10 +265,6 @@ class Handler(BaseHTTPRequestHandler):
                         self.trace('voice_result', state='preflight', notice_confirmed=detail.get('notice_confirmed') is True)
                     else:
                         self.trace('voice_result', state='page' if 'next_offset' in detail or 'next_part' in detail or 'next_byte_offset' in detail else 'ready')
-                if result.get('isError') is True:
-                    hint = read_failure_hint(params, result.get('structuredContent'))
-                    if hint:
-                        result = {**result, 'content': [*result.get('content', []), {'type':'text', 'text':hint}]}
                 if self.trace_operation=='context_db_search' and not result.get('isError'):
                     page = result.get('structuredContent',{})
                     args = params.get('arguments',{})
@@ -279,63 +281,14 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return error(-32601, 'Method not found')
         except Standby as exc:
-            value = dict(error_code='AUTOMATION_STANDBY',owner=exc.row['owner'],execution_key=exc.row['execution_key'])
-            return self.respond(200,{'jsonrpc':'2.0','id':identifier,'result':{'isError':True,'structuredContent':value,
-                'content':[{'type':'text','text':json.dumps(value)}]}})
-        except DefinitionError as exc:
-            return error(-32602, str(exc))
-        except ValueError as exc:
-            if (method == 'tools/call' and self.trace_operation in ('automation_get', 'automation_revision')
-                    and str(exc) == 'Unavailable automation'):
-                # Absent and out-of-view records must stay indistinguishable. An ordinary
-                # negative lookup avoids hosted sign-in prompts on generic RPC errors.
-                value = dict(state='not_found', found=False,
-                             reason='No matching automation in the current library view.')
-                result = dict(isError=False, structuredContent=value,
-                              content=[dict(type='text', text=json.dumps(value))])
-                return self.respond(200, dict(jsonrpc='2.0', id=identifier, result=result))
-            if self.trace_operation.endswith('__invocation_start') and str(exc) in START_ERRORS:
-                return error(-32602, str(exc))
-            if method == 'tools/call' and self.trace_operation.endswith('__invocation_finish') and str(exc) in FINISH_VALIDATION_ERRORS:
-                reason = str(exc)
-                result = {'isError': True, 'content': [{'type': 'text', 'text': reason}],
-                          'structuredContent': {'error_code': 'FINISH_INPUT_INVALID', 'reason': reason}}
-                return self.respond(200, {'jsonrpc': '2.0', 'id': identifier, 'result': result})
-            if (method == 'tools/call' and isinstance(params.get('name'), str)
-                    and params['name'].endswith(('__invocation_start', '__invocation_finish'))
-                    and str(exc) in {'Fresh invocation unavailable', 'Fresh invocation source unavailable',
-                                     'Invocation archive unavailable', 'Unverified invocation',
-                                     'Invocation send scope unverified', 'Expired or stale executor',
-                                     'Invocation outside approved route', 'Shared Write permission required', 'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first', 'Checkpoint changed',
-                                     'Invocation unavailable or requires reconciliation'}):
-                return error(-32602, str(exc))
-            if params.get('name') == 'scheduled_post_update' and str(exc) in {
-                'Scheduled post binding unavailable', 'Scheduled post route unavailable',
-                'Scheduled post binding changed', 'Expired or stale executor', 'Scheduled occurrence expired',
-                'Scheduled source unverified', 'Scheduled source date mismatch', 'Scheduled change already bound',
-                'Reconcile outstanding action first'
-            }:
-                return error(-32602, str(exc))
-            if params.get('name') == 'automation_action' and str(exc) in {
-                'Reconcile outstanding action first','Active invocation required','Expired or stale executor',
-                'Invalid action key','Invalid automation arguments','Invocation action managed by finish'
-            }:
-                return error(-32602, str(exc))
-            if params.get('name') == 'automation_save' and str(exc) in {
-                'Invalid account binding','Route outside declared accounts','Invalid automation definition',
-                'Invalid automation key','Invalid automation arguments','Record too large','Use a private HA credential binding',
-                'Account binding is immutable; use a new key','Revision conflict or library full','Unavailable automation'
-            }:
-                return error(-32602, str(exc))
-            if self.trace_operation.endswith(('__write_approved_chat','__invocation_finish','__get_approved_chat_media')) or self.trace_operation == 'automation_action':
-                value = dict(error_code='SCOPE_OR_INPUT_REJECTED',reason='The authenticated request failed operation, scope or input validation.')
-                return self.respond(200, {'jsonrpc':'2.0','id':identifier,'result':{'isError':True,
-                    'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}})
-            hint = read_failure_hint(params) if method == 'tools/call' else ''
-            return error(-32602, 'Unknown or unauthorized account operation' + ('. ' + hint if hint else ''))
-        except (OSError, RuntimeError):
-            hint = read_failure_hint(params) if method == 'tools/call' else ''
+            return tool_result(failure('AUTOMATION_STANDBY', 'Another executor owns this routine. Stop.',
+                                       owner=exc.row['owner'], execution_key=exc.row['execution_key']))
+        except Exception as exc:
+            if method != 'tools/call':
+                return error(-32603, 'Service unavailable.')
+            result = classify(self.trace_operation, exc)
+        if method == 'tools/call' and result.get('isError') is True:
+            hint = read_failure_hint(params, result.get('structuredContent'))
             if hint:
-                return error(-32603, 'Account service unavailable. ' + hint)
-            return error(-32603, 'Account service unavailable. Check status before retrying a write.')
-        self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'result':result})
+                result = {**result, 'content': [*result.get('content', []), {'type':'text', 'text':hint}]}
+        return tool_result(result)

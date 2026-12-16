@@ -1,3 +1,8 @@
+## 0.0.266
+
+- Return structured tool errors for authenticated operation failures. Preserve transport authentication and voice outcomes.
+- Return the same scoped `not_found` for missing and invisible checkpoint keys. Preserve valid empty checkpoints.
+
 ## 0.0.265
 
 - Align restore buttons across snapshot rows and keep file sizes together in both dashboard languages.

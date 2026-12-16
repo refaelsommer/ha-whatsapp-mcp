@@ -13,6 +13,19 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def assert_tool_failure(self, reply):
+        self.assertNotIn('error', reply)
+        result = reply['result']
+        self.assertIs(result['isError'], True)
+        details = result['structuredContent']
+        self.assertRegex(details['error_code'], r'^[A-Z][A-Z0-9_]+$')
+        self.assertIsInstance(details['reason'], str)
+        self.assertTrue(details['reason'])
+        self.assertEqual(result['content'][0]['type'], 'text')
+        self.assertEqual(json.loads(result['content'][0]['text']), details)
+        self.assertNotIn('private-fixture', str(reply))
+        return details['reason']
+
     def test_native_read_startup(self):
         from unittest.mock import Mock, patch
         from named_chat_reads import ApprovedChatReads
@@ -105,11 +118,11 @@ class CloudListener(unittest.TestCase):
                 self.assertEqual(len(raw), 5242880)
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), payload['sha256'])
                 self.assertEqual(payload['sha256'], payload['chunk_sha256'])
-            self.assertIn('error', call('check_audio_transfer', byte_limit=5242881))
+            self.assert_tool_failure(call('check_audio_transfer', byte_limit=5242881))
             catalog.routes = {}
             self.assertNotIn('check_audio_transfer', [t['name'] for t in grok.list_tools()])
             self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
-            self.assertIn('error',call('check_audio_playback',byte_limit=999999))
+            self.assert_tool_failure(call('check_audio_playback',byte_limit=999999))
             wide = call('check_audio_playback',byte_limit=196608)['result']['structuredContent']
             self.assertEqual(wide['next_byte_offset'],196608)
             self.assertEqual(len(base64.b64decode(wide['audio_base64'],validate=True)),196608)
@@ -129,13 +142,13 @@ class CloudListener(unittest.TestCase):
             self.assertTrue(full.startswith(b'OggS'))
             self.assertEqual(len(full),sample['part_bytes'])
             self.assertEqual(hashlib.sha256(full).hexdigest(),sample['part_sha256'])
-            self.assertIn('error',call('check_audio_playback',path='private'))
+            self.assert_tool_failure(call('check_audio_playback',path='private'))
             for hidden in ('person_a__transcribe_message','person_a_on_person_b__transcribe_message'):
-                self.assertIn('error',call(hidden))
+                self.assert_tool_failure(call(hidden))
             for server.dot in (False, True):
                 for name in voice_outcome.HA_INVOCATION:
                     catalog.call_tool.reset_mock()
-                    self.assertIn('error',call(name))
+                    self.assert_tool_failure(call(name))
                     catalog.call_tool.assert_not_called()
             for name in voice_outcome.DIRECT:
                 for server.dot in (False, True):
@@ -172,11 +185,11 @@ class CloudListener(unittest.TestCase):
                 self.assertEqual(call(name)['result'],pending)
             server.dot = False
             catalog.call_tool.side_effect = OSError('private-fixture')
-            msg = call(media)['error']['message']
-            self.assertIn('Account service unavailable', msg)
-            self.assertIn('cause is unknown', msg)
-            self.assertNotIn('private-fixture', msg)
-            self.assertIn('בקשת בעל החשבון', call('person_b__transcribe_message', language='he')['error']['message'])
+            for name, language, phrase in [(media, 'en', 'cause is unknown'),
+                                           ('person_b__transcribe_message', 'he', 'בקשת בעל החשבון')]:
+                reply = call(name, language=language)
+                self.assertIn('Account service unavailable', self.assert_tool_failure(reply))
+                self.assertIn(phrase, reply['result']['content'][-1]['text'])
         finally:
             server.shutdown()
             thread.join()
@@ -200,8 +213,9 @@ class CloudListener(unittest.TestCase):
                 with closing(HTTPConnection(*server.server_address, timeout=3)) as http:
                     http.request('POST','/mcp',json.dumps(request),{'Authorization':'Bearer '+token,
                                                                     'Content-Type':'application/json'})
-                    reply = json.load(http.getresponse())['result']
-                self.assertTrue(reply['isError'])
+                    response = json.load(http.getresponse())
+                self.assert_tool_failure(response)
+                reply = response['result']
                 self.assertEqual(reply['structuredContent']['error_code'],expected)
                 if expected=='FINISH_INPUT_INVALID':
                     self.assertEqual(reply['structuredContent']['reason'],reason)
@@ -251,8 +265,7 @@ class CloudListener(unittest.TestCase):
                         http.request('POST', '/mcp', json.dumps(request), {'Authorization': 'Bearer ' + token,
                                                                           'Content-Type': 'application/json'})
                         reply = json.load(http.getresponse())
-                    self.assertEqual(reply['error']['code'], -32603)
-                    self.assertIn('Check status', reply['error']['message'])
+                    self.assertIn('Check status', self.assert_tool_failure(reply))
                     self.assertNotIn('private-fixture', str(reply))
                     self.assertEqual([json.loads(c.args[2])['method'] for c in conn.request.call_args_list],
                                      ['initialize', 'notifications/initialized', 'tools/call'])
@@ -281,10 +294,14 @@ class CloudListener(unittest.TestCase):
         server = CloudServer(0,token,catalog,{a:{'token':requester,'generation':'original-a'}})
         thread = Thread(target=server.serve_forever)
         thread.start()
-        def post(method, params, credential=token):
+        def post(method, params, credential=token, *, origin=None):
             with closing(HTTPConnection(*server.server_address, timeout=3)) as conn:
-                conn.request('POST','/mcp',json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}),
-                             {'Authorization':'Bearer ' + credential,'Content-Type':'application/json'})
+                headers = {'Content-Type':'application/json'}
+                if credential:
+                    headers['Authorization'] = 'Bearer ' + credential
+                if origin:
+                    headers['Origin'] = origin
+                conn.request('POST','/mcp',json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}),headers)
                 response = conn.getresponse()
                 return response.status, json.loads(response.read() or b'null')
         try:
@@ -316,10 +333,14 @@ class CloudListener(unittest.TestCase):
             self.assertNotIn('icons', post('initialize',{'protocolVersion':'2025-03-26'})[1]['result']['serverInfo'])
             self.assertEqual(len(post('tools/list',{})[1]['result']['tools']),3)
             for forbidden in ('person_b__health','person_b__list_messages','automation_save','list_accounts'):
-                self.assertIn('error',post('tools/call',{'name':forbidden},requester)[1])
+                self.assert_tool_failure(post('tools/call',{'name':forbidden},requester)[1])
             self.assertEqual(post('tools/list',{},requester)[1]['result']['tools'],[])
             self.assertEqual(calls,[])
-            self.assertIn('error',post('tools/call',{'name':'health'})[1])
+            for params in ({'name':'health'}, {}, {'name': ['private-fixture']},
+                           {'name':'person_b__health', 'arguments':['private-fixture']}):
+                status, reply = post('tools/call', params)
+                self.assertEqual(status, 200)
+                self.assert_tool_failure(reply)
             self.assertEqual(calls,[])
             self.assertEqual(post('tools/call',{'name':'person_b__health'})[1]['result']['structuredContent']['account'],'person-b')
             self.assertEqual(calls,[('person-b','health')])
@@ -331,7 +352,7 @@ class CloudListener(unittest.TestCase):
                 db.execute('INSERT INTO automation_digests VALUES(?,?,?,?,NULL)',
                            ('private-hidden', 1, 'hidden', 'hidden'))
             # A negative lookup is ordinary data in the authenticated library view.
-            for operation in ('automation_revision', 'automation_get'):
+            for operation in ('automation_revision', 'automation_get', 'checkpoint_get'):
                 lookup = dict(name=operation, arguments={'key': 'private-missing'})
                 status, reply = post('tools/call', lookup)
                 self.assertEqual(status, 200)
@@ -343,19 +364,28 @@ class CloudListener(unittest.TestCase):
                 self.assertEqual(json.loads(result['content'][0]['text']), result['structuredContent'])
                 hidden = dict(name=operation, arguments={'key': 'private-hidden'})
                 self.assertEqual(post('tools/call', hidden), (status, reply))
-                self.assertEqual(post('tools/call', lookup, 'wrong-credential')[0], 401)
-                self.assertIn('error', post('tools/call', dict(name=operation, arguments={}))[1])
-            self.assertIn('error', post('tools/call', dict(name='checkpoint_get',
-                                                           arguments={'key':'private-missing'}))[1])
+                self.assertEqual(post('tools/call', lookup, 'wrong-credential'), (401, None))
+                self.assertEqual(post('tools/call', lookup, None), (401, None))
+                self.assertEqual(post('tools/call', lookup, origin='https://example.invalid'), (403, None))
+                self.assert_tool_failure(post('tools/call', dict(name=operation, arguments={}))[1])
             status, reply = post('tools/call', {'name': 'automation_lease', 'arguments': {
                 'key': 'example', 'operation': 'release', 'epoch': 1,
                 'executor_token': {'private-fixture': True}}})
             self.assertEqual(status, 200)
-            self.assertEqual(reply['error']['code'], -32602)
-            self.assertIn('executor_token', reply['error']['message'])
+            self.assertIn('executor_token', self.assert_tool_failure(reply))
             self.assertNotIn('private-fixture', str(reply))
             _, after = post('tools/call', {'name': 'automation_list', 'arguments': {'summary': True}})
             self.assertEqual(json.loads(after['result']['content'][0]['text'])['automations'], [])
+            # A visible automation without a saved checkpoint is distinct from a missing key.
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT INTO dot_automations VALUES(?,?,?,?)',
+                           ('visible', 1, json.dumps({a:'original-a'}), '{}'))
+            status, reply = post('tools/call', dict(name='checkpoint_get', arguments={'key':'visible'}))
+            self.assertEqual(status, 200)
+            self.assertFalse(reply['result'].get('isError'))
+            self.assertEqual(json.loads(reply['result']['content'][0]['text']),
+                             dict(checkpoint_revision=0, checkpoint={}, actions=[]))
+            self.assertEqual(post('unknown-method', {})[1]['error']['code'], -32601)
         finally:
             server.shutdown()
             thread.join()

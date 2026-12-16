@@ -1,5 +1,9 @@
 # Project rules
 
+Every new or changed API must follow the [safe error contract](docs/agent-discovery.md#safe-error-contract-for-new-apis). Explain the failure and safe next step without exposing secrets or weakening permissions. Preserve uncertainty on writes. Require the CI matrix in `tests/single_app/check_api_errors.py` plus operation-specific negative tests before release.
+
+**0.0.266.** Verify [authenticated tool failures](docs/agent-discovery.md#authenticated-tool-failures) on both hosted clients. Test absent, invisible and visible uninitialized checkpoints separately. Keep HTTP 401 and Origin 403 distinct. Never replay a failed operation to diagnose a reconnect prompt.
+
 **0.0.265.** Check both restore actions together with a long safety-copy label and an archive-only row at 360, 430 and 1280 pixels in English and Hebrew.
 
 **0.0.264.** Test [automation lookups](docs/dot-automation-library.md#missing-or-inaccessible-automations) with visible, absent and inaccessible keys. Keep both negative results indistinguishable. Verify credential failures separately. Check hosted clients for unwanted reconnect prompts.

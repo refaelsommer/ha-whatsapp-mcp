@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.266.** Check [tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint availability](dot-automation-library.md#missing-or-inaccessible-automations) before continuing a run. On either failure preserve progress and stop. Do not reconnect, retry or initialize empty state.
+
 **0.0.264.** On [automation lookup](dot-automation-library.md#missing-or-inaccessible-automations), check for `state: "not_found"` before reading a definition or revision. Stop any action that depends on those rules. Preserve checkpoints. Do not reconnect, substitute cached instructions, or create a record on this result alone.
 
 **0.0.260.** [Worker read initialization](agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
@@ -222,7 +224,7 @@ For a permission question, call the requesting account's `account_permissions` a
 
 From 0.0.98, inspect WhatsApp MCP app logs for `mcp_request` at the reported UTC time on the Grok listener (port 18122). The response header `X-MCP-Request-ID` identifies the request when the client exposes it. Authentication runs before parsing the body. A 401 records missing or invalid credentials and an unknown operation. Correlate by request ID where possible; time alone can match unrelated traffic. An authenticated finish emits a dispatch record followed by the HTTP result and any JSON-RPC error code. A dispatch record means the listener called into the tool path; only the delivery journal and receipt establish a WhatsApp send. A logged response describes the server result, not confirmed client receipt. If no matching request arrived, correlate connector and gateway logs. Keep credentials, executor tokens and conversation contents out of diagnostic reports.
 
-If Grok displays ‘requires authentication’ on finish, correlate the UTC time and MCP request ID with HA. An authenticated HTTP 200 containing JSON-RPC -32602 means HA rejected the operation. Check the lane checkpoint revision returned by start, the AI prefix, and that finish contains exactly one of text or cancellation. Reconcile delivery before any retry.
+If Grok displays ‘requires authentication’ on finish, correlate the UTC time and MCP request ID with HA. Check the authenticated HTTP 200 response for a structured tool error. Earlier versions can return JSON-RPC -32602 for a rejected operation. Check the lane checkpoint revision returned by start, the AI prefix, and that finish contains exactly one of text or cancellation. Reconcile delivery before any retry.
 
 Version 0.0.100: if HA observes that the invoking message was deleted before final dispatch, finish returns `state=cancelled`, `reason=source_deleted` and `expires=0`. The action is settled without sending a reply or reaction. Treat this as terminal. Local-only deletions invisible to HA and deletions after dispatch cannot retract a reply.
 

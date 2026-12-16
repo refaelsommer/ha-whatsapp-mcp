@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.266.** [Tool failures](docs/agent-discovery.md#authenticated-tool-failures) now distinguish a rejected operation from sign-in problems. If a checkpoint is unavailable, preserve saved progress and stop the affected run.
+
 **0.0.264.** A [backup lookup](docs/dot-automation-library.md#missing-or-inaccessible-automations) can return `not_found` when no matching automation is visible. Check the requested key and the current library view before taking action.
 
 **0.0.263.** In **Settings → WhatsApp responder → SQLite context**, check database health and recent activity at a glance. Adjust the interval and retention directly on the card. Choose a [saved snapshot](docs/context-handoff.md#review-a-restore) to compare message and chat counts before restoring.

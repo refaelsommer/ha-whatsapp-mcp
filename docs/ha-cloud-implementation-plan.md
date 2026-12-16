@@ -1,5 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
+- [ ] 0.0.266 — Verify [tool errors and checkpoint handling](multi-account.md) on each hosted connection. Correlate listener and client evidence before attributing a sign-in prompt to authentication.
+
 **0.0.259.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
 - [x] Both native Grok activity tools returned data on 0.0.258. The trial stopped during media retrieval with no report or checkpoint. No listener 401 was observed during the reported windows.

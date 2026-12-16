@@ -199,7 +199,10 @@ def bind(endpoint, profile, approvals, workers=None):
                 try:
                     activity = active_chats.filters(args)
                 except ValueError:
-                    return result(dict(error_code='INVALID_ARGUMENT'), True)
+                    return result(dict(error_code='INVALID_ARGUMENT',
+                        reason='Invalid activity window, filters or page limit.',
+                        next_step=f'Use whole seconds, since < until <= now, at most {active_chats.WINDOW_SECONDS // 86400} days, '
+                                  f'at least one chat type and limit 1–{active_chats.PAGE_LIMIT}. Keep the same window across pages.'), True)
             elif name == RANK:
                 if not can_rank or set(args)!=set(catalog.RANK_SCHEMA) or any(type(v) is not int for v in args.values()) or not 0 <= args['since'] < args['until'] <= int(time.time())+1:
                     return result(dict(error_code='INVALID_ARGUMENT'),True)
@@ -253,7 +256,9 @@ def bind(endpoint, profile, approvals, workers=None):
                                                  (ref, generation, all_chats_binding.get()), profile['token'],
                                                  lambda jid: chat_alias(generation, jid), archive)
                     except ValueError:
-                        return result(dict(error_code='INVALID_ARGUMENT'), True)
+                        return result(dict(error_code='INVALID_ARGUMENT',
+                            reason='The activity page could not be validated.',
+                            next_step='Check the cursor, account and original filters. Preserve the checkpoint.'), True)
                     if broad and shared and still_allowed():
                         registration.ensure_page(page['chats'], permitted_chats, name)
                     if broad and catalog.CHAT_MEDIA in shared_names:

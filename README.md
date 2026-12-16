@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+
 **0.0.261.** Open **Settings → WhatsApp responder → SQLite context** for [live database health](docs/context-handoff.md#sqlite-context-health), storage, message counts and check time. **Verified snapshot** shows a separate recovery copy on the same HA storage.
 
 **0.0.260.** [Worker read initialization](docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.

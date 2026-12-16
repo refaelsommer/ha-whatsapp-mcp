@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+
 **0.0.261.** Keep [SQLite context health](docs/context-handoff.md#sqlite-context-health) admin-only, aggregate and read-only. Check managed, unavailable and changing selections. Never substitute snapshot statistics for live data or trigger a backup to refresh the card.
 
 Deploy ready, tested changes after confirming the exact release and an idle queue. Verify running status, notify Grok and Dot, and distinguish receipt from adoption. Preserve assignments and permissions.

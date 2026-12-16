@@ -88,7 +88,7 @@ def health_panel(report, slot, hours, tr):
     warnings = ''.join(f'<div class="db-state" data-state="warning">{note}</div>' for note in notes)
     return (f'<div class="db-report"><div class="db-state" data-state="ok">{label("ok")}'
             f' · <bdi dir="ltr">{elapsed:.1f} ms</bdi></div>{warnings}'
-            f'<dl class="db-metrics">{stats}</dl>{comparison}'
+            f'<dl class="db-metrics">{stats}</dl><small>{label("counts")}</small>{comparison}'
             f'<span>{label("latest")} · {latest}</span>'
             f'<small>{label("checked")} · {timestamp(report["checked"])}</small></div>')
 

@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+
 **0.0.261.** [SQLite context health](context-handoff.md#sqlite-context-health) separates live managed database statistics from the verified snapshot.
 
 - [x] 2026-12-16 — Deployed [0.0.261](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/7) after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49757034323). Verified the running release, live aggregate checks in English and Hebrew, advancing check timestamps, and unchanged responder and snapshot interval. Tested automatic refresh and stale-status replacement in a synthetic browser. No context backup or responder switch triggered. Verified both Grok schedule readers against the revised shared definitions and matching paused Dot native and MCP copies. No change to responder capabilities.

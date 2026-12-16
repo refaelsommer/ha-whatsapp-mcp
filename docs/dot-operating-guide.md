@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+
 **0.0.261.** [SQLite context health](context-handoff.md#sqlite-context-health) is an administrator dashboard check. It grants no chat access. Use the active managed binding for recall. An unavailable check never authorizes fallback to a snapshot, local database or different account.
 
 **0.0.260.** [Worker read initialization](agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.

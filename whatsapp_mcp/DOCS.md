@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.262.** SQLite context counts include stored user messages and assistant replies. The 24-hour count uses a rolling window.
+
 **0.0.261.** In **Settings → WhatsApp responder → SQLite context**, [live health and usage](../docs/context-handoff.md#sqlite-context-health) refresh every 30 seconds while visible. The check time measures a local database probe. **Verified snapshot** has its own size and timestamp. A snapshot can be older than the last saved message.
 
 **0.0.260.** [Worker read initialization](../docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.

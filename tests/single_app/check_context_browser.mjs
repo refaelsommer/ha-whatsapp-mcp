@@ -22,6 +22,8 @@ try {
     const card=page.locator('.db-slot');
     await card.locator('.db-metrics').waitFor({timeout:4000});
     assert.equal(await card.locator('dd').count(),6);
+    const recent=card.locator('.db-metrics > div').filter({hasText:lang==='en'?'Messages in the last 24 hours':'הודעות ב־24 השעות האחרונות'});
+    assert.equal(await recent.locator('dd').innerText({timeout:3000}),'73');
     assert.match(await card.innerText(),/1,248/);
     assert.match(await card.innerText(),/\+40.0 KiB/);
     assert.deepEqual(await card.evaluate(el=>[el,...el.querySelectorAll('dt,dd,button,.db-state,.backup-row')]

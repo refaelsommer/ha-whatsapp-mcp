@@ -1,3 +1,7 @@
+## 0.0.262
+
+Clarify English and Hebrew SQLite labels and explain which messages count. No changes to data collection, refresh timing or backups.
+
 ## 0.0.261
 
 - Show live managed SQLite storage, chats, saved messages, 24-hour activity, check time and health issues separately from the verified snapshot. Keep existing manual and scheduled backups.

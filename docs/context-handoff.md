@@ -132,6 +132,7 @@ A later phone link does not add an account to this list. Review replacement phon
 From 0.0.261, open **Settings → WhatsApp responder → SQLite context** in the admin dashboard. The live section refreshes every 30 seconds while visible. It reads the active HA-managed database and returns aggregates only.
 
 - **Size** counts SQLite pages at the current page size. This includes reusable pages. Journal files, snapshots and other HA storage are separate. New messages can fit into existing pages.
+- **Messages in the last 24 hours** counts stored user messages and assistant replies by message timestamp in a rolling 24-hour window. It includes both roles and is a subset of the total.
 - **Activity** counts stored context turns by user and assistant, chats, turns in the past 24 hours and the latest turn time. These numbers describe retained context. WhatsApp may contain other messages outside that history.
 - **Check time** measures the local SQLite health probe including `quick_check` and the aggregate queries. Compare samples as the database grows. This timing excludes responder processing and WhatsApp delivery.
 - **Health** describes the selected file at check time. Wait for a pending handoff, lock or timed-out check to clear. If a problem persists, check the managed selection, storage and HA app logs. If validation fails, preserve the last verified copy and investigate before replacing it. A successful check cannot establish history completeness or verify a restore. An external reader has no live HA database to inspect.

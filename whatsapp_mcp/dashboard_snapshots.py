@@ -4,7 +4,7 @@ from html import escape
 import hmac
 import sqlite3
 
-from dashboard_controls import hidden_inputs, submit_button
+from dashboard_controls import backup_setting, hidden_inputs, submit_button
 import context_repository
 import snapshot_history
 import snapshot_restore
@@ -54,12 +54,9 @@ def render(entries, limit, token, tr, locked=False, notice=None):
     return (f'<section class="snapshot-tools" data-error="{label("uncertain")}" data-failed="{label("failed")}">'
             f'<form method="post" action="context-retention">'
             f'{hidden_inputs(dict(token=token, previous=limit))}'
-            f'<label for="snapshot-limit">{label("limit")}</label>'
-            f'<div class="backup-row"><input type="number" id="snapshot-limit" name="limit" required '
-            f'inputmode="numeric" min="1" max="{snapshot_history.MAX_SNAPSHOTS}" value="{limit}" '
-            f'aria-describedby="snapshot-help"{disabled}>'
-            f'<button type="submit"{disabled}>{escape(tr("dashboard.save"))}</button></div>'
-            f'<small id="snapshot-help">{label("help", maximum=snapshot_history.MAX_SNAPSHOTS)}</small></form>'
+            + backup_setting(tr, 'snapshot-limit', 'limit', limit, 1, snapshot_history.MAX_SNAPSHOTS,
+                             'snapshot-help', 'dashboard.snap.limit', locked)
+            + f'<small id="snapshot-help">{label("help", maximum=snapshot_history.MAX_SNAPSHOTS)}</small></form>'
             f'<div class="snapshot-notice" role="status">{note}</div>{history}</section>')
 
 
@@ -74,11 +71,12 @@ def preview_dialog(data, token, choice, tr):
         f'<td>{data["snapshot_"+key]:,}</td></tr>' for key in ('messages','chats'))
     return (f'<dialog class="switch-confirm restore-review" aria-labelledby="restore-heading">'
             f'<h2 id="restore-heading">{label("heading")}</h2>'
-            f'<div><bdi>{source} · {size_label(data["bytes"])}</bdi><br>{timestamp(data["updated"])}</div>'
+            f'<div class="restore-source"><bdi>{source} · {size_label(data["bytes"])}</bdi> {timestamp(data["updated"])}</div>'
             f'<table><thead><tr><th>{label("context")}</th><th>{label("now")}</th>'
             f'<th>{label("after")}</th></tr></thead><tbody>{metrics}</tbody></table>'
-            f'<p>{label("impact", added=data["added"], removed=data["removed"])}</p>'
-            f'<p>{label("scope")}</p><p>{label("undo")}</p>'
+            f'<div class="restore-impact"><span>{label("added", added=data["added"])}</span>'
+            f'<span>{label("removed", removed=data["removed"])}</span></div>'
+            f'<ul class="restore-notes"><li>{label("scope")}</li><li>{label("undo")}</li></ul>'
             f'<form action="context-restore" method="post">{fields}'
             f'<label><input type="checkbox" name="confirm" value="yes" required>{label("confirm")}</label>'
             f'<div class="actions"><button type="button" class="open" data-dismiss autofocus>'
@@ -91,10 +89,10 @@ def alert_controls(server, tr):
     hint = tr('dashboard.snap.alerts' if enabled else 'dashboard.snap.disabled')
     disabled = '' if enabled else ' disabled'
     return (f'<section class="alert-tools" data-error="{escape(tr("dashboard.snap.alert_error"))}">'
-            f'<strong>{escape(tr("dashboard.snap.alert_title"))}</strong><small>{escape(hint)}</small>'
+            f'<details><summary>{escape(tr("dashboard.snap.alert_title"))}</summary><small>{escape(hint)}</small>'
             f'<form method="post" action="context-alert-test">{hidden_inputs(dict(token=server.form_token))}'
             f'<button type="submit"{disabled}>{escape(tr("dashboard.snap.test"))}</button></form>'
-            f'<div class="snapshot-notice" role="status"></div></section>')
+            f'<div class="snapshot-notice" role="status"></div></details></section>')
 
 
 def update(handler, form):

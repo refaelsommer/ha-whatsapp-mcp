@@ -1,3 +1,8 @@
+## 0.0.263
+
+- Group SQLite health and activity in a compact dashboard view. Align interval and retention controls. Expand saved snapshots or database alerts when needed.
+- Highlight how many messages a restore adds and removes. Compare current and proposed totals before confirming.
+
 ## 0.0.262
 
 - Enable optional background health checks and a labeled notification test through a local Home Assistant webhook.

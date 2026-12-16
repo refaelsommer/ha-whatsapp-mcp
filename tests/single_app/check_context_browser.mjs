@@ -32,7 +32,13 @@ try {
     assert.match(await card.innerText(),/\+40.0 KiB/);
     assert.deepEqual(await card.evaluate(el=>[el,...el.querySelectorAll('dt,dd,button,.db-state,.backup-row')]
       .filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.tagName)),[]);
+    const rows=await card.locator('.backup-row').evaluateAll(rows=>rows.map(row=>
+      [...row.children].map(n=>[n.offsetLeft,n.offsetWidth,n.offsetHeight])));
+    assert.deepEqual(rows[0].slice(1),rows[1].slice(1));
+    assert.ok(rows[0][1][1]<=80);
+    if(process.env.SCREENSHOTS) await card.screenshot({path:process.env.SCREENSHOTS+'/closed'+lang+width+'.png'});
     await page.locator('.snapshot-history summary').click();
+    await page.locator('.alert-tools summary').click();
     if(process.env.SCREENSHOTS) await card.screenshot({path:process.env.SCREENSHOTS+'/'+lang+width+'.png'});
     await page.locator('#backup-hours').fill('12');
     await page.locator('.alert-tools button').click();

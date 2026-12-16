@@ -52,6 +52,30 @@ class FirstRead(unittest.TestCase):
             self.assertFalse(any('FROM shared_chat_permissions' in q for q in statements))
             temporary.assert_not_called()
 
+    def test_reactions_then_one_remaining_gap_for_same_chat(self):
+        from named_chat_writes import ApprovedChatWrites
+        from threading import Lock
+        from types import SimpleNamespace
+        jid, other = fixture.JIDS[:2]
+        binding = lambda j: (self.ref, 'alpha', self.alias(j))
+        workers = SimpleNamespace(account_locks={self.ref: Lock()})
+        endpoint = SimpleNamespace(ref=self.ref, allowed_tools={'send_message','react'})
+        writes = ApprovedChatWrites(self.accounts, workers, endpoint, 'alpha', {}, lambda *a: True,
+                                    lambda gen, chat: self.alias(chat, gen))
+        events = []
+        def dispatch(db, operation, *args, **kwargs):
+            events.append(operation)
+        with patch.object(writes, '_dispatch', side_effect=dispatch), \
+                patch('invocation_timing.READY_REACTION_GAP_SECONDS', 0.75), \
+                patch('invocation_timing.time.monotonic', side_effect=[1.,1.25,1.5]), \
+                patch('invocation_timing.time.sleep', side_effect=events.append):
+            for mid in ('one','two'):
+                writes.write(binding(jid), jid, dict(alias=self.alias(jid), operation='react',
+                                                     arguments=dict(message_id=mid,emoji='✅')))
+            for target in (other,jid,jid):
+                writes.send_text(binding(target), target, dict(text='synthetic'))
+        self.assertEqual(events, ['react','react','send_message',0.5,'send_message','send_message'])
+
     def test_page_first_use(self):
         self.archive.side_effect = lambda *args: fixture.ActiveChats.query(self, *args)
         first = self.page(limit=2)

@@ -8,7 +8,7 @@ import sqlite3
 from keyed_locks import KeyedLocks
 from invocation_provider import mark_reply_ready
 from invocation_feedback import InvocationTyping, start_receipt_worker
-from invocation_timing import OWNER_RECEIPT_WORKERS, READY_REACTION_GAP_SECONDS
+from invocation_timing import OWNER_RECEIPT_WORKERS, wait_after_reaction
 from invocation_identity import fenced_action, invocation_action_key
 
 
@@ -109,7 +109,7 @@ class InvocationSession:
                         if self.claim_receipt(action, starting=(runtime, epoch)):
                             reactions["👀"] = self.provider.reaction(chat, source_id, "👀")
                             if reactions["👀"] in ('accepted', 'unconfirmed'):
-                                time.sleep(READY_REACTION_GAP_SECONDS)
+                                wait_after_reaction()
                     except sqlite3.Error:
                         print('Invocation receipt claim unavailable', flush=True)
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")

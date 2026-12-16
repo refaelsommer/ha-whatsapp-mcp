@@ -4,7 +4,7 @@ import hmac
 import re
 import time
 
-from invocation_timing import REACTION_PROOF_TTL_SECONDS, READY_REACTION_GAP_SECONDS
+from invocation_timing import REACTION_PROOF_TTL_SECONDS, wait_after_reaction
 
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
@@ -14,7 +14,7 @@ def mark_reply_ready(provider, chat, source_id):
     result = provider.reaction(chat, source_id, '✅')
     if result in ('accepted', 'unconfirmed'):
         # An unconfirmed reaction can still reach WhatsApp. Do not retry it.
-        time.sleep(READY_REACTION_GAP_SECONDS)
+        wait_after_reaction()
     return result
 
 

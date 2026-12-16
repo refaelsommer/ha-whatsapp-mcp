@@ -7,6 +7,7 @@ from chat_payloads import NATIVE_FIELDS, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
+from invocation_timing import approved_reactions
 from scoped_client import after_worker_write
 
 
@@ -34,9 +35,12 @@ class ApprovedChatWrites:
             self.operations.update(('react', 'delete_message'))
 
     @contextmanager
-    def _authorized_dispatch(self, binding):
+    def _authorized_dispatch(self, binding, operation):
         # A revocation and a write must have a defined order at the worker handoff.
         with self.workers.account_locks[self.ref], closing(self.accounts.connect()) as db, db:
+            # Serialize with the worker, but never sleep inside a registry transaction.
+            if operation in ('send_message', 'edit_message', 'send_media'):
+                approved_reactions.before_reply(binding)
             db.execute('BEGIN IMMEDIATE')
             if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
                 raise ValueError('Account unavailable')
@@ -66,10 +70,15 @@ class ApprovedChatWrites:
             # Older SDK clients send both unused source selectors as empty strings.
             fields = {k: v for k, v in fields.items() if not (k in ('path', 'source_url') and v == '')}
         validate_native_fields(operation, fields)
-        return self._dispatch(db, operation, {**fields, target_field: jid}, native=True)
+        try:
+            return self._dispatch(db, operation, {**fields, target_field: jid}, native=True)
+        finally:
+            # An uncertain POST may have reached the provider. Never resend it here.
+            if operation == 'react':
+                approved_reactions.record((self.ref, self.generation, self.chat_alias(self.generation, jid)))
 
     def write_native(self, operation, binding, jid, fields):
-        with self._authorized_dispatch(binding) as db:
+        with self._authorized_dispatch(binding, operation) as db:
             if chat_permissions.standing_grant(db, binding, self.all_access, write=True):
                 if operation == 'send_message' and self.ref == 'person-b':
                     self._require_quoted_reply(fields)
@@ -86,7 +95,7 @@ class ApprovedChatWrites:
             raise ValueError('Invalid shared write')
         if op == 'send_message':
             return self.send_text(binding, jid, fields, text_roles=('write',))
-        with self._authorized_dispatch(binding) as db:
+        with self._authorized_dispatch(binding, op) as db:
             if not chat_permissions.standing_grant(db, binding, self.all_access, write=True):
                 raise ValueError('Shared Write permission required')
             if op == 'forward_message' and fields.get('from_chat_jid') != jid:
@@ -102,7 +111,7 @@ class ApprovedChatWrites:
 
     def send_text(self, binding, jid, fields, text_roles=('write', 'send_text')):
         validate_native_fields('send_message', fields)
-        with self._authorized_dispatch(binding) as db:
+        with self._authorized_dispatch(binding, 'send_message') as db:
             grant = chat_permissions.standing_grant(db, binding, self.all_access, write=True,
                                                     allow_text='send_text' in text_roles)
             if not grant:

@@ -2,6 +2,8 @@
 
 **0.0.265.** [Saved snapshots](context-handoff.md#review-a-restore) align restore buttons on the left in Hebrew and the right in English. Narrow layouts stack both actions below their respective details. Archive-only snapshots still have no action.
 
+- [x] 2026-12-16 — Deployed [0.0.265](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/11) after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49789562463). Verified the running dashboard serves the updated layout and both restore controls. Checked synthetic English and Hebrew layouts at 360, 430 and 1280 pixels. No live restore or context backup.
+
 **0.0.264.** [Automation lookups](dot-automation-library.md#missing-or-inaccessible-automations) distinguish a missing result in the current library view from a failed sign-in.
 
 - [x] 2026-12-16 — Deployed [0.0.264](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/10) after [five release checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49776624935). Isolated HTTP tests confirmed identical missing and hidden results, plus HTTP 401 for invalid credentials.

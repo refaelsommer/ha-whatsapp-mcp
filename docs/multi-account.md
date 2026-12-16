@@ -2,8 +2,8 @@
 
 **0.0.264.** [Automation lookups](dot-automation-library.md#missing-or-inaccessible-automations) distinguish a missing result in the current library view from a failed sign-in.
 
-- [ ] Verify the release, authenticated lookups for both tools and unchanged authentication failure handling.
-- [ ] Check the hosted Dot and Grok results and whether either client displays a reconnect prompt. Record responder and backup compatibility separately.
+- [x] 2026-12-16 — Deployed [0.0.264](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/10) after [five release checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49776624935). Isolated HTTP tests confirmed identical missing and hidden results, plus HTTP 401 for invalid credentials.
+- [x] Both hosted responders returned `not_found` for both tools and verified existing metadata. Grok reported no reconnect prompt. Verified paused Dot instruction parity with MCP and active Grok schedule readers against the saved revisions. This does not diagnose other sign-in failures.
 
 **0.0.263.** The [SQLite card](context-handoff.md#sqlite-context-health) keeps live metrics, backup interval and retention visible. Expand saved snapshots or database alerts for details. The [restore preview](context-handoff.md#review-a-restore) highlights message additions and removals alongside the current and proposed totals. Backup, restore and MCP contracts are unchanged.
 

@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.261.** Open **Settings → WhatsApp responder → SQLite context** for [live database health](docs/context-handoff.md#sqlite-context-health), storage, message counts and check time. **Verified snapshot** shows a separate recovery copy on the same HA storage.
+
 **0.0.260.** [Worker read initialization](docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
 
 **0.0.259.** Check [activity metadata](docs/agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
@@ -46,7 +48,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 | Let an enrolled owner get replies in other chats | [Use dashboard Write permissions](docs/owner-phone-pairing.md#replies-on-an-enrolled-phone). MCP verifies each request and binds the reply to its source chat. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers SELF-only delivery, the two invocation names and the new SELF route. |
 | Update the active or incoming bot | [Account directory refresh](docs/owner-phone-pairing.md#account-directory-refresh) explains how to replace stale routes without changing pins. |
-| Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context backup**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |
+| Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |
 | Choose a backup scope | Compare [exact chats](docs/context-handoff.md#exact-standalone-backup-scope), [selected phones](docs/context-handoff.md#back-up-selected-phones) and [all linked phones](docs/context-handoff.md#dynamic-standalone-backups). |
 | Replace a hosted bot | [Restore instructions, runtime and data](docs/context-handoff.md#restore-on-a-fresh-bot) separately. Verify the actual route and receipt before retiring the previous installation. |
 | Check an approved group member’s context | [Authorized Users](docs/authorized-users.md#managed-group-history) separates recent WhatsApp messages from retained invocation history and describes the grant controls. |

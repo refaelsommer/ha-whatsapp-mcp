@@ -366,6 +366,18 @@ button[data-remove] {color:var(--danger)}
 .db-slot form[action="context-backup"] button:hover {background:var(--soft)}
 .db-slot .backup-unavailable {width:100%;background:var(--surface);color:var(--muted);border:1px solid var(--line);cursor:not-allowed}
 .db-slot #backup-reason {font-size:.87rem;line-height:1.4}
+.db-slot,.db-report {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.db-report {display:grid;gap:10px;font-variant-numeric:tabular-nums}
+.db-report bdi {white-space:nowrap}
+.db-report small {font-size:.82rem}
+.db-state {padding:9px 12px;background:var(--surface);border-radius:8px;border-inline-start:4px solid currentColor;color:var(--danger);font-weight:600}
+.db-state[data-state=ok] {color:var(--accent);background:var(--soft)}
+.db-state:is([data-state=pending],[data-state=external]) {color:var(--muted)}
+.db-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;border:1px solid var(--line);background:var(--line);border-radius:10px;overflow:hidden}
+.db-metrics>div {background:var(--surface);display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;gap:2px}
+.db-metrics dt {font-size:.83rem}
+.db-metrics dd {font-size:1.08rem;font-weight:650;color:var(--ink)}
+.db-snapshot {border-block-start:1px solid var(--line);padding-block-start:14px;margin-top:4px}
 .db-slot svg {color:var(--accent);flex:none}
 .db-slot .backup-schedule {display:grid;gap:.5rem;margin:4px 0 0;border-block-start:1px solid var(--line);padding-block-start:14px}
 .backup-schedule fieldset {min-width:0;margin:0;padding:0;border:none}

@@ -192,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,section)
             title = tr("dashboard.queues")
             return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
+        if path == '/context-health':
+            return self.reply(200, responder_settings_views.context_health_panel(self.server.accounts, tr))
         if path == '/context-self-audit':
             from context_audit import self_audit
             try:

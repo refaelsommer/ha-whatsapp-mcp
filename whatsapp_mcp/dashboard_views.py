@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from translation import translate
 from action_history import ActionHistoryViewModel
 from member_policy import FLAT
-from runtime_config import CONTEXT_POLL_MS, CONTEXT_POLL_TIMEOUT_MS
+from runtime_config import CONTEXT_HEALTH_POLL_MS, CONTEXT_POLL_MS, CONTEXT_POLL_TIMEOUT_MS
 from rule_controls import cells, editor, popup
 
 def event_time(value, tr):
@@ -273,16 +273,57 @@ function renderSync() {
   updateSwitchButton(panel.querySelector('.responder-form'));
   const locked=panel.dataset.locked==='1';
   document.querySelectorAll('#assignments form :is(select,button)').forEach(el=>el.disabled=locked);
+  refreshDatabase(panel);
+  localizeTimes(panel);
+}
+function localizeTimes(panel) {
   panel.querySelectorAll('time[datetime]').forEach(el=>{
+    el.dir=document.documentElement.dir;
     el.textContent=new Intl.DateTimeFormat(document.documentElement.lang || undefined,
       {dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Jerusalem'}).format(new Date(el.dateTime));
   });
 }
+async function refreshDatabase(panel) {
+  const live=panel?.querySelector('.db-live');
+  if (!live || !panel.open || document.hidden || live.dataset.loading ||
+      performance.now() < Number(live.dataset.due || 0)) return;
+  live.dataset.loading='1';
+  try {
+    const response=await fetch('context-health',{cache:'no-store',signal:AbortSignal.timeout(__TIMEOUT__)});
+    if (!response.ok) throw new Error();
+    const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.db-report');
+    if (!next) throw new Error();
+    localizeTimes(next);
+    live.replaceChildren(next);
+  } catch {
+    const warning=document.createElement('div');
+    warning.className='db-state';
+    warning.dataset.state='error';
+    warning.textContent=live.dataset.error;
+    live.replaceChildren(warning);
+  } finally {
+    delete live.dataset.loading;
+    live.dataset.due=String(performance.now()+__HEALTH__);
+  }
+}
+function resumeDatabase() {
+  const panel=document.querySelector('#responder-settings');
+  const live=panel?.querySelector('.db-live');
+  if (live && panel.open && !document.hidden) {
+    delete live.dataset.due;
+    refreshDatabase(panel);
+  }
+}
+document.addEventListener('visibilitychange',resumeDatabase);
+document.addEventListener('toggle',e=>{
+  if (e.target.id==='responder-settings') resumeDatabase();
+},true);
 async function pollSync(){
   const panel=document.querySelector('#responder-settings');
   if (!panel?.dataset.sync) return;
   try {
     if (document.hidden || panel.hasAttribute('aria-busy')) return;
+    refreshDatabase(panel);
     const res=await fetch('context-status',{cache:'no-store',headers:{'X-Sync-Stamp':panel.dataset.sync},
       signal:AbortSignal.timeout(__TIMEOUT__)});
     if (res.status===204) return;
@@ -353,7 +394,7 @@ document.addEventListener('submit', async event => {
     panel.removeAttribute('aria-busy');
   }
 });
-""".replace("__POLL__",str(CONTEXT_POLL_MS)).replace("__TIMEOUT__",str(CONTEXT_POLL_TIMEOUT_MS))
+""".replace("__HEALTH__",str(CONTEXT_HEALTH_POLL_MS)).replace("__POLL__",str(CONTEXT_POLL_MS)).replace("__TIMEOUT__",str(CONTEXT_POLL_TIMEOUT_MS))
 
 # Refresh the global badge while the dashboard is visible and the list on open.
 MEMBER_DIALOG = """

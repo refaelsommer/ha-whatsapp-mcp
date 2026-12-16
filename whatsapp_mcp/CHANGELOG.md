@@ -1,3 +1,7 @@
+## 0.0.261
+
+- Show live managed SQLite storage, chats, saved messages, 24-hour activity, check time and health issues separately from the verified snapshot. Keep existing manual and scheduled backups.
+
 ## 0.0.260
 
 - Recheck scope and repeat only a refused native read initialization once. Report worker startup failures separately and distinguish failure stages in sanitized timing logs.

@@ -1,3 +1,7 @@
+## 0.0.265
+
+- Align restore buttons across snapshot rows and keep file sizes together in both dashboard languages.
+
 ## 0.0.264
 
 - Return a scoped `not_found` result for authenticated `automation_get` and `automation_revision` lookups when the library cannot show a matching record. Keep access checks and save semantics unchanged.

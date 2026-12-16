@@ -46,7 +46,7 @@ def render(entries, limit, token, tr, locked=False, notice=None):
                   f'<button type="submit" aria-haspopup="dialog"{disabled}>{label("review")}</button></form>')
         if not entry['policy']:
             action = f'<small>{label("legacy")}</small>'
-        rows.append(f'<li><div><bdi>{title} · {size_label(entry["bytes"])}</bdi>'
+        rows.append(f'<li><div><span><bdi>{title}</bdi> <bdi dir="ltr">{size_label(entry["bytes"])}</bdi></span>'
                     f'{timestamp(entry["updated"])}</div>{action}</li>')
     history = (f'<details class="snapshot-history"><summary>{label("history", count=len(rows))}</summary>'
                f'<ul>{"".join(rows)}</ul></details>') if rows else ''

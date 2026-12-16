@@ -414,9 +414,11 @@ button[data-remove] {color:var(--danger)}
 .alert-tools small {display:block;margin-block:10px}
 .db-slot .alert-tools button {width:100%}
 .snapshot-history ul {padding:0;list-style:none;margin:0;max-height:21rem;overflow:auto}
-.snapshot-history li {display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.snapshot-history li {display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:10px;align-items:center;padding:12px 0}
+.snapshot-history li small,.snapshot-history li div:has(+small) {grid-column:1/-1}
 .snapshot-history li div {display:grid;gap:4px}
-.snapshot-history bdi {color:var(--ink);font-weight:600}
+.snapshot-history bdi:first-child {color:var(--ink);font-weight:600}
+.snapshot-history bdi[dir=ltr] {display:inline-block;white-space:nowrap;font-size:.84rem;margin-inline:3px}
 .snapshot-history time,.snapshot-tools small,.alert-tools small {font-size:.84rem}
 .db-slot :is(.snapshot-tools,.alert-tools) button {margin:0;min-height:44px}
 .db-slot :is(.snapshot-tools,.alert-tools) button:disabled {opacity:.6;cursor:default}
@@ -455,5 +457,6 @@ button[data-remove] {color:var(--danger)}
 @container (max-width:19rem) {
   .db-slot .backup-row {grid-template-columns:minmax(0,1fr) 3.75rem 4rem}
   .db-slot .backup-caption strong {font-size:.91rem}
-  .snapshot-history li form,.snapshot-history li button {width:100%}
+  .snapshot-history li {grid-template-columns:minmax(0,1fr)}
+  .snapshot-history li form {justify-self:end}
 }

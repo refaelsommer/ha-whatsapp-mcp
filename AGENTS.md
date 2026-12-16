@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.265.** Check both restore actions together with a long safety-copy label and an archive-only row at 360, 430 and 1280 pixels in English and Hebrew.
+
 **0.0.264.** Test [automation lookups](docs/dot-automation-library.md#missing-or-inaccessible-automations) with visible, absent and inaccessible keys. Keep both negative results indistinguishable. Verify credential failures separately. Check hosted clients for unwanted reconnect prompts.
 
 **0.0.263.** Check the [SQLite card and restore preview](docs/context-handoff.md#snapshot-retention-and-restore) with `tests/single_app/check_context_browser.mjs`. Inspect English and Hebrew at phone and desktop widths. Check disclosure spacing, aligned counts, visible warnings, cancellation and required confirmation on synthetic data.

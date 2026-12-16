@@ -7,8 +7,8 @@ const pages=JSON.parse(execFileSync(process.env.PYTHON||'python3',
   [fileURLToPath(new URL('./context_browser_fixture.py',import.meta.url))]));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
 try {
-  for (const [lang,f] of Object.entries(pages)) for (const width of [360,1280]) {
-    const page=await browser.newPage({viewport:{width,height:1200},colorScheme:width===360?'dark':'light'});
+  for (const [lang,f] of Object.entries(pages)) for (const width of [360,430,1280]) {
+    const page=await browser.newPage({viewport:{width,height:1200},colorScheme:width<600?'dark':'light'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     let state='ok',restores=0,tests=0;
@@ -38,13 +38,24 @@ try {
     assert.ok(rows[0][1][1]<=80);
     if(process.env.SCREENSHOTS) await card.screenshot({path:process.env.SCREENSHOTS+'/closed'+lang+width+'.png'});
     await page.locator('.snapshot-history summary').click();
+    const buttons=card.locator('[action="context-preview"] button');
+    const bounds=await buttons.evaluateAll(nodes=>nodes.map(n=>{
+      const b=n.getBoundingClientRect(), row=n.closest('li').getBoundingClientRect();
+      return [b.left,b.right,b.left-row.left,row.right-b.right];
+    }));
+    assert.equal(bounds.length,2);
+    assert.deepEqual(bounds[0],bounds[1]);
+    assert.ok(Math.abs(bounds[0][lang==='he'?2:3])<1);
+    assert.equal(await card.locator('.snapshot-history li:last-child button').count(),0);
     await page.locator('.alert-tools summary').click();
     if(process.env.SCREENSHOTS) await card.screenshot({path:process.env.SCREENSHOTS+'/'+lang+width+'.png'});
+    if(process.env.SCREENSHOTS) await card.locator('.snapshot-tools').screenshot({
+      path:process.env.SCREENSHOTS+'/history'+lang+width+'.png'});
     await page.locator('#backup-hours').fill('12');
     await page.locator('.alert-tools button').click();
     await page.locator('.alert-tools .snapshot-notice:not(:empty)').waitFor({timeout:3000});
     assert.equal(tests,1);
-    const preview=page.locator('[action="context-preview"] button');
+    const preview=buttons.last();
     await preview.click();
     const dialog=page.locator('.restore-review[open]');
     await dialog.waitFor({timeout:3000});

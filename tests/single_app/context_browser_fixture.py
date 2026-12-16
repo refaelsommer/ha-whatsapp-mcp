@@ -20,6 +20,8 @@ def fixture(lang):
     status = SimpleNamespace(mode='grok', configured=True, accepted='verified', review_stamp='test')
     slot = ('grok', 598016, 1797376770, 5)
     entries = [dict(source='grok',bytes=slot[1],updated=slot[2],sid='a'*64,policy='ok',safety=False)]
+    entries.insert(0, dict(entries[0], sid='b'*64, safety=True, updated=slot[2]+24, bytes=614400))
+    entries.append(dict(entries[1], sid='c'*64, policy=None, updated=slot[2]-3600))
     controls = ui.render(entries, 5, 'test', tr) + ui.alert_controls(
         SimpleNamespace(form_token='test',context_alerts=SimpleNamespace(enabled=True)),tr)
     review = ui.preview_dialog(dict(source='grok',bytes=slot[1],updated=slot[2],review='test',

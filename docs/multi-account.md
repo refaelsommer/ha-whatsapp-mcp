@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.265.** [Saved snapshots](context-handoff.md#review-a-restore) align restore buttons on the left in Hebrew and the right in English. Narrow layouts stack both actions below their respective details. Archive-only snapshots still have no action.
+
 **0.0.264.** [Automation lookups](dot-automation-library.md#missing-or-inaccessible-automations) distinguish a missing result in the current library view from a failed sign-in.
 
 - [x] 2026-12-16 — Deployed [0.0.264](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/10) after [five release checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49776624935). Isolated HTTP tests confirmed identical missing and hidden results, plus HTTP 401 for invalid credentials.

@@ -1,6 +1,7 @@
 """Read an approved chat with short authorization checks around external I/O."""
 from contextlib import closing
 import re
+import time
 
 from accounts import account_is_current
 from chat_alias import ALIAS
@@ -12,7 +13,8 @@ import legacy_permissions
 from audio_transfer import AudioTransfer, PAGE_BYTES, MAX_BYTES
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
 from video_preview import VideoJobs
-from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES
+from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES, ReadInitializationError
+from runtime_config import WORKER_POLL_SECONDS
 
 
 class ApprovedChatReads:
@@ -83,8 +85,18 @@ class ApprovedChatReads:
         if worker is None:
             return scoped_call(operation, {**fields, 'chat_jid': jid})
         validate_native_fields(operation, fields)
-        response = WorkerTextClient(self.ref, worker.token).request('tools/call', dict(
-            name=operation, arguments={**fields, 'chat_jid': jid}))
+        request = dict(name=operation, arguments={**fields, 'chat_jid': jid})
+        for attempt in range(2):
+            try:
+                response = WorkerTextClient(self.ref, worker.token).request('tools/call', request)
+                break
+            except ReadInitializationError as exc:
+                if attempt or exc.reason != 'refused':
+                    return result(dict(error_code='WORKER_READ_UNAVAILABLE', failed_stage='initialize'), True)
+                # Refused before HTTP. Never replay an operation or cross a worker replacement.
+                time.sleep(WORKER_POLL_SECONDS)
+                if self._authorized_worker(binding, jid, operation, 'chat_jid', expected=worker, native=True) is None:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
         if self._authorized_worker(binding, jid, operation, 'chat_jid', expected=worker, native=True) is None:
             return result(dict(error_code='READ_NOT_GRANTED'), True)
         return response

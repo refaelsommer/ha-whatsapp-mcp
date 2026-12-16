@@ -1,3 +1,7 @@
+## 0.0.267
+
+- Tap an account row to open it on phones. The compact toolbar shows the default responder, queue counts and approvals together. The desktop layout stays the same.
+
 ## 0.0.266
 
 - Return structured tool errors for authenticated operation failures. Preserve transport authentication and voice outcomes.

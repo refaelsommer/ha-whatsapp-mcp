@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.267.** Check [mobile accounts](docs/multi-account.md#mobile-accounts) with `tests/single_app/check_accounts_browser.mjs` in Chromium and WebKit. Exercise the full row link, search, live counters and approvals. Compare both languages across the 600 px breakpoint.
+
 Every new or changed API must follow the [safe error contract](docs/agent-discovery.md#safe-error-contract-for-new-apis). Explain the failure and safe next step without exposing secrets or weakening permissions. Preserve uncertainty on writes. Require the CI matrix in `tests/single_app/check_api_errors.py` plus operation-specific negative tests before release.
 
 **0.0.266.** Verify [authenticated tool failures](docs/agent-discovery.md#authenticated-tool-failures) on both hosted clients. Test absent, invisible and visible uninitialized checkpoints separately. Keep HTTP 401 and Origin 403 distinct. Never replay a failed operation to diagnose a reconnect prompt.

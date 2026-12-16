@@ -8,6 +8,12 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+**0.0.267.** [Mobile accounts](#mobile-accounts) uses a compact toolbar and full-row account links.
+
+- [x] 2026-12-17 — Deployed [0.0.267](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/13) after [all five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49928130088). Verified the app started, the queue was idle before and after, and the dashboard returned HTTP 200 with the tested stylesheet and new markup.
+- [x] Checked English and Hebrew fixtures in Chromium and WebKit at 320, 360, 390, 430, 600, 601 and 1280 pixels, including light and dark at 390. Desktop 1280 screenshots matched the previous version in both engines and languages. Tests used browser viewports and synthetic accounts. Physical phone appearance remains unverified.
+- [x] Both responders received the release details. Verified the three paused Dot definitions and both Grok schedule readers against their MCP backups. The active assignment, permissions and schedules are unchanged. No live messaging test was needed for this layout change.
+
 **0.0.266.** [Authenticated tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint lookups](dot-automation-library.md#missing-or-inaccessible-automations).
 
 - [x] 2026-12-17 — Deployed [0.0.266](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/12) with an idle queue after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49919261576). Running version and empty queue verified. All 126 Grok and 113 Dot catalog names were covered by the synthetic matrix (127 and 119 including optional features). The matrix exercises the HTTP boundary with injected faults, not live execution of every operation.

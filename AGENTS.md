@@ -1,6 +1,8 @@
 # Project rules
 
-**Candidate only.** [Worker read initialization](docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
+Deploy ready, tested changes after confirming the exact release and an idle queue. Verify running status, notify Grok and Dot, and distinguish receipt from adoption. Preserve assignments and permissions.
+
+**0.0.260.** [Worker read initialization](docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
 
 **0.0.259.** Reuse `ChatRegistration.ensure_page` for bulk identity and `chat_permissions.standing_grant` for account-first checks. Keep narrower forwarding and text-only rules. Check [activity metadata](docs/agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 

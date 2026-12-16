@@ -1,5 +1,9 @@
 # Project rules
 
+Deploy ready, tested changes after confirming the exact release and an idle queue. Verify running status, notify Grok and Dot, and distinguish receipt from adoption. Preserve assignments and permissions.
+
+**0.0.260.** [Worker read initialization](docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
+
 **0.0.259.** Reuse `ChatRegistration.ensure_page` for bulk identity and `chat_permissions.standing_grant` for account-first checks. Keep narrower forwarding and text-only rules. Check [activity metadata](docs/agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
 **0.0.258.** Discover [active chat windows](docs/agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
@@ -122,6 +126,8 @@ permissions that Dot cannot supply. See the Dot operating guide.
 When a responder reports a missing capability, compare the live account catalog and its output fields with the actual user task. Exercise a representative result on the worker and through the hosted route. A passing list of advertised tools cannot detect an omitted read or response field. Keep the shared agent handoff and both responder guides in sync, and distinguish observed archive data from historical completeness.
 
 ## Private handoffs to Grok
+
+Use [generic private routing](docs/grok-bot-install.md#generic-private-mailbox-routing) for exact bot and thread destinations. Use the stored request ID for replies.
 
 Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordination-from-the-mac). Use one stable ID per handoff. Use the mailbox and correlated return receipt for normal handoffs, including time-sensitive results. Monitor with `codex-grok-mailbox track ID --wait 90`, then check the correlated return. Keep the mailbox as the primary route. Do not open the Grok UI for routine delivery or to poll status. Surface a delayed receipt explicitly. Report queued, received and completed from their respective evidence.
 

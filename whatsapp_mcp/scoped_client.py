@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
+from chat_payloads import NATIVE_READS
 from config_json import unique_fields
 from http_response import ResponseBodyError, ResponseTooLarge, read_bounded_body
 from worker_http import WorkerConnection
@@ -82,6 +83,13 @@ def _rpc_result(raw, mime, request_id):
     return matches[0]['result']
 
 
+class ReadInitializationError(RuntimeError):
+    """No tool operation was sent. Only a refused loopback connection is retryable."""
+    def __init__(self, reason):
+        super().__init__('Worker read initialization failed')
+        self.reason = reason
+
+
 class InlineMediaTooLarge(RuntimeError):
     """Attachment bytes cannot be returned through this inline channel."""
 
@@ -140,11 +148,22 @@ class ScopedClient:
     def request(self, method, params):
         session = None
         timings = []
+        failure = {}
         started = time.monotonic_ns()
         def exchange(stage, *args):
             before = time.monotonic_ns()
             try:
                 return self._exchange(*args)
+            except (OSError, RuntimeError) as exc:
+                reason = ('refused' if isinstance(exc, ConnectionRefusedError) else
+                          'timeout' if isinstance(exc, TimeoutError) else
+                          'connection' if isinstance(exc, OSError) else 'protocol')
+                if stage != 'close':
+                    failure.update(failed_stage=stage, failure_category=reason)
+                if (stage == 'initialize' and isinstance(self, NativeScopedClient)
+                        and method == 'tools/call' and params.get('name') in NATIVE_READS):
+                    raise ReadInitializationError(reason) from None
+                raise
             finally:
                 timings.append((stage, (time.monotonic_ns() - before) // 1_000_000))
         try:
@@ -162,7 +181,7 @@ class ScopedClient:
                     pass
             if method == 'tools/call':
                 print(json.dumps({'event': 'scoped_call_timing', 'unix_ms': time.time_ns() // 1_000_000,
-                                  'tool': params['name'], 'stages_ms': dict(timings),
+                                  'tool': params['name'], 'stages_ms': dict(timings), **failure,
                                   'elapsed_ms': (time.monotonic_ns() - started) // 1_000_000}), flush=True)
 
     def endpoint(self, ref, permitted):

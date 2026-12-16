@@ -1,3 +1,7 @@
+## 0.0.260
+
+- Recheck scope and repeat only a refused native read initialization once. Report worker startup failures separately and distinguish failure stages in sanitized timing logs.
+
 ## 0.0.259
 
 - Apply the shared ready-reaction interval before same-chat approved text, edit or media after a reaction. Schedule writers must complete source reactions first.

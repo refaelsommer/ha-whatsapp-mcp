@@ -13,6 +13,39 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def test_native_read_startup(self):
+        from unittest.mock import Mock, patch
+        from named_chat_reads import ApprovedChatReads
+        from codex_sends import WorkerTextClient
+        source = Mock(ref='person-a')
+        worker = Mock(token='synthetic')
+        def read():
+            return ApprovedChatReads.read_native(source, 'list_messages', ('person-a','generation','alias'),
+                                                 '111@g.us', dict(limit=1), None)
+        with patch('named_chat_reads.time.sleep') as sleep, patch('builtins.print') as log, \
+                patch.object(WorkerTextClient, '_exchange') as exchange:
+            source._authorized_worker.return_value = worker
+            exchange.side_effect = [ConnectionRefusedError('private'), ({},'session'), (None,'session'),
+                                    ({'ok':True},'session'), (None,None)]
+            self.assertTrue(read()['ok'])
+            self.assertEqual(source._authorized_worker.call_count, 3)
+            self.assertEqual(sum((c.args[1] or {}).get('method')=='tools/call' for c in exchange.call_args_list),1)
+            sleep.assert_called_once()
+            self.assertNotIn('private',str(log.call_args_list))
+            for error, calls in [(TimeoutError,1),(RuntimeError,1),(ConnectionRefusedError,2)]:
+                exchange.reset_mock()
+                exchange.side_effect = error
+                self.assertEqual(read()['structuredContent']['error_code'],'WORKER_READ_UNAVAILABLE')
+                self.assertEqual(exchange.call_count,calls)
+            exchange.side_effect = [({},'session'),(None,'session'),ConnectionRefusedError(),(None,None)]
+            with self.assertRaises(ConnectionRefusedError):
+                read()
+            exchange.side_effect = ConnectionRefusedError
+            source._authorized_worker.side_effect = [worker,None]
+            self.assertEqual(read()['structuredContent']['error_code'],'READ_NOT_GRANTED')
+            with self.assertRaises(ConnectionRefusedError):
+                WorkerTextClient('person-a','synthetic').request('tools/call',dict(name='send_message',arguments={}))
+
     def test_guidance_for_read_failures_only(self):
         from unittest.mock import Mock
         token = secrets.token_hex(32)

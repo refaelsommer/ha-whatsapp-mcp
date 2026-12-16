@@ -2,6 +2,9 @@
 
 **0.0.260.** [Worker read initialization](agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.
 
+- [x] 2026-12-16 · Deployed 0.0.260 from main `44723e14` after 102 local checks and five CI jobs. Supervisor reported started and the update entity matched. Queues were idle before and after. Grok acknowledged the handoff.
+- [ ] Verify actual worker recovery if a new startup failure occurs. A separate hosted sign-in prompt had no matching listener request in the observed minute. No live retry or sweep was performed.
+
 **0.0.259.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
 
 - [x] 2026-12-16 · 0.0.259 deployed from main `d668adb2` after 123 local checks and five CI jobs. Supervisor reported started, update entity matched, queues idle before and after. Synthetic 50-chat test verified one transaction, two inserts and no per-chat worker calls.

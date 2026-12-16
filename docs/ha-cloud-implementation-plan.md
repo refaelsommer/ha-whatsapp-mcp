@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 16, 2026 · 0.0.258 candidate
+
+- [x] Verified [active chat windows](agent-discovery.md#active-chat-windows) with synthetic worker and hosted-catalog fixtures, including received-only activity, grant revocation, signed pagination and cross-account enforcement.
+- [ ] Confirm installed version and both hosted catalogs before use. No production archive sweep or live access expansion was performed.
+
 ## December 15, 2026 · 0.0.257 candidate
 
 - [x] Reproduced repeated owner dispatch after acceptance and tested delayed claims, failures, restart and explicit resend offline.

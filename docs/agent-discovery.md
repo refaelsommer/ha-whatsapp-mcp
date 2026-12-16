@@ -1,5 +1,23 @@
 # Discover an existing WhatsApp MCP installation
 
+## Active chat windows
+
+The 0.0.258 candidate adds `list_active_chats` alongside outgoing ranking. Discover the exact account prefix first. For example, call `person_a__list_active_chats` with the following arguments for a completed Israel day.
+
+```json
+{"since":"2026-12-15T00:00:00+02:00","until":"2026-12-16T00:00:00+02:00","direction":"any","include_direct":true,"include_groups":true,"limit":50}
+```
+
+Convert each local boundary separately using Asia/Jerusalem. Use the current instant as the exclusive upper bound for an unfinished day. Both times accept whole Unix seconds or zoned RFC3339 at whole-second precision. Windows are at most 31 days. The default `any` includes incoming-only chats. `received` and `sent` filter qualifying chats while both counts cover the full window. Direct and group inclusion default to true. Other destinations including newsletters, status and broadcasts are excluded.
+
+Read `chats` in JID order, passing `next_cursor` as `cursor` with unchanged filters until null. The page size is 1–50, default 50. Cursors are signed for the account, generation, scope and filters. A changed chat set can invalidate a cursor. Each page reads the current archive independently. For a changed scope restart only after rechecking authorization and deduplicate by account and JID.
+
+Each row contains `chat_jid`, `alias`, `display_name`, `kind`, `messages_received`, `messages_sent`, `owner_wrote`, `first_message_ts`, `last_message_ts` and `media_counts` (image, audio, video, document, link). Timestamps are Unix seconds. Outgoing includes automated sends. Link counts are messages containing HTTP(S) or www. markers and can overlap media. Unknown `participant_count`, `archived` and `muted` are null. No message text or media is returned. A computed CHAT_ alias does not register or authorize a new chat.
+
+Coverage is `observed_archive`. Deleted and expired rows are excluded. Constrained legacy grants also restrict each chat to its newest visible `scan_limit` rows before filtering, indicated by `limited`. Treat missing results as inconclusive when archive coverage is incomplete. This inventory does not advance any message-read checkpoint.
+
+Use `person_b__list_active_chats` only with that account’s authority. A discovered `person_a_on_person_b__list_active_chats` requires the original invocation fields and `target_arguments` under the existing cross-account grant. A scheduled job cannot fabricate an invocation. Never substitute an unrelated account or bypass revoked access.
+
 From 0.0.238 check [automatic history for linked accounts](context-handoff.md#automatic-history-for-linked-accounts) separately from tool discovery. A paired route, current source text or quoted message alone proves no historical coverage. Rebuild the authenticated directory after enrollment and verify the active binding and same-account, same-chat recall.
 
 From 0.0.234 use the [invocation trigger contract](invocation-triggers.md) on verified owner text. Discover the exact account or paired SELF prefix, require an accepted lease and report the decision and reason. Members propose through HA. Only the owner can approve in the original chat. Verify hosted support per connector.

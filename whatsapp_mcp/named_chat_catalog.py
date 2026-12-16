@@ -5,6 +5,7 @@ from audio_transfer import PAGE_FIELDS
 from chat_alias import ALIAS
 from chat_payloads import MAX_MESSAGE_ID_LENGTH, MAX_TEXT_LENGTH
 import read_requests
+import active_chats
 
 PERMISSION_REQUEST = 'request_chat_permissions'
 TEXT_SEND = 'send_approved_chat_text'
@@ -126,6 +127,9 @@ def discover(endpoint, shared, shared_tools):
                             [], dict(query=dict(type='string', maxLength=256),
                                      limit=dict(type='integer', minimum=1, maximum=50))))
     if can_rank:
+        tools.append(dict(schema(active_chats.NAME,
+            'List active authorized direct and group chats, including received-only. Unix seconds or zoned RFC3339 whole seconds [since,until), up to 31 days ending now or earlier. Direction filters chats. Both counts include automation. Observed archive only. Continue with next_cursor and unchanged filters.',
+            ['since','until'], deepcopy(active_chats.FIELDS)), annotations={'readOnlyHint': True}))
         tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),deepcopy(RANK_SCHEMA)))
     extras = [tool for tool in TOOLS if not shared or tool['name'] != REQUEST]
     return [*tools, *deepcopy(extras + shared_tools)]

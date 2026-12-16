@@ -1,5 +1,7 @@
 # Hosted WhatsApp MCP tool and permission checks
 
+**0.0.258 candidate.** Discover [active chat windows](agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
+
 The 0.0.126 acceptance fixture exercises 71 qualified tools on the hosted Grok connection. Dot and Grok share HA’s underlying account dispatcher. Discover the catalog on the connection that will actually run the responder. Add coverage when a tool or dispatcher operation appears.
 
 Each checked cell below corresponds to an individual call through the hosted runtime, using isolated account generations, dashboard decisions, source events, leases, checkpoints and an account-local archive. The fixture simulates WhatsApp and Drive transport. It verifies HA dispatch and state transitions. Provider delivery, WhatsApp visibility, Drive connectivity and a hosted agent’s own instructions require separate live evidence.

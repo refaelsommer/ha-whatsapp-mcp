@@ -1,3 +1,7 @@
+## 0.0.258
+
+- Add read-only active chat summaries by account and time window, including incoming-only conversations.
+
 ## 0.0.257
 
 - Stop automatic owner wake repeats after confirmed acceptance. Check newly queued work immediately and record dispatch timings without message content.

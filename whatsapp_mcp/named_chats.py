@@ -12,6 +12,7 @@ import named_chat_catalog as catalog
 from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
 import archive_client
+import active_chats
 import voice_service
 import legacy_permissions
 import read_requests
@@ -162,16 +163,23 @@ def bind(endpoint, profile, approvals, workers=None):
                 return write_service.write_native(name, binding, target, fields)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
-        if name not in (RANK,RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
+        if name not in (active_chats.NAME,RANK,RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
             return endpoint.call_tool(name,args)
         generation = accounts.generation(ref)
         if not generation or ref in accounts.deleting():
             return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
         def current():
             return generation == accounts.generation(ref) and ref not in accounts.deleting()
-        if name in (RANK,'list_chats', 'search_contacts'):
+        if name in (active_chats.NAME,RANK,'list_chats', 'search_contacts'):
             query, limit = args.get('query', ''), args.get('limit', 20)
-            if name == RANK:
+            if name == active_chats.NAME:
+                if not can_rank or generation != bound_generation:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                try:
+                    activity = active_chats.filters(args)
+                except ValueError:
+                    return result(dict(error_code='INVALID_ARGUMENT'), True)
+            elif name == RANK:
                 if not can_rank or set(args)!=set(catalog.RANK_SCHEMA) or any(type(v) is not int for v in args.values()) or not 0 <= args['since'] < args['until'] <= int(time.time())+1:
                     return result(dict(error_code='INVALID_ARGUMENT'),True)
             elif (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
@@ -206,10 +214,28 @@ def bind(endpoint, profile, approvals, workers=None):
                         return all_access(db, generation)
                     revoked = legacy_permissions.revoked_targets(db, ref, generation, 'list_messages', 'chat_jid')
                     return revoked.isdisjoint(permitted_chats)
-            if name == RANK:
+            if name in (RANK, active_chats.NAME):
                 limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= STANDING_PAGE_SIZE]
                 if not limits:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
+                if name == active_chats.NAME:
+                    def exclusions():
+                        with closing(accounts.connect()) as db:
+                            db.execute('BEGIN')
+                            return (legacy_permissions.revoked_targets(db, ref, generation, 'list_messages', 'chat_jid'),
+                                    legacy_permissions.revoked_targets(db, ref, generation, 'named archive read', 'alias'))
+                    denied, aliases = exclusions()
+                    permitted_chats = [jid for jid in permitted_chats if legacy_permissions.CHAT.fullmatch(jid)
+                                       and jid not in denied and chat_alias(generation, jid) not in aliases]
+                    try:
+                        page = active_chats.page(args, activity, permitted_chats, None if broad else max(limits),
+                                                 (ref, generation, all_chats_binding.get()), profile['token'],
+                                                 lambda jid: chat_alias(generation, jid), archive)
+                    except ValueError:
+                        return result(dict(error_code='INVALID_ARGUMENT'), True)
+                    if not still_allowed() or exclusions() != (denied, aliases):
+                        return result(dict(error_code='READ_NOT_GRANTED'), True)
+                    return result(page)
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
                 if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
@@ -380,4 +406,4 @@ def bind(endpoint, profile, approvals, workers=None):
     def discover():
         return catalog.discover(endpoint, shared, shared_tools)
 
-    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK} if can_rank else set()) | shared_names, discover, call)
+    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK,active_chats.NAME} if can_rank else set()) | shared_names, discover, call)

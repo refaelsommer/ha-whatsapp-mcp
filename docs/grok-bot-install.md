@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.258 candidate.** Discover [active chat windows](agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
+
 **0.0.256.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
 
 **0.0.255.** [First chat receipt](invocation-triggers.md#first-chat-receipt) covers names and reaction triggers. [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.

@@ -742,6 +742,10 @@ class HostedCatalog(unittest.TestCase):
             chat_permissions.set_account_role(self.accounts,ref,ref,'write')
             ranking = call(prefix+'rank_outgoing_chats',since=self.now-60,until=self.now+1)
             self.assertEqual(ranking['chats'][0]['count'],1)
+            activity = call(prefix+'list_active_chats', since=self.now-60, until=self.now+1)
+            self.assertEqual(activity['chats'][0]['chat_jid'],jid)
+            self.assertEqual(activity['chats'][0]['alias'],alias)
+            self.assertEqual(activity['chats'][0]['messages_sent'],1)
             proposal = dict(chat_jid=jid,participant_jid='333@lid',owner_message_id='source')
             tool = prefix+'manage_invocation_permission'
             self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')
@@ -803,6 +807,7 @@ class HostedCatalog(unittest.TestCase):
         alias = self.paired(prefix,'resolve_chat_by_name',dict(name='Fixture'))['alias']
         self.assertEqual(self.paired(prefix,'request_chat_permissions',dict(alias=alias,operations=['write']))['operations']['write'],'approved')
         self.paired(prefix,'named_chat_read_status',dict(alias=alias))
+        self.paired(prefix,'list_active_chats',dict(since=self.now-60,until=self.now+1))
         self.paired(prefix,'rank_outgoing_chats',dict(since=self.now-60,until=self.now+1))
         self.check_chat(prefix,target_ref,alias)
         rows = call('person_a__delegated_list_messages',**self.origin,target_account=target_ref,target_chat=alias,limit=1)

@@ -78,7 +78,64 @@ def reaction_summaries(db, jid, ids, limit=24):
     return results
 
 
+def active_chats(db, args):
+    """Aggregate only visible rows from the supplied read scope in this snapshot."""
+    kinds = {}
+    for jid in args['permitted_jids']:
+        if jid <= args.get('after', ''):
+            continue
+        if args.get('include_groups', True) and re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us', jid):
+            kinds[jid] = 'group'
+        elif args.get('include_direct', True) and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', jid):
+            kinds[jid] = 'direct'
+    if not kinds:
+        return []
+    # Legacy bounded reads see only the newest N visible messages, even for
+    # an older query interval. Keep the window predicate outside this subquery.
+    scan_limit = args.get('scan_limit')
+    bounded = ''
+    if scan_limit is not None:
+        if type(scan_limit) is not int or scan_limit < 1:
+            raise ValueError('Invalid archive read bound')
+        bounded = """AND m.seq IN (
+            SELECT newest.seq FROM messages newest
+            WHERE newest.chat_jid=m.chat_jid AND newest.deleted=0
+              AND (newest.expires_at=0 OR newest.expires_at>unixepoch())
+            ORDER BY newest.timestamp DESC,newest.seq DESC LIMIT :scan_limit)"""
+    # One JSON parameter avoids the host-variable ceiling for large permission sets.
+    # Direction controls eligibility only. Both counts describe the full window.
+    rows = db.execute(f"""
+        SELECT m.chat_jid, (SELECT name FROM chats WHERE jid=m.chat_jid LIMIT 1),
+               sum(m.from_me=0) AS received, sum(m.from_me=1) AS sent,
+               min(m.timestamp), max(m.timestamp),
+               count(*) FILTER (WHERE m.media_type='image'),
+               count(*) FILTER (WHERE m.media_type='audio'),
+               count(*) FILTER (WHERE m.media_type='video'),
+               count(*) FILTER (WHERE m.media_type='document'),
+               count(*) FILTER (WHERE m.text LIKE '%https://%' OR m.text LIKE '%http://%'
+                                OR m.text LIKE '%www.%')
+        FROM messages m
+        WHERE m.chat_jid IN (SELECT value FROM json_each(:jids))
+          AND m.deleted=0 AND (m.expires_at=0 OR m.expires_at>unixepoch())
+          AND m.timestamp>=:since AND m.timestamp<:until AND m.from_me IN (0,1)
+          {bounded}
+        GROUP BY m.chat_jid
+        HAVING :direction='any' OR (:direction='sent' AND sent>0)
+            OR (:direction='received' AND received>0)
+        ORDER BY m.chat_jid LIMIT :limit
+    """, dict(jids=json.dumps(list(kinds)), scan_limit=scan_limit, since=args['since'], until=args['until'],
+              direction=args.get('direction', 'any'), limit=args['limit']))
+    return [dict(chat_jid=jid, display_name=name, kind=kinds[jid],
+                 messages_received=received, messages_sent=sent, owner_wrote=sent > 0,
+                 first_message_ts=first, last_message_ts=last,
+                 media_counts=dict(image=image, audio=audio, video=video, document=document, link=link),
+                 participant_count=None, archived=None, muted=None, limited=scan_limit is not None)
+            for jid, name, received, sent, first, last, image, audio, video, document, link in rows]
+
+
 def query(db, args):
+    if args['operation'] == 'list_active_chats':
+        return active_chats(db, args)
     if args['operation'] == 'queue_previews':
         # Only the owner's exact source version. A reaction target is not the request text.
         previews = {}

@@ -64,6 +64,24 @@ class Activity(unittest.TestCase):
         with self.assertRaises(ValueError):
             query(self.db, dict(args, scan_limit=-1))
 
+    def test_local_chat_flags_are_current_even_for_old_window(self):
+        self.db.create_function('unixepoch', 0, lambda: 500)
+        self.db.execute('ALTER TABLE chats ADD COLUMN archived INTEGER')
+        self.db.execute('UPDATE chats SET archived=1')
+        group, direct, _ = query(self.db, self.args)
+        self.assertIs(group['archived'], True)
+        self.assertIsNone(group['muted'])
+        self.assertIsNone(direct['archived'])
+        self.db.execute('ALTER TABLE chats ADD COLUMN muted_until INTEGER')
+        for until, expected in ((-1,True),(0,False),(500,False),(501,True),(None,None),(-2,None)):
+            with self.subTest(until=until):
+                self.db.execute('UPDATE chats SET archived=0, muted_until=?', (until,))
+                group, direct, _ = query(self.db, self.args)
+                self.assertIs(group['archived'], False)
+                self.assertIs(group['muted'], expected)
+                self.assertIsNone(group['participant_count'])
+                self.assertIsNone(direct['muted'])
+
     def test_kind_cursor(self):
         page = query(self.db, dict(self.args, limit=1, include_groups=False))
         self.assertEqual(page[0]['chat_jid'], '2@lid')

@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.259.** Check [activity metadata](agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
+
+- [x] Both native Grok activity tools returned data on 0.0.258. The trial stopped during media retrieval with no report or checkpoint. No listener 401 was observed during the reported windows.
+- [ ] Verify hosted media error classification and group-size coverage after deployment. Unknown sizes and incomplete media stay pending.
+
 ## December 16, 2026 · 0.0.258 deployment
 
 - [x] Verified [active chat windows](agent-discovery.md#active-chat-windows) with synthetic worker and hosted-catalog fixtures, including received-only activity, grant revocation, signed pagination and cross-account enforcement.

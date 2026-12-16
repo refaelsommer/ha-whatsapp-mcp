@@ -1,3 +1,11 @@
+## 0.0.259
+
+- Apply the shared ready-reaction interval before same-chat approved text, edit or media after a reaction. Schedule writers must complete source reactions first.
+
+- Register exact first-use chats across account APIs under existing full account Read/Write, preserving operation checks.
+
+- Surface local archive and mute flags, recently observed group sizes and existing media alias bindings. Return explicit media validation errors and trace affected operations without request arguments.
+
 ## 0.0.258
 
 - Add read-only active chat summaries by account and time window, including incoming-only conversations.

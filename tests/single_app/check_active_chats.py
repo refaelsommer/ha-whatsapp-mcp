@@ -53,6 +53,31 @@ class ActiveChats(unittest.TestCase):
         self.assertFalse(response.get('isError'), response)
         return response['structuredContent']
 
+    def test_count_cache_is_scoped_bounded_and_expires(self):
+        from active_chats import GroupCounts
+        cache = GroupCounts()
+        jid = JIDS[0]
+        group = dict(jid=jid, members=[dict(jid="100@lid"), dict(jid="200@lid")])
+        rows = [dict(chat_jid=jid)]
+        with patch('active_chats.time.monotonic', return_value=10):
+            cache.observe(None, jid, dict(structuredContent=dict(group=group)))
+            cache.project(('a','b'), rows, set())
+            self.assertIsNone(rows[0]['participant_count'])
+            cache.project(None, rows, set())
+            self.assertEqual(rows[0]['participant_count'], 2)
+            self.assertNotIn('100@lid', repr(cache.entries))
+        with patch('active_chats.time.monotonic', return_value=10+cache.TTL_SECONDS):
+            cache.project(None, rows, set())
+            self.assertIsNone(rows[0]['participant_count'])
+        cache.observe(None, jid, dict(structuredContent=dict(group=group)))
+        cache.project(None, rows, {jid})
+        self.assertIsNone(rows[0]['participant_count'])
+        self.assertFalse(cache.entries)
+        for invalid in [dict(group, truncated=True), dict(group, jid='222@g.us'),
+                        dict(group, members=group['members']*2)]:
+            cache.observe(None, jid, dict(structuredContent=dict(group=invalid)))
+        self.assertFalse(cache.entries)
+
     def test_discovery(self):
         self.assertIn(ACTIVE, self.endpoint.allowed_tools)
         schema = next(t for t in self.endpoint.list_tools() if t['name'] == ACTIVE)['inputSchema']
@@ -72,6 +97,13 @@ class ActiveChats(unittest.TestCase):
         for row in rows:
             self.assertFalse(row['owner_wrote'])
             self.assertEqual(row['alias'], alias_for_chat('fixture', self.ref, 'alpha', row['chat_jid']))
+
+    def test_activity_does_not_register_media_alias(self):
+        row = self.page()['chats'][0]
+        self.assertFalse(row['alias_resolved'])
+        reply = self.endpoint.call_tool('get_approved_chat_media', dict(alias=row['alias'], message_id='test'))
+        self.assertTrue(reply['isError'])
+        self.assertEqual(reply['structuredContent']['error_code'], 'CHAT_ALIAS_UNRESOLVED')
 
     def test_zone_and_flags(self):
         self.page(since='2026-01-01T00:00:00+02:00', until='2026-01-01T22:00:00Z',

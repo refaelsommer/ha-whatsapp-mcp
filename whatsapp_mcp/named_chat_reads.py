@@ -4,6 +4,7 @@ import re
 
 from accounts import account_is_current
 from chat_alias import ALIAS
+from chat_registration import blocked_read
 from chat_payloads import MAX_MESSAGE_ID_LENGTH, result, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
@@ -27,8 +28,7 @@ class ApprovedChatReads:
         self.chat_alias = chat_alias
 
     def _can_read(self, db, binding):
-        return self.all_access(db, self.generation) or any(
-            chat_permissions.state(db, binding, role) == 'approved' for role in ('read', 'write'))
+        return chat_permissions.standing_grant(db, binding, self.all_access) is not None
 
     def _reaction_source(self, target):
         with closing(self.accounts.connect()) as db:
@@ -65,6 +65,8 @@ class ApprovedChatReads:
             db.execute('BEGIN')
             if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
                 raise ValueError('Account unavailable')
+            if not native and blocked_read(db, binding, jid, operation):
+                return None
             if not self._can_read(db, binding):
                 return None
             if legacy_permissions.blocked(db, self.ref, self.generation, operation, field, jid):

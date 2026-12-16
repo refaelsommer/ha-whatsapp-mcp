@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.259.** Check [activity metadata](../docs/agent-discovery.md#activity-metadata) for first-use registration. With existing full account Read/Write, request the exact chat directly even if its alias is unsaved. For schedule replies, confirm reactions on included sources first, then send the authorized text. MCP applies the remaining shared reaction interval. Do not add a client sleep. Avoid per-group roster scans. Keep unknown group sizes pending and respect connector stop instructions.
+
 **0.0.258 candidate.** Discover [active chat windows](../docs/agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
 
 **0.0.256 candidate.** [Terminal transcription notices](../docs/voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.

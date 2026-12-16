@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 
+from chat_registration import ChatRegistration, blocked_read
 from named_chat_reads import ApprovedChatReads
 from named_chat_writes import ApprovedChatWrites, TARGET_FIELDS
 import named_chat_catalog as catalog
@@ -65,9 +66,11 @@ def bind(endpoint, profile, approvals, workers=None):
         row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
         return bool(row and (not write or row[0]=='write'))
 
+    registration = ChatRegistration(accounts, ref, bound_generation, archive, chat_alias)
     chat_reads = ApprovedChatReads(accounts, workers, ref, bound_generation, all_access, archive, chat_alias) if shared else None
 
     write_service = ApprovedChatWrites(accounts, workers, endpoint, bound_generation, profile, all_access, chat_alias) if shared else None
+    group_counts = active_chats.GroupCounts()
     can_rank = 'list_messages' in endpoint.allowed_tools
     dashboard_reactions = shared and can_rank
     shared_tools = catalog.shared_schemas(endpoint.allowed_tools, write_service.operations) if shared else []
@@ -78,10 +81,22 @@ def bind(endpoint, profile, approvals, workers=None):
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
         binding = (ref,generation,alias)
+        if generation != bound_generation:
+            raise ValueError('Account unavailable')
+        operation = {catalog.CHAT_MEDIA: 'get_media', catalog.PROFILE_PICTURE: 'get_profile_picture',
+                     catalog.TEXT_SEND: 'send_message', catalog.PERMISSION_REQUEST: 'list_messages'}.get(name)
+        if name == catalog.CHAT_WRITE:
+            operation = args.get('operation')
+            if not isinstance(operation, str) or operation not in write_service.operations:
+                raise ValueError('Invalid shared write')
+        field = 'jid' if name == catalog.PROFILE_PICTURE else TARGET_FIELDS.get(operation, 'chat_jid')
+        registration.ensure(alias, operation, field)
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
                              'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
         if not row or chat_alias(generation,row[0]) != alias:
+            if name == catalog.CHAT_MEDIA:
+                return result(dict(error_code='CHAT_ALIAS_UNRESOLVED'), True)
             raise ValueError('Resolve the exact chat first')
         jid,label = row
         if name in (catalog.CHAT_MEDIA, catalog.PROFILE_PICTURE):
@@ -117,6 +132,7 @@ def bind(endpoint, profile, approvals, workers=None):
             if (set(args)-{'chat_jid','message_id','language'} or not isinstance(target,str)
                     or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or language not in ('he','en','auto')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
+            registration.ensure(target, 'get_media')
             with closing(accounts.connect()) as db:
                 if re.fullmatch(ALIAS,target):
                     row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
@@ -145,6 +161,7 @@ def bind(endpoint, profile, approvals, workers=None):
                                      for g in json.loads(profile['policy']).get('grants', [])))
                 if pilot_chat and any(t['name'] == catalog.REACTIONS for t in endpoint.list_tools()):
                     return endpoint.call_tool(name,args)
+            registration.ensure(target, name)
             return chat_reads.read_reactions(target, mid, limit)
         if name in shared_names:
             generation = accounts.generation(ref)
@@ -156,10 +173,14 @@ def bind(endpoint, profile, approvals, workers=None):
             target = args.get(field)
             if (isinstance(target, str) and legacy_permissions.CHAT.fullmatch(target)
                     and (name != 'send_media' or ('data' in args and not args.get('path') and not args.get('source_url')))):
+                registration.ensure(target, name, field)
                 binding = (ref, bound_generation, chat_alias(bound_generation, target))
                 fields = {k: v for k, v in args.items() if k != field}
                 if name in NATIVE_READS:
-                    return chat_reads.read_native(name, binding, target, fields, endpoint.call_tool)
+                    response = chat_reads.read_native(name, binding, target, fields, endpoint.call_tool)
+                    if name == 'group_info':
+                        group_counts.observe(all_chats_binding.get(), target, response)
+                    return response
                 return write_service.write_native(name, binding, target, fields)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
@@ -233,12 +254,29 @@ def bind(endpoint, profile, approvals, workers=None):
                                                  lambda jid: chat_alias(generation, jid), archive)
                     except ValueError:
                         return result(dict(error_code='INVALID_ARGUMENT'), True)
+                    if broad and shared and still_allowed():
+                        registration.ensure_page(page['chats'], permitted_chats, name)
+                    if broad and catalog.CHAT_MEDIA in shared_names:
+                        with closing(accounts.connect()) as db:
+                            db.execute('BEGIN')
+                            saved = set(db.execute(
+                                'SELECT alias,jid FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
+                                'WHERE account=? AND generation=? AND alias IN (SELECT value FROM json_each(?))',
+                                (ref, generation, json.dumps([r['alias'] for r in page['chats']]))))
+                            for row in page['chats']:
+                                row['alias_resolved'] = (row['alias'], row['chat_jid']) in saved
+                    if broad and 'group_info' in endpoint.allowed_tools:
+                        with closing(accounts.connect()) as db:
+                            blocked = legacy_permissions.revoked_targets(db, ref, generation, 'group_info', 'chat_jid')
+                        group_counts.project(all_chats_binding.get(), page['chats'], blocked)
                     if not still_allowed() or exclusions() != (denied, aliases):
                         return result(dict(error_code='READ_NOT_GRANTED'), True)
                     return result(page)
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
                 if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
+                if shared and broad:
+                    registration.ensure_page(rows, permitted_chats, name)
                 return result(dict(chats=rows,coverage='observed_archive',**args))
             if name == 'search_contacts':
                 if set(args) != {'query'} or not query.strip():
@@ -259,10 +297,14 @@ def bind(endpoint, profile, approvals, workers=None):
                            and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', contact['jid'])]
                 if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
+                if shared and broad:
+                    registration.ensure_page(visible, permitted_chats, name)
                 return result(dict(contacts=visible))
             chats = archive(dict(operation='list_approved', permitted_jids=permitted_chats, query=query, limit=limit))
             if not still_allowed():
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            if shared and broad:
+                registration.ensure_page(chats, permitted_chats, name)
             return result(dict(chats=chats))
         if name == RESOLVE:
             display = args.get('name')
@@ -271,16 +313,18 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             if shared and legacy_permissions.CHAT.fullmatch(display):
                 # A previously bound alias can outlive the contact's display name.
-                # Never create a binding, change a label or infer authority from a JID.
+                # First use requires an exact archive match under the local full grant.
                 alias = chat_alias(generation,display)
                 binding = (ref,generation,alias)
                 group = display.endswith('@g.us')
+                if generation == bound_generation and args.get('chat_type','group') == ('group' if group else 'contact'):
+                    registration.ensure(display, 'list_messages')
                 with closing(accounts.connect()) as db:
                     db.execute('BEGIN')
                     if (generation != bound_generation or not current()
                             or args.get('chat_type','group') != ('group' if group else 'contact')
                             or not chat_reads._can_read(db,binding)
-                            or legacy_permissions.blocked(db,ref,generation,'named archive read','alias',alias)
+                            or blocked_read(db,binding,display,'list_messages')
                             or not db.execute('SELECT 1 FROM named_aliases JOIN named_read_labels '
                                 'USING(account,generation,alias) WHERE account=? AND generation=? AND alias=? AND jid=?',
                                 (*binding,display)).fetchone()):
@@ -337,19 +381,27 @@ def bind(endpoint, profile, approvals, workers=None):
         if (set(args) - ({'alias'} if name==STATUS else {'chat_jid','limit','before_cursor'})
                 or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)):
             return result(dict(error_code='INVALID_ARGUMENT'),True)
+        if shared:
+            if generation != bound_generation:
+                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+            registration.ensure(alias, 'list_messages')
         grant = profile.get('named_read_grants',{}).get(alias)
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
+            if shared and row and blocked_read(db,(ref,generation,alias),row[0],'list_messages'):
+                return result(dict(error_code='READ_NOT_GRANTED'),True)
             if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                 grant = None
-            dynamic = read_requests.active(db,ref,generation,alias)
-            standing = shared and any(chat_permissions.state(db,(ref,generation,alias),role) == 'approved' for role in ('read','write'))
-            broad_read = all_access(db,generation)
+            if shared:
+                scope = chat_permissions.standing_grant(db, (ref, generation, alias), all_access)
+                broad_read, standing = scope == 'account', scope in ('read', 'write')
+            else:
+                broad_read, standing = all_access(db, generation), False
+            dynamic = None if broad_read or standing else read_requests.active(db,ref,generation,alias)
             reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
                 legacy_permissions.blocked(db,ref,generation,catalog.REACTIONS,'chat_jid',row[0]))
         if broad_read or standing:
-            standing = standing and not broad_read
             now = int(time.time())
             grant = dict(since=0,until=now,expires_at=now+STANDING_READ_WINDOW_SECONDS,
                          max_messages=STANDING_PAGE_SIZE)
@@ -378,6 +430,10 @@ def bind(endpoint, profile, approvals, workers=None):
             message.pop('cursor',None)
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if shared:
+            with closing(accounts.connect()) as db:
+                if blocked_read(db,(ref,generation,alias),row[0],'list_messages'):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
         if not broad_read and not standing and not dynamic:
             with closing(accounts.connect()) as db:
                 if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
@@ -388,7 +444,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if standing:
             with closing(accounts.connect()) as db:
-                if not any(chat_permissions.state(db,(ref,generation,alias),role)=='approved' for role in ('read','write')):
+                if chat_permissions.standing_grant(db, (ref, generation, alias), all_access) not in ('read', 'write'):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if reaction_allowed:
             with closing(accounts.connect()) as db:

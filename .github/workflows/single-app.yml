@@ -85,6 +85,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_ha_fetch_progress.py
       - run: python3 tests/single_app/check_named_chats.py
       - run: python3 tests/single_app/check_active_chats.py
+      - run: python3 tests/single_app/check_first_read.py
       - run: python3 tests/single_app/check_active_archive.py
       - run: python3 tests/single_app/check_read_requests.py
       - run: python3 tests/single_app/check_attachment_policy.py

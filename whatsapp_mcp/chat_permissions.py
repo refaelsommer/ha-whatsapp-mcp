@@ -124,6 +124,32 @@ def request_invocation_write(accounts, binding, label, source_seconds, event_ref
         return {'write':decision}
 
 
+def standing_grant(db, binding, all_access=None, *, write=False, allow_text=False):
+    """Return the covering grant without conflating account, chat and text-only scope.
+
+    Call inside the caller's current account/fence checks. A route callback also
+    accounts for delegation. Do not cache decisions across worker operations.
+    """
+    ref, generation, alias = binding
+    if all_access is None:
+        role = account_role(db, ref, generation)
+        wide = role == 'write' or (role == 'read' and not write)
+    else:
+        wide = all_access(db, generation, True) if write else all_access(db, generation)
+    if wide:
+        return 'account'
+    roles = {row[0] for row in db.execute(
+        "SELECT operation FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND state='approved'",
+        (ref, generation, alias))}
+    if 'write' in roles:
+        return 'write'
+    if not write and 'read' in roles:
+        return 'read'
+    if write and allow_text and 'send_text' in roles:
+        return 'send_text'
+    return None
+
+
 def state(db, binding, op):
     row = db.execute('SELECT state FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND operation=?',
                      (*binding, op)).fetchone()

@@ -287,10 +287,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
             if (not account_is_current(db, ref, generation)
                     or legacy_permissions.blocked(db, ref, generation, 'get_media', 'chat_jid', jid)):
                 raise voice.TranscriptionError('READ_NOT_GRANTED')
-            broad = (all_access(db, generation) if all_access else
-                     chat_permissions.account_role(db, ref, generation) in ('read', 'write'))
-            if not broad and not any(chat_permissions.state(db, binding, op) == 'approved'
-                                     for op in ('read', 'write')):
+            if not chat_permissions.standing_grant(db, binding, all_access):
                 raise voice.TranscriptionError('READ_NOT_GRANTED')
 
     def verify():

@@ -98,6 +98,7 @@ class DiscoveryCatalog:
 
 # Server-only context scoped to a single verified paired dispatch.
 requesting_only = ContextVar('requesting_only', default=False)
+cross_account_call = ContextVar('cross_account_call', default=False)
 all_chats_binding = ContextVar('all_chats_binding', default=None)
 
 DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
@@ -203,11 +204,13 @@ class CloudCatalog:
             return next(row.get('chat_scope','approved') for row in value['accounts'] if row['account_ref']==target)
 
         scope = authorize()
+        cross_token = cross_account_call.set(True)
         token = all_chats_binding.set((source,target,self.local_generations[source],self.local_generations[target]) if scope=='all' else None)
         try:
             result = self.call_tool(self.name(target,op),payload)
         finally:
             all_chats_binding.reset(token)
+            cross_account_call.reset(cross_token)
         if op in CHAT_READS and authorize() != scope:
             raise ValueError('Account permission changed')
         return self.permission_guidance(result,self.name(source+'_on_'+target,''),op,payload,target,True)

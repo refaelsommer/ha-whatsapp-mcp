@@ -1,15 +1,17 @@
 # Goal and implementation plan — Person A and Person B
 
-## December 16, 2026 · 0.0.258 candidate
+## December 16, 2026 · 0.0.258 deployment
 
 - [x] Verified [active chat windows](agent-discovery.md#active-chat-windows) with synthetic worker and hosted-catalog fixtures, including received-only activity, grant revocation, signed pagination and cross-account enforcement.
-- [ ] Confirm installed version and both hosted catalogs before use. No production archive sweep or live access expansion was performed.
+- [x] Installed 0.0.258 from `0a1a958b` with backup requested after all five [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49682820250) passed. The queue was idle before and after. Three linked accounts logged in and Grok remained the default.
+- [x] Grok reported both native activity tools after a connection refresh. The sweep backup r2 matched its instruction digest. The paused Dot responder r89 and backup matched for version compatibility.
+- [ ] Verify actual sweep completion separately. Dot discovery still lacks the activity tools. The shared schedule definitions r22/r26 retain older audio version checks pending coordinated loader updates. No additional grants or Dot sweep were created.
 
-## December 15, 2026 · 0.0.257 candidate
+## December 15, 2026 · 0.0.257 changes included in 0.0.258
 
 - [x] Reproduced repeated owner dispatch after acceptance and tested delayed claims, failures, restart and explicit resend offline.
 - [x] All five [Linux jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49610284955) passed on the initial dispatch fix including packaged AMD64 and ARM64. The additional bounded retry and wait diagnostics passed 102 local checks.
-- [ ] Verify installed version and correlate the next ordinary slow wake using [dispatch timings](invocation-triggers.md#owner-dispatch). The historical delay remains unattributed.
+- [ ] Correlate the next ordinary slow wake using [dispatch timings](invocation-triggers.md#owner-dispatch). The historical delay remains unattributed.
 
 ## December 15, 2026 · 0.0.256 deployment
 

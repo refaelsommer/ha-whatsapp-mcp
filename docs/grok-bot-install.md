@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**0.0.258 candidate.** Discover [active chat windows](agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
+**0.0.258.** Discover [active chat windows](agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
 
 **0.0.256.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
 

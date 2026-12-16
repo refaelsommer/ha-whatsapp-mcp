@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-**0.0.258 candidate.** Discover [active chat windows](docs/agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
+**0.0.258.** Discover [active chat windows](docs/agent-discovery.md#active-chat-windows) before using `list_active_chats`. Verify incoming-only results, current permissions and cursor scope. Keep message reads separately authorized.
 
 **0.0.257.** [Owner dispatch](docs/invocation-triggers.md#owner-dispatch) stops automatic repeats after confirmed transport acceptance. Verify timeout recovery, delayed claims and explicit resend separately.
 

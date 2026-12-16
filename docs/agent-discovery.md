@@ -2,7 +2,7 @@
 
 ## Active chat windows
 
-The 0.0.258 candidate adds `list_active_chats` alongside outgoing ranking. Discover the exact account prefix first. For example, call `person_a__list_active_chats` with the following arguments for a completed Israel day.
+Version 0.0.258 adds `list_active_chats` alongside outgoing ranking. Discover the exact account prefix first. For example, call `person_a__list_active_chats` with the following arguments for a completed Israel day.
 
 ```json
 {"since":"2026-12-15T00:00:00+02:00","until":"2026-12-16T00:00:00+02:00","direction":"any","include_direct":true,"include_groups":true,"limit":50}

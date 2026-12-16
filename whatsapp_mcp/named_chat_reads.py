@@ -28,8 +28,7 @@ class ApprovedChatReads:
         self.chat_alias = chat_alias
 
     def _can_read(self, db, binding):
-        return self.all_access(db, self.generation) or any(
-            chat_permissions.state(db, binding, role) == 'approved' for role in ('read', 'write'))
+        return chat_permissions.standing_grant(db, binding, self.all_access) is not None
 
     def _reaction_source(self, target):
         with closing(self.accounts.connect()) as db:

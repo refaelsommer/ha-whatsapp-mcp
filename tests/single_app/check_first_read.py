@@ -40,10 +40,16 @@ class FirstRead(unittest.TestCase):
     page = fixture.ActiveChats.page
 
     def test_wide_status_skips_individual_and_temporary_queries(self):
-        with patch('chat_permissions.state') as individual, patch('read_requests.active') as temporary:
+        statements = []
+        connect = self.accounts.connect
+        def trace():
+            db = connect()
+            db.set_trace_callback(statements.append)
+            return db
+        with patch.object(self.accounts, 'connect', side_effect=trace), patch('read_requests.active') as temporary:
             reply = self.endpoint.call_tool(STATUS, dict(alias=self.alias(fixture.JIDS[0])))
             self.assertEqual(reply['structuredContent']['access'], 'standing')
-            individual.assert_not_called()
+            self.assertFalse(any('FROM shared_chat_permissions' in q for q in statements))
             temporary.assert_not_called()
 
     def test_page_first_use(self):

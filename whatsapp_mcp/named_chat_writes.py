@@ -70,7 +70,7 @@ class ApprovedChatWrites:
 
     def write_native(self, operation, binding, jid, fields):
         with self._authorized_dispatch(binding) as db:
-            if self.all_access(db, self.generation, True) or chat_permissions.state(db, binding, 'write') == 'approved':
+            if chat_permissions.standing_grant(db, binding, self.all_access, write=True):
                 if operation == 'send_message' and self.ref == 'person-b':
                     self._require_quoted_reply(fields)
                 return self._standing_worker_call(db, operation, jid, fields)
@@ -87,7 +87,7 @@ class ApprovedChatWrites:
         if op == 'send_message':
             return self.send_text(binding, jid, fields, text_roles=('write',))
         with self._authorized_dispatch(binding) as db:
-            if not self.all_access(db, self.generation, True) and chat_permissions.state(db, binding, 'write') != 'approved':
+            if not chat_permissions.standing_grant(db, binding, self.all_access, write=True):
                 raise ValueError('Shared Write permission required')
             if op == 'forward_message' and fields.get('from_chat_jid') != jid:
                 source = fields.get('from_chat_jid')
@@ -103,11 +103,12 @@ class ApprovedChatWrites:
     def send_text(self, binding, jid, fields, text_roles=('write', 'send_text')):
         validate_native_fields('send_message', fields)
         with self._authorized_dispatch(binding) as db:
-            wide = self.all_access(db, self.generation, True)
-            if not wide and not any(chat_permissions.state(db, binding, role) == 'approved' for role in text_roles):
+            grant = chat_permissions.standing_grant(db, binding, self.all_access, write=True,
+                                                    allow_text='send_text' in text_roles)
+            if not grant:
                 raise ValueError('Shared text permission required')
-            if wide or chat_permissions.state(db, binding, 'write') == 'approved':
-                if self.ref == 'person-b' and not wide:
+            if grant != 'send_text':
+                if self.ref == 'person-b' and grant != 'account':
                     self._require_quoted_reply(fields)
                 return self._standing_worker_call(db, 'send_message', jid, fields)
             if legacy_permissions.blocked(db, self.ref, self.generation, 'send_message', 'recipient', jid):

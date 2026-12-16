@@ -393,9 +393,11 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='READ_NOT_GRANTED'),True)
             if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                 grant = None
-            broad_read = all_access(db, generation)
-            standing = shared and not broad_read and any(
-                chat_permissions.state(db, (ref,generation,alias), role) == 'approved' for role in ('read','write'))
+            if shared:
+                scope = chat_permissions.standing_grant(db, (ref, generation, alias), all_access)
+                broad_read, standing = scope == 'account', scope in ('read', 'write')
+            else:
+                broad_read, standing = all_access(db, generation), False
             dynamic = None if broad_read or standing else read_requests.active(db,ref,generation,alias)
             reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
                 legacy_permissions.blocked(db,ref,generation,catalog.REACTIONS,'chat_jid',row[0]))
@@ -442,7 +444,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if standing:
             with closing(accounts.connect()) as db:
-                if not any(chat_permissions.state(db,(ref,generation,alias),role)=='approved' for role in ('read','write')):
+                if chat_permissions.standing_grant(db, (ref, generation, alias), all_access) not in ('read', 'write'):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if reaction_allowed:
             with closing(accounts.connect()) as db:

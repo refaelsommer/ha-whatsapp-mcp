@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.267.** The [mobile account list](multi-account.md#mobile-accounts) opens account details with a tap on the row. The highlighted default responder and account initials are display cues. Continue verifying the current assignment and account identity through MCP.
+
 **0.0.266.** Check [tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint availability](dot-automation-library.md#missing-or-inaccessible-automations) before continuing a run. On either failure preserve progress and stop. Do not reconnect, retry or initialize empty state.
 
 **0.0.264.** On [automation lookup](dot-automation-library.md#missing-or-inaccessible-automations), check for `state: "not_found"` before reading a definition or revision. Stop any action that depends on those rules. Preserve checkpoints. Do not reconnect, substitute cached instructions, or create a record on this result alone.

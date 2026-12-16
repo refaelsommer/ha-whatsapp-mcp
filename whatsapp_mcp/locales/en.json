@@ -168,6 +168,7 @@
   "dashboard.decline": "Decline",
   "dashboard.declined": "Declined",
   "dashboard.default_responder": "Default responder",
+  "dashboard.default_short": "Default",
   "dashboard.default_rules": "Default Rules",
   "dashboard.definition": "Definition",
   "dashboard.delegated_role_changed": "Delegated role changed",

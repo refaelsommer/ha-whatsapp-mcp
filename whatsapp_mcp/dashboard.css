@@ -200,13 +200,8 @@ header {flex-wrap:wrap}
 .add-account summary {color:var(--accent)}
 .connection-summary {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 2px}
 .connection-summary dd {font-size:.85rem}
-@media(max-width:520px){
-  .accounts-heading img {display:none}
-  .accounts-heading h1 {font-size:clamp(1.4rem,6vw,1.8rem)}
-  .dashboard-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-  .dashboard-toolbar > .queue-link {margin:0;border:0}
-  .dashboard-toolbar > :is(a,button) {flex-wrap:wrap;padding:6px}
-}
+.compact-default,.account-initial,.search-icon {display:none}
+.filter:has(.search-caption) input::placeholder {color:transparent}
 .assignments {margin-block-start:24px}
 .assignments > summary {cursor:pointer;font-weight:700;padding:4px 14px}
 .assignments .settings-list li {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -315,17 +310,77 @@ button[data-remove] {color:var(--danger)}
 .queue-preview {white-space:pre-wrap;unicode-bidi:plaintext}
 .queue-messages .actions {flex-wrap:wrap}
 .queue-messages .actions button {flex:1 1 auto}
+/* Phone overview. Keep each account a single link and keep live queue totals together. */
 @media(max-width:600px){
-  .directory .list-cell {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
-  .directory .cell-actions {grid-column:2;grid-row:1 / 3}
-  .directory .cell-state {grid-column:1}
+  .accounts-page {padding:16px clamp(12px,4vw,20px)}
+  .accounts-heading {margin-block-end:12px}
+  .accounts-heading img,.directory .cell-actions a span {display:none}
+  .accounts-heading h1 {font-size:clamp(1.3rem,6vw,1.65rem)}
+  .accounts-heading .settings-entry {width:44px;min-height:44px;padding:0;background:var(--surface);border-radius:12px}
+  .accounts-heading .settings-entry span,.dashboard-toolbar small,.filter .search-caption {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .dashboard-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;
+    margin:0 0 16px;padding:5px;gap:6px;border-radius:16px;box-shadow:var(--shadow)}
+  .dashboard-toolbar > :is(a,button) {min-width:44px;min-height:50px;padding:5px;gap:4px;
+    font-size:.9375rem;border-radius:11px;overflow-wrap:anywhere}
+  .dashboard-toolbar > .responder-link:has(small) {border-color:transparent;background:var(--soft)}
+  .compact-default {display:block;font-size:.72rem;font-weight:550}
+  .dashboard-toolbar > .queue-link {margin:0;border:0;padding-inline:4px;font-weight:600}
+  .dashboard-toolbar .queue-link:has(.message-count) {display:grid;grid-template-columns:auto auto;
+    gap:1px 4px;align-content:center;max-width:32vw}
+  .dashboard-toolbar .message-count {grid-column:1 / -1;font-size:.72rem;padding:0;border:0;text-align:center}
+  .dashboard-toolbar > .approval-bell {justify-self:stretch;border-inline-start-color:var(--line);border-radius:0}
+  .approval-bell .approval-count {position:absolute;inset-block-start:0;inset-inline-end:0;font-size:.7rem}
+  .directory {padding:12px 16px 16px}
+  .directory .section-heading {margin:0 0 10px}
+  .directory h2 {font-size:1.2rem}
+  .directory h2 small {font-size:.8rem;background:none;border:none;padding:0}
+  .directory .refresh-list {border-color:transparent}
+  .directory .filter {margin:0 0 4px}
+  .directory > p {margin-block:14px;color:var(--muted)}
+  .filter:has(.search-caption) label {position:relative}
+  .filter:has(.search-caption) input {padding-inline:40px;font-size:1rem;font-weight:400;border-radius:12px}
+  .filter:has(.search-caption) input:placeholder-shown {direction:inherit}
+  .filter:has(.search-caption) input::placeholder {color:var(--muted);opacity:1}
+  .search-icon {display:block;position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);
+    width:18px;height:18px;color:var(--muted);pointer-events:none}
+  .directory .list-cell {position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    gap:4px 10px;padding:16px 2px;padding-inline-end:24px;margin:0;border:0;border-radius:0}
+  .directory .list-cell + .list-cell {border-block-start:1px solid var(--line)}
+  .account-initial {display:grid;place-items:center;width:clamp(34px,10vw,42px);aspect-ratio:1;
+    font-size:1.05rem;font-weight:650;text-transform:uppercase;border-radius:50%;color:var(--accent);background:var(--soft)}
+  .account-initial.tone-1 {color:light-dark(#2d508a,#abcfff);background:light-dark(#e2edff,#243f5a)}
+  .account-initial.tone-2 {color:light-dark(#69489a,#dabdff);background:light-dark(#f0e8ff,#413355)}
+  .directory .cell-body .ref {display:block;font-size:.8rem}
+  [dir=rtl] .directory .cell-body .ref {text-align:right}
+  .directory .state {font-size:.77rem;font-weight:550;line-height:1.5}
+  .directory .online {display:flex;align-items:center;gap:5px;padding:4px 9px}
+  .directory .online::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .directory .list-cell:not(:has(.online)) :is(.cell-body,.cell-state) {grid-column:2 / -1}
+  .directory .cell-actions {display:contents}
+  .directory .cell-actions a {position:absolute;inset:4px 0;justify-content:flex-end;
+    padding:0 4px;border:0;color:var(--muted);background:none}
+  .directory .cell-actions a::after {content:"";width:8px;height:8px;border:solid currentColor;
+    border-width:2px 2px 0 0;transform:rotate(45deg)}
+  [dir=rtl] .directory .cell-actions a::after {transform:rotate(225deg)}
+  .directory .cell-actions a:active {background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .directory .add-account {margin-block-start:4px;border:0;padding:0}
+  .add-account summary {display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 16px;
+    list-style:none;border-radius:10px;background:var(--soft)}
+  .add-account summary::-webkit-details-marker {display:none}
+  .add-account summary::before {content:"";width:16px;height:16px;flex:none;
+    background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat,
+               linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
+  .add-account summary::after {content:"";margin-inline-start:auto}
+  .connection-summary {justify-content:space-between;padding:16px 4px}
+}
+@media(max-width:359px){
+  .dashboard-toolbar > :is(a,button) {font-size:.875rem;padding-inline:2px}
+  .compact-default {font-size:.68rem}
+  .dashboard-toolbar .message-count {font-size:.68rem}
 }
 
 @media(max-width:400px){
-  .directory .list-cell {grid-template-columns:minmax(0,1fr)}
-  .directory .cell-actions {grid-column:1;grid-row:auto;margin:4px 0 0;justify-content:start}
-  .dashboard-toolbar > .approval-bell {justify-self:stretch}
-  .dashboard-toolbar .message-count {border:0;padding:0}
   .assignment-group thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .assignment-group tbody tr {display:grid}
   .assignment-group tbody :is(th,td) {display:block;width:100%;padding:8px 12px}
@@ -408,8 +463,9 @@ button[data-remove] {color:var(--danger)}
 .db-slot :is(.snapshot-tools,.alert-tools) form {display:grid;gap:10px;margin:0;min-width:0}
 .db-slot summary {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 16px;color:var(--ink);list-style:none;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-weight:600}
 .db-slot summary::-webkit-details-marker {display:none}
-.db-slot summary::after {content:"";width:8px;height:8px;flex:none;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-.db-slot details[open]>summary::after {transform:translateY(2px) rotate(225deg)}
+.db-slot summary::after {content:""}
+:is(.db-slot,.add-account) summary::after {width:8px;height:8px;flex:none;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+:is(.db-slot details,.add-account)[open]>summary::after {transform:translateY(2px) rotate(225deg)}
 .db-slot summary:hover {background:var(--soft)}
 .alert-tools small {display:block;margin-block:10px}
 .db-slot .alert-tools button {width:100%}

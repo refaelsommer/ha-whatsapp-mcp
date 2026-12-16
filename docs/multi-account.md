@@ -1,5 +1,13 @@
 # Single-app WhatsApp MCP migration
 
+## Mobile accounts
+
+At viewport widths up to 600 CSS pixels, open **Settings** with the gear. The toolbar highlights the default responder. **Queues** shows active queue and message counts, and the bell opens pending approvals. Search by account name, reference or status. Tap anywhere on an account row to open its details. The initial is decorative. Use the account reference to distinguish similar names. Wider screens retain **View account**.
+
+For an offline layout check, run `node tests/single_app/check_accounts_browser.mjs` with Playwright, then repeat with `WEBKIT=1`. Set `PYTHON` to the project interpreter and optionally set `SCREENSHOTS` to an output directory. The fixture uses fictional accounts and intercepts all requests.
+
+## Release history
+
 **0.0.266.** [Authenticated tool failures](agent-discovery.md#authenticated-tool-failures) and [checkpoint lookups](dot-automation-library.md#missing-or-inaccessible-automations).
 
 - [x] 2026-12-17 — Deployed [0.0.266](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/12) with an idle queue after [five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49919261576). Running version and empty queue verified. All 126 Grok and 113 Dot catalog names were covered by the synthetic matrix (127 and 119 including optional features). The matrix exercises the HTTP boundary with injected faults, not live execution of every operation.

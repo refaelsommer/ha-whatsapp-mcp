@@ -14,12 +14,12 @@ def account_status(state, tr):
     return f'<span class="{style}">{escape(tr(state))}</span>'
 
 
-def list_cell(title, *, details_html='', status_html='', actions_html=''):
+def list_cell(title, *, leading_html='', details_html='', status_html='', actions_html=''):
     """A titled result with optional metadata, state and controls in reading order."""
     body = f'<div class="cell-body"><strong><bdi>{escape(title)}</bdi></strong>{details_html}</div>'
     status = f'<div class="cell-state">{status_html}</div>' if status_html else ''
     actions = f'<div class="cell-actions">{actions_html}</div>' if actions_html else ''
-    return f'<article class="list-cell">{body}{status}{actions}</article>'
+    return f'<article class="list-cell">{leading_html}{body}{status}{actions}</article>'
 
 
 def hidden_input(name, value):
@@ -52,11 +52,19 @@ def post_button(action, label, fields, *, editor_html='', css_class=''):
             f'{submit_button(label, css_class)}</form>')
 
 
-def search(label, params, tr):
+def search(label, params, tr, *, compact=False):
     q = params.get('q','')
     hidden = hidden_inputs({k: params[k] for k in ('tab', 'list', 'view') if k in params})
-    return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
-            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label></form>')
+    caption = escape(tr(label))
+    hint = ''
+    if compact:
+        hint = f' placeholder="{caption}"'
+        caption = (f'<span class="search-caption">{caption}</span>'
+                   '<svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" '
+                   'stroke="currentColor" stroke-width="2" stroke-linecap="round">'
+                   '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>')
+    return (f'<form role="search" class="filter" method="get">{hidden}<label>{caption}'
+            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"{hint}></label></form>')
 
 
 def segmented_links(entries):

@@ -10,6 +10,18 @@ from dashboard_controls import dismiss_button, hidden_inputs, popover_button, su
 from responder import ResponderStatus, switch_unavailable
 
 
+def context_health_panel(accounts, tr):
+    from context_health import health
+    report = health(accounts)
+    slot, hours = None, 0
+    if report['state'] == 'ok':
+        with closing(accounts.connect()) as db:
+            db.execute('BEGIN')
+            slot = context_repository.backup_slot(db)
+            hours = context_repository.backup_hours(db, accounts.context_sync.service)
+    return sync_views.health_panel(report, slot, hours, tr)
+
+
 def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only=False):
     with closing(server.accounts.connect()) as db:
         db.execute('BEGIN')

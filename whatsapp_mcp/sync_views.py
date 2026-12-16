@@ -54,6 +54,45 @@ def timestamp(seconds):
     return f'<time dir="ltr" datetime="{date}">{date[:10]} {date[11:19]}&nbsp;UTC</time>'
 
 
+def health_panel(report, slot, hours, tr):
+    from context_handoff import LIMIT
+
+    def label(key):
+        return escape(tr('dashboard.db.' + key))
+
+    state = report['state']
+    if state != 'ok':
+        return f'<div class="db-report"><div class="db-state" data-state="{state}">{label(state)}</div></div>'
+
+    def metric(key, value):
+        return f'<div><dt>{label(key)}</dt><dd><bdi dir="ltr">{value}</bdi></dd></div>'
+
+    size = report['bytes']
+    elapsed = report['elapsed_ms']
+    stats = (metric('size', size_label(size)) + metric('messages', f'{report["messages"]:,}')
+             + metric('users', f'{report["users"]:,}') + metric('replies', f'{report["replies"]:,}')
+             + metric('chats', f'{report["chats"]:,}') + metric('recent', f'{report["recent"]:,}'))
+    notes = []
+    if size >= LIMIT:
+        notes.append(label('capacity'))
+    if report['bot'] == 'grok' and hours and slot and report['checked'] > slot[2] + hours * 3600:
+        notes.append(label('overdue'))
+    if not slot:
+        notes.append(label('no_snapshot'))
+    comparison = ''
+    if slot and slot[0] == report['bot']:
+        delta = size - slot[1]
+        sign = '+' if delta > 0 else '−' if delta < 0 else ''
+        comparison = f'<span>{label("difference")} <bdi dir="ltr">{sign}{size_label(abs(delta))}</bdi></span>'
+    latest = timestamp(report['latest']) if report['latest'] is not None else label('empty')
+    warnings = ''.join(f'<div class="db-state" data-state="warning">{note}</div>' for note in notes)
+    return (f'<div class="db-report"><div class="db-state" data-state="ok">{label("ok")}'
+            f' · <bdi dir="ltr">{elapsed:.1f} ms</bdi></div>{warnings}'
+            f'<dl class="db-metrics">{stats}</dl>{comparison}'
+            f'<span>{label("latest")} · {latest}</span>'
+            f'<small>{label("checked")} · {timestamp(report["checked"])}</small></div>')
+
+
 def schedule(model, slot, token, tr, hours, external, mode):
     state = model.schedule_status(hours,external,mode,slot)
     return (f'<form class="backup-schedule" method="post" action="context-interval">'
@@ -90,7 +129,10 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
         reason = tr(model.unavailable_reason(mode,external))
         action = (submit_button(tr('dashboard.back_up_now'),'open backup-unavailable',disabled_reason_id='backup-reason')
                   + f'<small id="backup-reason">{escape(reason)}</small>')
-    body = (f'<section class="db-slot"><strong>{icon}{tr("dashboard.sqlite_context_backup")}</strong>{summary}{action}'
+    body = (f'<section class="db-slot"><strong>{icon}{escape(tr("dashboard.db.title"))}</strong>'
+            f'<div class="db-live" data-error="{escape(tr("dashboard.db.error"))}">'
+            f'{escape(tr("dashboard.db.loading"))}</div>'
+            f'<strong class="db-snapshot">{escape(tr("dashboard.db.snapshot"))}</strong>{summary}{action}'
             f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
     if not phase:
         return body

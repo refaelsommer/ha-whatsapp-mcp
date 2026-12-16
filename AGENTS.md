@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.262.** Keep [snapshot retention and restore](docs/context-handoff.md#snapshot-retention-and-restore) in admin ingress. Test retention across restart, stale previews, permissions, cancellation, rollback and the protected safety copy using disposable databases only. Keep backup scheduling independent of retention. Never restore live context to test the UI. For [database alerts](docs/context-handoff.md#database-health-alerts), test the optional fixed local webhook with synthetic data. Preserve quiet hours, labeled test notifications and the aggregate-only payload.
+
 **0.0.261.** Keep [SQLite context health](docs/context-handoff.md#sqlite-context-health) admin-only, aggregate and read-only. Check managed, unavailable and changing selections. Never substitute snapshot statistics for live data or trigger a backup to refresh the card.
 
 Deploy ready, tested changes after confirming the exact release and an idle queue. Verify running status, notify Grok and Dot, and distinguish receipt from adoption. Preserve assignments and permissions.

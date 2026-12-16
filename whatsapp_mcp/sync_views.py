@@ -88,7 +88,7 @@ def health_panel(report, slot, hours, tr):
     warnings = ''.join(f'<div class="db-state" data-state="warning">{note}</div>' for note in notes)
     return (f'<div class="db-report"><div class="db-state" data-state="ok">{label("ok")}'
             f' · <bdi dir="ltr">{elapsed:.1f} ms</bdi></div>{warnings}'
-            f'<dl class="db-metrics">{stats}</dl>{comparison}'
+            f'<dl class="db-metrics">{stats}</dl><small>{label("counts")}</small>{comparison}'
             f'<span>{label("latest")} · {latest}</span>'
             f'<small>{label("checked")} · {timestamp(report["checked"])}</small></div>')
 
@@ -108,7 +108,7 @@ def schedule(model, slot, token, tr, hours, external, mode):
             f'<small role="status" class="save-feedback" data-saved="{tr("dashboard.interval_saved")}" data-failed="{tr("dashboard.reload_to_check_the_saved_interval")}"></small></form>')
 
 
-def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=None):
+def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=None, snapshots=''):
     sync, phase = model.state, model.phase
     if slot:
         source, size, stamp, *version = slot
@@ -133,7 +133,7 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
             f'<div class="db-live" data-error="{escape(tr("dashboard.db.error"))}">'
             f'{escape(tr("dashboard.db.loading"))}</div>'
             f'<strong class="db-snapshot">{escape(tr("dashboard.db.snapshot"))}</strong>{summary}{action}'
-            f'{schedule(model,slot,token,tr,hours,external,mode)}</section>')
+            f'{schedule(model,slot,token,tr,hours,external,mode)}{snapshots}</section>')
     if not phase:
         return body
     active = model.transferring

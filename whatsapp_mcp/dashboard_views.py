@@ -346,12 +346,64 @@ async function pollSync(){
 renderSync();
 setTimeout(pollSync,__POLL__);
 
+async function snapshotAction(form, panel, tools) {
+  const notice=tools.querySelector('.snapshot-notice');
+  const button=form.querySelector('button[type=submit],button:not([type])');
+  const action=form.getAttribute('action');
+  const dialog=form.closest('dialog');
+  const data=new URLSearchParams(new FormData(form));
+  panel.setAttribute('aria-busy','true');
+  notice.textContent='';
+  delete notice.dataset.error;
+  if (dialog) dialog.close();
+  button.disabled=true;
+  try {
+    const response=await fetch(form.action,{method:'POST',body:data});
+    if (!response.ok) {
+      if (response.status===409 && tools.dataset.failed) {
+        notice.dataset.error='1';
+        notice.textContent=tools.dataset.failed;
+        return;
+      }
+      throw new Error();
+    }
+    const text=await response.text();
+    if (action==='context-alert-test') {
+      if (!response.headers.get('content-type')?.startsWith('text/plain')) throw new Error();
+      notice.textContent=text;
+      return;
+    }
+    const doc=new DOMParser().parseFromString(text,'text/html');
+    if (action==='context-preview') {
+      const review=doc.querySelector('.restore-review');
+      if (!review) throw new Error();
+      localizeTimes(review);
+      tools.append(review);
+      review.addEventListener('close',()=>review.remove(),{once:true});
+      review.showModal();
+      return;
+    }
+    const fresh=doc.querySelector('.snapshot-tools');
+    if (!fresh) throw new Error();
+    localizeTimes(fresh);
+    tools.replaceWith(fresh);
+    if (action==='context-restore') resumeDatabase();
+  } catch {
+    notice.dataset.error='1';
+    notice.textContent=tools.dataset.error;
+  } finally {
+    panel.removeAttribute('aria-busy');
+    button.disabled=false;
+  }
+}
 document.addEventListener('submit', async event => {
   const form = event.target;
   const panel = form.closest('#responder-settings');
   if (!panel) return;
   event.preventDefault();
   if (panel.hasAttribute('aria-busy')) return;
+  const tools=form.closest('.snapshot-tools,.alert-tools');
+  if (tools) return snapshotAction(form,panel,tools);
   const dialog=form.querySelector('dialog.switch-confirm');
   if (dialog) {
     if (!dialog.open || !dialog.contains(event.submitter)) return;

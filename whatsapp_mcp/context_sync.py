@@ -5,7 +5,7 @@ import secrets
 import re
 import sqlite3
 
-
+import snapshot_history
 from automation_schema import tool, validate
 from responder_context import caller
 from context_handoff import HistoryScopeError, SCHEMA_VERSION, READABLE_SCHEMAS, snapshot_version, LIMIT
@@ -266,8 +266,9 @@ class Sync:
         if phase=='backup':
             if getattr(self.service,'managed_return',False) and db.execute('SELECT 1 FROM context_switch WHERE source<>target').fetchone():
                 db.execute('INSERT OR REPLACE INTO context_prior_slot SELECT * FROM context_slot')
-            db.execute("""INSERT OR REPLACE INTO context_slot SELECT 1,sid,source,bytes,digest,unixepoch()
-                          FROM context_switch""")
+            source, transferred = db.execute('SELECT source,transferred FROM context_switch').fetchone()
+            local = transferred == 0 and self.service and self.service.handles_phase(db, source, 'backup')
+            snapshot_history.publish(db, snapshot_history.policy_stamp(self.service) if local else None)
             if db.execute("""UPDATE context_switch SET phase='backed_up',updated=unixepoch(),
                     ticket=NULL WHERE source=target""").rowcount:
                 return
@@ -302,7 +303,12 @@ class Sync:
                 keep.add(s['sid'])
             if self.service:
                 self.service.cleanup(db,keep)
-            db.execute('DELETE FROM context_evidence WHERE sid NOT IN (SELECT sid FROM context_switch UNION SELECT sid FROM context_slot UNION SELECT sid FROM context_prior_slot)')
+            # Only exports live in the snapshot directory. Retaining their IDs in the
+            # managed reader directory would also retain stale, writable context files.
+            keep.update(r[0] for r in db.execute('SELECT sid FROM context_snapshots'))
+            db.execute('''DELETE FROM context_evidence WHERE sid NOT IN
+                (SELECT sid FROM context_switch UNION SELECT sid FROM context_slot
+                 UNION SELECT sid FROM context_prior_slot UNION SELECT sid FROM context_snapshots)''')
             for path in self.root.iterdir():
                 if path.name not in keep and len(path.name)==64:
                     path.unlink(missing_ok=True)

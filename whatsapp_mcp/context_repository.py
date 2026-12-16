@@ -2,6 +2,8 @@
 from contextlib import closing
 import secrets
 
+import snapshot_history
+
 from runtime_config import CONTEXT_PHASE_SECONDS, MAX_BACKUP_HOURS
 
 ACTIVE = ('backup','restore','verify')
@@ -35,6 +37,7 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS context_host_selection(
         bot TEXT PRIMARY KEY,sid TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS context_active(bot TEXT PRIMARY KEY,sid TEXT,policy TEXT)""")
+    snapshot_history.install(db)
 
 
 def current(db):
@@ -171,6 +174,15 @@ def cancel(accounts,sid):
         stop(db,'Cancelled','cancelled')
 
 
+def request_pending(db):
+    return db.execute("""SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON d.automation=r.key
+                     WHERE r.epoch=d.epoch AND r.expires>unixepoch()
+                     UNION ALL SELECT 1 FROM deleting
+                     UNION ALL SELECT 1 FROM invocation_queue WHERE deadline>unixepoch()
+                     UNION ALL SELECT 1 FROM member_invocations WHERE expires>unixepoch()
+                     AND state IN ('pending','preparing','dispatching') LIMIT 1""").fetchone() is not None
+
+
 def start(db,source,target,revision):
     if controls_locked(db):
         raise ValueError('Switch already in progress')
@@ -178,12 +190,7 @@ def start(db,source,target,revision):
     if effective_owner(db,RESPONDER,source)!=source or effective_owner(db,RESPONDER,target)!=target:
         from responder import FormError
         raise FormError('Direct responder is pinned. No assignments changed.')
-    if db.execute("""SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON d.automation=r.key
-                     WHERE r.epoch=d.epoch AND r.expires>unixepoch()
-                     UNION ALL SELECT 1 FROM deleting
-                     UNION ALL SELECT 1 FROM invocation_queue WHERE deadline>unixepoch()
-                     UNION ALL SELECT 1 FROM member_invocations WHERE expires>unixepoch()
-                     AND state IN ('pending','preparing','dispatching') LIMIT 1""").fetchone():
+    if request_pending(db):
         from responder import FormError
         raise FormError('Wait for active requests to finish.')
     db.execute("""INSERT OR REPLACE INTO context_switch VALUES

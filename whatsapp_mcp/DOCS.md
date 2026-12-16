@@ -1,5 +1,9 @@
 # WhatsApp MCP dashboard
 
+**0.0.262.** [Keep and restore SQLite snapshots](../docs/context-handoff.md#snapshot-retention-and-restore) in **Settings → WhatsApp responder → SQLite context**. Choose 1–30 copies. With a 24-hour interval, 5 keeps the five most recent successful backups, including manual ones. Review the selected snapshot and the impact on stored messages before confirming. Restoring changes only managed responder context. The rolling 24-hour total includes stored user messages and assistant replies.
+
+**Database alerts.** Configure [the local webhook](../docs/context-handoff.md#database-health-alerts) with the optional password field `context_alert_webhook`. Enter only the 64-character lowercase hexadecimal ID. Background checks run every 15 minutes when configured. **Send test notification** sends a labeled alert. Both tests and issues are critical from 08:00 until 22:00 Israel time and noncritical overnight.
+
 **0.0.261.** In **Settings → WhatsApp responder → SQLite context**, [live health and usage](../docs/context-handoff.md#sqlite-context-health) refresh every 30 seconds while visible. The check time measures a local database probe. **Verified snapshot** has its own size and timestamp. A snapshot can be older than the last saved message.
 
 **0.0.260.** [Worker read initialization](../docs/agent-discovery.md#worker-read-initialization) distinguishes WORKER_READ_UNAVAILABLE from a login failure. Keep checkpoints unchanged on failed reads.

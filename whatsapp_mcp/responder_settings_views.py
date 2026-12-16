@@ -6,6 +6,8 @@ import assignments
 import context_repository
 import sync_view_model
 import sync_views
+import snapshot_history
+import dashboard_snapshots
 from dashboard_controls import dismiss_button, hidden_inputs, popover_button, submit_button
 from responder import ResponderStatus, switch_unavailable
 
@@ -31,15 +33,19 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         slot = context_repository.backup_slot(db) if enabled else None
         service = getattr(getattr(server.accounts,'context_sync',None),'service',None)
         hours = context_repository.backup_hours(db,service) if enabled else 0
+        snapshots = dashboard_snapshots.render(snapshot_history.entries(db), snapshot_history.limit(db),
+            server.form_token, tr, context_repository.controls_locked(db)) if enabled else ''
+        if enabled:
+            snapshots += dashboard_snapshots.alert_controls(server, tr)
         external = bool(service and 'grok' not in service.managed)
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
-    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot, hours, external, switch_unavailable(server.accounts))
+    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot, hours, external, switch_unavailable(server.accounts), snapshots)
     if responder_only or state is None:
         return responder
     return responder + assignment_panel(state, server.form_token, tr, 'assignments' in expanded)
 
 
-def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None, hours=0, external=False, unavailable=None):
+def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None, hours=0, external=False, unavailable=None, snapshots=''):
     mode, configured, accepted = status.mode, status.configured, status.accepted
     model = sync_view_model.SyncViewModel(sync or {})
     locked = model.locked
@@ -47,7 +53,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded, en
     choices = sync_views.selector(mode if blocked else model.selection(selected,mode),locked or bool(blocked),tr)
     stamp = model.dashboard_stamp(form_token) if enabled else ''
     backup = status.review_stamp if external and accepted and mode=='grok' and not locked else None
-    card = sync_views.card(model,slot,form_token,tr,hours,external,mode,backup) if enabled else ''
+    card = sync_views.card(model,slot,form_token,tr,hours,external,mode,backup,snapshots) if enabled else ''
     active = sync_view_model.LABELS[mode]
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)

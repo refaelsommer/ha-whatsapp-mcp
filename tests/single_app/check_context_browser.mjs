@@ -11,9 +11,13 @@ try {
     const page=await browser.newPage({viewport:{width,height:1200},colorScheme:width===360?'dark':'light'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    let state='ok';
+    let state='ok',restores=0,tests=0;
     await page.route('**/*',route=>{
       const path=new URL(route.request().url()).pathname;
+      if(path==='/context-preview') return route.fulfill({contentType:'text/html',body:f.review});
+      if(path==='/context-retention') return route.fulfill({contentType:'text/html',body:f.saved});
+      if(path==='/context-restore') {restores++;return route.fulfill({status:409});}
+      if(path==='/context-alert-test') {tests++;return route.fulfill({contentType:'text/plain',body:'OK'});}
       if(path==='/settings') return route.fulfill({contentType:'text/html',body:f.page});
       if(path==='/context-health') return route.fulfill({contentType:'text/html',body:f[state]});
       return route.fulfill({status:204});
@@ -22,12 +26,36 @@ try {
     const card=page.locator('.db-slot');
     await card.locator('.db-metrics').waitFor({timeout:4000});
     assert.equal(await card.locator('dd').count(),6);
+    const recent=card.locator('.db-metrics > div').filter({hasText:lang==='en'?'Messages in the last 24 hours':'הודעות ב־24 השעות האחרונות'});
+    assert.equal(await recent.locator('dd').innerText({timeout:3000}),'73');
     assert.match(await card.innerText(),/1,248/);
     assert.match(await card.innerText(),/\+40.0 KiB/);
     assert.deepEqual(await card.evaluate(el=>[el,...el.querySelectorAll('dt,dd,button,.db-state,.backup-row')]
       .filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.tagName)),[]);
+    await page.locator('.snapshot-history summary').click();
     if(process.env.SCREENSHOTS) await card.screenshot({path:process.env.SCREENSHOTS+'/'+lang+width+'.png'});
     await page.locator('#backup-hours').fill('12');
+    await page.locator('.alert-tools button').click();
+    await page.locator('.alert-tools .snapshot-notice:not(:empty)').waitFor({timeout:3000});
+    assert.equal(tests,1);
+    const preview=page.locator('[action="context-preview"] button');
+    await preview.click();
+    const dialog=page.locator('.restore-review[open]');
+    await dialog.waitFor({timeout:3000});
+    assert.equal(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+    if(process.env.SCREENSHOTS) await dialog.screenshot({path:process.env.SCREENSHOTS+'/review'+lang+width+'.png'});
+    await dialog.locator('[data-dismiss]').click();
+    assert.equal(restores,0);
+    await preview.click();
+    await dialog.locator('button.remove').click();
+    assert.equal(restores,0);
+    await dialog.locator('input[type=checkbox]').check();
+    await dialog.locator('button.remove').click();
+    await page.locator('.snapshot-notice[data-error]').waitFor({timeout:3000});
+    assert.equal(restores,1);
+    await page.locator('#snapshot-limit').fill('4');
+    await page.locator('[action="context-retention"] button').click();
+    await page.locator('#snapshot-limit[value="4"]').waitFor({timeout:3000});
     state='invalid';
     await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     await card.locator('[data-state=invalid]').waitFor({timeout:4000});

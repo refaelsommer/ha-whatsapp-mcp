@@ -1,3 +1,10 @@
+## 0.0.262
+
+- Enable optional background health checks and a labeled notification test through a local Home Assistant webhook.
+- Choose how many verified SQLite snapshots to keep. The default is one. The backup interval stays independent.
+- Preview changes to managed responder history before confirming a restore. Keep a separate pre-restore safety copy.
+- Clarify English and Hebrew SQLite labels. The rolling 24-hour count includes stored user messages and assistant replies.
+
 ## 0.0.261
 
 - Show live managed SQLite storage, chats, saved messages, 24-hour activity, check time and health issues separately from the verified snapshot. Keep existing manual and scheduled backups.

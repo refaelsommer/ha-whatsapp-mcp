@@ -140,6 +140,7 @@ def run_services(root, storage, options, services, lifecycle):
     workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)
                                        for ref,profile in profiles.items()}
     server.signal_lists = lists
+    server.context_alerts = services.context_alerts(options)
     cloud = None
     tunnel = None
     if options.get("shared_tunnel_enabled") and not options.get("shared_cloud_enabled"):
@@ -238,6 +239,8 @@ def run_services(root, storage, options, services, lifecycle):
     if cloud:
         if getattr(accounts, 'context_sync', None):
             lifecycle.monitor(accounts.context_sync.monitor, profiles, stop)
+            if server.context_alerts.enabled:
+                lifecycle.monitor(server.context_alerts.monitor, stop)
         start_cloud_monitors(lifecycle, services, catalog, members)
     from drive_admin import listen
     lifecycle.monitor(listen, stop)

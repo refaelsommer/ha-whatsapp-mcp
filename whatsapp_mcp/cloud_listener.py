@@ -41,6 +41,8 @@ def read_failure_hint(params, detail=None):
         return hint + ' ' + translate('responder.inline_size', locale)
     if code == 'VIDEO_SOURCE_UNAVAILABLE':
         return hint + ' ' + translate('responder.video_source', locale)
+    if code == 'AUDIO_SOURCE_UNAVAILABLE':
+        return hint + ' ' + translate('responder.audio_binding', locale)
     return hint
 
 

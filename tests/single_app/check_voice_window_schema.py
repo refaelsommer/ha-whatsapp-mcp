@@ -81,6 +81,21 @@ class VoiceWindowSchema(TestCase):
                      dict(text='Bot, what time?'),dict(text="Bot do not transcribe"),dict(text='Other transcribe')):
             self.assertFalse(paired_audio.video_command(dict(row, **edit), ['Bot']))
 
+    def test_summary_requires_owner_reply_command(self):
+        from cloud_listener import read_failure_hint
+        for command in ('סכם', 'תסכמי לי', 'תן לי תקציר', 'אפשר סיכום קצר', 'תוכל לסכם',
+                        'summarise', 'could you please summarize this'):
+            row = dict(text='Bot, ' + command, from_me=True, reply_to='video')
+            self.assertTrue(paired_audio.video_command(row, ['Bot']), command)
+            self.assertFalse(paired_audio.video_command(dict(row, from_me=False), ['Bot']))
+        for text in ('Bot, do not summarize', 'Bot, אל תסכם', 'Other summarize', 'Bot summaryless',
+                     'Bot, describe this', 'Bot סיכום הפגישה נשלח'):
+            self.assertFalse(paired_audio.video_command(dict(row, text=text), ['Bot']), text)
+        for language, word in [('en', 'summarize'), ('he', 'סכם')]:
+            hint = read_failure_hint(dict(name='person_a__get_invocation_audio', arguments=dict(language=language)),
+                                     dict(error_code='AUDIO_SOURCE_UNAVAILABLE'))
+            self.assertIn(word, hint)
+
     def test_video_reselection_and_no_ha_recognition(self):
         for kind, source, mid in (
                 ('new', dict(video_command=True,reply_to=dict(status='available', media_type='video', message_id='quoted')), 'quoted'),

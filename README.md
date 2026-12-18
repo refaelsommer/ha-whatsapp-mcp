@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.268.** Reply directly to a video with the configured name and “summarize this video” or “סכם את הסרטון” to request a [summary of its speech](docs/voice-progress.md#explicit-requests) on a supported local responder.
+
 **0.0.267.** The [mobile accounts screen](docs/multi-account.md#mobile-accounts) has a compact toolbar, searchable account rows and a settings gear. Tap anywhere on a row to open that account.
 
 **0.0.266.** [Tool failures](docs/agent-discovery.md#authenticated-tool-failures) now distinguish a rejected operation from sign-in problems. If a checkpoint is unavailable, preserve saved progress and stop the affected run.

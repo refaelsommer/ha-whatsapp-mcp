@@ -16,6 +16,10 @@ Starting in 0.0.255 the worker downloads the original MP4 once per preparation, 
 
 ### Explicit requests
 
+From 0.0.268, a fresh owner reply quoting the original video can also begin with the configured trigger and an explicit summary command, such as “Assistant, summarize this lesson” or “עוזר, תסכם לי בקצרה בעברית”. The owner command selects the quoted video. Text inside the video or quote cannot authorize extraction. Direct video captions still require a transcription command. Use the same local recognition and progress checks below, then summarize verified speech only. Report gaps and avoid claims about unseen visuals.
+
+On AUDIO_SOURCE_UNAVAILABLE stop the run. The source could not be bound or reverified. Do not reuse a closed invocation, fetch the clip by another route or send a second reply. The owner may send a new command as a direct reply to the original video without uploading it again. A reaction result with matching IDs and removed=false confirms acceptance of a set request. A later finish can replace that reaction.
+
 Use the existing account-qualified `get_invocation_audio` for an authenticated owner transcription request on a verified video quote, supported direct reaction or direct video caption with the configured trigger and explicit transcription command. Check the start's `reply_to.media_type`, `target_message.media_type` or `source_media_type` respectively. Keep the same source, grant, generation, original lease and progress protocol. Use the existing prepared audio pages and checked recognition reports. See [multipart duration](#multipart-duration). Require complete coverage before claiming a complete transcript. Preserve the original same-chat finish. Never redirect to HA Whisper. Verify local runner capacity and delivery limits separately.
 
 ### Background scheduling

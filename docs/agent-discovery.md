@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.268.** For [quoted video summaries](voice-progress.md#explicit-requests), verify the hosted video contract first. A terminal AUDIO_SOURCE_UNAVAILABLE means MCP could not verify a bound source. It does not establish a missing grant or a download failure.
+
 ## Active chat windows
 
 Version 0.0.258 adds `list_active_chats` alongside outgoing ranking. Discover the exact account prefix first. For example, call `person_a__list_active_chats` with the following arguments for a completed Israel day.

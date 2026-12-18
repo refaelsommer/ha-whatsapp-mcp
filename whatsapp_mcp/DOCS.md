@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.268.** For a spoken summary, reply to the original MP4 with the configured name followed by “summarize this video” or “סכם את הסרטון”. See [video speech](../docs/voice-progress.md#explicit-requests) for responder requirements.
+
 **0.0.267.** On [mobile](../docs/multi-account.md#mobile-accounts), tap an account row to open it. Use the gear for **Settings**, the bell for approvals and **Queues** for waiting messages.
 
 **0.0.264.** If an [automation lookup](../docs/dot-automation-library.md#missing-or-inaccessible-automations) returns `not_found`, check the key in **Automation backups** and verify the current account binding. This result alone requires no new sign-in.

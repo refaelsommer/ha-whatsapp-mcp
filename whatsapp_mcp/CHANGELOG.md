@@ -1,3 +1,7 @@
+## 0.0.268
+
+- Recognize explicit Hebrew and English summary requests when an owner replies to a video. Explain unavailable source verification without retrying. Direct video captions still require transcription commands.
+
 ## 0.0.267
 
 - Tap an account row to open it on phones. The compact toolbar shows the default responder, queue counts and approvals together. The desktop layout stays the same.

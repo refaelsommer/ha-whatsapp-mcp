@@ -1,3 +1,7 @@
+## 0.0.269
+
+- Added opt-in JSON image output for inline JPEG and PNG attachments. Native image responses, media limits and permissions are unchanged.
+
 ## 0.0.268
 
 - Recognize explicit Hebrew and English summary requests when an owner replies to a video. Explain unavailable source verification without retrying. Direct video captions still require transcription commands.

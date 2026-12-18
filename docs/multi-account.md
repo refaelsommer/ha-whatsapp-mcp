@@ -8,6 +8,8 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+**0.0.269.** [JSON image retrieval](message-fidelity.md#read-a-quoted-photo) passed both account paths with a 93,779-byte synthetic JPEG through the HTTP listener and Grok wrapper. A hosted private image was not tested.
+
 - [x] 2026-12-18 — Deployed [0.0.268](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/14) after [all five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50254146881). Merge `8d975cb1` matches the tested app tree at `c743395b`. Supervisor reported started, queues idle before and after, options and assignment unchanged. [Quoted video summaries](voice-progress.md#explicit-requests) passed simulated owner selection, local transfer and report checks. Live delivery remains unverified.
 - [x] Verified compatible schedule readers and paired backups. The active responder adopted quoted summaries. The standby responder has conditional instructions only and remains paused. Its hosted catalog lacks video-aware discovery. A summary from an existing website transcript does not verify video recognition.
 - [x] 2026-12-18 — The active responder confirmed the [fresh claim](dot-automation-library.md) correction on the next normal family schedule run. It acquired the lease, read the checkpoint and released the lease without retries. No schedule change was needed.

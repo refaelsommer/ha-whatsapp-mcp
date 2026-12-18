@@ -53,13 +53,15 @@ def shared_schemas(allowed_tools, writes):
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
         shared_tools.append(schema(CHAT_MEDIA,
             'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
-            'Returns inline audio for a voice note, image or embedded file. MP4 video up to 800 MiB returns sampled JPEG frames and metadata, plus original only up to 1 MiB. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
+            'Defaults to native audio, image or embedded file. For inline JPEG/PNG use image_output=base64 alone for JSON text and structuredContent (base64, mime_type, bytes, sha256). No paging for images. '
+            'MP4 video up to 800 MiB returns sampled JPEG frames and metadata, plus original only up to 1 MiB. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
             'Use audio_output=base64 for original audio up to 800 MiB or video_audio for only the Ogg audio of an MP4 up to 800 MiB and 45 minutes (source_kind=video, duration_ms). '
             'For either use byte_offset=0 and byte_limit=5242880 (default and maximum). '
             'On AUDIO_PREPARING wait retry_after_seconds and repeat the same read. Follow next_byte_offset until complete. '
             'Decode structuredContent.base64 privately and verify byte_count, chunk_sha256, total bytes and sha256. '
             'Idle expiry 120s. Retrieval does not transcribe.',
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
+                                        image_output=dict(type='string',enum=['base64']),
                                         audio_output=dict(type='string',enum=['native','base64','video_audio']), **PAGE_FIELDS)))
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
     shared_tools.append(schema(PROFILE_PICTURE, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',

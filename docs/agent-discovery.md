@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.269.** On the existing approved chat media tool, [image_output=base64](message-fidelity.md#read-a-quoted-photo) returns inline JPEG/PNG bytes in JSON for clients that hide native images.
+
 **0.0.268.** For [quoted video summaries](voice-progress.md#explicit-requests), verify the hosted video contract first. A terminal AUDIO_SOURCE_UNAVAILABLE means MCP could not verify a bound source. It does not establish a missing grant or a download failure.
 
 ## Active chat windows

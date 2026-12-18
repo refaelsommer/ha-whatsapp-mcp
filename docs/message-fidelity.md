@@ -1,5 +1,20 @@
 # Message fidelity for Dot
 
+## Read a quoted photo
+
+On 0.0.269, use the correct account's `get_approved_chat_media` under current standing Read or Write. Match the verified alias and original quoted attachment's `reply_to.message_id`. Never substitute the command ID, event reference or another chat. A client that can see native images can keep using the default and read the image block after the text label.
+
+For text-only clients, request JSON directly. For example, call `person_a__get_approved_chat_media` with fictional values:
+
+```json
+{"alias":"CHAT_0123456789abcdef0123456789abcdef","message_id":"original-photo-id","image_output":"base64"}
+```
+
+On a verified 0.0.269 server with an older cached catalog, replace `image_output` with `audio_output` for a known image. Choose one option before calling. Omit both paging fields. The existing worker response limit of 2 MiB, including encoded data and envelope, still applies. This is an inline read without a public URL or persistent copy.
+
+Parse `structuredContent` or the matching JSON text block. Require `mime_type` of `image/jpeg` or `image/png`, decode `base64` privately, verify `bytes` and `sha256`, and open the image using an authorized local viewer. Do not log the data or put it in messages, checkpoints or backups. Remove transient files immediately. If the client truncates JSON, the read fails, verification fails or only a label arrives, stop without guessing what the image shows. Never replay a finished invocation or send a follow-up without fresh authority.
+
+
 **0.0.256.** [Terminal transcription notices](voice-progress.md#terminal-transcription-notices) require current authority and a compatible hosted schema. Leave the original job in control on duplicate starts.
 
 **0.0.255.** [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.

@@ -60,8 +60,8 @@ class InvocationVideo(TestCase):
         return self.runtime.call_tool('person_a__get_invocation_audio',
                                       dict(self.fence, progress_action=action, **fields))
 
-    def positive(self, origin):
-        start = self.start(origin)
+    def positive(self, origin, **options):
+        start = self.start(origin, **options)
         if origin == 'caption':
             self.assertEqual(start['source_media_type'],'video')
             self.assertNotIn('source_video_id',start)
@@ -83,6 +83,23 @@ class InvocationVideo(TestCase):
 
     def test_quote(self):
         self.positive('quote')
+
+    def test_quoted_lesson_summary(self):
+        self.positive('quote', prompt='Assistant, תסכם לי בקצרה בעברית את השיעור')
+
+    def test_quoted_video_summary(self):
+        self.positive('quote', prompt='Assistant, please summarize this video')
+
+    def test_summary_cannot_select_direct_caption(self):
+        self.start('caption', prompt='Assistant, summarize this')
+        self.assertTrue(self.get('read')['isError'])
+
+    def test_summary_cannot_change_quote(self):
+        self.start('quote', prompt='Assistant, סכם בבקשה')
+        self.row['reply_to'] = 'other'
+        with patch('voice_audio.prepare') as prepare:
+            self.assertEqual(self.get('read')['structuredContent']['error_code'], 'AUDIO_SOURCE_UNAVAILABLE')
+            prepare.assert_not_called()
 
     def test_caption(self):
         self.positive('caption')

@@ -39,7 +39,8 @@ def progress_schema(common):
 
 def direct_schema(common):
     entry = tool(DIRECT_TOOL,
-        'Retrieve owner quote or direct reaction audio/video, or a direct video with an explicit transcription '
+        'Retrieve owner quoted audio, quoted video with an explicit transcription or summary request, '
+        'direct reaction audio/video, or a direct video with an explicit transcription '
         'caption (source_media_type=video). MP4 up to 45 minutes and 800 MiB. Only playable Ogg/Opus '
         'audio is returned for local recognition. NO_AUDIO_STREAM is terminal. '
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
@@ -100,9 +101,22 @@ def video_command(row, names):
     for name in sorted((n.strip() for n in names if n.strip()), key=len, reverse=True):
         if text[:len(name)].casefold() == name.casefold() and not text[len(name):len(name)+1].isalnum():
             command = text[len(name):].lstrip(' ,:.-!?،\t\r\n')
-            return bool(re.match(r'(?:(?:please|בבקשה|נא)[,\s]+)?(?:transcribe|תמלל[וי]?|תתמלל[וי]?|לתמלל|תמלול)\b',
-                                 command, re.I))
+            command = re.sub(r'^(?:please|בבקשה|נא)[,\s]+', '', command, flags=re.I)
+            if re.match(r'(?:transcribe|תמלל[וי]?|תתמלל[וי]?|לתמלל|תמלול)\b', command, re.I):
+                return True
+            # Summary intent applies only to replies. _selection separately verifies
+            # the available video target and binds its exact ID on every read.
+            return bool(row.get('reply_to') and QUOTED_SUMMARY.match(command))
     return False
+
+
+QUOTED_SUMMARY = re.compile(
+    r'(?:(?:(?:can|could|would) you (?:please )?)?(?:summari[sz]e|give me a (?:short |brief )?summary)'
+    r'|(?:(?:אפשר|תוכל[י]?|את[ה]? יכול[ה]?)\s+(?:בבקשה\s+)?)?'
+    r'(?:ת?סכ(?:ם|מי|מו)|לסכם|(?:תן|תני|תעשה|תעשי|תכין|תכיני)\s+(?:לי\s+)?(?:סיכום|תקציר)'
+    r'|(?:סיכום|תקציר)(?=\s+(?:קצר|של|בבקשה|בעברית)\b|[.!?]?$)))\b',
+    re.I,
+)
 
 
 def _selection(verified, event_ref, kind):

@@ -8,6 +8,8 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-18 — Verified the paused Dot responder and its matching MCP backup for [simple owner text replies](dot-operating-guide.md#simple-owner-text-replies). Ten offline eligibility cases and 22 invocation provider tests passed. The active responder and permissions stayed unchanged. Live latency remains unmeasured.
+
 **0.0.267.** [Mobile accounts](#mobile-accounts) uses a compact toolbar and full-row account links.
 
 - [x] 2026-12-17 — Deployed [0.0.267](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/13) after [all five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49928130088). Verified the app started, the queue was idle before and after, and the dashboard returned HTTP 200 with the tested stylesheet and new markup.

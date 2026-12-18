@@ -44,6 +44,8 @@ Stop any dependent operation. If authorized, check the exact key with `automatio
 | `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. The general automation lease is distinct from an owner invocation. For an accepted chat use its returned `lease_expires` (UTC seconds), epoch and lane checkpoint. Renewal cannot extend source freshness. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
 | `automation_action` | Under the current lease, reserve a deterministic action key before dispatch. Only a new reservation returns `may_execute:true`. Repeated keys remain suppressed after restart. Record completion evidence or uncertainty. A pending reservation blocks another reservation for that automation until reconciled. |
 
+A fresh scheduled claim always supplies `epoch: 0`. Never substitute the assignment revision, definition revision, checkpoint revision or a prior run’s epoch. A fresh token with a nonzero epoch yields `Lease unavailable` even on an idle key. The same error with epoch zero can indicate an active holder. Preserve the checkpoint and stop that attempt. Never force release, guess another epoch or replay a skipped run.
+
 On the maintenance branch, invalid journal argument types and out-of-range epoch or revision numbers return an invalid-arguments response before HA opens the journal transaction. Correct the indicated field and use the existing lease for subsequent authorized work.
 
 ### Definition and checkpoint

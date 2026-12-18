@@ -8,7 +8,7 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
-**0.0.268.** [Quoted video summaries](voice-progress.md#explicit-requests) passed simulated owner selection, local transfer and report checks. Live delivery remains unverified.
+- [x] 2026-12-18 — Deployed [0.0.268](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/14) after [all five checks passed](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50254146881). Merge `8d975cb1` matches the tested app tree at `c743395b`. Supervisor reported started, queues idle before and after, options and assignment unchanged. [Quoted video summaries](voice-progress.md#explicit-requests) passed simulated owner selection, local transfer and report checks. Live delivery remains unverified.
 
 - [x] 2026-12-18 — Verified the paused Dot responder and its matching MCP backup for [simple owner text replies](dot-operating-guide.md#simple-owner-text-replies). Ten offline eligibility cases and 22 invocation provider tests passed. The active responder and permissions stayed unchanged. Live latency remains unmeasured.
 

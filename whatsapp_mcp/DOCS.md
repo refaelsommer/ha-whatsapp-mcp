@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.269.** If your client only shows an image size, use [JSON image retrieval](../docs/message-fidelity.md#read-a-quoted-photo) with the original attachment ID.
+
 **0.0.268.** For a spoken summary, reply to the original MP4 with the configured name followed by “summarize this video” or “סכם את הסרטון”. See [video speech](../docs/voice-progress.md#explicit-requests) for responder requirements.
 
 **0.0.267.** On [mobile](../docs/multi-account.md#mobile-accounts), tap an account row to open it. Use the gear for **Settings**, the bell for approvals and **Queues** for waiting messages.

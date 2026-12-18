@@ -6,7 +6,7 @@ import time
 from accounts import account_is_current
 from chat_alias import ALIAS
 from chat_registration import blocked_read
-from chat_payloads import MAX_MESSAGE_ID_LENGTH, result, validate_native_fields
+from chat_payloads import MAX_MESSAGE_ID_LENGTH, image_result, result, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
@@ -108,10 +108,13 @@ class ApprovedChatReads:
             output = args.get('audio_output', 'native')
             offset, limit = args.get('byte_offset', 0), args.get('byte_limit', PAGE_BYTES)
             legacy = 'byte_offset' not in args and 'byte_limit' not in args
+            image_only = 'image_output' in args
+            if image_only and (args['image_output'] != 'base64' or 'audio_output' in args or not legacy):
+                raise ValueError('Invalid attachment request')
             if (type(offset) is not int or not 0 <= offset < MAX_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
                     or (not legacy and output == 'native')
-                    or set(args) - {'alias', 'message_id', 'audio_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
+                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
@@ -132,11 +135,17 @@ class ApprovedChatReads:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            if image_only and kind != 'image':
+                return result(dict(error_code='IMAGE_FORMAT_UNSUPPORTED',
+                                   reason='The selected attachment is not an image. Check the quoted message ID.'), True)
+            # Older hosted catalogs only expose audio_output. Never interpret a
+            # paged audio read as an image request.
+            as_image = kind == 'image' and legacy and (image_only or output == 'base64')
             if output == 'video_audio':
                 if kind != 'video':
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'), True)
                 response = self.audio.read(worker, client, jid, mid, offset, limit, False, video=True)
-            elif output == 'base64':
+            elif output == 'base64' and not as_image:
                 if kind not in ('audio', 'document'):
                     return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)
                 response = self.audio.read(worker, client, jid, mid, offset, limit, legacy)
@@ -145,9 +154,11 @@ class ApprovedChatReads:
             else:
                 endpoint = client.endpoint(self.ref, {operation})
                 try:
-                    response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
+                    response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output='native'))
                 except InlineMediaTooLarge:
                     response = result(dict(error_code='MEDIA_INLINE_TOO_LARGE', limit_bytes=MAX_RESPONSE_BYTES), True)
+            if as_image:
+                response = image_result(response)
             if self.archive(visibility) != kind:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
         else:

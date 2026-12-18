@@ -1,5 +1,6 @@
 """Field and size contract for account-scoped WhatsApp messages."""
 import base64
+import hashlib
 import json
 import re
 
@@ -13,6 +14,32 @@ IMAGE_SIGNATURES = {'image/jpeg': b'\xff\xd8\xff', 'image/png': b'\x89PNG\r\n\x1
 
 def result(value, error=False):
     return dict(isError=error, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
+
+
+def image_result(response):
+    """Project one native image for clients that expose only JSON text."""
+    if response.get('isError'):
+        return response
+    blocks = response.get('content')
+    images = [b for b in (blocks if isinstance(blocks, list) else [])
+              if isinstance(b, dict) and b.get('type') == 'image']
+    if len(images) != 1:
+        return result(dict(error_code='IMAGE_CONTENT_UNAVAILABLE',
+                           reason='Expected one image block. Stop and verify the original attachment ID.'), True)
+    mime = images[0].get('mimeType')
+    encoded = images[0].get('data')
+    if not isinstance(mime, str) or mime not in IMAGE_SIGNATURES:
+        return result(dict(error_code='IMAGE_FORMAT_UNSUPPORTED',
+                           reason='Only inline JPEG and PNG images support Base64 output. Check the media type.'), True)
+    try:
+        raw = base64.b64decode(encoded, validate=True) if isinstance(encoded, str) else b''
+    except ValueError:
+        raw = b''
+    if not raw.startswith(IMAGE_SIGNATURES[mime]) or base64.b64encode(raw).decode('ascii') != encoded:
+        return result(dict(error_code='IMAGE_CONTENT_INVALID',
+                           reason='Image data or MIME signature is invalid. Discard the image and stop.'), True)
+    return result(dict(mime_type=mime, bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(),
+                       base64=encoded))
 
 
 # Fields accepted by the account worker for dashboard-authorized calls. Drive

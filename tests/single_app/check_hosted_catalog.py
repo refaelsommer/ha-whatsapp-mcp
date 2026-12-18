@@ -1169,6 +1169,84 @@ class HostedCatalog(unittest.TestCase):
                 chat_permissions.set_account_role(self.accounts, ref, ref, 'individual')
         self.assertEqual(worker.call_count, 3)
 
+    def test_image_json_survives_text_only_host(self):
+        from cloud_listener import CloudServer
+        from http.client import HTTPConnection
+        from threading import Thread
+        # 16x16 blue JPEG with two legal comment segments to match a phone photo size.
+        jpg = base64.b64decode(
+            '/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAxAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgI'
+            'CAcHBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEwAAQEAAAAAAAAAAAAAAAAAAAAHAQEBAAAAAAAAAAAAAAAAAA'
+            'AFBxABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIABAAEAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AI4Av4p//9k=')
+        def comment(n):
+            return b'\xff\xfe' + (n+2).to_bytes(2,'big') + b'x'*n
+        raw = jpg[:2] + comment(46000) + comment(93779-len(jpg)-46008) + jpg[2:]
+        self.assertEqual(len(raw), 93779)
+        image = dict(type='image', mimeType='image/jpeg', data=base64.b64encode(raw).decode())
+        native = dict(content=[dict(type='text',text='image, image/jpeg, 93779 bytes'), image])
+        token = 'a'*40
+        with CloudServer(0,token,self.runtime) as server:
+            thread = Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            try:
+                for ref, prefix in [('person-a','person_a__'), ('person-b','person_b__')]:
+                    name = prefix+'get_approved_chat_media'
+                    self.assertIn('image_output', self.schema[name]['inputSchema']['properties'])
+                    alias = self.invoke(prefix+'resolve_chat_by_name',name='Fixture')['alias']
+                    self.archives[ref].execute("UPDATE messages SET media_type='image' WHERE message_id='source'")
+                    args = dict(alias=alias,message_id='source')
+                    chat_permissions.set_account_role(self.accounts,ref,ref,'read')
+                    with patch.object(WorkerTextClient,'request',return_value=native) as worker:
+                        self.assertEqual(self.runtime.call_tool(name,args)['content'],native['content'])
+                        for field in ('image_output','audio_output'):
+                            params = dict(name=name,arguments=dict(args,**{field:'base64'}))
+                            with closing(HTTPConnection(*server.server_address,timeout=5)) as conn:
+                                conn.request('POST','/mcp',json.dumps(dict(jsonrpc='2.0',id=1,method='tools/call',params=params)),
+                                             headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                                reply = json.load(conn.getresponse())['result']
+                            self.assertFalse(reply.get('isError'))
+                            obj = json.loads(reply['content'][0]['text'])
+                            self.assertEqual(obj,reply['structuredContent'])
+                            self.assertEqual((obj['mime_type'],obj['bytes'],obj['sha256']),
+                                             ('image/jpeg',93779,hashlib.sha256(raw).hexdigest()))
+                            self.assertEqual(base64.b64decode(obj['base64'],validate=True),raw)
+                        self.assertEqual(worker.call_count,3)
+                        self.assertEqual(worker.call_args.args[-1]['arguments'],dict(chat_jid=CHAT[ref],message_id='source'))
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_image_output_rejects_wrong_or_unavailable_source(self):
+        ref = 'person-a'
+        name = 'person_a__get_approved_chat_media'
+        alias = self.invoke('person_a__resolve_chat_by_name',name='Fixture')['alias']
+        args = dict(alias=alias,message_id='source',image_output='base64')
+        chat_permissions.set_account_role(self.accounts,ref,ref,'read')
+        with patch.object(WorkerTextClient,'request') as worker:
+            self.assertEqual(self.runtime.call_tool(name,args)['structuredContent']['error_code'],'IMAGE_FORMAT_UNSUPPORTED')
+            for extra in (dict(byte_offset=0), dict(byte_limit=1), dict(audio_output='base64')):
+                with self.assertRaises(ValueError):
+                    self.runtime.call_tool(name,dict(args,**extra))
+            worker.assert_not_called()
+            self.archives[ref].execute("UPDATE messages SET media_type='image' WHERE message_id='source'")
+            image = dict(type='image',mimeType='image/jpeg',data='/9j/')
+            png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+            worker.return_value = dict(content=[dict(image,mimeType='image/png',data=png)])
+            payload = self.runtime.call_tool(name,args)['structuredContent']
+            self.assertEqual((payload['mime_type'],payload['base64']),('image/png',png))
+            for blocks in ([],[image,image],[dict(image,data='bad')],[dict(image,mimeType='image/png')]):
+                worker.return_value = dict(content=blocks)
+                value = self.runtime.call_tool(name,args)
+                self.assertTrue(value['isError'])
+                self.assertNotIn('/9j/',str(value))
+            def revoke(*_):
+                chat_permissions.set_account_role(self.accounts,ref,ref,'individual')
+                return dict(content=[image])
+            worker.side_effect = revoke
+            denied = self.runtime.call_tool(name,args)
+            self.assertEqual(denied['structuredContent']['error_code'],'READ_NOT_GRANTED')
+            self.assertNotIn('/9j/',str(denied))
+
     def test_attachment_read_checks_message_and_worker_again_before_returning(self):
         ref = 'person-a'
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']

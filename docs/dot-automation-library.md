@@ -6,6 +6,8 @@ Open **Dot** in the HA dashboard. The shared tunnel, plugin and library status a
 
 ### Back up an automation that uses other connectors
 
+For optional phone notices, bind the routine to its approved Home Assistant connection. Verify that exact connection first, then look up the named action there. Two installations can expose identically named tools. If the connection or action is unavailable or ambiguous, skip the optional notice. Never try another installation or recipient. Record failures separately from WhatsApp delivery and preserve uncertain receipts without replay.
+
 For a Gmail, calendar or other connector-only automation, pass empty arrays for both `definition.accounts` and `definition.routes`. Record each external dependency under `dependencies`, for example `{"capability":"gmail.search","required":true}`. Store the schedule, original instructions and logical connector references. Keep credentials in the connector's secure storage. The private library's revision, checkpoint, digest and disabled-restore APIs apply to these records too. A new agent must connect and authorize its own external dependencies before activation.
 
 

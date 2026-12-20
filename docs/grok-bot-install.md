@@ -137,6 +137,8 @@ Before enabling, walk these cases against the saved native instructions and the 
 
 ### Backing up Grok-native routines
 
+Keep the [approved Home Assistant connection](dot-automation-library.md#back-up-an-automation-that-uses-other-connectors) explicit in the native routine and its backup for any phone notices. Check both preparation and completion notices. A WhatsApp receipt confirms only the WhatsApp send.
+
 Both dashboard backup lists read the same HA library. A successful `automation_get`, a saved native routine, or a runtime checkpoint does not establish that HA can restore the Grok wrapper.
 
 1. Read back the native wrapper's instructions, trigger/filter, time zone and schedule, intended enabled state, connector references, account bindings and dependencies. Record its upstream portable key and revision. Save only logical references to secrets and webhook bindings.

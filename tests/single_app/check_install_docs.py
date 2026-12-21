@@ -46,6 +46,11 @@ class InstallDocs(unittest.TestCase):
         policy = json.loads(packaged_policy(profiles[ref], ref, revision_pair))
         self.assertEqual({g['tool'] for g in policy['grants']},
                          {'typing', 'send_message', 'message_context', 'check_text_send', 'set_invocation_reaction', 'edit_transfer_notice'})
+        # Existing installations retain every grant when the native binary changes.
+        for prior in revision_pair.split(':')[0].split(','):
+            with self.subTest(prior=prior):
+                previous = dict(profiles[ref], policy=profiles[ref]['policy'].replace(policy['backend_revision'], prior))
+                self.assertEqual(json.loads(packaged_policy(previous, ref, revision_pair)), policy)
         self.assertEqual(routes, [route(ref)])
         with TemporaryDirectory() as folder:
             accounts = Accounts(folder)

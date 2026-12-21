@@ -13,6 +13,27 @@ MAX_PICKER_CHAT_RESULTS = 50
 QUEUE_PREVIEW_CHARS = 160
 
 
+def invocation_word_char(char):
+    category = unicodedata.category(char)
+    return category[0] in 'LNM' or category == 'Pc'
+
+
+def matches_invocation_name(folded, names):
+    """Mirror the native worker's Unicode boundaries on the current archived text."""
+    for raw in names:
+        name = raw.strip().lower()
+        if not name:
+            continue
+        start = folded.find(name)
+        while start >= 0:
+            end = start + len(name)
+            if ((start == 0 or not invocation_word_char(folded[start - 1]))
+                    and (end == len(folded) or not invocation_word_char(folded[end]))):
+                return True
+            start = folded.find(name, start + 1)
+    return False
+
+
 def name_words(value):
     folded = unicodedata.normalize('NFKD', value.casefold())
     return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
@@ -250,7 +271,7 @@ def query(db, args):
             return {'verified': False}
         folded = text.strip().lower()
         if (folded.startswith('🤖') or 'codex-dot-test' in folded or 'dot-ha-test' in folded
-                or not any(name.strip().lower() in folded for name in args['names'] if name.strip())):
+                or not matches_invocation_name(folded, args['names'])):
             return {'verified': False}
         result = {'verified': True, 'later_message': bool(later)}
         if args.get('include_source_text') is True:

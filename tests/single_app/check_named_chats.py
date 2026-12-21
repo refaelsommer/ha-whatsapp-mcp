@@ -98,6 +98,27 @@ class NamedChatTest(unittest.TestCase):
             self.assertTrue(query(db,dict(args,kind='edit',source_seconds=105))['verified'])
             self.assertFalse(query(db,dict(args,kind='edit',source_seconds=104))['verified'])
 
+    def test_standalone_invocation_names_for_owner_member_and_edit(self):
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE messages(seq,chat_jid,message_id,from_me,forwarded,deleted,expires_at,text,timestamp,edited_at,sender_jid)')
+            db.execute("INSERT INTO messages VALUES (1,'chat','m',1,0,0,0,'',100,0,'sender')")
+            for owner in (True, False):
+                for kind, edited in [('new', 0), ('edit', 105)]:
+                    args = dict(operation='verify_invocation', jid='chat', message_id='m', kind=kind,
+                                source_seconds=edited or 100, names=[' רובי ', '', 'RoBot', 'דוט שלי', 'a.b'])
+                    if not owner:
+                        args['participant'] = 'sender'
+                    for valid, cases in [
+                        (False, ['מרובים', 'מרובי', 'רובים', 'רובי2', 'xרובי', 'רובי_א', 'רובי\u05b4ם',
+                                 'robotics', 'myRobot', 'דוט שליח', 'axb']),
+                        (True, ['רובי', 'רובי, מה השעה?', 'שלום רובי!', '(רובי)', '👋רובי🙂',
+                                'מרובים ואז רובי,', 'ROBOT?', 'דוט שלי:', 'a.b', 'שלום\nרובי']),
+                    ]:
+                        for text in cases:
+                            with self.subTest(owner=owner, kind=kind, text=text):
+                                db.execute('UPDATE messages SET from_me=?, edited_at=?, text=?', (owner, edited, text))
+                                self.assertEqual(query(db, args)['verified'], valid)
+
     def test_group_name_only_for_verified_source_and_requested_scope(self):
         with sqlite3.connect(':memory:') as db:
             db.execute('CREATE TABLE chats(jid,name)')

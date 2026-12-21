@@ -1,3 +1,7 @@
+## 0.0.270
+
+- Ignore invocation names embedded in longer words on all accounts. Standalone names next to punctuation and configured emoji reactions still work.
+
 ## 0.0.269
 
 - Added opt-in JSON image output for inline JPEG and PNG attachments. Native image responses, media limits and permissions are unchanged.

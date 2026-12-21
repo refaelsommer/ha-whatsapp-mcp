@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.270.** Use the [configured name](../docs/invocation-triggers.md#name-boundaries) as a standalone word. A comma after the name works. Names inside longer words stay silent.
+
 **0.0.269.** If your client only shows an image size, use [JSON image retrieval](../docs/message-fidelity.md#read-a-quoted-photo) with the original attachment ID.
 
 **0.0.268.** For a spoken summary, reply to the original MP4 with the configured name followed by “summarize this video” or “סכם את הסרטון”. See [video speech](../docs/voice-progress.md#explicit-requests) for responder requirements.

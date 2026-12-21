@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.270.** [Standalone names](invocation-triggers.md#name-boundaries) trigger even next to punctuation. Never start from an embedded substring. Use the original verified source or reaction as usual.
+
 **0.0.269.** [Quoted photos](message-fidelity.md#read-a-quoted-photo) use the original same-chat message ID. Use the native image block when available. A MIME and size label alone cannot support OCR.
 
 **0.0.268.** An explicit owner summary request on an available video quote uses the existing [local speech route](voice-progress.md#explicit-requests) only with verified hosted video support and a compatible local runner. Preserve the original invocation and current permissions.

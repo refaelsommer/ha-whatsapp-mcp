@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.270.** [Invocation names](docs/invocation-triggers.md#name-boundaries) match standalone words. For example, `רובי,` works and `מרובים` stays silent.
+
 **0.0.269.** [Read a quoted photo](docs/message-fidelity.md#read-a-quoted-photo) in a client that only shows text using verified JPEG or PNG bytes.
 
 **0.0.268.** Reply directly to a video with the configured name and “summarize this video” or “סכם את הסרטון” to request a [summary of its speech](docs/voice-progress.md#explicit-requests) on a supported local responder.

@@ -1,5 +1,11 @@
 # Manage invocation names and reactions
 
+## Name boundaries
+
+From 0.0.270, configured names and phrases match literally, ignoring case, anywhere in the message. The name must stand alone on both sides. Adjacent Unicode letters, numbers, combining marks and connector punctuation such as underscores keep it inside a word. Spaces, line breaks, commas and parentheses separate it.
+
+For example, `מרובים` alone stays silent. Both `רובי, מה השעה?` and `מרובים ואז רובי,` trigger once. The worker checks new messages and edits across accounts before dispatch and before the eyes acknowledgment. MCP rechecks the archived source with the same rule. Reaction triggers remain independent.
+
 ## Owner dispatch
 
 Starting with 0.0.257, a new queued owner source triggers an immediate eligibility check. Existing queue order, activation, lease, journal and expiry checks still apply. A Grok HTTP 2xx or validated Slack success stops the 45-second automatic retry for that exact attempt across restarts. Transport acceptance does not prove execution. The source stays in the queue until normal completion or expiry. If accepted but unclaimed, reconcile with the responder before using the dashboard resend. A late response cannot cancel an explicit resend.

@@ -164,7 +164,7 @@
  	m.Forwarded, m.ForwardingScore = forwarding(e.Message)
  	// History sync marks a message kept in the chat on its WebMessageInfo.
  	if e.SourceWebMsg.GetKeepInChat().GetKeepType() != waE2E.KeepType_KEEP_FOR_ALL {
-@@ -263,31 +264,36 @@
+@@ -263,31 +264,29 @@
  // Only the canonical chat identifier is sent to a private local datagram socket.
  // No message content, credentials or external URL is available to this hook.
  func signalChatActivity(jid string) {
@@ -214,11 +214,47 @@
 -    }
 -    return false
 -}
-+	lower := strings.ToLower(text)
-+	for _, name := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
-+		name = strings.TrimSpace(name)
-+		if name != "" && strings.Contains(lower, strings.ToLower(name)) {
-+			return true
++	return store.MatchesInvocationName(text, os.Getenv("HA_DOT_INVOCATION_NAMES"))
++}
+--- /dev/null
++++ b/internal/store/invocation_names.go
+@@ -0,0 +1,40 @@
++// SPDX-License-Identifier: MPL-2.0
++package store
++
++import (
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++func invocationWordRune(r rune) bool {
++	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || unicode.Is(unicode.Pc, r)
++}
++
++// MatchesInvocationName checks literal names in both live events and receipt revalidation.
++// Go regexp word boundaries are ASCII-only and would miss Hebrew names.
++func MatchesInvocationName(text, names string) bool {
++	text = strings.ToLower(text)
++	for _, raw := range strings.Split(names, ",") {
++		name := strings.ToLower(strings.TrimSpace(raw))
++		if name == "" {
++			continue
++		}
++		for pos := 0; pos < len(text); {
++			i := strings.Index(text[pos:], name)
++			if i < 0 {
++				break
++			}
++			i += pos
++			left, _ := utf8.DecodeLastRuneInString(text[:i])
++			right, _ := utf8.DecodeRuneInString(text[i+len(name):])
++			if !invocationWordRune(left) && !invocationWordRune(right) {
++				return true
++			}
++			// An embedded occurrence must not hide a later or overlapping valid one.
++			_, width := utf8.DecodeRuneInString(text[i:])
++			pos = i + width
 +		}
 +	}
 +	return false

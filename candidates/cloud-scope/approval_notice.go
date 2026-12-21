@@ -84,15 +84,7 @@ func startApprovalNotices(backend WhatsApp, st *store.Store, opts Options) error
 					if ts != in.Stamp || ts > now || now-ts > store.InvocationWindowSeconds || strings.HasPrefix(strings.TrimSpace(m.Text), "🤖") || strings.Contains(strings.ToLower(m.Text), "codex-dot-test") {
 						return
 					}
-					matched := false
-					for _, n := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
-						n = strings.TrimSpace(n)
-						if n != "" && strings.Contains(strings.ToLower(m.Text), strings.ToLower(n)) {
-							matched = true
-							break
-						}
-					}
-					if !matched {
+					if !store.MatchesInvocationName(m.Text, os.Getenv("HA_DOT_INVOCATION_NAMES")) {
 						return
 					}
 				}

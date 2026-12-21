@@ -8,6 +8,9 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-21 — Installed [0.0.270](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/16) after [native validation](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50878172463), [worker publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50879160020) and [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50880513383). Merge `af4b96d5` matched tested app tree `517dd259`. Supervisor reported started, options unchanged, queues idle before and after, all linked accounts logged in. [Standalone invocation names](invocation-triggers.md#name-boundaries) passed synthetic new/edit, member, owner and punctuation checks. Reaction tests passed on both architectures. No live WhatsApp test or replay.
+- [x] Grok confirmed discovery and compatibility with its existing responder r105. Verified MCP revisions for the two Grok schedule readers r28/r21 and the Dot responder and shared routines r105/r39/r38. Invocation matching stays in MCP.
+
 - [x] 2026-12-18 — Installed [0.0.269](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/15) after [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/50277817346) passed. Merge `2b3a9d39` matched the tested `bc8da9a0` app tree. Supervisor reported started, queues idle before and after, options and assignment unchanged. [JSON image retrieval](message-fidelity.md#read-a-quoted-photo) passed both account paths with a 93,779-byte synthetic JPEG through the HTTP listener and Grok wrapper. A hosted private image was not tested.
 - [x] Verified Grok r104 and paused Dot r103 responder backups and compatible schedule readers. Grok reported discovery of `image_output` on Person A after refreshing. Dot still sees the cached schema and retains the version-checked JPEG/PNG compatibility option.
 

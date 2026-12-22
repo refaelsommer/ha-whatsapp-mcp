@@ -1,22 +1,60 @@
 """Bounded original document sender. Inject an authorized account's write_approved_chat."""
 import base64
 import hashlib
+import json
 import time
 
 LIMIT = 2_000_000_000
 CHUNK = 256 * 1024
 MAX_PAGE = 5 * 1024 * 1024
+RENEW_INTERVAL = 120
+FINISH_RESERVE = 30
 
 
-def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE, status_seconds=120):
+class InvocationGuard:
+    """For invocation-backed transfers only. renew() uses the original executor and responder key."""
+
+    def __init__(self, renew, epoch, lease_expires, source_deadline, clock=time.time):
+        self.renew = renew
+        self.epoch = epoch
+        self.expires = lease_expires
+        self.deadline = source_deadline
+        self.clock = clock
+        self.next_check = 0
+
+    def check(self, stage):
+        now = self.clock()
+        if now >= self.expires or now + FINISH_RESERVE >= self.deadline:
+            raise RuntimeError('Invocation deadline reached. Stop without retry.')
+        if stage in ('begin', 'commit') or now >= self.next_check:
+            reply = self.renew()
+            info = reply.get('structuredContent')
+            if reply.get('content'):
+                text = json.loads(reply['content'][0]['text'])
+                if info is not None and info != text:
+                    raise RuntimeError('Conflicting lease receipts. Stop without retry.')
+                info = text
+            expires = info.get('expires') if isinstance(info,dict) else None
+            if (reply.get('isError') or type(expires) is not int or type(info.get('epoch')) is not int
+                    or info['epoch'] != self.epoch or expires <= self.clock() + FINISH_RESERVE
+                    or self.clock() + FINISH_RESERVE >= self.deadline):
+                raise RuntimeError('Invocation renewal unconfirmed. Stop without retry.')
+            self.expires = expires
+            self.next_check = min(now + RENEW_INTERVAL, expires - FINISH_RESERVE)
+
+
+
+def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE, status_seconds=120, invocation=None):
     return stage_document(call, alias, source, filename, request_key, caption, mime_type='video/mp4',
-                          checkpoint=checkpoint, client_limit=client_limit, status_seconds=status_seconds)
+                          checkpoint=checkpoint, client_limit=client_limit, status_seconds=status_seconds, invocation=invocation)
 
 
 def stage_document(call, alias, source, filename, request_key, caption='', *, checkpoint,
-                   mime_type='application/octet-stream', client_limit=MAX_PAGE, status_seconds=120):
+                   mime_type='application/octet-stream', client_limit=MAX_PAGE, status_seconds=120, invocation=None):
     """One explicit intent. Persist the private job handle before upload. Never auto-retry."""
     def step(stage, **fields):
+        if invocation is not None:
+            invocation.check(stage)
         reply = call(alias=alias, operation='send_media', arguments=dict(kind='document', stage=stage, **fields))
         if reply.get('isError') or 'error_code' in reply.get('structuredContent', {}):
             raise RuntimeError('Document stage stopped: ' + reply.get('structuredContent', {}).get('error_code','unconfirmed'))

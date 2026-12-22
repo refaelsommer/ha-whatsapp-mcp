@@ -45,12 +45,13 @@
  			}
 --- a/internal/wa/interact.go
 +++ b/internal/wa/interact.go
-@@ -29,8 +29,19 @@
+@@ -29,8 +29,20 @@
  		return errNotLoggedIn
  	}
  	sender := c.wireSender(ctx, chat, target)
 -	if _, err := c.cli.SendMessage(ctx, chat, c.cli.BuildReaction(chat, sender, target.MessageID, emoji)); err != nil {
 +	wire := c.cli.BuildReaction(chat, sender, target.MessageID, emoji)
++	noteLocalReaction(c.Canonical(ctx, chat).String(), target.MessageID, emoji, wire.GetReactionMessage().GetSenderTimestampMS())
 +	accepted, err := c.cli.SendMessage(ctx, chat, wire)
 +	if err != nil {
  		return fmt.Errorf("react: %w", err)

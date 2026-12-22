@@ -27,14 +27,14 @@ from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
-from invocation_queue import retire_unreserved_ref
+from invocation_queue import retire_unreserved_ref, was_emptied
 
 MAX_NOTE_REPLY = 8192
 START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests. On direct owner text beginning with a configured name then steer or הסט, steer.state=linked supplies previous_source_text as context and instruction as a continuation. Preserve the original turn. Never repeat its actions. On no_context ask for clarification.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. If unclear use the conversation language.'}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
@@ -168,6 +168,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
                                "ORDER BY julianday(source_time) DESC,kind ASC,invocation_sources.rowid DESC LIMIT 1",
                                (ref,generation,chat,mid)).fetchone()
+            if event and was_emptied(db, invocation_action_key(ref,generation,chat,mid,event[:2])):
+                raise ValueError('Invocation closed. Stop without retry.')
         if not event:
             raise ValueError('Fresh invocation unavailable')
         def verify():
@@ -424,6 +426,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             # Recognize notices issued before terminal event records were introduced.
             action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
             with closing(approvals.accounts.connect()) as db, db:
+                if was_emptied(db, action):
+                    raise ValueError('Invocation closed. Stop without retry.')
                 if db.execute("SELECT 1 FROM invocation_approval_notices WHERE action=? AND phase='notice'",(action,)).fetchone():
                     db.execute('DELETE FROM invocation_queue WHERE account=? AND generation=? AND event_ref=?',
                                (ref,generation,args['event_ref']))
@@ -571,6 +575,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     record(chat,mid,args['event_ref'],None,reaction=value['target_message'])
                 if origin_alias:
                     value['chat_alias'] = origin_alias
+                if exact_event and event[0] == 'new' and not enrolled and caller.get() in ('dot', 'grok'):
+                    from cloud_catalog import cross_account_call, requesting_only
+                    if not cross_account_call.get() and not requesting_only.get():
+                        from invocation_steer import attach_steer
+                        attach_steer(approvals.accounts, history, names, generation, rules['automation'], value, token=token)
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))

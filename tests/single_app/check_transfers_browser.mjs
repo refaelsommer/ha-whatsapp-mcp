@@ -21,6 +21,8 @@ def render(lang):
     rows = [row('upload', 'receiving', 750000000, 2000000000),
             row('download', 'reading', 1024, 4096, 'מאיה'),
             row('download', 'preparing', 0, None)]
+    rows[0].update(bytes_per_second=1250000, remaining_seconds=1000)
+    rows[1].update(bytes_per_second=512, remaining_seconds=6)
     def insert(html):
         root = '<section class="queue-list">'
         return html.replace(root, root + transfer_list(rows, tr), 1)
@@ -79,6 +81,11 @@ async function check(lang, width) {
     assert.deepEqual(await page.locator('.transfer-percent').allTextContents(),['37%','25%']);
     assert.equal(await rows.nth(2).locator('progress').getAttribute('value'),null);
     assert.ok((await rows.first().textContent()).includes('715.3 MiB / 1907.3 MiB'));
+    const timings = page.locator('.transfer-timing');
+    assert.equal(await timings.count(),2);
+    assert.match(await timings.first().textContent(), /1.2 MiB\/s.*00:16:40/);
+    assert.match(await timings.last().textContent(), /512 B\/s.*00:00:06/);
+    assert.ok((await timings.first().textContent()).includes(lang==='he'?'נותרו':'left'));
     await layout('active');
     // Playwright screenshots can leave an empty inline style on hidden inputs.
     await page.evaluate(() => document.querySelectorAll('input[style=""]').forEach(el => el.removeAttribute("style")));
@@ -88,6 +95,7 @@ async function check(lang, width) {
     await page.evaluate(() => refreshQueue());
     assert.equal(await action.evaluate(el => el === document.activeElement),true);
     assert.equal(await rows.count(),4);
+    assert.equal(await timings.count(),0);
     assert.equal(await rows.locator('img').count(),0);
     assert.ok(!(await rows.allTextContents()).join('').includes('dashboard.'));
     assert.deepEqual(await page.locator('.transfer-percent').allTextContents(),['100%','100%','99%','100%']);

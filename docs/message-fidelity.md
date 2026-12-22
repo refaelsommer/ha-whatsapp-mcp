@@ -4,6 +4,8 @@
 
 ## Send any file through 2 GB
 
+For an invocation-backed upload, renew `automation_lease` with the original responder key, token and epoch before begin, every 120 seconds during transfer and again before commit. The five-minute lease must still be live. Honor the original 30-minute source deadline, job expiry and cleanup reserve. Stop if renewal fails, access is withdrawn or the operation becomes uncertain. Staging acknowledgements alone do not extend a lease. Never revive an expired run, submit a replacement job or infer success from uploaded bytes.
+
 From .277, [Queues → File transfers](multi-account.md#file-transfers) shows the progress of both direct routes without any extra client call. Keep the original receipt and digest checks.
 
 [WhatsApp documents support 2 GB](https://blog.whatsapp.com/reactions-2gb-file-sharing-512-groups). MCP uses 2,000,000,000 bytes for outgoing staged documents and incoming original files, subject to the existing recipient policy, storage quota and job lifetime. At 5 MiB per call, the maximum takes 382 chunks. Preview and transcription limits are separate. Versions .273–.275 accept only MP4 up to 800 MiB on this direct route.

@@ -82,6 +82,49 @@ class ProgressTests(unittest.TestCase):
         self.now = ACTIVE_SECONDS
         self.assertEqual(self.rows(), [])
 
+    def test_measured_speed_and_estimate(self):
+        key = ('person-a', 'upload', 1)
+        self.update(*key, 'receiving', 100, 1000)
+        self.assertNotIn('bytes_per_second', self.rows()[0])
+        self.now = 2
+        self.update(*key, 'receiving', 300)
+        self.assertEqual(self.rows()[0]['bytes_per_second'], 100)
+        self.assertEqual(self.rows()[0]['remaining_seconds'], 7)
+        self.now = 4
+        self.update(*key, 'receiving', 250)
+        self.assertEqual(self.rows()[0]['remaining_seconds'], 14)
+        self.now = 32
+        self.assertNotIn('bytes_per_second', self.rows()[0])
+        self.update(*key, 'receiving', 400)
+        self.assertNotIn('remaining_seconds', self.rows()[0])
+        self.now += 2
+        self.update(*key, 'receiving', 800)
+        self.assertEqual(self.rows()[0]['remaining_seconds'], 1)
+        self.update(*key, 'dispatching', 1000)
+        self.assertNotIn('remaining_seconds', self.rows()[0])
+
+    def test_download_rate_resets_per_leg(self):
+        key = ('person-a', 'download', 1)
+        self.update(*key, 'preparing')
+        self.now = 5
+        self.update(*key, 'preparing', 500)
+        self.assertEqual(self.rows()[0]['bytes_per_second'], 100)
+        self.assertNotIn('remaining_seconds', self.rows()[0])
+        self.update(*key, 'reading', 10, 100)
+        self.assertNotIn('bytes_per_second', self.rows()[0])
+        self.now += 2
+        self.update(*key, 'reading', 50, 100)
+        self.assertEqual(self.rows()[0]['remaining_seconds'], 3)
+        self.update(*key, 'failed')
+        self.assertNotIn('remaining_seconds', self.rows()[0])
+
+    def test_burst_and_recent_window(self):
+        for i in range(6001):
+            self.now = i / 100
+            self.update('person-a','upload',1,'receiving',i + max(0, i-3000),10000)
+        self.assertAlmostEqual(self.rows()[0]['bytes_per_second'], 200)
+        self.assertEqual(self.rows()[0]['remaining_seconds'], 5)
+
     def test_parallel_reports(self):
         def observe(count):
             self.update('person-a', 'upload', 1, 'receiving', count, 2_000_000_000)

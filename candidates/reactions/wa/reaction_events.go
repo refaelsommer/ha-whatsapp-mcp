@@ -57,9 +57,100 @@ func (c *Client) HasOwnerInvocationReaction(chat, message string, stamp int64) b
 	return ownerTriggers.times[triggerIdentity{chat, message, stamp}] > time.Now().Unix()
 }
 
+// Keep the newest reaction per actor and target, even without archive
+// access. One linked account per worker. This is ordering evidence only; the
+// supervisor must still match an authorized active action before stopping anything.
+type reactionTarget struct{ chat, message, actor string }
+type reactionMarker struct {
+	at    int64
+	armed bool
+}
+
+const maxReactionMarkers = 4096
+
+type markerSet struct {
+	sync.Mutex
+	latest map[reactionTarget]reactionMarker
+}
+
+// Independent limits keep participant traffic out of the owner's marker budget.
+var ownerMarkers = markerSet{latest: make(map[reactionTarget]reactionMarker)}
+var memberMarkers = markerSet{latest: make(map[reactionTarget]reactionMarker)}
+
+func (markers *markerSet) observe(target reactionTarget, at int64, armed bool) (fresh, wasArmed bool) {
+	now := time.Now().UnixMilli()
+	cutoff := now - store.InvocationWindowSeconds*1000
+	if at <= cutoff || at > now {
+		return false, false
+	}
+	markers.Lock()
+	defer markers.Unlock()
+	prior := markers.latest[target]
+	if at <= prior.at || (target.actor != "" && !armed && prior.at == 0) {
+		// Never retain unrelated participant identities or non-trigger activity.
+		return false, false
+	}
+	if len(markers.latest) >= maxReactionMarkers {
+		for k, marker := range markers.latest {
+			if marker.at <= cutoff {
+				delete(markers.latest, k)
+			}
+		}
+		if len(markers.latest) >= maxReactionMarkers && prior.at == 0 {
+			return false, false
+		}
+	}
+	markers.latest[target] = reactionMarker{at, armed}
+	return true, prior.at > cutoff && prior.armed
+}
+
+// Reserve before the wire call, including uncertain local clears. Even a
+// reflected self event arriving before the send receipt must not cancel.
+func noteLocalReaction(chat, message, emoji string, at int64) {
+	if os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" {
+		ownerMarkers.observe(reactionTarget{chat: chat, message: message}, at, activeReaction(emoji))
+	}
+}
+
+func activeReaction(emoji string) bool {
+	return emoji == "👀" || emoji == "🤔"
+}
+
 // Only live events enter here (history synchronization and local API writes use recordReaction).
 func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
-	if os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || r.Emoji == "" {
+	if os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || len(r.MessageID) > 128 || strings.ContainsAny(r.MessageID, " \t\r\n") {
+		return
+	}
+	target := reactionTarget{chat: r.ChatJID, message: r.MessageID}
+	markers := &ownerMarkers
+	if !e.Info.IsFromMe {
+		if r.ReactorJID == "" {
+			return
+		}
+		target.actor = r.ReactorJID
+		markers = &memberMarkers
+	}
+	if r.Emoji == "" {
+		// Missing text is not proof of explicit removal. IsFromMe covers
+		// the owner's phone and other linked devices, never a participant.
+		body := e.Message.GetReactionMessage()
+		if body == nil || body.Text == nil {
+			return
+		}
+		if fresh, armed := markers.observe(target, r.EventAt, false); fresh && armed {
+			event := time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID
+			if e.Info.IsFromMe {
+				signalChatActivity("CANCEL1 " + event)
+			} else {
+				signalChatActivity("CANCEL2 " + event + " " + target.actor)
+			}
+		}
+		return
+	}
+	// A member cannot remove the bot's own status. They may add then
+	// remove their own eyes/thinking marker. This never starts a run.
+	if activeReaction(r.Emoji) {
+		markers.observe(target, r.EventAt, true)
 		return
 	}
 	path := os.Getenv("HA_INVOCATION_REACTIONS_FILE")
@@ -75,7 +166,8 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 		return
 	}
 	since, ok := enabled[r.Emoji]
-	if !ok || r.EventAt < since || len(r.MessageID) > 128 || strings.ContainsAny(r.MessageID, " \t\r\n") {
+	trigger := ok && r.EventAt >= since
+	if fresh, _ := markers.observe(target, r.EventAt, trigger); !fresh || !trigger {
 		return
 	}
 	now := time.Now().Unix()

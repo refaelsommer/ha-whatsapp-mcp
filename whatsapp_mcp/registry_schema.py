@@ -71,6 +71,9 @@ def _install_member_invocations(db):
                 message TEXT NOT NULL, kind TEXT NOT NULL, source_time TEXT NOT NULL, expires INTEGER NOT NULL,
                 state TEXT NOT NULL DEFAULT 'pending',
                 UNIQUE(generation,chat,participant,message,kind,source_time))""")
+    db.execute('''CREATE TABLE IF NOT EXISTS member_steer_sources(
+                event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
+                default_revision INTEGER NOT NULL, source_sha256 TEXT NOT NULL)''')
     columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
     if 'feedback_until' not in columns:
         db.execute('ALTER TABLE member_invocations ADD COLUMN feedback_until INTEGER NOT NULL DEFAULT 0')

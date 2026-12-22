@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.278.** [Stop or continue a request](invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
+
 **0.0.277.** Open [Queues → File transfers](multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.
 
 **0.0.276 · [Send any file through 2 GB (2,000,000,000 bytes)](message-fidelity.md#send-any-file-through-2-gb).** For ZIP, PDF, a 120 MB video or any other file, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. Use the real MIME type or `application/octet-stream` for unknown data. For original downloads through 2 GB use `get_approved_chat_media` with `file_output=original` and verify every page and the full hash. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.

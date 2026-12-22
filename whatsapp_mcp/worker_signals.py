@@ -67,6 +67,18 @@ class InvocationSourceSocket:
         data = self.sock.recv(size + 1)
         if len(data) > size:
             return b''
+        if data.startswith((b'CANCEL1', b'CANCEL2')):
+            from invocation_removal import consume
+            try:
+                removed = consume(self.accounts, self.ref, self.generation, data, self.queue_routes)
+                if removed:
+                    chat, mid, event_ref = removed
+                    self.pending_refs.pop(event_ref, None)
+                    self.pending_sources.pop((chat,mid), None)
+                    self.queue_dirty = True
+            except (ValueError, OverflowError, sqlite3.Error):
+                print('Invocation removal unavailable', flush=True)
+            return b''
         if not data.startswith((b'SOURCE1 ', b'SOURCE2 ')):
             if data.startswith(b'INVOKE:') and data[7:].decode('ascii', 'replace') in self.queue_routes:
                 return b''  # The paired SOURCE envelope owns this wake.

@@ -1,3 +1,11 @@
+## 0.0.278
+
+- Show recent speed and estimated time remaining per upload and download stage in Queues.
+
+- Stop one pending or preparing owner or approved member request when its sender removes their own active reaction. Do not retract an accepted dispatch.
+- Continue a previous question with a configured name and `steer` or `הסט`. Keep original instructions and existing permissions. Ask for clarification if the previous turn cannot be verified.
+- Check the same executor early when using the invocation-backed file client. Stop on stale or uncertain authorization.
+
 ## 0.0.277
 
 - Show live upload and download bars in Queues. Separate bytes transferred from WhatsApp acceptance and hide prior account generations.

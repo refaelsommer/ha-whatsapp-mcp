@@ -19,7 +19,7 @@ MAX_MEDIA_TYPE_CHARS = 80
 
 REF = {'type':'string','pattern':EVENT_PATTERN}
 RULES = {'name':RULES_NAME,
-         'description':'Read the owner-defined chat topics and ordered member rules for this verified invocation. Apply both to the question and the proposed reply. Only answer what the current policy explicitly allows. Personal questions outside that scope must be declined. Never use private sources. Member rules can narrow the topics. Keep the returned policy token private and submit it with the final response. Ask for clarification when ambiguous. Decline personal, secret or out-of-scope requests.',
+         'description':'Read the owner-defined chat topics and ordered member rules for this verified invocation. Apply both to the question and the proposed reply. Only answer what the current policy explicitly allows. Personal questions outside that scope must be declined. Never use private sources. Member rules can narrow the topics. Keep the returned policy token private and submit it with the final response. Use linked steer only as the same member’s continuation within current rules. Ask for clarification on no_context or ambiguity. Decline personal, secret or out-of-scope requests.',
          'inputSchema':{'type':'object','properties':{'event_ref':REF},'required':['event_ref'],'additionalProperties':False},
          'annotations':{'readOnlyHint':False}}
 

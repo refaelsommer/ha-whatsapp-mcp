@@ -420,6 +420,7 @@
   "dashboard.transfer.preparing": "Preparing download",
   "dashboard.transfer.reading": "Transferring to client",
   "dashboard.transfer.receiving": "Receiving file",
+  "dashboard.transfer.remaining": "About {duration} left",
   "dashboard.transfer.title": "File transfers",
   "dashboard.transfer.unconfirmed": "Delivery unconfirmed",
   "dashboard.transfer.upload": "Upload",

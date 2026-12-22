@@ -10,6 +10,7 @@ from invocation_provider import mark_reply_ready
 from invocation_feedback import InvocationTyping, start_receipt_worker
 from invocation_timing import OWNER_RECEIPT_WORKERS, wait_after_reaction
 from invocation_identity import fenced_action, invocation_action_key
+from invocation_queue import was_emptied
 
 
 # Account-local policy reloads can replace a session while its receipt worker is
@@ -32,6 +33,8 @@ class InvocationSession:
         """One durable claim across the first-chat socket and ordinary scoped tool."""
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if was_emptied(db, action):
+                return False
             db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
             # Background workers must never overwrite thinking. Only the fresh
             # reservation holder can fill a missed receipt before its own thinking.
@@ -112,6 +115,9 @@ class InvocationSession:
                                 wait_after_reaction()
                     except sqlite3.Error:
                         print('Invocation receipt claim unavailable', flush=True)
+                with closing(self.library.accounts.connect()) as db:
+                    if was_emptied(db, action):
+                        raise ValueError('Invocation was closed during start')
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):

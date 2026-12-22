@@ -278,6 +278,30 @@ def _retire_executor(db, key, epoch, *, expired_only=False):
             WHERE a.key=? AND a.state='reserved' AND """ + LANE_CHILD_ACTION, (key,))
 
 
+def cancel_before_dispatch(db, action, deadline):
+    """Atomically fence one exact owner action. Caller holds BEGIN IMMEDIATE."""
+    delivery = db.execute('SELECT automation,epoch,state,final_hash,receipt FROM invocation_delivery '
+                          'WHERE action=?', (action,)).fetchone()
+    if delivery:
+        key, epoch, phase, fingerprint, receipt = delivery
+        if phase not in ('starting', 'preparing') or fingerprint is not None or receipt is not None:
+            return False
+        if not db.execute("""UPDATE automation_actions SET state='complete',
+            evidence='{"outcome":"cancelled","reason":"reaction_removed"}'
+            WHERE key=? AND action=? AND state='reserved' AND evidence='{}'""", (key,action)).rowcount:
+            return False
+        db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
+        db.execute("""UPDATE invocation_outbox SET state='cancelled',payload=NULL,finished_at=unixepoch()
+            WHERE action=? AND runtime=? AND epoch=? AND state IN ('queued','processing') AND receipt IS NULL""",
+            (action,key,epoch))
+        _retire_executor(db, key, epoch)
+    elif db.execute('SELECT 1 FROM automation_actions WHERE action=?', (action,)).fetchone():
+        return False
+    db.execute('INSERT OR REPLACE INTO emptied_invocations VALUES(?,?)', (action,deadline))
+    db.execute('DELETE FROM invocation_queue WHERE action=?', (action,))
+    return True
+
+
 def reset_queue(accounts, through, interrupted, terminal=None):
     """Discard exactly the confirmed chat snapshot and fence its existing executions."""
     markers = []

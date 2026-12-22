@@ -1,9 +1,9 @@
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.58@sha256:c5305c742bd01fae2da86a23b2a3958a500c538d66ad16b500644956f0da8770 AS worker
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.60@sha256:bd37a35bc7c8dab4913f46895dc7ab5e3d7815d01f82ed9ee55fc6758df7c3e3 AS worker
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.56@sha256:74fb085f76b846a9c7b54d33ffe4ef38e865f786b569a6d0e5bd02baaa3c8484
 # Upgrade only the shared native worker. Keep the existing Python provisioning and runtime.
 COPY --from=worker /usr/local/bin/whatsapp-mcp /usr/local/bin/whatsapp-mcp
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5:ee3f31db743b061f83377e258f579438b16e6583
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5,ee3f31db743b061f83377e258f579438b16e6583:2deae70eb2a872c21b60c151d40abcd8de13bcb4
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg
@@ -18,9 +18,9 @@ COPY account_inventory.py context_accounts.py context_sync.py context_repository
      cloud_listener.py tool_failures.py codex_sends.py config.yaml config_json.py dashboard.css \
      dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \
      finish_repository.py grok_runtime.py grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
-     invocation_feedback.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \
+     invocation_feedback.py invocation_removal.py invocation_steer.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \
      legacy_permissions.py media_restore.py member_admission.py member_context.py member_history.py member_contract.py member_directory.py member_grok.py \
-     member_picker.py member_roster.py member_policy.py member_responder.py member_review.py member_runtime.py \
+     member_picker.py member_roster.py member_policy.py member_responder.py member_steer.py member_review.py member_runtime.py \
      member_wakes.py active_chats.py archive_search.py search_scope.py search_sql.py history_search.py named_archive.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \
      profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \
      responder.py responder_context.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \

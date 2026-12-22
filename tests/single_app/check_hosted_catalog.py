@@ -1069,6 +1069,24 @@ class HostedCatalog(unittest.TestCase):
                 reply = self.invoke('person_a__write_approved_chat', alias=alias, operation='send_media', arguments=image)
                 self.assertEqual(reply['id'], 'receipt')
 
+    def test_inline_opus_preserves_audio_on_both_native_accounts(self):
+        voice = (ROOT / 'whatsapp_mcp' / 'audio_check_wide.ogg').read_bytes()
+        audio = dict(kind='audio', data=base64.b64encode(voice).decode(),
+                     mime_type='audio/ogg', file_name='recording.ogg')
+        for ref, prefix in [('person-a', 'person_a__'), ('person-b', 'person_b__')]:
+            alias = self.invoke(prefix + 'resolve_chat_by_name', name='Fixture')['alias']
+            args = dict(alias=alias, operation='send_media', arguments=audio)
+            with self.subTest(account=ref), patch.object(WorkerTextClient, 'request') as worker:
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+                denied = self.runtime.call_tool(prefix + 'write_approved_chat', args)
+                self.assertEqual(denied['structuredContent']['error_code'], 'WRITE_NOT_GRANTED')
+                worker.assert_not_called()
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'write')
+                worker.return_value = dict(structuredContent=dict(id='receipt'))
+                self.assertEqual(self.invoke(prefix + 'write_approved_chat', **args)['id'], 'receipt')
+                worker.assert_called_once_with('tools/call', dict(name='send_media',
+                    arguments=dict(audio, recipient=CHAT[ref])))
+
     def test_approved_video_audio_on_both_native_accounts(self):
         def download(client, jid, mid, source, kind, mimes):
             self.assertEqual((jid, mid, kind, mimes), (CHAT[client.ref], 'source', 'VIDEO', {'video/mp4'}))

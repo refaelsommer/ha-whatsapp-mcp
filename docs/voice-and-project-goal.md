@@ -1,3 +1,9 @@
+# Recording regression checks · 2026-12-23 · 0.0.280
+
+- [x] 174 tests across 14 offline suites passed. The new hosted catalog check verifies inline Opus under Write and denial under Read on two synthetic accounts. The staged transfer check verifies one simulated receipt, byte-identical sequential and parallel original downloads and cleanup. Real FFmpeg decoding and duration checks passed. No live WhatsApp delivery was exercised.
+- [x] Grok reported two offline Hebrew recognition trials with its local model. One short fixture matched exactly. The other reproduced the poor pre-update transcript. No production invocation was tested.
+- [ ] Paused Dot r111 still limits the seven-minute owner path to versions through .270 and its pinned runtime was absent during inspection. Restore and verify the approved runtime, test a synthetic note and verify release compatibility before enabling that path. Do not infer support from file transfer discovery.
+
 # Direct file transfers across accounts
 
 - [x] Confirm the duplicate recipient check with Grok and preserve direct account and chat permissions, explicit blocks, caption policy and receipt checks.

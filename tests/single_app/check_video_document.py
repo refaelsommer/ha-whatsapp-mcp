@@ -47,12 +47,15 @@ class CoordinatorFixture(unittest.TestCase):
         provider = Mock(requires_dispatch_identity=False)
         provider.preflight.return_value = True
         self.count = 0
+        self.capture = None
         def send(grant, read):
             digest = hashlib.sha256()
             off = 0
             while off < grant.size:
                 part = read(off, video.CHUNK_BYTES)
                 digest.update(part['data'])
+                if self.capture is not None:
+                    self.capture.write(part['data'])
                 off = part['next_offset']
             self.assertEqual((off,digest.hexdigest()),(grant.size,grant.sha256))
             self.delivered = grant.filename, grant.mime_type, off, digest.hexdigest()
@@ -350,7 +353,7 @@ class Test(CoordinatorFixture):
             self.assertTrue(response['reason'])
         self.assertEqual(self.count,0)
 
-    def document(self, name, data, mime=None):
+    def document(self, name, data, mime=None, **options):
         def call(alias,operation,arguments):
             self.assertEqual((alias,operation,arguments['kind']),('alias','send_media','document'))
             if arguments['stage']=='status':
@@ -365,7 +368,7 @@ class Test(CoordinatorFixture):
             return reply
         with patch('video_document_client.time.sleep'):
             receipt = stage_document(call,'alias',io.BytesIO(data),name,'original',checkpoint=lambda h:None,
-                                     **({'mime_type':mime} if mime else {}))
+                                     **({'mime_type':mime} if mime else {}), **options)
         self.assertEqual((receipt,self.count),('receipt',1))
         self.assertFalse(self.pool.jobs)
         self.assertFalse(self.manager.controllers)
@@ -382,6 +385,39 @@ class Test(CoordinatorFixture):
 
     def test_text(self):
         self.document('notes.txt','שלום'.encode(),'text/plain')
+
+    def test_opus_round_trip(self):
+        """Return the provider's actual staged bytes through both original-file readers."""
+        import secrets
+        from named_chat_reads import ApprovedChatReads, CHAT_MEDIA
+        recording = (Path(video.__file__).with_name('audio_check_wide.ogg')).read_bytes()
+        self.assertTrue(recording.startswith(b'OggS'))
+        self.assertIn(b'OpusHead', recording[:64])
+        limit = 64 * 1024
+        self.capture = self.enterContext(io.BytesIO())
+        self.document('voice.ogg', recording, 'audio/ogg', client_limit=limit)
+        reader = ApprovedChatReads(None, None, *BINDING[:2], None, lambda _: 'document', None)
+        reader._authorized_worker = Mock(return_value=Mock(token='fixture'))
+        for parallel in (False, True):
+            body = io.BytesIO(self.capture.getvalue())
+            body.status = 200
+            body.getheader = {'Content-Length':str(len(recording)), 'X-Media-Type':'audio/ogg'}.get
+            connection = Mock(sock=None)
+            connection.getresponse.return_value = body
+            offsets = []
+            def read(**args):
+                offsets.append(args['byte_offset'])
+                response = reader.read_media(CHAT_MEDIA, args, BINDING, JID)
+                self.assertEqual(response['structuredContent']['mime_type'], 'audio/ogg')
+                return response
+            with patch('named_chat_reads.WorkerTextClient.connection', return_value=connection):
+                with download_document(read, BINDING[2], 'source', client_limit=limit,
+                                       parallel=parallel, transfer_key=secrets.token_hex(32)) as out:
+                    self.assertEqual(out.read(), recording)
+            self.assertEqual(sorted(offsets), list(range(0, len(recording), limit)))
+            self.assertTrue(body.closed and out.closed)
+            self.assertIsNone(reader.audio.current)
+            connection.getresponse.assert_called_once()
 
     def test_no_retry_after_commit(self):
         stages, handles = [], []

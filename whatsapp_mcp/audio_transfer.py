@@ -3,11 +3,12 @@ import base64
 import hashlib
 import os
 import secrets
+import socket
 import threading
 import time
 
 from chat_payloads import result
-from transfer_progress import user_cancelled, MAX_CANCELLED
+from transfer_progress import cancellation_result, MAX_CANCELLED
 from scoped_client import MAX_INLINE_AUDIO_BYTES
 import video_audio
 from voice_format import MIMES, TranscriptionError, inspect_audio
@@ -26,6 +27,7 @@ capacity = threading.BoundedSemaphore(2)
 def failure(code, **details):
     reasons = {
         'AUDIO_TRANSFER_EXPIRED': 'Transfer expired. Discard incomplete bytes and verify access before a new read.',
+        'TRANSFER_NOT_ACTIVE': 'No matching active transfer. Verify the original source and private key. Do not restart.',
         'FILE_WINDOW_INVALID': 'Unexpected or duplicate page. Discard partial output and check the current batch.',
         'AUDIO_BUSY': 'Transfer capacity is occupied. Preserve the existing job.',
         'AUDIO_OFFSET_INVALID': 'Use the last verified next_byte_offset on the same attachment.',
@@ -67,36 +69,67 @@ class AudioTransfer:
         self.current = None
         self.stopped = {}
 
-    def cancel(self, transfer):
+    def cancel_requested(self, worker, jid, mid, owner):
+        with self.changed:
+            job = self.current
+            if (not owner or not job or job['worker'] is not worker or job['key'][:2] != (jid, mid)
+                    or job['owner'] != owner or not self.cancel(job['transfer'], by_bot=True)):
+                return failure('TRANSFER_NOT_ACTIVE')
+            return cancellation_result(by_bot=True)
+
+    def cancel(self, transfer, *, by_bot=False):
         with self.changed:
             job = self.current
             if not job or job['transfer'] != transfer or 'error' in job:
                 return False
+            job['by_bot'] = by_bot
             job['cancelled'].set()
-            self.stopped[job['key']] = time.monotonic() + IDLE_SECONDS
+            # Interrupt only this worker request, even while awaiting its headers.
+            stream = job.pop('connection', None)
+            if stream is not None:
+                try:
+                    stream.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            if by_bot:
+                self.observe(transfer, 'cancelled')
+            self.stopped[job['key'],job['owner']] = (time.monotonic() + IDLE_SECONDS, by_bot)
             if len(self.stopped) > MAX_CANCELLED:
                 del self.stopped[next(iter(self.stopped))]
             self._drop(job, finished=True)
             job['ready'].set()
             return True
 
-    def was_cancelled(self, key):
+    def cancellation(self, key, owner):
         with self.changed:
             now = time.monotonic()
-            while self.stopped and self.stopped[next(iter(self.stopped))] <= now:
+            while self.stopped and self.stopped[next(iter(self.stopped))][0] <= now:
                 del self.stopped[next(iter(self.stopped))]
-            return key in self.stopped
+            stopped = self.stopped.get((key,owner))
+            return cancellation_result(by_bot=stopped[1]) if stopped else None
 
     def observe(self, key, phase, current=None, total=None):
         if self.progress is not None:
             self.progress.update(self.account, 'download', key, phase, current, total,
                                  cancel=lambda: self.cancel(key))
 
+    def deny_page(self, transfer):
+        with self.changed:
+            job = self.current
+            if job and job['transfer'] == transfer:
+                self._drop(job)
+            else:
+                self.observe(transfer, 'failed')
+
     def _drop(self, job, *, finished=False):
         if job and self.current is job:
             if not finished:
                 self.observe(job['transfer'], 'failed')
             self.current = None
+            # Published only after decoding. All pread calls hold this same lock.
+            source = job.pop('source', None)
+            if source is not None:
+                source.close()
             self.changed.notify_all()
 
     def _run(self, job, client, jid, mid, mode):
@@ -106,7 +139,12 @@ class AudioTransfer:
                     if job['cancelled'].is_set():
                         raise DownloadError('AUDIO_INCOMPLETE')
                     self.observe(job['transfer'], 'preparing', current, total)
-                options = dict(progress=report) if self.progress is not None else {}
+                def connected(stream):
+                    with self.changed:
+                        if job['cancelled'].is_set():
+                            raise DownloadError('AUDIO_INCOMPLETE')
+                        job['connection'] = stream
+                options = dict(progress=report, on_connect=connected) if self.progress is not None else {}
                 if mode == 'file':
                     metadata = {}
                     size, digest = download(client, jid, mid, source, 'FILE', None, metadata=metadata, original=True, **options)
@@ -125,6 +163,7 @@ class AudioTransfer:
                 with self.changed:
                     if job['cancelled'].is_set():
                         return
+                    job.pop('connection', None)
                     job.update(source=source, meta=meta)
                     self._serve(job)
                 return
@@ -178,13 +217,14 @@ class AudioTransfer:
             return True
 
     def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio", observations=None,
-             parallel=False, window_id=None):
+             parallel=False, window_id=None, owner=None):
         key = (jid, mid, mode)
         with self.changed:
-            if self.was_cancelled(key):
-                return user_cancelled()
+            stopped = self.cancellation(key, owner)
+            if stopped:
+                return stopped
             job = self.current
-            if job and (job['worker'] is not worker or job['key'] != key):
+            if job and (job['worker'] is not worker or job['key'] != key or job['owner'] != owner):
                 return failure('AUDIO_BUSY')
             if job and (parallel != ('window_id' in job) or
                         parallel and (limit != job['limit'] or offset and window_id != job['window_id'])):
@@ -194,7 +234,7 @@ class AudioTransfer:
                     return failure('AUDIO_TRANSFER_EXPIRED')
                 if not capacity.acquire(blocking=False):
                     return failure('AUDIO_BUSY')
-                job = dict(worker=worker, key=key, ready=threading.Event(), cancelled=threading.Event(), cursor=0)
+                job = dict(worker=worker, key=key, owner=owner, ready=threading.Event(), cancelled=threading.Event(), cursor=0)
                 if parallel:
                     job.update(window_id=secrets.token_hex(16), pending={0}, reserved=set(), limit=limit)
                 job['transfer'] = (self.generation, object())
@@ -210,7 +250,7 @@ class AudioTransfer:
             return result(dict(error_code='AUDIO_PREPARING', state='processing', retry_after_seconds=3))
         with self.changed:
             if job['cancelled'].is_set():
-                return user_cancelled()
+                return cancellation_result(by_bot=job['by_bot'])
             if job is not self.current or time.monotonic() >= job['expires']:
                 self._drop(job)
                 return failure('AUDIO_TRANSFER_EXPIRED')

@@ -21,10 +21,11 @@ CANCEL_SECONDS = 30 * 60
 MAX_CANCELLED = 256
 
 
-def user_cancelled():
+def cancellation_result(*, by_bot=False, **metadata):
     from chat_payloads import result
-    return result(dict(state='cancelled', reason_code='cancelled_by_user', automatic_retry=False,
-                       reason='The user cancelled this transfer in the dashboard. Stop without retrying or sending the file.'))
+    actor = 'The bot' if by_bot else 'The dashboard user'
+    return result(dict(metadata, state='cancelled', reason_code='cancelled_by_bot' if by_bot else 'cancelled_by_user',
+                       automatic_retry=False, reason=actor+' cancelled this transfer. Stop without retrying or sending the file.'))
 
 
 def _samples(prior, row, now):
@@ -87,11 +88,23 @@ class TransferProgress:
                 self._controls.pop(key, None)
         while self._cancelled:
             key = next(iter(self._cancelled))
-            if self._cancelled[key] > now:
+            if self._cancelled[key][0] > now:
                 break
             del self._cancelled[key]
 
-    def cancelled(self, account, direction, key):
+    def _remember(self, identity, by_bot):
+        if identity not in self._cancelled:
+            self._cancelled[identity] = (self._clock() + CANCEL_SECONDS, by_bot)
+        if len(self._cancelled) > MAX_CANCELLED:
+            del self._cancelled[next(iter(self._cancelled))]
+
+    def bot_cancelled_upload(self, account, key):
+        with self._lock:
+            self._expire(self._clock())
+            self._remember((account, 'upload', key), True)
+        self.update(account, 'upload', key, 'cancelled')
+
+    def cancellation(self, account, direction, key):
         identity = (account, direction, key)
         with self._lock:
             pending = self._cancelling.get(identity)
@@ -99,7 +112,10 @@ class TransferProgress:
         if pending:
             pending.wait(CANCEL_WAIT_SECONDS)
         with self._lock:
-            return self._cancelled.get(identity, 0) > self._clock()
+            entry = self._cancelled.get(identity)
+            if entry and entry[0] > self._clock():
+                return cancellation_result(by_bot=entry[1])
+            return None
 
     def cancel(self, accounts, token):
         """Resolve a private per-row handle. Never hold the registry lock during worker I/O."""
@@ -126,9 +142,7 @@ class TransferProgress:
         finally:
             with self._lock:
                 if confirmed:
-                    self._cancelled[identity] = self._clock() + CANCEL_SECONDS
-                    if len(self._cancelled) > MAX_CANCELLED:
-                        del self._cancelled[next(iter(self._cancelled))]
+                    self._remember(identity, False)
                 self._cancelling.pop(identity, None)
                 done.set()
             if confirmed:

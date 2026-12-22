@@ -1,8 +1,10 @@
 # WhatsApp MCP for Home Assistant OS
 
-**Unreleased.** [Cancel an active upload or download](docs/multi-account.md#file-transfers) from Queues with confirmation. The AI receives an explicit user cancellation.
+**0.0.279.** [Cancel an exact file transfer](docs/message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.
 
-**Local candidate, unreleased.** [Reaction removal](docs/invocation-triggers.md#stop-or-continue) handles an omitted emoji field. [Original file downloads](docs/message-fidelity.md#parallel-original-downloads) can overlap three pages on compatible connections.
+**0.0.279.** [Cancel an active upload or download](docs/multi-account.md#file-transfers) from Queues with confirmation. The AI receives an explicit user cancellation.
+
+**0.0.279.** [Reaction removal](docs/invocation-triggers.md#stop-or-continue) handles an omitted emoji field. [Original file downloads](docs/message-fidelity.md#parallel-original-downloads) can overlap three pages on compatible connections.
 
 **0.0.278.** [Stop or continue a request](docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
 

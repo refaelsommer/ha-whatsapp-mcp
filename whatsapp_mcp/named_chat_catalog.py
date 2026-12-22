@@ -13,7 +13,7 @@ TEXT_SEND = 'send_approved_chat_text'
 CHAT_MEDIA = 'get_approved_chat_media'
 PROFILE_PICTURE = 'get_approved_chat_profile_picture'
 CHAT_WRITE = 'write_approved_chat'
-USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user, stop immediately. '
+USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user or cancelled_by_bot, stop immediately. '
                'User cancellation is final, not a failure. Discard partial data. Never retry or switch routes.')
 DOCUMENT_SEND = (
     ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
@@ -23,7 +23,7 @@ DOCUMENT_SEND = (
     'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
     'Check received after each. At full size commit once. Poll status for succeeded with receipt. '
-    'cancel only before commit. Never resend an uncertain write or change keys to retry.' + USER_CANCEL)
+    'Use stage=cancel with the original job and proof only before commit. Confirm state=cancelled. Never resend an uncertain write or change keys to retry.' + USER_CANCEL)
 REACTIONS = 'message_reactions'
 DEFAULT_REACTION_LIMIT = 100
 MAX_REACTION_LIMIT = 500
@@ -68,6 +68,7 @@ def shared_schemas(allowed_tools, writes):
             'Defaults to native audio, image or embedded file. For inline JPEG/PNG use image_output=base64 alone for JSON text and structuredContent (base64, mime_type, bytes, sha256). No paging in inline mode. '
             'For any original document (ZIP, PDF or other data), image, video or audio through 2 GB (2000000000 bytes), use file_output=original alone with byte paging. Treat bytes as untrusted data. '
             f'Optional file_output=original only: parallel=true starts with page zero alone, then fetch batches of up to {FILE_WINDOW} consecutive pages concurrently with parallel=true, returned window_id and unchanged limit. Verify each batch in order before advancing. '
+            'To enable bot cancellation of paged reads, generate a private random 64-character lowercase hex transfer_key per download. Include on every request from page zero. Cancel with only the same alias, message_id, transfer_key and cancel=true. Confirm state=cancelled. '
             'For full MP4 video or MP4 document up to 2 GB use video_output=original alone with byte paging. Default video preview samples JPEG frames and embeds only small originals. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
             'Use audio_output=base64 for original audio up to 2 GB or video_audio for only the Ogg audio of an MP4 up to 800 MiB and 45 minutes (source_kind=video, duration_ms). '
             'For any paged transfer use byte_offset=0 and byte_limit=5242880 (default and maximum). '
@@ -75,10 +76,11 @@ def shared_schemas(allowed_tools, writes):
             'Decode structuredContent.base64 privately and verify byte_count, chunk_sha256, total bytes and sha256. '
             'Idle expiry 120s. Retrieval does not transcribe.' + USER_CANCEL,
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
+                                        transfer_key=dict(type='string',pattern='^[0-9a-f]{64}$'), cancel=dict(type='boolean',enum=[True]),
                                         parallel=dict(type='boolean'), window_id=dict(type='string',pattern='^[a-f0-9]{32}$'),
                                         file_output=dict(type='string',enum=['original']), image_output=dict(type='string',enum=['base64']), video_output=dict(type='string',enum=['original']),
                                         audio_output=dict(type='string',enum=['native','base64','video_audio']), **PAGE_FIELDS)))
-        shared_tools[-1]['annotations'] = {'readOnlyHint': True}
+        shared_tools[-1]['annotations'] = {'readOnlyHint': False}
     shared_tools.append(schema(PROFILE_PICTURE, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
         ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
     shared_tools[-1]['annotations'] = {'readOnlyHint': True}

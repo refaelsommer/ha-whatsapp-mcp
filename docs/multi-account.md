@@ -2,6 +2,8 @@
 
 ## Mobile accounts
 
+See [bot and dashboard cancellation](message-fidelity.md#bot-cancellation) for transfer lifetimes and terminal results.
+
 At viewport widths up to 600 CSS pixels, open **Settings** with the gear. The toolbar highlights the default responder. **Queues** shows active queue and message counts, and the bell opens pending approvals. Search by account name, reference or status. Tap anywhere on an account row to open its details. The initial is decorative. Use the account reference to distinguish similar names. Wider screens retain **View account**.
 
 For an offline layout check, run `node tests/single_app/check_accounts_browser.mjs` with Playwright, then repeat with `WEBKIT=1`. Set `PYTHON` to the project interpreter and optionally set `SCREENSHOTS` to an output directory. The fixture uses fictional accounts and intercepts all requests.
@@ -133,7 +135,7 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## File transfers
 
-**Unreleased dashboard cancellation.** On an active upload or download choose **Cancel upload** or **Cancel download**, review the direction and account, then confirm or select **Keep transferring**. Confirmation targets one transfer on the same linked account. It does not clear the chat queue or cancel unrelated work. Expired, replaced or already dispatched jobs cannot be stopped by an old dialog. If the result is unconfirmed, check status before taking any other action.
+**0.0.279 dashboard cancellation.** On an active upload or download choose **Cancel upload** or **Cancel download**, review the direction and account, then confirm or select **Keep transferring**. Confirmation targets one transfer on the same linked account. It does not clear the chat queue or cancel unrelated work. Expired, replaced or already dispatched jobs cannot be stopped by an old dialog. If the result is unconfirmed, check status before taking any other action.
 
 Uploads can be cancelled while receiving through the existing coordinator. WhatsApp dispatch cannot be recalled. For downloads the reader closes the current transfer and releases the temporary file as work unwinds. An in-flight worker read or conversion can finish. The same source and mode return the cancellation for the 120-second idle interval to prevent an immediate restart. The dashboard retains recent results for one minute. The client receives [the terminal user cancellation](message-fidelity.md#dashboard-cancellation) in its current or next authorized call.
 

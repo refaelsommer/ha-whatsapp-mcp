@@ -414,7 +414,7 @@
   "dashboard.this_request_changed_refresh_the_queue": "This request changed. Refresh the queue.",
   "dashboard.time_unavailable": "Time unavailable",
   "dashboard.timed_out": "Timed out",
-  "dashboard.transfer.cancelled": "Cancelled by user",
+  "dashboard.transfer.cancelled": "Cancelled",
   "dashboard.transfer.cancel_upload": "Cancel upload",
   "dashboard.transfer.cancel_download": "Cancel download",
   "dashboard.transfer.keep": "Keep transferring",

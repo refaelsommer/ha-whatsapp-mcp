@@ -40,7 +40,7 @@ class Test(unittest.TestCase):
         policy = MediaAdmissionPolicy('person-a','ok',(JID,),NOW-60,NOW+7200,video.MAX_BYTES,1,3600)
         ledger = MediaLedger(root/'ledger')
         self.addCleanup(ledger.close)
-        pool = PayloadPool(root, video.MAX_BYTES)
+        pool = self.pool = PayloadPool(root, video.MAX_BYTES)
         self.addCleanup(pool.close)
         provider = Mock(requires_dispatch_identity=False)
         provider.preflight.return_value = True
@@ -93,8 +93,18 @@ class Test(unittest.TestCase):
         self.revoked.return_value = True
         self.assertIn('error_code',self.invoke('commit',**handle))
         self.revoked.return_value = False
-        self.assertEqual(self.invoke('cancel',**handle)['state'],'cancelled')
-        self.assertEqual(self.service.workers.transfer_progress.rows()[0]['stage'], 'failed')
+        self.invoke('chunk',offset=0,data_base64='YQ==',sha256=hashlib.sha256(b'a').hexdigest(),**handle)
+        stream = next(iter(self.pool.jobs.values()))['file']
+        self.assertEqual(stream.tell(), 1)
+        stopped = self.invoke('cancel',**handle)
+        self.assertTrue(stream.closed)
+        self.assertFalse(self.pool.jobs)
+        self.assertFalse(self.manager.controllers)
+        self.assertEqual(stopped['state'],'cancelled')
+        self.assertEqual(stopped['reason_code'],'cancelled_by_bot')
+        self.assertEqual(self.invoke('status', **handle)['reason_code'],'cancelled_by_bot')
+        self.assertFalse(stopped['automatic_retry'])
+        self.assertEqual(self.service.workers.transfer_progress.rows()[0]['stage'], 'cancelled')
         self.assertEqual(self.count,0)
 
     def test_dashboard_cancel_upload(self):
@@ -121,6 +131,8 @@ class Test(unittest.TestCase):
         for stage in ('status','commit'):
             self.assertEqual(self.invoke(stage,**handle),outcome)
         self.assertEqual(self.manager.status(handle['job'])['state'],'cancelled')
+        self.assertFalse(self.pool.jobs)
+        self.assertFalse(self.manager.controllers)
         self.assertEqual(progress.rows()[0]['stage'],'cancelled')
         self.assertEqual(self.count,0)
 
@@ -229,6 +241,8 @@ class Test(unittest.TestCase):
             receipt = stage_document(call,'alias',io.BytesIO(data),name,'original',checkpoint=lambda h:None,
                                      **({'mime_type':mime} if mime else {}))
         self.assertEqual((receipt,self.count),('receipt',1))
+        self.assertFalse(self.pool.jobs)
+        self.assertFalse(self.manager.controllers)
         self.assertEqual(self.delivered,(name,mime or 'application/octet-stream',len(data),hashlib.sha256(data).hexdigest()))
 
     def test_zip(self):

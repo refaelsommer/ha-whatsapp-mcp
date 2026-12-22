@@ -13,8 +13,8 @@ MAX_PAGE = 5 * 1024 * 1024
 FINISH_RESERVE = 30
 
 
-def _user_cancelled(page):
-    return (page.get('state') == 'cancelled' and page.get('reason_code') == 'cancelled_by_user'
+def _cancelled(page):
+    return (page.get('state') == 'cancelled' and page.get('reason_code') in ('cancelled_by_user','cancelled_by_bot')
             and page.get('automatic_retry') is False)
 
 
@@ -82,7 +82,7 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     source.seek(0)
     initial = step('begin', filename=filename, request_key=request_key, size=size, sha256=sha,
                    mime_type=mime_type, caption=caption)
-    if _user_cancelled(initial):
+    if _cancelled(initial):
         return initial
     handle = dict(job=initial['job'], proof=initial['proof'])
     checkpoint(handle.copy())
@@ -97,7 +97,7 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
             raise ValueError('Source changed')
         page = step('chunk', **handle, offset=offset, sha256=hashlib.sha256(data).hexdigest(),
                     data_base64=base64.b64encode(data).decode('ascii'))
-        if _user_cancelled(page):
+        if _cancelled(page):
             return page
         offset += len(data)
         if page['received'] != offset or page['size'] != size:
@@ -107,7 +107,7 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     result = step('commit', **handle)
     deadline = time.monotonic() + status_seconds
     while True:
-        if _user_cancelled(result):
+        if _cancelled(result):
             return result
         if result['job'] != handle['job'] or result['size'] != size or result['sha256'] != sha:
             raise RuntimeError('Job mismatch')
@@ -125,17 +125,21 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')
 
 
-def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False):
+def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False, transfer_key=None):
     """Return a private seekable temporary file only after full verification. Caller closes it. User cancellation returns the terminal result dict."""
     import tempfile
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
         raise ValueError('Choose a download page size through 5 MiB')
     if type(parallel) is not bool:
         raise ValueError('Choose a supported download mode')
+    if transfer_key is not None and (not isinstance(transfer_key,str) or not re.fullmatch('[0-9a-f]{64}',transfer_key)):
+        raise ValueError('Use a private random 32-byte hex key')
     window_id = None
 
     def fetch(start):
         options = dict(parallel=True) if parallel else {}
+        if transfer_key is not None:
+            options['transfer_key'] = transfer_key
         if start and parallel:
             options['window_id'] = window_id
         return call(alias=alias, message_id=message_id, file_output='original',
@@ -161,7 +165,7 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                 page = reply['structuredContent']
                 if reply.get('isError'):
                     raise RuntimeError('Document download denied or unavailable')
-                if _user_cancelled(page):
+                if _cancelled(page):
                     output.close()
                     return page
                 if page.get('error_code') == 'AUDIO_PREPARING' and page.get('state') == 'processing':

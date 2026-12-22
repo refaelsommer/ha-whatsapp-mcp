@@ -50,7 +50,7 @@ class ProgressTests(unittest.TestCase):
         self.update(*key, 'receiving', 8, 10)
         self.assertEqual(self.rows()[0]['stage'],'cancelled')
         self.assertNotIn('cancel_id',self.rows(handler.server.accounts)[0])
-        self.assertTrue(self.progress.cancelled(*key))
+        self.assertTrue(self.progress.cancellation(*key))
 
     def test_no_cancel_after_dispatch(self):
         from unittest.mock import Mock
@@ -79,7 +79,7 @@ class ProgressTests(unittest.TestCase):
         self.update(*key,'receiving',1,10,cancel=lambda:False)
         with patch('accounts.account_is_current',return_value=True):
             self.assertFalse(self.progress.cancel(Mock(),self.progress._controls[key][0]))
-        self.assertFalse(self.progress.cancelled(*key))
+        self.assertFalse(self.progress.cancellation(*key))
         self.assertEqual(self.rows()[0]['stage'],'receiving')
 
     def test_generation_scoped_display(self):

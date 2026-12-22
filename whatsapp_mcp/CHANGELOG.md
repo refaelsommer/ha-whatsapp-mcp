@@ -1,4 +1,7 @@
-## Unreleased
+## 0.0.279
+
+- Cancel staged uploads and keyed downloads from the authorized client. Release temporary payloads and interrupt blocked download streams.
+- Distinguish stale executor and finish reconciliation errors.
 
 - Confirm cancellation of individual uploads and downloads in Queues. Return a terminal user cancellation to the AI without retry.
 

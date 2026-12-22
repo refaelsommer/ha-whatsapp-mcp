@@ -11,7 +11,8 @@ import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
 from audio_transfer import AudioTransfer, PAGE_BYTES
-from transfer_progress import user_cancelled
+from responder_context import caller
+import hashlib
 from drive_jobs import MAX_DOCUMENT_BYTES
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
 from video_preview import VideoJobs
@@ -112,6 +113,16 @@ class ApprovedChatReads:
             output = args.get('audio_output', 'native')
             offset, limit = args.get('byte_offset', 0), args.get('byte_limit', PAGE_BYTES)
             legacy = 'byte_offset' not in args and 'byte_limit' not in args
+            cancel = 'cancel' in args
+            owner = None
+            if 'transfer_key' in args or cancel:
+                secret = args.get('transfer_key')
+                if (not isinstance(secret,str) or not re.fullmatch('[0-9a-f]{64}', secret)
+                        or cancel and (args['cancel'] is not True or set(args) != {'alias','message_id','transfer_key','cancel'})
+                        or not cancel and not ('file_output' in args or 'video_output' in args
+                                                or output in ('base64','video_audio') and not legacy)):
+                    raise ValueError('Invalid attachment request')
+                owner = (caller.get(), binding, hashlib.sha256(secret.encode()).digest())
             raw_file = 'file_output' in args
             parallel = args.get('parallel', False)
             window_id = args.get('window_id')
@@ -131,7 +142,7 @@ class ApprovedChatReads:
             if (type(offset) is not int or not 0 <= offset < MAX_DOCUMENT_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
                     or (not legacy and not original and not raw_file and output == 'native')
-                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'parallel', 'window_id', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
+                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'transfer_key', 'cancel', 'parallel', 'window_id', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
@@ -152,6 +163,8 @@ class ApprovedChatReads:
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
             if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            if cancel:
+                return self.audio.cancel_requested(worker, jid, mid, owner)
             if image_only and kind != 'image':
                 return result(dict(error_code='IMAGE_FORMAT_UNSUPPORTED',
                                    reason='The selected attachment is not an image. Check the quoted message ID.'), True)
@@ -161,22 +174,22 @@ class ApprovedChatReads:
             if raw_file:
                 if kind not in ('video', 'document', 'image', 'audio'):
                     return result(dict(error_code='FILE_FORMAT_UNSUPPORTED', reason='Select a visible document, video, image or audio attachment.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='file',
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, owner=owner, mode='file',
                                            parallel=parallel, window_id=window_id)
                 if parallel:
                     reservation = response.get('structuredContent', {}).get('window_id')
             elif original:
                 if kind not in ('video', 'document'):
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED', reason='Select an MP4 video or MP4 document.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='video')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, owner=owner, mode='video')
             elif output == 'video_audio':
                 if kind != 'video':
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='video_audio')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, owner=owner, mode='video_audio')
             elif output == 'base64' and not as_image:
                 if kind not in ('audio', 'document'):
                     return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, legacy, observations=observations)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, legacy, observations=observations, owner=owner)
             elif kind == 'video':
                 response = self.videos.read(worker, client, jid, mid)
             else:
@@ -197,15 +210,17 @@ class ApprovedChatReads:
         finally:
             if reservation:
                 released = self.audio.release_page(reservation, offset, allowed)
+            elif not allowed:
+                for key, _, _ in observations:
+                    self.audio.deny_page(key)
         if allowed and (reservation or observations):
             mode = 'file' if raw_file else 'video' if original else 'video_audio' if output == 'video_audio' else 'audio'
-            if self.audio.was_cancelled((jid, mid, mode)):
-                return user_cancelled()
+            stopped = self.audio.cancellation((jid, mid, mode), owner)
+            if stopped:
+                return stopped
             if reservation and not released:
                 return result(dict(error_code='AUDIO_TRANSFER_EXPIRED', reason='Transfer expired. Discard partial output.'), True)
         if not allowed:
-            for key, _, _ in observations:
-                self.audio.observe(key, 'failed')
             code = 'READ_NOT_GRANTED' if visible else 'ATTACHMENT_UNAVAILABLE'
             if not reservation:
                 return result(dict(error_code=code), True)

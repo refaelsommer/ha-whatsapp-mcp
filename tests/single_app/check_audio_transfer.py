@@ -163,6 +163,39 @@ class Transfer(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_bot_cancel_exact_download(self):
+        from responder_context import grok_request
+        from transfer_progress import TransferProgress
+        progress = self.reader.audio.progress = TransferProgress()
+        self.setup_source(8192)
+        fields = dict(alias=self.binding[2],message_id='source',transfer_key=secrets.token_hex(32))
+        def call(**args):
+            return self.reader.read_media(CHAT_MEDIA,dict(fields,**args),self.binding,'fixture@g.us')
+        start = call(file_output='original',byte_limit=1024,parallel=True)
+        self.assertNotIn(fields['transfer_key'],str(start))
+        with self.assertRaises(ValueError):
+            call(cancel=True,byte_offset=0)
+        with self.assertRaises(ValueError):
+            call(cancel=1)
+        for wrong in (dict(message_id='other'),dict(transfer_key='0'*64)):
+            self.assertTrue(call(cancel=True,**wrong)['isError'])
+        with grok_request():
+            self.assertTrue(call(cancel=True)['isError'])
+        with patch.object(self.reader,'_authorized_worker',return_value=None):
+            self.assertTrue(call(cancel=True)['isError'])
+        self.assertEqual(progress.rows()[0]['stage'],'reading')
+        source = self.reader.audio.current['source']
+        outcome = call(cancel=True)
+        self.assertTrue(source.closed)
+        self.assertFalse(outcome['isError'])
+        self.assertEqual(outcome['structuredContent']['reason_code'],'cancelled_by_bot')
+        self.assertFalse(outcome['structuredContent']['automatic_retry'])
+        self.assertEqual(call(file_output='original',byte_limit=1024,parallel=True,byte_offset=1024,
+                              window_id=start['structuredContent']['window_id']),outcome)
+        self.assertIsNone(self.reader.audio.current)
+        self.assertEqual(progress.rows()[0]['stage'],'cancelled')
+        self.assertTrue(call(cancel=True)['isError'])
+
     def test_dashboard_cancel_download(self):
         from transfer_progress import TransferProgress
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
@@ -198,6 +231,8 @@ class Transfer(unittest.TestCase):
             resume.wait(5)
             return original(n)
         self.body.read = blocked
+        self.connection.sock = Mock()
+        self.connection.sock.shutdown.side_effect = lambda _: resume.set()
         with ThreadPoolExecutor(1) as pool:
             request = pool.submit(self.read,byte_limit=1024)
             try:
@@ -205,6 +240,7 @@ class Transfer(unittest.TestCase):
                 token = next(iter(progress._controls.values()))[0]
                 with patch('accounts.account_is_current',return_value=True):
                     self.assertTrue(progress.cancel(Mock(),token))
+                self.connection.sock.shutdown.assert_called_once()
                 reply = request.result(timeout=2)
                 self.assertFalse(reply.get('isError'))
                 self.assertEqual(reply['structuredContent']['reason_code'],'cancelled_by_user')
@@ -219,10 +255,14 @@ class Transfer(unittest.TestCase):
         self.setup_source(2048)
         args = dict(message_id='source', alias=self.binding[2], file_output='original', byte_limit=1024)
         for offset in (0, 0, 1024):
+            if offset:
+                source = self.reader.audio.current['source']
             reply = self.reader.read_media(CHAT_MEDIA, dict(args, byte_offset=offset), self.binding, 'fixture@g.us')
             self.assertFalse(reply.get('isError'), str(reply)[:120])
             self.assertEqual(progress.rows(), [dict(account='person-a', direction='download',
                 stage='reading' if not offset else 'complete', current=offset+1024, total=2048)])
+
+        self.assertTrue(source.closed)
 
     def test_bounds(self):
         self.setup_source(2_000_000_001)

@@ -1,6 +1,8 @@
 # WhatsApp MCP dashboard
 
-**Unreleased.** In [Queues → File transfers](../docs/multi-account.md#file-transfers), cancel one active upload or download after confirmation. Upload cancellation ends when dispatch starts.
+**0.0.279.** [Cancel an exact file transfer](../docs/message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.
+
+**0.0.279.** In [Queues → File transfers](../docs/multi-account.md#file-transfers), cancel one active upload or download after confirmation. Upload cancellation ends when dispatch starts.
 
 **0.0.278.** [Stop or continue a request](../docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
 

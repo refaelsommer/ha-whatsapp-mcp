@@ -9,7 +9,7 @@ MAX_LIMIT = 500
 MAX_PREDICATES = 24
 MAX_DEPTH = 8
 MAX_WILDCARDS = 32
-COLUMNS = ('chat_jid', 'sender_jid', 'day', 'timestamp', 'id', 'text', 'media_type', 'from_me')
+COLUMNS = ('chat_jid', 'sender_jid', 'day', 'timestamp', 'id', 'reply_to', 'text', 'media_type', 'from_me')
 GROUP_KEYS = ('chat_jid', 'sender_jid', 'day')
 TOKEN = re.compile(r"\s+|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+|'(?:''|[^'])*'|!=|<>|<=|>=|[=<>(),*;]")
 STAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.0{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])')

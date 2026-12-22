@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.272.** Use [reply threads](docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply. Test cycles, invisible parents, cross-chat collisions and revocation before release.
+
 **0.0.271.** Verify [history search](docs/history-search.md) through the packaged reader and synthetic hosted routes. Check Hebrew, older matches, SQL limits, scope changes and denied results before release.
 
 **0.0.270.** Test [invocation boundaries](docs/invocation-triggers.md#name-boundaries) in the compiled worker and archived source checks. Cover Hebrew, punctuation, new messages, edits, members, owner receipts and independent reaction triggers.

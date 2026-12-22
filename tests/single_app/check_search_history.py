@@ -37,7 +37,7 @@ class ArchiveSearch(unittest.TestCase):
         self.db = self.enterContext(closing(sqlite3.connect(self.root/'whatsapp.db')))
         self.db.executescript("""
           CREATE TABLE messages(seq INTEGER PRIMARY KEY,chat_jid,message_id,text,timestamp INTEGER,
-            deleted DEFAULT 0,expires_at DEFAULT 0,from_me DEFAULT 0,sender_jid DEFAULT '123@lid',media_type DEFAULT '');
+            deleted DEFAULT 0,expires_at DEFAULT 0,from_me DEFAULT 0,sender_jid DEFAULT '123@lid',media_type DEFAULT '',reply_to TEXT);
           CREATE TABLE chats(jid,name);
           CREATE INDEX chat_time ON messages(chat_jid,timestamp,seq);
           INSERT INTO messages(chat_jid,message_id,text,timestamp) VALUES
@@ -76,6 +76,30 @@ class ArchiveSearch(unittest.TestCase):
             self.assertTrue(data['next_step'])
             self.assertNotIn('rows',data)
         return data
+
+    def test_thread_from_middle(self):
+        self.db.executemany('INSERT INTO messages(chat_jid,message_id,reply_to,text,timestamp) VALUES(?,?,?,?,9)',
+            [(A,'child','old','תשובה'),(A,'nested','child','המשך'),(A,'sibling','old','עוד'),
+             (B,'cross','child','secret'),(B,'old',None,'collision'),
+             (A,'orphan','removed','missing'),(A,'other-orphan','removed','missing'),
+             (A,'x','y','cycle'),(A,'y','x','cycle')])
+        self.db.execute("UPDATE messages SET reply_to='old' WHERE message_id IN ('expired','removed','future')")
+        self.db.commit()
+        args = dict(chats=[self.alias],thread_id='child')
+        page = self.search(**args,limit=2)
+        self.assertEqual([r['id'] for r in page['rows']],['sibling','nested'])
+        cursor = page['next_cursor']
+        self.search('INVALID_ARGUMENT',chats=[A],thread_id='old',cursor=cursor)
+        rest = self.search(**args,limit=2,cursor=cursor)
+        self.assertEqual([(r['id'],r['reply_to']) for r in rest['rows']],[('child','old'),('old','')])
+        self.assertIsNone(rest['next_cursor'])
+        self.assertEqual(self.search(**args,query='המשך')['rows'][0]['id'],'nested')
+        self.assertEqual(self.search(**args,sql="SELECT COUNT(*) FROM messages WHERE reply_to = 'old'")['rows'],[{'count':2}])
+        self.assertEqual(self.search(chats=[A],reply_to='child')['rows'][0]['id'],'nested')
+        for seed,count in [('removed',0),('orphan',1),('x',2),('missing',0),('old',4)]:
+            self.assertEqual(len(self.search(chats=[A],thread_id=seed)['rows']),count)
+        for bad in [dict(thread_id='old'),dict(thread_id='old',chats=[A,B]),dict(reply_to=''),dict(thread_id=2,chats=[A])]:
+            self.search('INVALID_ARGUMENT',**bad)
 
     def test_deep_hebrew_and_full_text(self):
         for args in [dict(query='שלום'),dict(query='חשבונית',mode='words'),

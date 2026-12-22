@@ -21,6 +21,7 @@ MAX_TERMS = 16
 MAX_CURSOR = 1024
 IDENTIFIER = dict(type='string',minLength=1,maxLength=128)
 FIELDS = dict(chats=dict(type='array',minItems=1,maxItems=MAX_CHATS,items=IDENTIFIER),
+              thread_id=IDENTIFIER, reply_to=IDENTIFIER,
               query=dict(type='string',minLength=1,maxLength=MAX_QUERY),
               mode=dict(type='string',enum=['contains','all','words']),
               exclude=dict(type='array',maxItems=MAX_TERMS,items=IDENTIFIER),
@@ -36,7 +37,9 @@ def schema():
         "chats: exact JIDs or resolved CHAT_ aliases; omit only for all authorized chats. "
         "query defaults to Hebrew niqqud-insensitive substring; all requires every substring, words uses FTS tokens. "
         "Or sql: SELECT * FROM messages WHERE text LIKE '%שלום%' ORDER BY timestamp DESC. "
-        "Columns chat_jid,sender_jid,day (UTC),timestamp (Unix),id,text,media_type,from_me. "
+        "Columns chat_jid,sender_jid,day (UTC),timestamp (Unix),id,reply_to,text,media_type,from_me. "
+        "reply_to is the same-chat quoted ID or empty. Use reply_to or SQL WHERE reply_to = 'ID' for direct replies. "
+        "thread_id with exactly one chat returns the connected visible thread from any message ID, including parents and sibling branches. "
         "COUNT(*) or key,COUNT(*) GROUP BY chat_jid, sender_jid or day. No joins or writes. "
         "since inclusive, until exclusive (Unix or RFC3339). Read rows and repeat same filters with next_cursor. "
         "Text previews may truncate. Archive coverage only."),
@@ -61,6 +64,11 @@ def filters(args):
             raise ValueError(f'Use a list of at most {maximum} short strings for {key}.')
     if any(not search_fold(v).strip() for v in args.get('exclude',[])):
         raise ValueError('Exclude only nonempty terms.')
+    for key in ('reply_to', 'thread_id'):
+        if key in args and (not _string(args[key],128) or not args[key].strip()):
+            raise ValueError('Provide a nonempty message ID for '+key+'.')
+    if 'thread_id' in args and len(args.get('chats', [])) != 1:
+        raise ValueError('For thread_id select exactly one approved chat in chats.')
     if 'sql' in args:
         parse_sql(args['sql'])
         if 'query' in args:

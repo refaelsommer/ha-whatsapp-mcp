@@ -739,6 +739,11 @@ class HostedCatalog(unittest.TestCase):
             # Confirm the specific chat grant, and separately exercise account-wide ranking.
             self.assertEqual(call(prefix+'named_chat_read_status',alias=alias)['access'],'standing')
             self.check_chat(prefix,ref,alias)
+            self.archives[ref].execute("ALTER TABLE messages ADD COLUMN reply_to TEXT")
+            self.archives[ref].execute("UPDATE messages SET reply_to='quoted' WHERE message_id='source'")
+            self.assertEqual(call(prefix+'search_history', chats=[alias], thread_id='source',
+                sql="SELECT id,reply_to FROM messages WHERE reply_to='quoted'")['rows'],
+                [{'id':'source','reply_to':'quoted'}])
             search = call(prefix+'search_history', chats=[alias], sql="SELECT id FROM messages WHERE text LIKE '%FIXTURE%'")
             self.assertIn({'id':'source'},search['rows'])
             chat_permissions.set_account_role(self.accounts,ref,ref,'write')
@@ -756,7 +761,7 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')
             self.assertEqual(call(tool,action='revoke',**proposal)['status'],'revoked')
             self.voice_quotes.add(ref)
-            self.archives[ref].execute("INSERT INTO messages VALUES(0,?,'voice','',?,0,0,0,0,NULL,0,'audio')",
+            self.archives[ref].execute("INSERT INTO messages VALUES(0,?,'voice','',?,0,0,0,0,NULL,0,'audio',NULL)",
                                        (jid,self.now-1))
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['responder_rules'],metadata)

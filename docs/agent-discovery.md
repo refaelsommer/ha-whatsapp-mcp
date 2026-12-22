@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.272.** Use [reply threads](history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
+
 **0.0.271.** Discover the account-qualified [search_history](history-search.md) tool before using it. Require current standing Read or Write and an explicit authorized search scope.
 
 **0.0.270.** The worker matches [standalone invocation names](invocation-triggers.md#name-boundaries) before dispatch. Use the verified event as usual. Reaction triggers and API fields are unchanged.

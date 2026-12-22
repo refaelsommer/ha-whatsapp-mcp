@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.272.** Use [reply threads](docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
+
 **0.0.271.** Use [archive search](docs/history-search.md) to find older messages in approved chats with Hebrew text, filters or a restricted SQL SELECT.
 
 **0.0.270.** [Invocation names](docs/invocation-triggers.md#name-boundaries) match standalone words. For example, `רובי,` works and `מרובים` stays silent.

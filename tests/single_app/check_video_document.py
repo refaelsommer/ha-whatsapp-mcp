@@ -134,11 +134,12 @@ class Test(unittest.TestCase):
                                 body.replace(b'"stage":',b'"stage":"commit","stage":')):
                     self.assertEqual(call(invalid)[0],413)
                 catalog.call_tool.assert_not_called()
-                for size in (1024**2, 2*1024**2, 5*1024**2, 10*1024**2):
+                for size in (1024**2, 2*1024**2, 5*1024**2):
                     status, raw = call(envelope(size))
                     self.assertEqual(status,200)
                     value = json.loads(raw)['result']['structuredContent']
                     self.assertEqual(value,dict(state='probe_only',bytes=size,sha256=hashlib.sha256(bytes(size)).hexdigest()))
+                self.assertEqual(protocol.PAGE_BYTES, 5*1024**2)
                 status, raw = call(envelope(protocol.PAGE_BYTES+1))
                 self.assertTrue(status==413 or json.loads(raw)['result']['isError'])
                 self.assertEqual(self.count,0)

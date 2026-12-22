@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**0.0.274 · [Original MP4 through 800 MiB](message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 10 MiB per upload call on a verified client. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+**0.0.275 · [Original MP4 through 800 MiB](message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
 
 **0.0.269.** For a verified image in a client that flattens native blocks, follow [JSON image retrieval](message-fidelity.md#read-a-quoted-photo) before answering. Keep decoded data private and transient.
 

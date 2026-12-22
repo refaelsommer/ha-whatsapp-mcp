@@ -11,7 +11,7 @@ from config_json import unique_fields
 from runtime_config import SLOTS
 
 BLOCK_BYTES = 256 * 1024
-PAGE_BYTES = 10 * 1024 * 1024
+PAGE_BYTES = 5 * 1024 * 1024
 MAX_ENCODED = 4 * ((PAGE_BYTES + 2) // 3)
 ENVELOPE_BYTES = 16 * 1024
 MAX_REQUEST = MAX_ENCODED + ENVELOPE_BYTES

@@ -5,7 +5,7 @@ import time
 
 LIMIT = 800 * 1024 * 1024
 CHUNK = 256 * 1024
-MAX_PAGE = 10 * 1024 * 1024
+MAX_PAGE = 5 * 1024 * 1024
 
 
 def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE):
@@ -17,7 +17,7 @@ def stage_video(call, alias, source, filename, request_key, caption='', *, check
         return reply['structuredContent']
 
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
-        raise ValueError('Choose an upload page size through 10 MiB')
+        raise ValueError('Choose an upload page size through 5 MiB')
     source.seek(0)
     digest, size = hashlib.sha256(), 0
     for block in iter(lambda: source.read(CHUNK), b''):
@@ -34,7 +34,7 @@ def stage_video(call, alias, source, filename, request_key, caption='', *, check
     handle = dict(job=initial['job'], proof=initial['proof'])
     checkpoint(handle.copy())
     if (initial['state'] != 'receiving' or initial['size'] != size or initial['sha256'] != sha
-            or type(initial.get('chunk_bytes')) is not int or not 1 <= initial['chunk_bytes'] <= MAX_PAGE):
+            or type(initial.get('chunk_bytes')) is not int or not 1 <= initial['chunk_bytes'] <= 10 * 1024 * 1024):
         raise RuntimeError('Reconcile existing job before proceeding')
     chunk_bytes = min(initial['chunk_bytes'], client_limit)
     offset = 0

@@ -1,15 +1,22 @@
 --- a/internal/wa/media.go
 +++ b/internal/wa/media.go
-@@ -20,3 +20,4 @@
+@@ -21,6 +21,7 @@
  const MaxMediaBytes = 16 << 20
  const MaxInlineMediaBytes = 64 << 20
  const MaxStreamMediaBytes = 800 << 20
 +const MaxOriginalBytes = 2_000_000_000
-@@ -70,3 +71,3 @@
+ 
+ // mediaEncOverhead is the most bytes an encrypted upload adds to its
+ // plaintext: AES-CBC padding plus whatsmeow's 10-byte MAC.
+@@ -68,7 +69,7 @@
+ 
+ // Media downloads and decrypts an archived media message's file.
+ func (c *Client) OpenMedia(ctx context.Context, m store.Message, limit int64) (Media, *os.File, error) {
 -	if limit <= 0 || limit > MaxStreamMediaBytes {
 +	if limit <= 0 || limit > MaxOriginalBytes {
  		return Media{}, nil, errors.New("invalid download limit")
  	}
+ 	if m.MediaType == "" {
 @@ -96,11 +97,16 @@
  	if err != nil {
  		return Media{}, nil, fmt.Errorf("download media: %w", err)

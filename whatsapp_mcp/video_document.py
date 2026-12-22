@@ -93,6 +93,12 @@ def write(service, db, binding, jid, fields):
         return invalid
     if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > 2048):
         return invalid
+    progress = getattr(service.workers, 'transfer_progress', None)
+
+    def observe(job, phase, current=None, total=None):
+        if progress is not None:
+            progress.update(service.ref, 'upload', (service.generation, job), phase, current, total)
+
     try:
         if stage == 'chunk':
             try:
@@ -115,6 +121,7 @@ def write(service, db, binding, jid, fields):
                 response = drive_admin.media_call(service.ref, TOOLS[stage], part)
                 if type(response.get('received')) is not int or not offset+len(block) <= response['received'] <= MAX_BYTES:
                     raise ValueError()
+                observe(args['job'], 'receiving', response['received'])
             return result(response)
         response = drive_admin.media_call(service.ref, TOOLS[stage], args)
         if not valid_job(response.get('job')) or (stage != 'begin' and response['job'] != args['job']):
@@ -122,10 +129,21 @@ def write(service, db, binding, jid, fields):
         if stage == 'begin':
             response['proof'] = sign('job', response['job'])
             response['chunk_bytes'] = video_upload.PAGE_BYTES
+        state = response.get('state')
+        phase = {'receiving': 'receiving', 'verified': 'dispatching', 'dispatching': 'dispatching',
+                 'cancelled': 'failed', 'expired': 'failed', 'interrupted': 'failed',
+                 'unknown_outcome': 'unconfirmed'}.get(state)
+        if state == 'succeeded':
+            phase = 'complete' if response.get('receipt') else 'unconfirmed'
+        if phase:
+            size = response.get('size')
+            observe(response['job'], phase, size if phase in ('dispatching', 'complete') else None, size)
         return result(response)
     except PermissionError:
         return result(dict(error_code='VIDEO_STAGE_DENIED',
                            reason='Check recipient policy, active jobs, offset, bytes and SHA-256. Preserve the original intent and reconcile status.'), True)
     except (OSError, ValueError, http.client.HTTPException):
+        if stage in ('commit', 'cancel'):
+            observe(args['job'], 'unconfirmed')
         return result(dict(error_code='COORDINATOR_UNAVAILABLE', automatic_retry=False,
                            reason='Unconfirmed document stage. Check the same job status. Never repeat a send or replace the request key.'), True)

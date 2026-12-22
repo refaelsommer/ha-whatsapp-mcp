@@ -187,6 +187,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,queue_views.queue_messages(page,tr))
         if path in ('/queues','/queue-list'):
             body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
+            progress = getattr(self.server.workers, 'transfer_progress', None)
+            if progress is not None:
+                body = queue_views.transfer_list(progress.rows(self.server.accounts), tr) + body
             body += booking_review.panel(self.server,tr,queue_only=True)[1]
             section = f'<section class="queue-list">{body}</section>'
             if path == '/queue-list':

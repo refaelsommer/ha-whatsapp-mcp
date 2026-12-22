@@ -1,3 +1,7 @@
+## 0.0.277
+
+- Show live upload and download bars in Queues. Separate bytes transferred from WhatsApp acceptance and hide prior account generations.
+
 ## 0.0.276
 
 - Download original attachments up to 2 GB via the existing approved media reader with file_output=original. Keep native previews, audio extraction and transcription separately bounded.

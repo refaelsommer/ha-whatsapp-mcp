@@ -2,6 +2,40 @@
 from html import escape
 
 from dashboard_controls import dismiss_button, hidden_inputs, list_cell, popover_button, submit_button
+from sync_view_model import KIB, size_label
+
+
+def _size(value):
+    return f'{value} B' if value < KIB else size_label(value)
+
+
+def _transfer(row, tr):
+    direction = escape(tr('dashboard.transfer.' + row['direction']))
+    account = escape(row['account'])
+    stage = row['stage']
+    status = escape(tr('dashboard.transfer_failed' if stage == 'failed' else 'dashboard.transfer.' + stage))
+    current, total = row['current'], row['total']
+    size = _size(current)
+    percent = attributes = ''
+    if total:
+        size += ' / ' + _size(total)
+        # Only the byte count can reach 100%. Dispatch still needs a receipt.
+        percent = f'<strong class="transfer-percent" dir="ltr">{100 * current // total}%</strong>'
+        attributes = f' max="{total}" value="{current}"'
+    bar = (f'<progress aria-label="{direction} · {account} · {status}"{attributes}></progress>'
+           if total or stage in ('preparing', 'reading', 'receiving', 'dispatching') else '')
+    return (f'<li data-stage="{escape(stage)}">'
+            f'<div><strong>{direction} · <bdi>{account}</bdi></strong>{percent}</div>{bar}'
+            f'<div class="transfer-details"><span>{status}</span><bdi dir="ltr">{size}</bdi></div></li>')
+
+
+def transfer_list(rows, tr):
+    if not rows:
+        return ''
+    items = ''.join(_transfer(row, tr) for row in rows)
+    return (f'<section class="queue-transfers" aria-labelledby="transfer-heading">'
+            f'<h2 id="transfer-heading">{escape(tr("dashboard.transfer.title"))}</h2>'
+            f'<ul>{items}</ul></section>')
 
 
 def _messages_button(card, tr):

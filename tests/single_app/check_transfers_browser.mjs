@@ -1,0 +1,104 @@
+// Offline Playwright test. Set WEBKIT=1 to exercise the iOS browser engine.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+
+const {chromium, webkit} = createRequire(import.meta.url)('playwright');
+const pages = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-B','-c',`
+import json
+from functools import partial
+import queue_browser_fixture as fixture
+from queue_views import transfer_list
+
+def render(lang):
+    page = fixture.render(lang)
+    tr = partial(fixture.translate, locale=lang)
+    assert transfer_list([], tr) == ''
+    def row(direction, stage, current, total, account='Person A'):
+        return dict(direction=direction, stage=stage, current=current, total=total, account=account)
+    rows = [row('upload', 'receiving', 750000000, 2000000000),
+            row('download', 'reading', 1024, 4096, 'מאיה'),
+            row('download', 'preparing', 0, None)]
+    def insert(html):
+        root = '<section class="queue-list">'
+        return html.replace(root, root + transfer_list(rows, tr), 1)
+    page['html'] = insert(page['html'])
+    page['active'] = insert(page['listing'])
+    rows[:] = [row('upload','dispatching',100,100), row('download','complete',4096,4096),
+               row('upload','failed',99,100,'<img src=x>' + 'א'*65), row('upload','unconfirmed',100,100)]
+    page['updated'] = insert(page['listing'])
+    return page
+print(json.dumps({lang: render(lang) for lang in ('en','he')}))
+`], {cwd:fileURLToPath(new URL('.', import.meta.url)),encoding:'utf8'}));
+
+const screenshots = process.env.SCREENSHOTS;
+if (screenshots) mkdirSync(screenshots, {recursive:true});
+const browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM});
+async function check(lang, width) {
+  const f = pages[lang], phone = width <= 600, errors = [];
+  const page = await browser.newPage({viewport:{width,height:930},isMobile:phone,hasTouch:phone,
+    colorScheme:phone?'dark':'light',serviceWorkers:'block'});
+  page.on('pageerror', e => errors.push(e.message));
+  let response = f.active;
+  await page.route('**/*', route => {
+    const request = route.request();
+    if (request.method() === 'GET' && ['https://queue.invalid/queues','https://queue.invalid/queue-list'].includes(request.url()))
+      return route.fulfill({contentType:'text/html;charset=utf-8',body:request.url().endsWith('/queues') ? f.html : response});
+    errors.push(request.url());
+    return route.abort();
+  });
+  async function layout(tag) {
+    assert.deepEqual(await page.evaluate(() => {
+      const defects = [];
+      const box = el => el.getBoundingClientRect();
+      if (document.documentElement.scrollWidth > innerWidth) defects.push('overflow');
+      for (const el of document.querySelectorAll('.queue-transfers *, .page-actions, .cell-actions')) {
+        if (el.clientWidth && (el.scrollWidth > el.clientWidth + 1 || box(el).left < 0 || box(el).right > innerWidth))
+          defects.push(el.outerHTML.slice(0,80));
+      }
+      for (const el of document.querySelectorAll('.queue-transfers progress')) {
+        if (box(el).top - box(el.previousElementSibling).bottom < 6 ||
+            box(el.nextElementSibling).top - box(el).bottom < 6) defects.push('bar spacing');
+      }
+      for (const el of document.querySelectorAll('.transfer-percent')) {
+        if (box(el).height > parseFloat(getComputedStyle(el).lineHeight) + 1) defects.push('wrapped percentage');
+      }
+      const section = document.querySelector('.queue-transfers');
+      if (box(section.nextElementSibling).top - box(section).bottom < 12) defects.push('queue gap');
+      return defects;
+    }), [], lang+width+tag);
+    if (screenshots) await page.screenshot({path:screenshots+'/'+lang+width+tag+'.png', fullPage:true});
+  }
+  try {
+    await page.goto('https://queue.invalid/queues');
+    const rows = page.locator('.queue-transfers li');
+    assert.equal(await rows.count(),3);
+    assert.equal(await page.getByRole('progressbar',{name:/Upload|העלאה/}).count(),1);
+    assert.deepEqual(await page.locator('.transfer-percent').allTextContents(),['37%','25%']);
+    assert.equal(await rows.nth(2).locator('progress').getAttribute('value'),null);
+    assert.ok((await rows.first().textContent()).includes('715.3 MiB / 1907.3 MiB'));
+    await layout('active');
+    // Playwright screenshots can leave an empty inline style on hidden inputs.
+    await page.evaluate(() => document.querySelectorAll('input[style=""]').forEach(el => el.removeAttribute("style")));
+    const action = page.locator('.queue-messages-open').first();
+    await action.focus();
+    response = f.updated;
+    await page.evaluate(() => refreshQueue());
+    assert.equal(await action.evaluate(el => el === document.activeElement),true);
+    assert.equal(await rows.count(),4);
+    assert.equal(await rows.locator('img').count(),0);
+    assert.ok(!(await rows.allTextContents()).join('').includes('dashboard.'));
+    assert.deepEqual(await page.locator('.transfer-percent').allTextContents(),['100%','100%','99%','100%']);
+    await layout('result');
+    response = f.listing;
+    await page.evaluate(() => refreshQueue());
+    assert.equal(await page.locator('.queue-transfers').count(),0);
+    assert.deepEqual(errors,[]);
+  } finally { await page.close(); }
+}
+try {
+  for (const lang of ['en','he']) for (const width of [360,430,1280]) await check(lang,width);
+  console.log('Queue transfers passed',browser.browserType().name());
+} finally { await browser.close(); }

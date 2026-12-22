@@ -633,6 +633,13 @@ async function refreshQueue() {
     const next = new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.queue-list');
     if (!next || reviewingQueue()) return;
     formatEventTimes(next);
+    // A progress update alone must not replace focused queue actions.
+    const currentTransfers = queueList.querySelector('.queue-transfers');
+    const nextTransfers = next.querySelector('.queue-transfers');
+    if (nextTransfers?.outerHTML !== currentTransfers?.outerHTML) {
+      if (currentTransfers) currentTransfers.remove();
+      if (nextTransfers) queueList.prepend(nextTransfers.cloneNode(true));
+    }
     if (next.innerHTML !== queueList.innerHTML) queueList.replaceChildren(...next.childNodes);
   } catch { /* Keep the last successful snapshot until connectivity returns. */ }
   finally { refreshingQueue = false; }

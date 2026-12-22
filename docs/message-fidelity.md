@@ -4,6 +4,8 @@
 
 ## Send any file through 2 GB
 
+From .277, [Queues → File transfers](multi-account.md#file-transfers) shows the progress of both direct routes without any extra client call. Keep the original receipt and digest checks.
+
 [WhatsApp documents support 2 GB](https://blog.whatsapp.com/reactions-2gb-file-sharing-512-groups). MCP uses 2,000,000,000 bytes for outgoing staged documents and incoming original files, subject to the existing recipient policy, storage quota and job lifetime. At 5 MiB per call, the maximum takes 382 chunks. Preview and transcription limits are separate. Versions .273–.275 accept only MP4 up to 800 MiB on this direct route.
 
 **0.0.276 extends this same upload API to any nonempty file through 2 GB.** Use `stage_document` in the existing client. For a download, pass the account-qualified get_approved_chat_media callback, alias and exact message ID to `download_document`. Use its temporary file in a context manager and close it promptly. The client returns the file only after verifying every cursor, page and the whole digest. The compatible `stage_video` helper calls it with MP4 metadata. For a ZIP, change only the file-specific fields in the begin example, e.g. `"filename":"reports.zip","mime_type":"application/zip"`, and provide its actual size, digest and unique request key. Use lowercase MIME type/subtype without parameters (up to 255 characters). Use `application/octet-stream` for unknown binary data. No extension is required. The uploader streams opaque bytes without unpacking or executing the file. Do not relabel other data as video. The original MP4 download option below remains specific to MP4.

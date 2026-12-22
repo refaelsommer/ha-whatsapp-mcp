@@ -55,30 +55,42 @@ def extract_track(client, jid, mid, output):
 
 
 class AudioTransfer:
-    def __init__(self):
+    def __init__(self, progress=None, account=None, generation=None):
+        self.progress = progress
+        self.account = account
+        self.generation = generation
         self.changed = threading.Condition()
         self.current = None
 
-    def _drop(self, job):
-        if self.current is job:
+    def observe(self, key, phase, current=None, total=None):
+        if self.progress is not None:
+            self.progress.update(self.account, 'download', key, phase, current, total)
+
+    def _drop(self, job, *, finished=False):
+        if job and self.current is job:
+            if not finished:
+                self.observe(job['transfer'], 'failed')
             self.current = None
             self.changed.notify_all()
 
     def _run(self, job, client, jid, mid, mode):
         try:
             with private_file() as source:
+                def report(current, total):
+                    self.observe(job['transfer'], 'preparing', current, total)
+                options = dict(progress=report) if self.progress is not None else {}
                 if mode == 'file':
                     metadata = {}
-                    size, digest = download(client, jid, mid, source, 'FILE', None, metadata=metadata, original=True)
+                    size, digest = download(client, jid, mid, source, 'FILE', None, metadata=metadata, original=True, **options)
                     meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'], source_kind='file')
                 elif mode == 'video':
-                    size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, original=True)
+                    size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, original=True, **options)
                     meta = dict(bytes=size, sha256=digest, mime_type='video/mp4', source_kind='video')
                 elif mode == 'video_audio':
                     meta = extract_track(client, jid, mid, source)
                 else:
                     metadata = {}
-                    size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata, original=True)
+                    size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata, original=True, **options)
                     identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
                     inspect_audio(source, metadata['mime'], identity)
                     meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'])
@@ -95,6 +107,7 @@ class AudioTransfer:
         finally:
             capacity.release()
         with self.changed:
+            self.observe(job['transfer'], 'failed')
             job['error'] = error
             self._serve(job)
 
@@ -108,7 +121,7 @@ class AudioTransfer:
                 return
             self.changed.wait(left)
 
-    def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio"):
+    def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio", observations=None):
         key = (jid, mid, mode)
         with self.changed:
             job = self.current
@@ -120,6 +133,8 @@ class AudioTransfer:
                 if not capacity.acquire(blocking=False):
                     return failure('AUDIO_BUSY')
                 job = dict(worker=worker, key=key, ready=threading.Event(), cursor=0)
+                job['transfer'] = (self.generation, object())
+                self.observe(job['transfer'], 'preparing')
                 self.current = job
                 try:
                     threading.Thread(target=self._run, args=(job, client, jid, mid, mode), daemon=True).start()
@@ -150,14 +165,17 @@ class AudioTransfer:
             end = offset + count
             meta = job['meta'].copy()
             if end == size:
-                self._drop(job)
+                self._drop(job, finished=True)
             else:
                 if end > job.get('high_water', 0):
                     job['high_water'] = end
                     job['expires'] = time.monotonic() + IDLE_SECONDS
                 job.update(cursor=end, last=offset)
                 meta['next_byte_offset'] = end
-            return page_response(meta, data, offset, legacy)
+            response = page_response(meta, data, offset, legacy)
+            if observations is not None:
+                observations.append((job['transfer'], end, size))
+            return response
 
 
 def page_response(meta, data, offset, legacy=False):

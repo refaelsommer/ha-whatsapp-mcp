@@ -76,6 +76,7 @@ jobs:
       - run: python3 tests/single_app/check_owner_dispatch.py
       - run: python3 tests/single_app/check_owner_webhook.py
       - run: python3 tests/single_app/check_queue_messages.py
+      - run: python3 tests/single_app/check_transfer_progress.py
       - run: python3 tests/single_app/check_member_rules.py
       - run: python3 tests/single_app/check_member_review.py
       - run: python3 tests/single_app/check_invocation_provider.py

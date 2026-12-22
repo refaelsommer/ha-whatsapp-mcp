@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.277.** Open [Queues → File transfers](../docs/multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.
+
 **0.0.276.** Send any file (ZIP, PDF, MP4 or binary data) up to 2 GB (2,000,000,000 bytes) as one document using an approved account and recipient with standing Write and staging policy. Use write_approved_chat, send_media, kind=document and stages begin, chunk (use begin.chunk_bytes up to 5 MiB or a smaller verified client limit), commit once and status until a receipt. Download original files through 2 GB with get_approved_chat_media, file_output=original in up to 5 MiB pages. Keep the job proof private. No Drive authorization is needed for this route.
 
 **0.0.272.** Use [reply threads](../docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.

@@ -206,6 +206,18 @@ class Test(unittest.TestCase):
     def test_text(self):
         self.document('notes.txt','שלום'.encode(),'text/plain')
 
+    def test_no_retry_after_commit(self):
+        stages, handles = [], []
+        def call(alias, operation, arguments):
+            stages.append(arguments['stage'])
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with self.assertRaisesRegex(RuntimeError,'same job status'):
+            stage_document(call,'alias',io.BytesIO(b'data'),'file','example',
+                           checkpoint=handles.append,status_seconds=0)
+        self.assertEqual(stages,['begin','chunk','commit'])
+        self.assertEqual(len(handles),1)
+        self.assertEqual(self.invoke('status',**handles[0])['state'],'verified')
+
     def test_transfer(self):
         def call(alias,operation,arguments):
             self.assertEqual((alias,operation),('alias','send_media'))

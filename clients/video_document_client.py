@@ -8,13 +8,13 @@ CHUNK = 256 * 1024
 MAX_PAGE = 5 * 1024 * 1024
 
 
-def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE):
+def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE, status_seconds=120):
     return stage_document(call, alias, source, filename, request_key, caption, mime_type='video/mp4',
-                          checkpoint=checkpoint, client_limit=client_limit)
+                          checkpoint=checkpoint, client_limit=client_limit, status_seconds=status_seconds)
 
 
 def stage_document(call, alias, source, filename, request_key, caption='', *, checkpoint,
-                   mime_type='application/octet-stream', client_limit=MAX_PAGE):
+                   mime_type='application/octet-stream', client_limit=MAX_PAGE, status_seconds=120):
     """One explicit intent. Persist the private job handle before upload. Never auto-retry."""
     def step(stage, **fields):
         reply = call(alias=alias, operation='send_media', arguments=dict(kind='document', stage=stage, **fields))
@@ -24,6 +24,8 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
 
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
         raise ValueError('Choose an upload page size through 5 MiB')
+    if type(status_seconds) is not int or not 0 <= status_seconds <= 3600:
+        raise ValueError('Choose 0–3600 seconds within the authorized status window')
     source.seek(0)
     digest, size = hashlib.sha256(), 0
     for block in iter(lambda: source.read(CHUNK), b''):
@@ -56,14 +58,20 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     if source.read(1):
         raise ValueError('Source changed')
     result = step('commit', **handle)
-    for _ in range(60):
+    deadline = time.monotonic() + status_seconds
+    while True:
         if result['job'] != handle['job'] or result['size'] != size or result['sha256'] != sha:
             raise RuntimeError('Job mismatch')
         if result['state'] == 'succeeded' and result.get('receipt'):
             return result['receipt']
         if result['state'] not in ('verified', 'dispatching'):
             break
-        time.sleep(2)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(2, remaining))
+        if time.monotonic() >= deadline:
+            break
         result = step('status', **handle)
     raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')
 

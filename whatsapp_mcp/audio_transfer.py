@@ -21,7 +21,22 @@ capacity = threading.BoundedSemaphore(2)
 
 
 def failure(code, **details):
-    return result(dict(error_code=code, **details), True)
+    reasons = {
+        'AUDIO_TRANSFER_EXPIRED': 'Transfer expired. Discard incomplete bytes and verify access before a new read.',
+        'AUDIO_BUSY': 'Transfer capacity is occupied. Preserve the existing job.',
+        'AUDIO_OFFSET_INVALID': 'Use the last verified next_byte_offset on the same attachment.',
+        'ATTACHMENT_UNAVAILABLE': 'The attachment is unavailable. Verify the exact source and visibility.',
+    }
+    suffixes = {
+        'TOO_LARGE': 'Attachment exceeds the reported byte limit. No partial file is available.',
+        'STORAGE_FULL': 'Insufficient temporary storage. Check available worker and server space.',
+        'DOWNLOAD_TIMEOUT': 'Worker transfer exceeded its time limit. Discard incomplete bytes.',
+        'INVALID_LENGTH': 'Original file length was missing, empty or invalid.',
+        'SOURCE_UNAVAILABLE': 'The worker could not retrieve the source. Check availability and size.',
+        'INCOMPLETE': 'Transfer ended early. Discard incomplete bytes.',
+    }
+    reason = reasons.get(code) or suffixes.get(code.partition('_')[2], 'Attachment transfer stopped. Check the error code, source and current permissions.')
+    return result(dict(error_code=code, reason=reason, **details), True)
 
 
 def extract_track(client, jid, mid, output):

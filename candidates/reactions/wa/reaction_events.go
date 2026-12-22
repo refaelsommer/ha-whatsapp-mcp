@@ -57,46 +57,50 @@ func (c *Client) HasOwnerInvocationReaction(chat, message string, stamp int64) b
 	return ownerTriggers.times[triggerIdentity{chat, message, stamp}] > time.Now().Unix()
 }
 
-// Keep the newest owner reaction on each recent target, even without archive
+// Keep the newest reaction per actor and target, even without archive
 // access. One linked account per worker. This is ordering evidence only; the
-// supervisor must still match an active owner action before stopping anything.
-type reactionTarget struct{ chat, message string }
-type ownerMarker struct {
+// supervisor must still match an authorized active action before stopping anything.
+type reactionTarget struct{ chat, message, actor string }
+type reactionMarker struct {
 	at    int64
 	armed bool
 }
 
-const maxOwnerMarkers = 4096
+const maxReactionMarkers = 4096
 
-var ownerMarkers = struct {
+type markerSet struct {
 	sync.Mutex
-	latest map[reactionTarget]ownerMarker
-}{latest: make(map[reactionTarget]ownerMarker)}
+	latest map[reactionTarget]reactionMarker
+}
 
-func observeOwnerMarker(chat, message string, at int64, armed bool) (fresh, wasArmed bool) {
+// Independent limits keep participant traffic out of the owner's marker budget.
+var ownerMarkers = markerSet{latest: make(map[reactionTarget]reactionMarker)}
+var memberMarkers = markerSet{latest: make(map[reactionTarget]reactionMarker)}
+
+func (markers *markerSet) observe(target reactionTarget, at int64, armed bool) (fresh, wasArmed bool) {
 	now := time.Now().UnixMilli()
 	cutoff := now - store.InvocationWindowSeconds*1000
 	if at <= cutoff || at > now {
 		return false, false
 	}
-	target := reactionTarget{chat, message}
-	ownerMarkers.Lock()
-	defer ownerMarkers.Unlock()
-	prior := ownerMarkers.latest[target]
-	if at <= prior.at {
+	markers.Lock()
+	defer markers.Unlock()
+	prior := markers.latest[target]
+	if at <= prior.at || (target.actor != "" && !armed && prior.at == 0) {
+		// Never retain unrelated participant identities or non-trigger activity.
 		return false, false
 	}
-	if len(ownerMarkers.latest) >= maxOwnerMarkers {
-		for k, marker := range ownerMarkers.latest {
+	if len(markers.latest) >= maxReactionMarkers {
+		for k, marker := range markers.latest {
 			if marker.at <= cutoff {
-				delete(ownerMarkers.latest, k)
+				delete(markers.latest, k)
 			}
 		}
-		if len(ownerMarkers.latest) >= maxOwnerMarkers && prior.at == 0 {
+		if len(markers.latest) >= maxReactionMarkers && prior.at == 0 {
 			return false, false
 		}
 	}
-	ownerMarkers.latest[target] = ownerMarker{at, armed}
+	markers.latest[target] = reactionMarker{at, armed}
 	return true, prior.at > cutoff && prior.armed
 }
 
@@ -104,7 +108,7 @@ func observeOwnerMarker(chat, message string, at int64, armed bool) (fresh, wasA
 // reflected self event arriving before the send receipt must not cancel.
 func noteLocalReaction(chat, message, emoji string, at int64) {
 	if os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" {
-		observeOwnerMarker(chat, message, at, activeReaction(emoji))
+		ownerMarkers.observe(reactionTarget{chat: chat, message: message}, at, activeReaction(emoji))
 	}
 }
 
@@ -117,16 +121,36 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 	if os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || len(r.MessageID) > 128 || strings.ContainsAny(r.MessageID, " \t\r\n") {
 		return
 	}
+	target := reactionTarget{chat: r.ChatJID, message: r.MessageID}
+	markers := &ownerMarkers
+	if !e.Info.IsFromMe {
+		if r.ReactorJID == "" {
+			return
+		}
+		target.actor = r.ReactorJID
+		markers = &memberMarkers
+	}
 	if r.Emoji == "" {
 		// Missing text is not proof of explicit removal. IsFromMe covers
 		// the owner's phone and other linked devices, never a participant.
 		body := e.Message.GetReactionMessage()
-		if !e.Info.IsFromMe || body == nil || body.Text == nil {
+		if body == nil || body.Text == nil {
 			return
 		}
-		if fresh, armed := observeOwnerMarker(r.ChatJID, r.MessageID, r.EventAt, false); fresh && armed {
-			signalChatActivity("CANCEL1 " + time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID)
+		if fresh, armed := markers.observe(target, r.EventAt, false); fresh && armed {
+			event := time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID
+			if e.Info.IsFromMe {
+				signalChatActivity("CANCEL1 " + event)
+			} else {
+				signalChatActivity("CANCEL2 " + event + " " + target.actor)
+			}
 		}
+		return
+	}
+	// A member cannot remove the bot's own status. They may add then
+	// remove their own eyes/thinking marker. This never starts a run.
+	if activeReaction(r.Emoji) {
+		markers.observe(target, r.EventAt, true)
 		return
 	}
 	path := os.Getenv("HA_INVOCATION_REACTIONS_FILE")
@@ -143,12 +167,7 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 	}
 	since, ok := enabled[r.Emoji]
 	trigger := ok && r.EventAt >= since
-	if e.Info.IsFromMe {
-		if fresh, _ := observeOwnerMarker(r.ChatJID, r.MessageID, r.EventAt, trigger || activeReaction(r.Emoji)); !fresh {
-			return
-		}
-	}
-	if !trigger {
+	if fresh, _ := markers.observe(target, r.EventAt, trigger); !fresh || !trigger {
 		return
 	}
 	now := time.Now().Unix()

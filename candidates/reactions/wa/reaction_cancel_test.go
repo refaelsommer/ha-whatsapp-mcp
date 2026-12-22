@@ -13,15 +13,15 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func TestOwnerClear(t *testing.T) {
-	c, _, _, _ := newTestClient(t)
+func cancellationSocket(t *testing.T) func(string) {
+	t.Helper()
 	dir := t.TempDir()
 	socket := filepath.Join(dir, "c.sock")
 	listener, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: socket, Net: "unixgram"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	t.Cleanup(func() { listener.Close() })
 	enabled := filepath.Join(dir, "reactions.json")
 	if err := os.WriteFile(enabled, []byte(`{"🔔":0}`), 0600); err != nil {
 		t.Fatal(err)
@@ -29,7 +29,7 @@ func TestOwnerClear(t *testing.T) {
 	t.Setenv("HA_INVOCATION_REACTIONS_FILE", enabled)
 	t.Setenv("HA_DOT_SOURCE_EVENTS", "true")
 	t.Setenv("HA_DOT_EVENT_SOCKET", socket)
-	read := func(want string) {
+	return func(want string) {
 		t.Helper()
 		wait := time.Second
 		if want == "" {
@@ -47,6 +47,11 @@ func TestOwnerClear(t *testing.T) {
 			t.Fatalf("got %q, %v, want %q", buf[:n], err, want)
 		}
 	}
+}
+
+func TestOwnerClear(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	read := cancellationSocket(t)
 	const target = "owner-clear-target"
 	chat := alicePN.String()
 	device := ownJID
@@ -102,7 +107,7 @@ func TestOwnerMarkerLocalSendWithoutEcho(t *testing.T) {
 		t.Fatal(err)
 	}
 	ownerMarkers.Lock()
-	marker := ownerMarkers.latest[reactionTarget{alicePN.String(), target.MessageID}]
+	marker := ownerMarkers.latest[reactionTarget{chat: alicePN.String(), message: target.MessageID}]
 	ownerMarkers.Unlock()
 	if !marker.armed {
 		t.Fatal("local status did not register")
@@ -115,5 +120,50 @@ func TestOwnerMarkerLocalSendWithoutEcho(t *testing.T) {
 	var msg waE2E.Message
 	if err := proto.Unmarshal(data, &msg); err != nil || msg.GetReactionMessage().Text == nil || msg.GetReactionMessage().GetText() != "" {
 		t.Fatal("clear lost explicit empty text on the wire")
+	}
+}
+
+func TestMemberReactionClear(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	read := cancellationSocket(t)
+	const target = "member-clear-target"
+	now := time.Now().UnixMilli() - 1000
+	packet := func(header string, at int64) string {
+		return header + " " + time.UnixMilli(at).UTC().Format(time.RFC3339Nano) + " " + target + " " + testGroup.String() + " " + alicePN.String()
+	}
+	send := func(emoji string, at int64) {
+		c.onMessage(liveMessage(testGroup, aliceLID, "member-event", false, "", reactionPayload(target, emoji, at)))
+	}
+	send("👀", now-4)
+	send("", now-3)
+	read(packet("CANCEL2", now-3))
+	send("🤔", now-2)
+	send("", now-1)
+	read(packet("CANCEL2", now-1))
+	send("🔔", now)
+	read(packet("SOURCE2 reaction", now))
+	send("", now-1)
+	send("", now)
+	c.onMessage(liveMessage(testGroup, ownJID, "own", true, "", reactionPayload(target, "", now+1)))
+	other := alicePN
+	other.User = "44444444444"
+	c.onMessage(liveMessage(testGroup, other, "wrong", false, "", reactionPayload(target, "", now+1)))
+	c.onMessage(liveMessage(alicePN, alicePN, "other-chat", false, "", reactionPayload(target, "", now+1)))
+	c.onMessage(liveMessage(testGroup, alicePN, "other-id", false, "", reactionPayload("other-id", "", now+1)))
+	missing := reactionPayload(target, "", now+1)
+	missing.ReactionMessage.Text = nil
+	c.onMessage(liveMessage(testGroup, alicePN, "nil", false, "", missing))
+	noteLocalReaction(testGroup.String(), target, "🤔", now+1)
+	send("", now+2)
+	read(packet("CANCEL2", now+2))
+	send("", now+2)
+	send("", now+3)
+	send("🔔", now+4)
+	read(packet("SOURCE2 reaction", now+4))
+	send("👍", now+5)
+	send("", now+6)
+	read("")
+	if c.HasOwnerInvocationReaction(testGroup.String(), target, time.UnixMilli(now).Unix()) {
+		t.Fatal("member event created owner attestation")
 	}
 }

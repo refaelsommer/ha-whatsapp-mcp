@@ -165,6 +165,8 @@ def run_services(root, storage, options, services, lifecycle):
             workers.member_providers = catalog.invocation_providers
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
+            workers.standing_document_routes = {route['ref'] for route in routes if 'url' not in route
+                and {'resolve_chat_by_name', 'send_media'} <= set(route['tools'])}
             workers.reaction_observers = {route['ref'] for route in routes if 'url' not in route
                 and {'list_messages', 'resolve_chat_by_name'} <= set(route['tools'])}
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()

@@ -1,4 +1,4 @@
-"""Start the existing Drive coordinator with one worker's UID and private options."""
+"""Start one private document coordinator per eligible native worker."""
 import json
 import os
 from pathlib import Path
@@ -12,6 +12,18 @@ from threading import Event
 
 MEDIA_STARTUP_SECONDS = 10
 MEDIA_READY = b'ready\n'
+STANDING_MEDIA_KEY = 'HA_STANDING_MEDIA_KEY'
+STANDING_JOB_SECONDS = 3600
+STANDING_RESERVE_BYTES = 64 * 1024 * 1024
+
+
+def standing_profile(ref):
+    """Resource ceilings only. No static recipients, Drive account or native tool grants."""
+    from drive_jobs import MAX_DOCUMENT_BYTES
+    return dict(config=dict(version=2, quota=MAX_DOCUMENT_BYTES, reserve=STANDING_RESERVE_BYTES,
+                policy=dict(account=ref, approval='standing_documents_v1', recipients=[],
+                            starts=0, expires=253402300799, max_file_bytes=MAX_DOCUMENT_BYTES,
+                            max_active_jobs=1, job_seconds=STANDING_JOB_SECONDS, caption_prefix='')))
 
 
 def _configure_child(channel, profile):
@@ -31,7 +43,7 @@ def _configure_child(channel, profile):
             raise OSError('Media configuration unavailable')
 
 
-def launch(slot, ref, uid, profile):
+def launch(slot, ref, uid, profile, *, standing_key=None):
     directory = slot / 'cloud-media'
     directory.mkdir(mode=0o700, exist_ok=True)
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -45,9 +57,12 @@ def launch(slot, ref, uid, profile):
     # reads with one deadline, including a reply arriving in separate chunks.
     parent, child = socket.socketpair()
     with parent, child:
+        env = {'PATH':'/usr/local/bin:/usr/bin:/bin'}
+        if standing_key is not None:
+            env[STANDING_MEDIA_KEY] = standing_key
         process = subprocess.Popen([sys.executable, '-I', __file__, str(slot), ref],
             user=uid, group=uid, extra_groups=[], umask=0o077,
-            env={'PATH':'/usr/local/bin:/usr/bin:/bin'}, stdin=child,
+            env=env, stdin=child,
             stdout=child, stderr=subprocess.DEVNULL)
         child.close()
         try:

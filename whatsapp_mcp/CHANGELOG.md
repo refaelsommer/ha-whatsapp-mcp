@@ -1,3 +1,8 @@
+## 0.0.280
+
+- Use current direct chat Write and send_media for staged documents without duplicating legacy Drive recipient enrollment.
+- Advertise inline and staged fields, required staged caption prefixes and specific reasons for rejection. Preserve scoped reads, cancellation and receipt checks.
+
 ## 0.0.279
 
 - Cancel staged uploads and keyed downloads from the authorized client. Release temporary payloads and interrupt blocked download streams.

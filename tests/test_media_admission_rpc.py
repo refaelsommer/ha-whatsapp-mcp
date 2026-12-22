@@ -1,6 +1,7 @@
 import base64
 from dataclasses import replace
 import hashlib
+import hmac
 import json
 import os
 import select
@@ -8,11 +9,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 from media_admission import MediaAdmissionPolicy
 from media_manager import MediaManager
-from media_ledger import MediaLedger
+from media_ledger import MediaLedger, TransferError
+from media_provider import AdmissionWhatsAppProvider
 from media_payload import PayloadPool
 from media_rpc import MediaSocket
 from test_media_rpc import UnixHTTP, NeverSend
@@ -72,6 +75,53 @@ class AdmissionRPCTests(unittest.TestCase):
             self.call(account, 'media_status', {'job':jobs[foreign]}, expected=400)
             self.assertEqual(self.call(account, 'media_cancel', {'job':jobs[account]})['result']['state'], 'cancelled')
         self.assertFalse(self.pool.jobs)
+
+    def test_standing_recipient_requires_registry_peer_for_every_operation(self):
+        for account in self.paths:
+            declaration = dict(self.declaration, recipient='31600000002@lid')
+            with patch('media_rpc._trusted_peer', return_value=False):
+                self.call(account, 'approved_media_begin', declaration, expected=400)
+            with patch('media_rpc._trusted_peer', return_value=True):
+                self.call(account, 'media_begin', declaration, expected=400)
+                result = self.call(account, 'approved_media_begin', declaration)['result']
+                self.assertEqual(self.call(account, 'approved_media_begin', declaration)['result'], result)
+                self.call(account, 'approved_media_begin', dict(declaration, recipient='../bad'), expected=400)
+            handle = dict(job=result['job'])
+            chunk = dict(handle, offset=0, data_base64=base64.b64encode(self.data).decode(),
+                         sha256=declaration['sha256'])
+            with patch('media_rpc._trusted_peer', return_value=False):
+                self.call(account, 'media_upload_chunk', chunk, expected=400)
+            with patch('media_rpc._trusted_peer', return_value=True):
+                self.assertEqual(self.call(account, 'media_upload_chunk', chunk)['result']['received'], len(self.data))
+            with patch('media_rpc._trusted_peer', return_value=False):
+                for op in ('media_commit', 'media_cancel', 'media_status'):
+                    self.call(account, op, handle, expected=400)
+            with patch('media_rpc._trusted_peer', return_value=True):
+                self.assertEqual(self.call(account, 'media_status', handle)['result']['state'], 'receiving')
+                self.assertEqual(self.call(account, 'media_commit', handle)['result']['state'], 'verified')
+                self.assertEqual(self.call(account, 'media_cancel', handle)['result']['state'], 'cancelled')
+        self.assertFalse(self.pool.jobs)
+
+    def test_provider_proof_for_exact_standing_grant_only(self):
+        policy = MediaAdmissionPolicy('person-b', 'standing_documents_v1', (), 1000, 2000, 1000, 2, 300)
+        with self.assertRaises(TransferError):
+            policy.admit(self.declaration, accepted_at=1100, now=1100)
+        grant = policy.admit(self.declaration, accepted_at=1100, now=1100, standing=True)
+        key = bytes(range(32))
+        with patch.dict(os.environ, HA_STANDING_MEDIA_KEY=key.hex()):
+            provider = AdmissionWhatsAppProvider(self.paths['person-b'], policy)
+        binding = f'standing-document-v1\n{policy.fingerprint()}\n{grant.fingerprint()}'
+        signature = provider._headers(grant)['X-Media-Standing']
+        self.assertEqual(signature, hmac.digest(key, binding.encode(), 'sha256').hex())
+        self.assertNotEqual(signature, provider._headers(replace(grant, recipient='202@g.us'))['X-Media-Standing'])
+        with self.assertRaises(TransferError):
+            provider._headers(replace(grant, account='person-a'))
+        with patch.dict(os.environ, HA_STANDING_MEDIA_KEY=''):
+            with self.assertRaises(TransferError):
+                AdmissionWhatsAppProvider(self.paths['person-b'], policy)._headers(grant)
+        old = replace(policy, recipients=(grant.recipient,), approval='legacy')
+        legacy = old.admit(self.declaration, accepted_at=1100, now=1100)
+        self.assertNotIn('X-Media-Standing', provider._headers(legacy))
 
     def test_wrong_protocol_unauthorized_recipient_and_overrides_allocate_nothing(self):
         for account in self.paths:

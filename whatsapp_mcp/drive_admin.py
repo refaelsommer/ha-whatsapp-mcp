@@ -65,7 +65,7 @@ def cancel(ref, job):
 
 
 def media_call(ref, tool, arguments):
-    if ref not in SLOTS or tool not in ('drive_cancel','media_begin','media_upload_chunk','media_commit','media_status','media_cancel'):
+    if ref not in SLOTS or tool not in ('drive_cancel','approved_media_begin','media_upload_chunk','media_commit','media_status','media_cancel'):
         raise ValueError('Invalid coordinator operation')
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(CANCEL_TIMEOUT_SECONDS)

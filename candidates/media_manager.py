@@ -37,11 +37,11 @@ class MediaManager:
                 self.controllers.pop(job, None)
             return result
 
-    def begin(self, declaration):
+    def begin(self, declaration, *, standing=False):
         with self.lock:
             self._active()
             self.pending()  # Reap expired payloads/controllers before admission.
-            result, grant = self.ledger.begin_admitted(self.policy, declaration)
+            result, grant = self.ledger.begin_admitted(self.policy, declaration, standing=standing)
             if result['state'] in ('receiving', 'verified'):
                 controller = self.controllers.get(result['job'])
                 if controller is None:

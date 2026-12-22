@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 
-from media_controller import AdmittedMediaGrant
+from media_controller import AdmittedMediaGrant, StandingMediaGrant
 from media_ledger import TransferError, identifier
 
 
@@ -27,7 +27,8 @@ class MediaAdmissionPolicy:
 
     def __post_init__(self):
         identifier(self.account); identifier(self.approval)
-        if (type(self.recipients) is not tuple or not 1 <= len(self.recipients) <= 1000
+        if (type(self.recipients) is not tuple or len(self.recipients) > 1000
+                or (not self.recipients and self.approval != 'standing_documents_v1')
                 or any(not isinstance(v, str) or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)', v) for v in self.recipients)
                 or len(set(self.recipients)) != len(self.recipients)
                 or type(self.starts) is not int or type(self.expires) is not int
@@ -43,7 +44,7 @@ class MediaAdmissionPolicy:
         value['recipients'] = sorted(value['recipients'])
         return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
-    def admit(self, declaration, *, accepted_at, now):
+    def admit(self, declaration, *, accepted_at, now, standing=False):
         fields = {'request_key', 'recipient', 'filename', 'mime_type', 'caption', 'size', 'sha256'}
         if type(declaration) is not dict or set(declaration) != fields:
             raise TransferError('Invalid media declaration')
@@ -53,12 +54,15 @@ class MediaAdmissionPolicy:
                 or not self.starts <= accepted_at <= now < self.expires
                 or now >= accepted_at+self.job_seconds):
             raise TransferError('Media admission inactive')
-        if (declaration['recipient'] not in self.recipients
+        if ((not standing and declaration['recipient'] not in self.recipients)
                 or type(declaration['size']) is not int or not 0 < declaration['size'] <= self.max_file_bytes
                 or not isinstance(declaration['caption'], str)
                 or not declaration['caption'].startswith(self.caption_prefix)):
             raise TransferError('Media declaration outside approved scope')
-        approval = hashlib.sha256((self.fingerprint()+'\n'+key).encode()).hexdigest()
+        # Domain separation prevents changing lanes on a repeated request key.
+        domain = 'standing-document-v1\n' if standing else ''
+        approval = hashlib.sha256((domain+self.fingerprint()+'\n'+key).encode()).hexdigest()
         values = {k:v for k,v in declaration.items() if k != 'request_key'}
-        return AdmittedMediaGrant(account=self.account, approval=approval, starts=accepted_at,
-                          expires=min(self.expires, accepted_at+self.job_seconds), **values)
+        grant = StandingMediaGrant if standing else AdmittedMediaGrant
+        return grant(account=self.account, approval=approval, starts=accepted_at,
+                     expires=min(self.expires, accepted_at+self.job_seconds), **values)

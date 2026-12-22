@@ -32,12 +32,14 @@ BINDING = ('person-a','gen','alias')
 NOW = int(time.time())
 
 
-class Test(unittest.TestCase):
+class CoordinatorFixture(unittest.TestCase):
+    account = "person-a"
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(dir='/tmp')
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        policy = MediaAdmissionPolicy('person-a','ok',(JID,),NOW-60,NOW+7200,video.MAX_BYTES,1,3600)
+        policy = MediaAdmissionPolicy(self.account,'ok',(JID,),NOW-60,NOW+7200,video.MAX_BYTES,1,3600)
         ledger = MediaLedger(root/'ledger')
         self.addCleanup(ledger.close)
         pool = self.pool = PayloadPool(root, video.MAX_BYTES)
@@ -61,22 +63,109 @@ class Test(unittest.TestCase):
         listener = MediaSocket(root/'rpc.sock', self.manager, protocol='v2')
         listener.start()
         self.addCleanup(listener.close)
-        self.service = Mock(ref='person-a',generation='gen')
+        self.service = Mock(ref='person-a',generation='gen',caption_prefix='')
         self.service.workers.transfer_progress = TransferProgress()
-        self.service.endpoint.allowed_tools = video.REQUIRED
+        self.service.endpoint.allowed_tools = {'send_media'}
         worker = self.service.workers.running.get.return_value
         worker.process.poll.return_value = worker.media.poll.return_value = None
         grants = [dict(tool=op,starts_at='2020-01-01T00:00:00Z',expires_at='9999-01-01T00:00:00Z',
                        argument_scope='constrained' if op in ('send_media','drive_begin') else 'all_arguments',
-                       arguments={'recipient':[JID]}) for op in video.REQUIRED]
+                       arguments={'recipient':[JID]}) for op in ('send_media',)]
         self.service.profile = dict(token='test',policy=json.dumps(dict(grants=grants)))
         import socket
         connect = socket.socket.connect
         self.enterContext(patch.object(socket.socket,'connect',lambda s, addr: connect(s,str(root/'rpc.sock') if s.family == socket.AF_UNIX else addr)))
-        self.revoked = self.enterContext(patch('legacy_permissions.blocked',return_value=False))
+        self.enterContext(patch('media_rpc._trusted_peer', return_value=True))
 
     def invoke(self, stage, **args):
         return video.write(self.service,None,BINDING,JID,dict(kind='document',stage=stage,**args))['structuredContent']
+
+
+
+class StandingChat(CoordinatorFixture):
+    account = 'person-b'
+
+    def test_standing_chat_outside_legacy_recipients(self):
+        import check_hosted_catalog as hosted
+        from cloud_catalog import cross_account_call
+        host = hosted.HostedCatalog()
+        self.addCleanup(host.doCleanups)
+        host.setUp()
+        ref = 'person-b'
+        self.assertNotIn(hosted.CHAT[ref], self.manager.policy.recipients)
+        routes, profiles, approvals, library = host.policy_fixture
+        profiles[ref]['media'] = dict(config=dict(policy=dict(caption_prefix='🤖')))
+        host.workers.running[ref].media = Mock()
+        host.workers.running[ref].media.poll.return_value = None
+        catalog = hosted.configured_catalog(routes, profiles, approvals, library, workers=host.workers)
+        catalog.library = library
+        runtime = hosted.GrokRuntime(catalog)
+        descriptions = {t['name']:t['description'] for t in runtime.list_tools()}
+        self.assertIn('Staged caption must start with 🤖', descriptions['person_b__write_approved_chat'])
+        self.assertNotIn('Staged caption must start with 🤖', descriptions['person_a__write_approved_chat'])
+        alias = host.invoke('person_b__resolve_chat_by_name', name='Fixture')['alias']
+        def call(**fields):
+            return runtime.call_tool('person_b__write_approved_chat', dict(alias=alias, operation='send_media',
+                arguments=dict(kind='document', **fields)))['structuredContent']
+        data = b'%PDF-1.7' + bytes(679766)
+        digest = hashlib.sha256(data).hexdigest()
+        begin = dict(stage='begin', filename='sample.pdf', caption='🤖', mime_type='application/pdf',
+                     size=len(data), sha256=digest, request_key='fixture')
+        def role(value):
+            hosted.chat_permissions.set_account_role(host.accounts, ref, ref, value)
+        role('read')
+        self.assertEqual(call(**begin)['error_code'], 'WRITE_NOT_GRANTED')
+        role('write')
+        self.assertEqual(call(data=base64.b64encode(data).decode(),file_name='sample.pdf',
+                              mime_type='application/pdf')['id'], 'receipt')
+        self.assertEqual(call(**dict(begin,caption=''))['error_code'], 'INVALID_DOCUMENT_METADATA')
+        token = cross_account_call.set(True)
+        try:
+            self.assertEqual(call(**begin)['error_code'], 'VIDEO_DOCUMENT_UNAVAILABLE')
+        finally:
+            cross_account_call.reset(token)
+        from contextlib import closing
+        for op in ('drive_begin','send_media'):
+            with closing(host.accounts.connect()) as db, db:
+                db.execute('INSERT INTO revoked_legacy_scopes VALUES (?,?,?,?,?)',
+                           (ref,host.accounts.generation(ref),op,'recipient',hosted.CHAT[ref]))
+            self.assertEqual(call(**begin)['error_code'], 'VIDEO_DOCUMENT_UNAVAILABLE')
+            with closing(host.accounts.connect()) as db, db:
+                db.execute('DELETE FROM revoked_legacy_scopes WHERE account=? AND operation=?',(ref,op))
+        self.assertFalse(self.pool.jobs)
+        start = call(**begin)
+        handle = dict(job=start['job'],proof=start['proof'])
+        chunk = dict(stage='chunk',**handle,data_base64=base64.b64encode(data).decode(),offset=0,sha256=digest)
+        self.assertEqual(call(**chunk)['received'], len(data))
+        role('read')
+        self.assertEqual(call(stage='commit',**handle)['error_code'], 'WRITE_NOT_GRANTED')
+        self.assertFalse(self.manager.pending())
+        self.assertEqual(self.count,0)
+
+        self.manager.cancel(start['job'])
+        # A distinct authorized file via explicit chat-only Write, no Drive.
+        role('individual')
+        host.invoke('person_b__request_chat_permissions', alias=alias,operations=['write'])
+        with closing(host.accounts.connect()) as db:
+            key, = db.execute("SELECT id FROM shared_chat_permissions WHERE account=? AND operation='write'", (ref,)).fetchone()
+        hosted.chat_permissions.decide(host.accounts,key,'approve')
+        data = b'%PDF-1.7' + bytes(2*1024*1024)
+        digest = hashlib.sha256(data).hexdigest()
+        start = call(**dict(begin,request_key='larger',size=len(data),sha256=digest))
+        handle = dict(job=start['job'],proof=start['proof'])
+        self.assertEqual(call(stage='chunk',**handle,offset=0,sha256=digest,
+                              data_base64=base64.b64encode(data).decode())['received'],len(data))
+        self.assertEqual(call(stage='commit',**handle)['state'],'verified')
+        self.manager.execute(start['job'])
+        self.assertEqual(call(stage='status',**handle)['receipt'],'receipt')
+        self.assertEqual(self.count,1)
+        self.assertFalse(self.pool.jobs)
+
+
+class Test(CoordinatorFixture):
+    def setUp(self):
+        super().setUp()
+        self.revoked = self.enterContext(patch('legacy_permissions.blocked',return_value=False))
 
     def test_denials(self):
         self.assertEqual(video.MAX_BYTES, 2_000_000_000)

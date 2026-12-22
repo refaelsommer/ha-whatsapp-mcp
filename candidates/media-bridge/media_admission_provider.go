@@ -2,12 +2,16 @@ package mcpserver
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -33,7 +37,7 @@ type MediaAdmissionPolicy struct {
 func (p MediaAdmissionPolicy) fingerprint() (string, error) {
 	id := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	jid := regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`)
-	if !id.MatchString(p.Account) || !id.MatchString(p.Approval) || len(p.Recipients) < 1 || len(p.Recipients) > 1000 ||
+	if !id.MatchString(p.Account) || !id.MatchString(p.Approval) || (len(p.Recipients) == 0 && p.Approval != "standing_documents_v1") || len(p.Recipients) > 1000 ||
 		p.Starts < 0 || p.Expires <= p.Starts || p.Expires > 253402300799 || p.MaxFileBytes < 1 || p.MaxFileBytes > 2000000000 ||
 		p.MaxActiveJobs < 1 || p.MaxActiveJobs > 64 || p.JobSeconds < 1 || p.JobSeconds > 86400 ||
 		!utf8.ValidString(p.CaptionPrefix) || len(p.CaptionPrefix) > 2048 {
@@ -46,7 +50,7 @@ func (p MediaAdmissionPolicy) fingerprint() (string, error) {
 		}
 		seen[recipient] = true
 	}
-	recipients := append([]string(nil), p.Recipients...)
+	recipients := append([]string{}, p.Recipients...)
 	sort.Strings(recipients)
 	// A map provides sorted JSON keys, matching Python's immutable policy hash.
 	return mediaCanonicalFingerprint(map[string]any{
@@ -102,6 +106,16 @@ func NewMediaAdmissionProviderHandler(backend WhatsApp, opts Options, policy Med
 	if _, err := newPolicy(opts); err != nil {
 		return nil, errors.New("invalid media admission provider")
 	}
+	var standingKey []byte
+	if key := os.Getenv("HA_STANDING_MEDIA_KEY"); key != "" {
+		standingKey, err = hex.DecodeString(key)
+		if err != nil || len(standingKey) != 32 || os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT") != policy.Account {
+			return nil, errors.New("invalid standing media binding")
+		}
+	}
+	if len(policy.Recipients) == 0 && standingKey == nil {
+		return nil, errors.New("missing standing media binding")
+	}
 	policy.Recipients = append([]string(nil), policy.Recipients...)
 	if clock == nil {
 		clock = time.Now
@@ -148,7 +162,19 @@ func NewMediaAdmissionProviderHandler(backend WhatsApp, opts Options, policy Med
 				allowed = true
 			}
 		}
-		if !allowed {
+		requestOpts := opts
+		if signatures := r.Header.Values("X-Media-Standing"); len(signatures) != 0 {
+			// A private coordinator proof binds exactly one approved-chat
+			// declaration to this account, policy and worker generation.
+			mac := hmac.New(sha256.New, standingKey)
+			io.WriteString(mac, "standing-document-v1\n"+fingerprint+"\n"+grant.Fingerprint)
+			if standingKey == nil || len(signatures) != 1 ||
+				!hmac.Equal([]byte(signatures[0]), []byte(hex.EncodeToString(mac.Sum(nil)))) {
+				fail()
+				return
+			}
+			requestOpts.AllowRecipients = []string{grant.Recipient}
+		} else if !allowed {
 			fail()
 			return
 		}
@@ -157,7 +183,7 @@ func NewMediaAdmissionProviderHandler(backend WhatsApp, opts Options, policy Med
 			fail()
 			return
 		}
-		handler, err := newMediaProviderHandler(backend, opts, grant, clock, dispatchID, 24*time.Hour)
+		handler, err := newMediaProviderHandler(backend, requestOpts, grant, clock, dispatchID, 24*time.Hour)
 		if err != nil {
 			fail()
 			return

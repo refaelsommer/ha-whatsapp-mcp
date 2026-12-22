@@ -10,8 +10,10 @@ import http.server
 import json
 import os
 from pathlib import Path
+import socket
 import socketserver
 import stat
+import struct
 import threading
 
 from media_ledger import TransferError
@@ -20,6 +22,16 @@ from media_payload import PayloadPool
 MAX_BODY = 384 * 1024
 REQUEST_TIMEOUT_SECONDS = 2
 LISTENER_POLL_SECONDS = 0.05
+
+
+def _trusted_peer(conn):
+    """Only the app registry runs as root. Workers cannot supply this identity."""
+    try:
+        creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('iII'))
+        pid, uid, _ = struct.unpack('iII', creds)
+        return pid > 0 and uid == 0
+    except (AttributeError, OSError, struct.error):
+        return False
 
 
 def unique_object(pairs):
@@ -86,13 +98,24 @@ class MediaAdmissionRPC(MediaRPC):
     FIELDS = dict(MediaRPC.FIELDS, media_begin={
         'request_key', 'recipient', 'filename', 'mime_type', 'caption', 'size', 'sha256'})
 
-    def call(self, envelope):
-        if getattr(self, 'drive', None) and type(envelope) is dict and set(envelope) == {'tool','arguments'}:
+    def call(self, envelope, *, trusted=False):
+        if type(envelope) is dict and set(envelope) == {'tool','arguments'}:
             tool, args = envelope['tool'], envelope['arguments']
-            if tool == 'drive_begin' and type(args) is dict and set(args) == self.FIELDS['media_begin']:
-                return self.drive.begin(args)
-            if tool in ('drive_commit','drive_status','drive_cancel') and type(args) is dict and set(args) == {'job'}:
-                return getattr(self.drive, tool.removeprefix('drive_'))(args['job'])
+            if type(args) is dict:
+                if tool == 'approved_media_begin':
+                    if not trusted or set(args) != self.FIELDS['media_begin']:
+                        raise TransferError('Invalid approved media request')
+                    return self.controller.begin(args, standing=True)
+                # A job identifier is never sufficient for the account worker to
+                # upload, dispatch, inspect or cancel a registry-authorized job.
+                job = args.get('job')
+                if not trusted and isinstance(job, str) and self.controller.ledger.standing_job(job):
+                    raise TransferError('Invalid approved media request')
+                if getattr(self, 'drive', None):
+                    if tool == 'drive_begin' and set(args) == self.FIELDS['media_begin']:
+                        return self.drive.begin(args)
+                    if tool in ('drive_commit','drive_status','drive_cancel') and set(args) == {'job'}:
+                        return getattr(self.drive, tool.removeprefix('drive_'))(job)
         return super().call(envelope)
 
     def begin(self, args):
@@ -139,7 +162,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return self.respond(400, {'error': 'Invalid media request'})
             value = json.loads(raw, object_pairs_hook=unique_object,
                                parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
-            result = self.server.rpc.call(value)
+            rpc = self.server.rpc
+            if isinstance(rpc, MediaAdmissionRPC):
+                result = rpc.call(value, trusted=_trusted_peer(self.connection))
+            else:
+                result = rpc.call(value)
             self.respond(200, {'result': result})
         except (ValueError, TypeError, RecursionError):
             self.respond(400, {'error': 'Media request denied'})

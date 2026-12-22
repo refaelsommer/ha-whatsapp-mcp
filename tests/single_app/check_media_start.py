@@ -14,7 +14,7 @@ from media_admission_config import parse_media_admission_config
 from media_ledger import MediaLedger
 from media_provider import _UnixHTTP
 from media_restore import stage, prepare_worker
-from worker_media import launch
+from worker_media import launch, standing_profile
 from worker_policy import parse_profiles
 from workers import Workers
 
@@ -81,6 +81,39 @@ try:
             time.sleep(.05)
         for path in ('rpc.sock', 'drive-jobs.sqlite', 'ledger/media.sqlite3'):
             assert (directory / path).stat().st_uid == uid
+    # A writable third slot has no Drive profile and no permanent recipients.
+    # The real registry peer may stage a declared file, the worker UID may not.
+    import subprocess
+    ref, uid = 'person-c', 63002
+    slot = root / 'account-config' / ref
+    slot.mkdir(mode=0o710)
+    os.chown(slot, 0, uid)
+    child = launch(slot, ref, uid, standing_profile(ref), standing_key=os.urandom(32).hex())
+    children.append(child)
+    directory = slot / 'cloud-media'
+    provider = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sockets.append(provider)
+    provider.bind(str(directory / 'provider.sock'))
+    os.chown(directory / 'provider.sock', uid, uid)
+    (directory / 'provider.sock').chmod(0o600)
+    provider.listen()
+    deadline = time.monotonic()+15
+    while not (directory / 'rpc.sock').is_socket():
+        assert child.poll() is None and time.monotonic() < deadline
+        time.sleep(.05)
+    from drive_admin import media_call
+    args = dict(args, recipient='9@g.us', request_key='third')
+    denied = """import sys,json
+sys.path.insert(0,'/app/single')
+from drive_admin import media_call
+try: media_call('person-c','approved_media_begin',json.loads(sys.argv[1]))
+except PermissionError: sys.exit(0)
+sys.exit(1)"""
+    subprocess.run([sys.executable, '-B', '-c', denied, json.dumps(args)],
+                   user=uid, group=uid, extra_groups=[], check=True)
+    staged = media_call(ref, 'approved_media_begin', args)
+    assert staged['state'] == 'receiving'
+    assert media_call(ref, 'media_cancel', dict(job=staged['job']))['state'] == 'cancelled'
     # Observe the fields returned by each packaged coordinator over its real Unix socket.
     with closing(sqlite3.connect(root/'account-config/person-a/cloud-media/drive-jobs.sqlite')) as db, db:
         db.execute('INSERT INTO fetch_progress VALUES (?,?)', (jobs['person-a'], 1))

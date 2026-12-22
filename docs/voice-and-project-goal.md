@@ -1,3 +1,9 @@
+# Direct file transfers across accounts
+
+- [x] Confirm the duplicate recipient check with Grok and preserve direct account and chat permissions, explicit blocks, caption policy and receipt checks.
+- [x] Exercise inline and staged PDFs, revocation, account isolation and synthetic 2 GB transfers in both directions.
+- [ ] Verify packaged workers, idle deployment and each responder's instructions, MCP backup and actual hosted capabilities. Record results in [multi-account](multi-account.md).
+
 # API error audit and prevention
 
 - [x] Every new or changed API — Require [actionable, privacy-safe failures](agent-discovery.md#safe-error-contract-for-new-apis), unchanged permission checks and explicit reconciliation for uncertain writes. Block release until `tests/single_app/check_api_errors.py` and operation-specific negative tests pass in CI.

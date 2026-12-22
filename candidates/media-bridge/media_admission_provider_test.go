@@ -3,10 +3,12 @@ package mcpserver
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,6 +281,8 @@ func TestMediaAdmissionProviderPythonIntegration(t *testing.T) {
 			now := time.Now().Unix()
 			policy := MediaAdmissionPolicy{Account: account, Approval: "approved", Recipients: []string{alice}, Starts: now - 1, Expires: now + 600,
 				MaxFileBytes: 1000000, MaxActiveJobs: 2, JobSeconds: 300, CaptionPrefix: "🤖"}
+			t.Setenv("HA_STANDING_MEDIA_KEY", strings.Repeat("42", 32))
+			t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", account)
 			fake := &streamProviderFake{}
 			provider, err := StartMediaAdmissionProvider(socket, fake, Options{AllowRecipients: []string{alice}}, policy, nil)
 			if err != nil {
@@ -296,8 +300,87 @@ func TestMediaAdmissionProviderPythonIntegration(t *testing.T) {
 			if err := provider.Shutdown(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if fake.delivered != 3 || string(fake.uploaded) != "service fixture" {
+			if fake.delivered != 4 || string(fake.uploaded) != "standing service fixture" {
 				t.Fatal("wrong send count or payload size")
+			}
+		})
+	}
+}
+
+func TestStandingDocumentProvider(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	clock := func() time.Time { return now }
+	data := strings.Repeat("p", 679774)
+	key := bytes.Repeat([]byte{0x42}, 32)
+	for _, account := range []string{"person-a", "person-b", "person-c"} {
+		t.Run(account, func(t *testing.T) {
+			p := MediaAdmissionPolicy{Account: account, Approval: "fixture", Recipients: []string{alice},
+				Starts: now.Unix() - 1, Expires: now.Unix() + 600, MaxFileBytes: 1000000, MaxActiveJobs: 1, JobSeconds: 300}
+			if account == "person-c" {
+				p.Approval, p.Recipients = "standing_documents_v1", []string{}
+			}
+			fp, err := p.fingerprint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			backend := &streamProviderFake{}
+			opts := Options{AllowRecipients: []string{alice}}
+			t.Setenv("HA_STANDING_MEDIA_KEY", fmt.Sprintf("%x", key))
+			t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-d")
+			if _, err := NewMediaAdmissionProviderHandler(backend, opts, p, clock); err == nil {
+				t.Fatal("accepted foreign account")
+			}
+			t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", account)
+			if _, err := NewMediaAdmissionProviderHandler(backend, Options{ReadOnly: true}, p, clock); err == nil {
+				t.Fatal("accepted read-only worker")
+			}
+			handler, err := NewMediaAdmissionProviderHandler(backend, opts, p, clock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fields := map[string]any{"account": account, "approval": "intent", "recipient": "31600000092@s.whatsapp.net",
+				"filename": "sample.pdf", "mime_type": "application/pdf", "caption": "", "size": len(data),
+				"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(data))), "starts": now.Unix(), "expires": now.Unix() + 300}
+			request := func(path string, proof ...string) int {
+				raw, _ := json.Marshal(fields)
+				grant, err := parseAdmissionGrant(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				body := ""
+				if path == "/v2/send" {
+					body = data
+				}
+				req := httptest.NewRequest("POST", path, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/octet-stream")
+				req.Header.Set("X-Media-Declaration", base64.StdEncoding.EncodeToString(raw))
+				req.Header.Set("X-Media-Policy", fp)
+				req.Header.Set("X-Media-Grant", grant.Fingerprint)
+				dispatchID, _ := mediaPlannedMessageID(grant.Fingerprint)
+				req.Header.Set("X-Media-Dispatch-ID", dispatchID)
+				for _, sig := range proof {
+					req.Header.Add("X-Media-Standing", sig)
+				}
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				return res.Code
+			}
+			raw, _ := json.Marshal(fields)
+			grant, _ := parseAdmissionGrant(raw)
+			mac := hmac.New(sha256.New, key)
+			io.WriteString(mac, "standing-document-v1\n"+fp+"\n"+grant.Fingerprint)
+			sig := fmt.Sprintf("%x", mac.Sum(nil))
+			for _, path := range []string{"/v2/preflight", "/v2/send"} {
+				if request(path) != 403 || request(path, "bad") != 403 || request(path, sig, sig) != 403 {
+					t.Fatal("bad standing proof accepted")
+				}
+				if request(path, sig) != 200 {
+					t.Fatal("authorized standing request failed")
+				}
+			}
+			fields["recipient"] = "31600000093@s.whatsapp.net"
+			if request("/v2/send", sig) != 403 || backend.delivered != 1 || !bytes.Equal(backend.uploaded, []byte(data)) {
+				t.Fatal("standing receipt or isolation mismatch")
 			}
 		})
 	}

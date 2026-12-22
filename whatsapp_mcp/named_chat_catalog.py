@@ -17,9 +17,9 @@ USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user or cancell
                'User cancellation is final, not a failure. Discard partial data. Never retry or switch routes.')
 DOCUMENT_SEND = (
     ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
-    'with the verified alias, standing Write and existing document/staging recipient policy. No Drive or URL needed. '
+    'with the verified alias and current standing Write. Staging excludes delegated, member and invocation-only access. Respect operation revocations. No Drive grant, URL or separate recipient enrollment. '
     'Inline request and player limits are not file limits. Sends one original document. '
-    'arguments always include kind=document and stage. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '
+    'Prefer inline arguments kind=document, data (Base64), file_name, mime_type when the full JSON-RPC fits 1 MiB. Otherwise use kind=document and stage. Choose before sending, never retry on denial or uncertainty. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '
     'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
     'Check received after each. At full size commit once. Poll status for succeeded with receipt. '
@@ -51,7 +51,7 @@ READ_FIELDS = dict(alias=dict(type='string',pattern='^'+ALIAS+'$'),
 TOOLS.append(schema(REQUEST, 'Request HA owner approval for an exact named alias. Unix seconds in UTC. History spans at most 7 days, access expires within one hour, and at most 20 messages may be returned in total. Pending requests confer no access.',list(READ_FIELDS),READ_FIELDS))
 
 
-def shared_schemas(allowed_tools, writes):
+def shared_schemas(allowed_tools, writes, *, caption_prefix=""):
     shared_tools = []
     alias_field = dict(type='string', pattern='^'+ALIAS+'$')
     if 'list_messages' in allowed_tools:
@@ -88,7 +88,11 @@ def shared_schemas(allowed_tools, writes):
         ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
             items=dict(type='string',enum=["read","write"])))))
     if writes:
-        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (DOCUMENT_SEND if 'send_media' in writes else ''),
+        caption_hint = ''
+        if caption_prefix:
+            caption_hint = (' Staged caption must start with 🤖.' if caption_prefix == '🤖' else
+                            ' Verify the required account caption prefix before staging.')
+        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (DOCUMENT_SEND + caption_hint if 'send_media' in writes else ''),
             ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
             arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
     if 'send_message' in allowed_tools:

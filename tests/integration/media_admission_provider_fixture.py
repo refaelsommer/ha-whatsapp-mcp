@@ -3,10 +3,12 @@ from dataclasses import replace
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import time
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'candidates'))
 from media_admission import MediaAdmissionPolicy
@@ -92,6 +94,28 @@ try:
         time.sleep(0.01)
     assert call('media_begin', declaration)['job'] == job
     assert not service.payloads.jobs
+    # The app registry is the only root process in production. Exercise real
+    # SO_PEERCRED in Linux root CI and model that peer in unprivileged builds.
+    from contextlib import nullcontext
+    peer = (nullcontext() if sys.platform == 'linux' and os.geteuid() == 0
+            else patch('media_rpc._trusted_peer', return_value=True))
+    with peer:
+        data = b'standing service fixture'
+        target = '31600000092@s.whatsapp.net'
+        assert target not in policy.recipients
+        declaration = dict(declaration, request_key='standing', recipient=target, size=len(data),
+                           sha256=hashlib.sha256(data).hexdigest())
+        job = call('approved_media_begin', declaration)['job']
+        call('media_upload_chunk', dict(job=job, offset=0, data_base64=base64.b64encode(data).decode(),
+                                        sha256=declaration['sha256']))
+        call('media_commit', {'job':job})
+        deadline = time.monotonic()+5
+        while True:
+            status = call('media_status', {'job':job})
+            if status['state'] == 'succeeded': break
+            assert status['state'] in ('verified', 'dispatching') and time.monotonic() < deadline, status['state']
+            time.sleep(0.01)
+        assert status['receipt'] and not service.payloads.jobs
 finally:
     assert service.close(timeout=5)
 assert not (root/'rpc.sock').exists()

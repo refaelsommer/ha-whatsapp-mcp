@@ -19,6 +19,48 @@ from services_provider import ServicesProvider
 
 
 class RuntimeTests(TestCase):
+    def test_standing_coordinator_is_scoped_to_writable_native_document_routes(self):
+        from workers import Workers
+        from worker_media import STANDING_MEDIA_KEY
+        from drive_jobs import MAX_DOCUMENT_BYTES
+
+        def provision(profiles, root, ref, uid, env):
+            env['WHATSAPP_MCP_READ_ONLY'] = 'false' if profiles[ref].get('send_recipients') else 'true'
+
+        with TemporaryDirectory() as tmp, patch('workers.os.chown'), patch('workers.provision', provision), \
+                patch('workers.launch_media') as launch, patch('workers.subprocess.Popen') as native:
+            legacy = dict(config={'fixture': 'original'}, drive={'fixture': 'unchanged'})
+            profiles = {'person-a': dict(media=legacy, send_recipients=['1@g.us']),
+                        'person-b': dict(send_recipients=['2@g.us']),
+                        'person-c': {}, 'person-d': dict(send_recipients=['4@g.us'])}
+            workers = Workers(Mock(), Path(tmp)/'workers', profiles=profiles)
+            workers.standing_document_routes = {'person-a', 'person-b', 'person-c'}
+            keys = set()
+            for ref in ('person-a', 'person-b', 'person-b'):
+                workers._start(ref)
+                env = native.call_args.kwargs['env']
+                key = env[STANDING_MEDIA_KEY]
+                self.assertRegex(key, r'^[0-9a-f]{64}$')
+                self.assertEqual(key, launch.call_args.kwargs['standing_key'])
+                self.assertNotIn(key, keys)
+                keys.add(key)
+                profile = launch.call_args.args[3]
+                if ref == 'person-a':
+                    self.assertIs(profile, legacy)
+                    self.assertEqual(env['HA_DOT_DRIVE_ENABLED'], 'true')
+                else:
+                    self.assertEqual(set(profile), {'config'})
+                    self.assertEqual(env['HA_DOT_DRIVE_ENABLED'], 'false')
+                    policy = profile['config']['policy']
+                    self.assertEqual(policy['account'], ref)
+                    self.assertEqual(policy['recipients'], [])
+                    self.assertEqual(policy['max_file_bytes'], MAX_DOCUMENT_BYTES)
+                    self.assertNotIn('media', profiles[ref])
+            for ref in ('person-c', 'person-d'):
+                self.assertIsNone(workers._start(ref).media)
+                self.assertNotIn(STANDING_MEDIA_KEY, native.call_args.kwargs['env'])
+            self.assertEqual(launch.call_count, 3)
+
     @patch('archive_client.paired_identity',return_value='123@s.whatsapp.net')
     def test_one_shared_context_coordinator_with_isolated_readers(self,identity):
         import json

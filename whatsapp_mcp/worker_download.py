@@ -5,8 +5,11 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import tempfile
 import time
+
+from drive_jobs import MAX_DOCUMENT_BYTES
 
 
 MAX_BYTES = 800 * 1024 * 1024
@@ -24,21 +27,29 @@ class DownloadError(Exception):
         self.details = details
 
 
-def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, progress=None):
+def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, progress=None, original=False):
     """Reject short, oversized and mismatched bodies before any decoder sees bytes."""
+    limit = MAX_DOCUMENT_BYTES if original else MAX_BYTES
+    request = dict(chat_jid=jid, message_id=mid)
+    if original:
+        request["original"] = True
     deadline = time.monotonic() + STREAM_SECONDS
     try:
         with closing(client.connection()) as conn:
             conn.timeout = STREAM_SECONDS
-            conn.request('POST','/media-download',json.dumps(dict(chat_jid=jid,message_id=mid)),
+            conn.request('POST','/media-download',json.dumps(request),
                          headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'})
             with conn.getresponse() as response:
                 if response.status != 200:
                     code = {429:kind+'_BUSY',404:'ATTACHMENT_UNAVAILABLE',422:kind+'_SOURCE_UNAVAILABLE'}
                     raise DownloadError(code.get(response.status,kind+'_DOWNLOAD_FAILED'),
-                                        worker_status=response.status,limit_bytes=MAX_BYTES)
+                                        worker_status=response.status,limit_bytes=limit)
                 mime = (response.getheader('X-Media-Type') or '').split(';')[0].strip().lower()
-                if mime not in accepted_mimes:
+                if original and accepted_mimes is None:
+                    # Opaque documents are never executed or rendered. Do not reflect arbitrary headers.
+                    if len(mime) > 255 or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', mime):
+                        mime = 'application/octet-stream'
+                elif mime not in accepted_mimes:
                     raise DownloadError(kind+'_FORMAT_UNSUPPORTED')
                 if metadata is not None:
                     metadata['mime'] = mime
@@ -46,8 +57,8 @@ def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, pro
                 if not length.isdecimal() or len(length)>12 or int(length)==0:
                     raise DownloadError(kind+'_INVALID_LENGTH')
                 size = int(length)
-                if size > MAX_BYTES:
-                    raise DownloadError(kind+'_TOO_LARGE',bytes=size,limit_bytes=MAX_BYTES)
+                if size > limit:
+                    raise DownloadError(kind+'_TOO_LARGE',bytes=size,limit_bytes=limit)
                 if progress:
                     progress(0, size)
                 digest = hashlib.sha256()

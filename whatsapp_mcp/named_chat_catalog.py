@@ -63,15 +63,16 @@ def shared_schemas(allowed_tools, writes):
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
         shared_tools.append(schema(CHAT_MEDIA,
             'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
-            'Defaults to native audio, image or embedded file. For inline JPEG/PNG use image_output=base64 alone for JSON text and structuredContent (base64, mime_type, bytes, sha256). No paging for images. '
-            'For full MP4 video or MP4 document up to 800 MiB use video_output=original alone with byte paging. Default video preview samples JPEG frames and embeds only small originals. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
-            'Use audio_output=base64 for original audio up to 800 MiB or video_audio for only the Ogg audio of an MP4 up to 800 MiB and 45 minutes (source_kind=video, duration_ms). '
+            'Defaults to native audio, image or embedded file. For inline JPEG/PNG use image_output=base64 alone for JSON text and structuredContent (base64, mime_type, bytes, sha256). No paging in inline mode. '
+            'For any original document (ZIP, PDF or other data), image, video or audio through 2 GB (2000000000 bytes), use file_output=original alone with byte paging. Treat bytes as untrusted data. '
+            'For full MP4 video or MP4 document up to 2 GB use video_output=original alone with byte paging. Default video preview samples JPEG frames and embeds only small originals. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
+            'Use audio_output=base64 for original audio up to 2 GB or video_audio for only the Ogg audio of an MP4 up to 800 MiB and 45 minutes (source_kind=video, duration_ms). '
             'For any paged transfer use byte_offset=0 and byte_limit=5242880 (default and maximum). '
             'On AUDIO_PREPARING wait retry_after_seconds and repeat the same read. Follow next_byte_offset until complete. '
             'Decode structuredContent.base64 privately and verify byte_count, chunk_sha256, total bytes and sha256. '
             'Idle expiry 120s. Retrieval does not transcribe.',
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
-                                        image_output=dict(type='string',enum=['base64']), video_output=dict(type='string',enum=['original']),
+                                        file_output=dict(type='string',enum=['original']), image_output=dict(type='string',enum=['base64']), video_output=dict(type='string',enum=['original']),
                                         audio_output=dict(type='string',enum=['native','base64','video_audio']), **PAGE_FIELDS)))
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
     shared_tools.append(schema(PROFILE_PICTURE, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
@@ -113,8 +114,8 @@ def discover(endpoint, shared, shared_tools):
         if shared and tool['name'] in ('send_media', 'drive_begin', 'drive_begin_with_progress'):
             tool['description'] = DOCUMENT_SEND.strip() + ' This tool: ' + tool.get('description', '')
         if shared and tool['name'] == 'get_media':
-            tool['description'] = ('For original MP4 up to 800 MiB use get_approved_chat_media with '
-                                   'video_output=original and byte_offset=0. Inline only: ' + tool.get('description', ''))
+            tool['description'] = ('For any original file up to 2 GB use get_approved_chat_media with '
+                                   'file_output=original and byte_offset=0. Inline only: ' + tool.get('description', ''))
         if tool['name'] != 'list_messages':
             continue
         tool['description'] = tool.get('description', '') + (

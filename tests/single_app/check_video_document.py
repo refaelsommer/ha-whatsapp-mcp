@@ -24,7 +24,7 @@ from media_ledger import MediaLedger
 from media_manager import MediaManager
 from media_payload import PayloadPool
 from media_rpc import MediaSocket
-from video_document_client import stage_document, stage_video
+from video_document_client import download_document, stage_document, stage_video
 
 JID = '12345@g.us'
 BINDING = ('person-a','gen','alias')
@@ -150,6 +150,28 @@ class Test(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+    def test_download_document(self):
+        from audio_transfer import page_response
+        data = bytes(range(256))
+        def read(**args):
+            self.assertEqual(args['file_output'], 'original')
+            offset = args['byte_offset']
+            meta = dict(source_kind='file',mime_type='application/octet-stream',bytes=len(data),
+                        sha256=hashlib.sha256(data).hexdigest())
+            if offset == 0:
+                meta['next_byte_offset'] = 128
+            page = page_response(meta,data[offset:offset+128],offset)
+            if offset == 128:
+                page['structuredContent'].update(changed)
+            return page
+        changed = {}
+        with download_document(read,'alias','mid',client_limit=128) as f:
+            self.assertEqual(f.read(),data)
+        for changed in [dict(sha256='0'*64), dict(chunk_sha256='0'*64), dict(byte_offset=1),
+                        dict(complete=False), dict(bytes=2_000_000_001), dict(next_byte_offset=256)]:
+            with self.assertRaises(ValueError):
+                download_document(read,'alias','mid',client_limit=128)
 
     def test_metadata(self):
         for name, mime in [('../a.zip','application/zip'),('..','text/plain'),('x'*129,'text/plain'),

@@ -83,7 +83,7 @@ class Transfer(unittest.TestCase):
         return self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
 
     def test_bounds(self):
-        self.setup_source(800*MiB+1)
+        self.setup_source(2_000_000_001)
         for args in [dict(byte_limit=True), dict(byte_offset=-1), dict(byte_limit=5*MiB+1),
                      dict(byte_offset=0, audio_output='native'), dict(byte_limit=0)]:
             with self.assertRaises(ValueError):
@@ -207,7 +207,11 @@ class Transfer(unittest.TestCase):
     def exercise(self, size, limit, video=False):
         self.setup_source(size)
         mode = dict(audio_output='base64')
-        if video:
+        if video == 'file':
+            self.reader.archive = Mock(return_value='document')
+            self.body.getheader = {'Content-Length':str(size), 'X-Media-Type':'application/zip'}.__getitem__
+            mode = dict(file_output='original')
+        elif video:
             self.reader.archive = Mock(return_value='video')
             self.body.getheader = {'Content-Length':str(size), 'X-Media-Type':'video/mp4'}.__getitem__
             mode = dict(video_output='original')
@@ -233,6 +237,8 @@ class Transfer(unittest.TestCase):
                     if p.get('error_code') == 'AUDIO_PREPARING':
                         sleep(p['retry_after_seconds'])
                         continue
+                    if video == 'file':
+                        self.assertEqual((p['mime_type'],p['source_kind']),('application/zip','file'))
                     self.assertNotIn('base64',reply['content'][0]['text'])
                     data = b64decode(p['base64'],validate=True)
                     self.assertEqual((p['bytes'],p['byte_offset'],p['byte_count']),(size,offset,len(data)))
@@ -251,14 +257,40 @@ class Transfer(unittest.TestCase):
         self.assertEqual(count,(size+limit-1)//limit)
         self.assertIsNone(self.reader.audio.current)
         self.connection.request.assert_called_once()
+        self.assertTrue(json.loads(self.connection.request.call_args.args[2])['original'])
         print(size,limit,count,round(elapsed,3),digest.hexdigest()[:12],flush=True)
+
+    def test_original_file(self):
+        self.exercise(5*MiB+7,5*MiB,'file')
+
+    def test_original_denials(self):
+        self.reader.archive = Mock(return_value='document')
+        self.setup_source(2_000_000_001)
+        args = dict(alias=self.binding[2], message_id='source', file_output='original')
+        def read(**kw):
+            return self.reader.read_media(CHAT_MEDIA,args | kw,self.binding,'fixture@g.us')['structuredContent']
+        for invalid in [dict(byte_offset=2_000_000_000),dict(file_output='inline'),dict(audio_output='base64'),
+                        dict(image_output='base64'),dict(video_output='original')]:
+            with self.assertRaises(ValueError):
+                read(**invalid)
+        self.connection.request.assert_not_called()
+        self.assertEqual(read()['error_code'],'FILE_TOO_LARGE')
+        self.assertEqual(self.body.pos,0)
+        self.setup_source(500)
+        self.body.getheader = {'Content-Length':'500','X-Media-Type':'bad header'}.__getitem__
+        page = read(byte_limit=50)
+        self.assertEqual(page['mime_type'],'application/octet-stream')
+        self.reader._authorized_worker.return_value = None
+        denied = read(byte_offset=50)
+        self.assertEqual(denied['error_code'],'READ_NOT_GRANTED')
+        self.assertNotIn('base64',denied)
 
     def test_original_video(self):
         self.exercise(5*MiB+5000,5*MiB,True)
 
     def test_original_limits(self):
         self.reader.archive = Mock(return_value='document')
-        self.setup_source(800*MiB+1)
+        self.setup_source(2_000_000_001)
         args = dict(alias=self.binding[2], message_id='source', video_output='original')
         with self.assertRaises(ValueError):
             self.read(video_output='original')
@@ -274,7 +306,15 @@ class Transfer(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    if '--measure' in sys.argv:
+    if '--full-file' in sys.argv:
+        case = Transfer()
+        case.setUp()
+        try:
+            case.exercise(2_000_000_000,5*MiB,'file')
+        finally:
+            case.tearDown()
+            case.doCleanups()
+    elif '--measure' in sys.argv:
         import resource
         case = Transfer()
         case.setUp()

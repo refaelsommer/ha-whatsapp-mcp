@@ -10,7 +10,8 @@ from chat_payloads import MAX_MESSAGE_ID_LENGTH, image_result, result, validate_
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
-from audio_transfer import AudioTransfer, PAGE_BYTES, MAX_BYTES
+from audio_transfer import AudioTransfer, PAGE_BYTES
+from drive_jobs import MAX_DOCUMENT_BYTES
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
 from video_preview import VideoJobs
 from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES, ReadInitializationError
@@ -108,16 +109,19 @@ class ApprovedChatReads:
             output = args.get('audio_output', 'native')
             offset, limit = args.get('byte_offset', 0), args.get('byte_limit', PAGE_BYTES)
             legacy = 'byte_offset' not in args and 'byte_limit' not in args
+            raw_file = 'file_output' in args
+            if raw_file and (args['file_output'] != 'original' or {'video_output','image_output','audio_output'} & args.keys()):
+                raise ValueError('Invalid attachment request')
             original = 'video_output' in args
             if original and (args['video_output'] != 'original' or 'audio_output' in args or 'image_output' in args):
                 raise ValueError('Invalid attachment request')
             image_only = 'image_output' in args
             if image_only and (args['image_output'] != 'base64' or 'audio_output' in args or not legacy):
                 raise ValueError('Invalid attachment request')
-            if (type(offset) is not int or not 0 <= offset < MAX_BYTES
+            if (type(offset) is not int or not 0 <= offset < MAX_DOCUMENT_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
-                    or (not legacy and not original and output == 'native')
-                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
+                    or (not legacy and not original and not raw_file and output == 'native')
+                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
@@ -144,14 +148,18 @@ class ApprovedChatReads:
             # Older hosted catalogs only expose audio_output. Never interpret a
             # paged audio read as an image request.
             as_image = kind == 'image' and legacy and (image_only or output == 'base64')
-            if original:
+            if raw_file:
+                if kind not in ('video', 'document', 'image', 'audio'):
+                    return result(dict(error_code='FILE_FORMAT_UNSUPPORTED', reason='Select a visible document, video, image or audio attachment.'), True)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='file')
+            elif original:
                 if kind not in ('video', 'document'):
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED', reason='Select an MP4 video or MP4 document.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, video='original')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='video')
             elif output == 'video_audio':
                 if kind != 'video':
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, video=True)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='video_audio')
             elif output == 'base64' and not as_image:
                 if kind not in ('audio', 'document'):
                     return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)

@@ -66,3 +66,58 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
         time.sleep(2)
         result = step('status', **handle)
     raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')
+
+
+def download_document(call, alias, message_id, *, client_limit=MAX_PAGE):
+    """Return a private seekable temporary file only after full verification. Caller closes it."""
+    import tempfile
+    if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
+        raise ValueError('Choose a download page size through 5 MiB')
+    output = tempfile.TemporaryFile()
+    try:
+        digest = hashlib.sha256()
+        offset = 0
+        identity = None
+        deadline = time.monotonic() + 20 * 60
+        while True:
+            reply = call(alias=alias, message_id=message_id, file_output='original',
+                         byte_offset=offset, byte_limit=client_limit)
+            page = reply['structuredContent']
+            if reply.get('isError'):
+                raise RuntimeError('Document download denied or unavailable')
+            if page.get('error_code') == 'AUDIO_PREPARING' and page.get('state') == 'processing':
+                delay = page['retry_after_seconds']
+                if offset or type(delay) is not int or not 1 <= delay <= 30 or time.monotonic() + delay >= deadline:
+                    raise RuntimeError('Invalid or expired preparation')
+                time.sleep(delay)
+                continue
+            if 'error_code' in page:
+                raise RuntimeError('Document download stopped')
+            size = page['bytes']
+            current = (size, page['mime_type'], page['sha256'])
+            if (type(size) is not int or not 1 <= size <= LIMIT or page['source_kind'] != 'file'
+                    or identity is not None and identity != current
+                    or type(page['byte_offset']) is not int or page['byte_offset'] != offset
+                    or len(page['base64']) > 4*((client_limit+2)//3)):
+                raise ValueError('Invalid or changed file metadata')
+            identity = current
+            data = base64.b64decode(page['base64'], validate=True)
+            end = offset + len(data)
+            if (not 0 < len(data) <= client_limit or end > size or type(page['byte_count']) is not int
+                    or len(data) != page['byte_count'] or hashlib.sha256(data).hexdigest() != page['chunk_sha256']
+                    or page['complete'] is not (end == size)
+                    or (end == size and 'next_byte_offset' in page)
+                    or (end < size and (type(page.get('next_byte_offset')) is not int or page['next_byte_offset'] != end))):
+                raise ValueError('Invalid document page')
+            if output.write(data) != len(data):
+                raise OSError('Incomplete file write')
+            digest.update(data)
+            offset = end
+            if end == size:
+                if digest.hexdigest() != page['sha256']:
+                    raise ValueError('Document digest mismatch')
+                output.seek(0)
+                return output
+    except BaseException:
+        output.close()
+        raise

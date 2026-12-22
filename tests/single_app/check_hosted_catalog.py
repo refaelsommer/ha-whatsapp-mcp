@@ -1114,6 +1114,45 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual((len(data),hashlib.sha256(data).hexdigest()), (p['bytes'],p['sha256']))
         self.assertEqual(worker.call_count, 2)
 
+    def test_approved_original_document(self):
+        data = bytes(range(256)) * 9
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original):
+            self.assertTrue(original)
+            self.assertEqual((jid, mid, kind, mimes), (CHAT[client.ref], 'source', 'FILE', None))
+            metadata['mime'] = 'application/zip'
+            source.write(data)
+            return len(data), hashlib.sha256(data).hexdigest()
+        worker = self.enterContext(patch('audio_transfer.download', side_effect=download))
+        for ref, prefix in (('person-a', 'person_a__'), ('person-b','person_b__')):
+            self.archives[ref].execute("UPDATE messages SET media_type='document' WHERE message_id='source'")
+            self.archives[ref].commit()
+            chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+            alias = self.invoke(prefix + 'resolve_chat_by_name', name='Fixture')['alias']
+            tool = prefix + 'get_approved_chat_media'
+            args = dict(alias=alias, message_id='source', file_output='original',byte_offset=0,byte_limit=1024)
+            def read():
+                return self.runtime.call_tool(tool,args)['structuredContent']
+            first = read()
+            self.assertEqual(first['mime_type'],'application/zip')
+            self.assertEqual(base64.b64decode(first['base64']),data[:1024])
+            args['byte_offset']=first['next_byte_offset']
+            chat_permissions.set_account_role(self.accounts, ref, ref, 'individual')
+            denied = read()
+            self.assertEqual(denied['error_code'],'READ_NOT_GRANTED')
+            self.assertNotIn('base64',denied)
+            chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+            self.archives[ref].execute("UPDATE messages SET deleted=1 WHERE message_id='source'")
+            self.archives[ref].commit()
+            self.assertEqual(read()['error_code'],'ATTACHMENT_UNAVAILABLE')
+            # Restore visibility only in the disposable fixture and finish the same cursor.
+            self.archives[ref].execute("UPDATE messages SET deleted=0 WHERE message_id='source'")
+            self.archives[ref].commit()
+            args['byte_limit']=5242880
+            final = read()
+            self.assertTrue(final['complete'])
+            self.assertEqual(base64.b64decode(final['base64']), data[1024:])
+        self.assertEqual(worker.call_count,2)
+
     def test_approved_audio_pages_follow_native_and_delegated_permissions(self):
         from account_inventory import paired_tools
         paired = {tool['name'] for tool in paired_tools(enrollment=True, triggers=True)}
@@ -1122,7 +1161,8 @@ class HostedCatalog(unittest.TestCase):
         limit = 5 * 1024 * 1024
         payloads = {ref: bytes([i]) * (limit + 17) for i, ref in enumerate(CHAT, 1)}
 
-        def download(client, jid, mid, source, kind, mimes, *, metadata):
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original):
+            self.assertTrue(original)
             self.assertEqual((jid, mid, kind), (CHAT[client.ref], 'source', 'AUDIO'))
             data = payloads[client.ref]
             metadata['mime'] = 'audio/ogg'
@@ -1147,7 +1187,8 @@ class HostedCatalog(unittest.TestCase):
                 chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
             self.assertEqual(props['byte_limit']['maximum'], limit)
             self.assertIn('video_audio', props['audio_output']['enum'])
-            self.assertEqual(props['byte_offset']['maximum'], 800 * 1024 * 1024 - 1)
+            self.assertEqual(props['byte_offset']['maximum'], 2_000_000_000 - 1)
+            self.assertEqual(props['file_output']['enum'], ['original'])
             args = dict(alias=alias, message_id='source', audio_output='base64', byte_limit=limit, byte_offset=0)
             request = dict(self.origin, target_arguments=args) if delegated else args
             data = payloads[ref]

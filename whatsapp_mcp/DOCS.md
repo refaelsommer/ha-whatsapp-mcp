@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.271.** [Search archived messages](../docs/history-search.md) in approved chats with Hebrew keywords or read-only SQL.
+
 **0.0.270.** Use the [configured name](../docs/invocation-triggers.md#name-boundaries) as a standalone word. A comma after the name works. Names inside longer words stay silent.
 
 **0.0.269.** If your client only shows an image size, use [JSON image retrieval](../docs/message-fidelity.md#read-a-quoted-photo) with the original attachment ID.

@@ -86,6 +86,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_ha_fetch_progress.py
       - run: python3 tests/single_app/check_named_chats.py
       - run: python3 tests/single_app/check_active_chats.py
+      - run: python3 -m unittest discover -s tests/single_app -p 'check_search*.py'
       - run: python3 tests/single_app/check_first_read.py
       - run: python3 tests/single_app/check_active_archive.py
       - run: python3 tests/single_app/check_read_requests.py
@@ -127,6 +128,10 @@ jobs:
           docker run --rm --network none --tmpfs /data:mode=755
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_image.py
+      - name: Search disposable archives through the packaged isolated SQLite reader
+        run: >-
+          docker run --rm --network none -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_search_history.py
       - name: Check account-specific invocation dispatch without network
         run: >-
           docker run --rm --network none --tmpfs /data:mode=755

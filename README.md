@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.271.** Use [archive search](docs/history-search.md) to find older messages in approved chats with Hebrew text, filters or a restricted SQL SELECT.
+
 **0.0.270.** [Invocation names](docs/invocation-triggers.md#name-boundaries) match standalone words. For example, `רובי,` works and `מרובים` stays silent.
 
 **0.0.269.** [Read a quoted photo](docs/message-fidelity.md#read-a-quoted-photo) in a client that only shows text using verified JPEG or PNG bytes.

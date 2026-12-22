@@ -163,6 +163,12 @@ def active_chats(db, args):
 
 
 def query(db, args):
+    if args['operation'] == 'search_history':
+        from archive_search import search
+        try:
+            return search(db, args)
+        except sqlite3.Error:
+            return dict(error_code='SEARCH_UNAVAILABLE')
     if args['operation'] == 'list_active_chats':
         return active_chats(db, args)
     if args['operation'] == 'queue_previews':
@@ -294,7 +300,10 @@ def query(db, args):
                              limited=scanned==args['limit'] and oldest>=args['since']))
         return sorted(rows,key=lambda row:-row['count'])
     if args['operation'] == 'all_chat_ids':
-        return [jid for (jid,) in db.execute('SELECT jid FROM chats') if
+        statement = 'SELECT jid FROM chats'
+        if args.get('include_orphans') is True:
+            statement += ' UNION SELECT DISTINCT chat_jid FROM messages'
+        return [jid for (jid,) in db.execute(statement) if isinstance(jid,str) and
                 re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:lid|s\.whatsapp\.net)',jid)]
     if args['operation'] == 'list_approved':
         allowed = args['permitted_jids']
@@ -356,6 +365,9 @@ def query(db, args):
 
 
 if __name__ == '__main__':
+    # -I excludes the script directory. Trust only the installed app, never the archive cwd.
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     with closing(sqlite3.connect('file:whatsapp.db?mode=ro', uri=True)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         db.execute('BEGIN')

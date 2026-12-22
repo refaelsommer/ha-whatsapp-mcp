@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.271.** For an explicit authorized owner search, [search_history](history-search.md) checks the retained archive before paging. Resolve the exact chat first. Preserve owner verification, lease and output rules. Never substitute cross-account, member or paired access.
+
 **0.0.270.** [Standalone names](invocation-triggers.md#name-boundaries) trigger even next to punctuation. Never start from an embedded substring. Use the original verified source or reaction as usual.
 
 **0.0.269.** [Quoted photos](message-fidelity.md#read-a-quoted-photo) use the original same-chat message ID. Use the native image block when available. A MIME and size label alone cannot support OCR.

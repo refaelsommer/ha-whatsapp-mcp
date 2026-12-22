@@ -8,6 +8,7 @@ import sys
 from runtime_config import worker_uid
 
 ARCHIVE_TIMEOUT_SECONDS = 10
+HISTORY_SEARCH_SECONDS = 30
 PICKER_TIMEOUT_SECONDS = 8
 PAIRED_IDENTITY_TIMEOUT_SECONDS = 8
 
@@ -28,6 +29,8 @@ def paired_identity(storage, ref):
 
 
 def query(storage, ref, request, *, timeout=ARCHIVE_TIMEOUT_SECONDS):
+    if request.get('operation') == 'search_history' and timeout == ARCHIVE_TIMEOUT_SECONDS:
+        timeout = HISTORY_SEARCH_SECONDS
     result = _run_reader(storage, ref, 'named_archive.py', [], timeout, json.dumps(request))
     if result.returncode:
         raise subprocess.CalledProcessError(result.returncode, 'named_archive.py')

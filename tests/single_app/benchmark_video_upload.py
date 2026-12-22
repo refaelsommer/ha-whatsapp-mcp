@@ -19,7 +19,7 @@ MIB = 1024**2
 SIZE = 120*MIB
 
 
-def run(limit, trial, f, digest):
+def run(limit, trial, f, digest, *, filename='test.mp4', mime_type='video/mp4'):
     ref = 'person-a'
     fixture.JID = hosted.CHAT[ref]
     host, local = hosted.HostedCatalog(), fixture.Test()
@@ -59,8 +59,8 @@ def run(limit, trial, f, digest):
                         conn.close()
                     assert not reply.get('isError'), reply.get('structuredContent',{}).get('error_code')
                     return reply['structuredContent']
-                begin = step('begin',request_key='synthetic',filename='test.mp4',size=SIZE,sha256=digest,
-                             mime_type='video/mp4',caption='')
+                begin = step('begin',request_key='synthetic',filename=filename,size=SIZE,sha256=digest,
+                             mime_type=mime_type,caption='')
                 assert begin['state']=='receiving' and begin['chunk_bytes']==limit
                 handle = dict(job=begin['job'],proof=begin['proof'])
                 f.seek(0)

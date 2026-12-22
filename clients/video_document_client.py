@@ -1,4 +1,4 @@
-"""Bounded original MP4 sender. Inject an authorized account's write_approved_chat."""
+"""Bounded original document sender. Inject an authorized account's write_approved_chat."""
 import base64
 import hashlib
 import time
@@ -9,11 +9,17 @@ MAX_PAGE = 5 * 1024 * 1024
 
 
 def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE):
+    return stage_document(call, alias, source, filename, request_key, caption, mime_type='video/mp4',
+                          checkpoint=checkpoint, client_limit=client_limit)
+
+
+def stage_document(call, alias, source, filename, request_key, caption='', *, checkpoint,
+                   mime_type='application/octet-stream', client_limit=MAX_PAGE):
     """One explicit intent. Persist the private job handle before upload. Never auto-retry."""
     def step(stage, **fields):
         reply = call(alias=alias, operation='send_media', arguments=dict(kind='document', stage=stage, **fields))
         if reply.get('isError') or 'error_code' in reply.get('structuredContent', {}):
-            raise RuntimeError('Video stage stopped: ' + reply.get('structuredContent', {}).get('error_code','unconfirmed'))
+            raise RuntimeError('Document stage stopped: ' + reply.get('structuredContent', {}).get('error_code','unconfirmed'))
         return reply['structuredContent']
 
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
@@ -23,14 +29,14 @@ def stage_video(call, alias, source, filename, request_key, caption='', *, check
     for block in iter(lambda: source.read(CHUNK), b''):
         size += len(block)
         if size > LIMIT:
-            raise ValueError('MP4 exceeds 800 MiB')
+            raise ValueError('File exceeds 800 MiB')
         digest.update(block)
     if not size:
-        raise ValueError('Empty video')
+        raise ValueError('Empty file')
     sha = digest.hexdigest()
     source.seek(0)
     initial = step('begin', filename=filename, request_key=request_key, size=size, sha256=sha,
-                   mime_type='video/mp4', caption=caption)
+                   mime_type=mime_type, caption=caption)
     handle = dict(job=initial['job'], proof=initial['proof'])
     checkpoint(handle.copy())
     if (initial['state'] != 'receiving' or initial['size'] != size or initial['sha256'] != sha

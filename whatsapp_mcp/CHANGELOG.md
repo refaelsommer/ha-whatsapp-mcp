@@ -1,3 +1,7 @@
+## 0.0.276
+
+- Send ZIP, PDF, MP4 and arbitrary binary files through the same staged document operation. Keep 800 MiB per file, 5 MiB per upload call and existing recipient permissions.
+
 ## 0.0.275
 
 - Use 5 MiB per original MP4 upload call. This was the fastest reliable size in hosted tests. Smaller files use their actual length. The total remains 800 MiB.

@@ -148,6 +148,11 @@ jobs:
           docker run --rm --network none --tmpfs /data:mode=755
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_media_start.py
+      - name: Verify staged files against the packaged coordinator
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single:/clients
+          -v "$PWD/clients:/clients:ro" -v "$PWD/tests/single_app:/checks:ro"
+          --entrypoint python3 single-app-check /checks/check_video_document.py Test.test_zip Test.test_extensionless
       - name: Sample small and large generated MP4 files offline
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single

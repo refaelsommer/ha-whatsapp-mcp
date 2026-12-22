@@ -1,5 +1,7 @@
 """Synthetic end-to-end staging through the real private socket and a receipt stub."""
 import hashlib
+import io
+import zipfile
 import base64
 import threading
 import http.client
@@ -22,7 +24,7 @@ from media_ledger import MediaLedger
 from media_manager import MediaManager
 from media_payload import PayloadPool
 from media_rpc import MediaSocket
-from video_document_client import stage_video
+from video_document_client import stage_document, stage_video
 
 JID = '12345@g.us'
 BINDING = ('person-a','gen','alias')
@@ -50,6 +52,7 @@ class Test(unittest.TestCase):
                 digest.update(part['data'])
                 off = part['next_offset']
             self.assertEqual((off,digest.hexdigest()),(grant.size,grant.sha256))
+            self.delivered = grant.filename, grant.mime_type, off, digest.hexdigest()
             self.count += 1
             return 'receipt'
         provider.send.side_effect = send
@@ -146,6 +149,39 @@ class Test(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+    def test_metadata(self):
+        for name, mime in [('../a.zip','application/zip'),('..','text/plain'),('x'*129,'text/plain'),
+                           ('a','text/plain; charset=utf8'),('a','image/png\n'),('a',None),('a', 'x/'+'y'*255)]:
+            response = self.invoke('begin',filename=name,mime_type=mime,request_key='bad',size=1,
+                                   sha256='a'*64,caption='')
+            self.assertEqual(response['error_code'],'INVALID_DOCUMENT_METADATA')
+            self.assertTrue(response['reason'])
+        self.assertEqual(self.count,0)
+
+    def document(self, name, data, mime=None):
+        def call(alias,operation,arguments):
+            self.assertEqual((alias,operation,arguments['kind']),('alias','send_media','document'))
+            if arguments['stage']=='status':
+                self.manager.execute(arguments['job'])
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with patch('video_document_client.time.sleep'):
+            receipt = stage_document(call,'alias',io.BytesIO(data),name,'original',checkpoint=lambda h:None,
+                                     **({'mime_type':mime} if mime else {}))
+        self.assertEqual((receipt,self.count),('receipt',1))
+        self.assertEqual(self.delivered,(name,mime or 'application/octet-stream',len(data),hashlib.sha256(data).hexdigest()))
+
+    def test_zip(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive,'w') as z:
+            z.writestr('sample.dat',bytes(video_upload.PAGE_BYTES))
+        self.document('bundle.zip',archive.getvalue(),'application/zip')
+
+    def test_extensionless(self):
+        self.document('DATA',bytes(range(256)))
+
+    def test_text(self):
+        self.document('notes.txt','שלום'.encode(),'text/plain')
 
     def test_transfer(self):
         def call(alias,operation,arguments):

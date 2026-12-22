@@ -13,12 +13,12 @@ TEXT_SEND = 'send_approved_chat_text'
 CHAT_MEDIA = 'get_approved_chat_media'
 PROFILE_PICTURE = 'get_approved_chat_profile_picture'
 CHAT_WRITE = 'write_approved_chat'
-VIDEO_SEND = (
-    ' For MP4 videos through 800 MiB (including 120 MB), use direct write_approved_chat operation=send_media '
+DOCUMENT_SEND = (
+    ' For files of any type including ZIP, PDF and MP4 videos through 800 MiB (including 120 MB), use direct write_approved_chat operation=send_media '
     'with the verified alias, standing Write and existing document/staging recipient policy. No Drive or URL needed. '
     'Inline request and player limits are not file limits. Sends one original document. '
-    'arguments always include kind=document and stage. begin: request_key (stable), filename (simple ASCII .mp4), '
-    'mime_type=video/mp4, caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
+    'arguments always include kind=document and stage. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '
+    'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
     'Check received after each. At full size commit once. Poll status for succeeded with receipt. '
     'cancel only before commit. Never resend an uncertain write or change keys to retry.')
@@ -81,7 +81,7 @@ def shared_schemas(allowed_tools, writes):
         ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
             items=dict(type='string',enum=["read","write"])))))
     if writes:
-        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (VIDEO_SEND if 'send_media' in writes else ''),
+        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (DOCUMENT_SEND if 'send_media' in writes else ''),
             ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
             arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
     if 'send_message' in allowed_tools:
@@ -111,7 +111,7 @@ def discover(endpoint, shared, shared_tools):
         tools.append(history_schema())
     for tool in tools:
         if shared and tool['name'] in ('send_media', 'drive_begin', 'drive_begin_with_progress'):
-            tool['description'] = VIDEO_SEND.strip() + ' This tool: ' + tool.get('description', '')
+            tool['description'] = DOCUMENT_SEND.strip() + ' This tool: ' + tool.get('description', '')
         if shared and tool['name'] == 'get_media':
             tool['description'] = ('For original MP4 up to 800 MiB use get_approved_chat_media with '
                                    'video_output=original and byte_offset=0. Inline only: ' + tool.get('description', ''))

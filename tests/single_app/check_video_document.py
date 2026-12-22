@@ -16,6 +16,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/x) for x in ('whatsapp_mcp', 'clients', 'candidates')]
 import video_upload
+from transfer_progress import TransferProgress
 from cloud_listener import CloudServer, Handler
 import drive_admin
 import video_document as video
@@ -61,6 +62,7 @@ class Test(unittest.TestCase):
         listener.start()
         self.addCleanup(listener.close)
         self.service = Mock(ref='person-a',generation='gen')
+        self.service.workers.transfer_progress = TransferProgress()
         self.service.endpoint.allowed_tools = video.REQUIRED
         worker = self.service.workers.running.get.return_value
         worker.process.poll.return_value = worker.media.poll.return_value = None
@@ -92,6 +94,7 @@ class Test(unittest.TestCase):
         self.assertIn('error_code',self.invoke('commit',**handle))
         self.revoked.return_value = False
         self.assertEqual(self.invoke('cancel',**handle)['state'],'cancelled')
+        self.assertEqual(self.service.workers.transfer_progress.rows()[0]['stage'], 'failed')
         self.assertEqual(self.count,0)
 
     def test_page_atomic_validation(self):
@@ -187,7 +190,14 @@ class Test(unittest.TestCase):
             self.assertEqual((alias,operation,arguments['kind']),('alias','send_media','document'))
             if arguments['stage']=='status':
                 self.manager.execute(arguments['job'])
-            return video.write(self.service,None,BINDING,JID,arguments)
+            reply = video.write(self.service,None,BINDING,JID,arguments)
+            row, = self.service.workers.transfer_progress.rows()
+            self.assertEqual(row['total'], len(data))
+            self.assertEqual(row['stage'], {'begin':'receiving', 'chunk':'receiving',
+                                            'commit':'dispatching', 'status':'complete'}[arguments['stage']])
+            if arguments['stage']=='chunk':
+                self.assertEqual(row['current'], reply['structuredContent']['received'])
+            return reply
         with patch('video_document_client.time.sleep'):
             receipt = stage_document(call,'alias',io.BytesIO(data),name,'original',checkpoint=lambda h:None,
                                      **({'mime_type':mime} if mime else {}))

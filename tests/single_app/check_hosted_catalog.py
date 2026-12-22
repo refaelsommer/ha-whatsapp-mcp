@@ -1116,7 +1116,7 @@ class HostedCatalog(unittest.TestCase):
 
     def test_approved_original_document(self):
         data = bytes(range(256)) * 9
-        def download(client, jid, mid, source, kind, mimes, *, metadata, original):
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original, progress=None):
             self.assertTrue(original)
             self.assertEqual((jid, mid, kind, mimes), (CHAT[client.ref], 'source', 'FILE', None))
             metadata['mime'] = 'application/zip'
@@ -1161,7 +1161,7 @@ class HostedCatalog(unittest.TestCase):
         limit = 5 * 1024 * 1024
         payloads = {ref: bytes([i]) * (limit + 17) for i, ref in enumerate(CHAT, 1)}
 
-        def download(client, jid, mid, source, kind, mimes, *, metadata, original):
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original, progress=None):
             self.assertTrue(original)
             self.assertEqual((jid, mid, kind), (CHAT[client.ref], 'source', 'AUDIO'))
             data = payloads[client.ref]

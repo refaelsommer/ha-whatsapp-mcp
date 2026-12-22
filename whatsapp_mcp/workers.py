@@ -60,7 +60,8 @@ class Workers:
     """One supervisor owns the children. Call reconcile from its main loop."""
 
     def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None,
-                 *, approvals=None, signal_lists=None):
+                 *, approvals=None, signal_lists=None, transfer_progress=None):
+        self.transfer_progress = transfer_progress
         self.accounts = accounts
         self.storage = Path(storage).resolve()
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)

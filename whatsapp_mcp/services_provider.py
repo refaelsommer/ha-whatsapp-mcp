@@ -9,6 +9,7 @@ from signal_lists import SignalLists
 from worker_policy import parse_profiles
 from worker_sessions import WorkerSessions
 from workers import Workers
+from transfer_progress import TransferProgress
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,8 @@ class ServicesProvider:
             profiles[ref]['signal'] = lists.signal(ref)
         approvals = InvokedApprovals(accounts, root, profiles,
             json.loads(options.get('invocation_approval_records', '{}')))
-        workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists)
+        workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists,
+                          transfer_progress=TransferProgress())
         return cls(accounts, profiles, lists, workers, WorkerSessions(workers), MemberRoster(storage))
 
     def context_alerts(self, options):

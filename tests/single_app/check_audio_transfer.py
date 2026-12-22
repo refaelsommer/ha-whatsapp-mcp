@@ -82,6 +82,17 @@ class Transfer(unittest.TestCase):
         args.update(fields)
         return self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
 
+    def test_queue_original(self):
+        from transfer_progress import TransferProgress
+        progress = self.reader.audio.progress = TransferProgress()
+        self.setup_source(2048)
+        args = dict(message_id='source', alias=self.binding[2], file_output='original', byte_limit=1024)
+        for offset in (0, 0, 1024):
+            reply = self.reader.read_media(CHAT_MEDIA, dict(args, byte_offset=offset), self.binding, 'fixture@g.us')
+            self.assertFalse(reply.get('isError'), str(reply)[:120])
+            self.assertEqual(progress.rows(), [dict(account='person-a', direction='download',
+                stage='reading' if not offset else 'complete', current=offset+1024, total=2048)])
+
     def test_bounds(self):
         self.setup_source(2_000_000_001)
         for args in [dict(byte_limit=True), dict(byte_offset=-1), dict(byte_limit=5*MiB+1),
@@ -164,6 +175,8 @@ class Transfer(unittest.TestCase):
         self.setup_source(196608)
         reply = self.read()
         self.assertEqual(len(b64decode(json.loads(reply['content'][0]['text'])['base64'])),196608)
+        from transfer_progress import TransferProgress
+        progress = self.reader.audio.progress = TransferProgress()
         self.setup_source(5*MiB+2)
         first = self.read()['structuredContent']
         self.assertEqual(first['next_byte_offset'],5*MiB)
@@ -173,6 +186,9 @@ class Transfer(unittest.TestCase):
         denied = self.read(byte_offset=5*MiB)
         self.assertEqual(denied['structuredContent']['error_code'], 'READ_NOT_GRANTED')
         self.assertNotIn('base64', str(denied))
+
+        self.assertEqual(progress.rows()[0]['stage'], 'failed')
+        self.assertEqual(progress.rows()[0]['current'], 5*MiB)
 
     def test_probe(self):
         for limit in transfer.PROBE_SIZES:

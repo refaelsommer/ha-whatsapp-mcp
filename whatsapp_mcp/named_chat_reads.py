@@ -23,7 +23,7 @@ class ApprovedChatReads:
         self.accounts = accounts
         self.workers = workers
         self.videos = VideoJobs()
-        self.audio = AudioTransfer()
+        self.audio = AudioTransfer(getattr(workers, 'transfer_progress', None), ref, generation)
         self.ref = ref
         self.generation = generation
         self.all_access = all_access
@@ -103,6 +103,7 @@ class ApprovedChatReads:
         return response
 
     def read_media(self, name, args, binding, jid):
+        observations = []
         attachment = name == CHAT_MEDIA
         if attachment:
             mid = args.get('message_id')
@@ -151,19 +152,19 @@ class ApprovedChatReads:
             if raw_file:
                 if kind not in ('video', 'document', 'image', 'audio'):
                     return result(dict(error_code='FILE_FORMAT_UNSUPPORTED', reason='Select a visible document, video, image or audio attachment.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='file')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='file')
             elif original:
                 if kind not in ('video', 'document'):
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED', reason='Select an MP4 video or MP4 document.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='video')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='video')
             elif output == 'video_audio':
                 if kind != 'video':
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, mode='video_audio')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='video_audio')
             elif output == 'base64' and not as_image:
                 if kind not in ('audio', 'document'):
                     return result(dict(error_code='AUDIO_FORMAT_UNSUPPORTED'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, legacy)
+                response = self.audio.read(worker, client, jid, mid, offset, limit, legacy, observations=observations)
             elif kind == 'video':
                 response = self.videos.read(worker, client, jid, mid)
             else:
@@ -175,10 +176,19 @@ class ApprovedChatReads:
             if as_image:
                 response = image_result(response)
             if self.archive(visibility) != kind:
+                for key, _, _ in observations:
+                    self.audio.observe(key, 'failed')
                 return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
         else:
             response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))
 
         if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
+            for key, _, _ in observations:
+                self.audio.observe(key, 'failed')
             return result(dict(error_code='READ_NOT_GRANTED'), True)
+        # Only count pages released by the final visibility and access checks.
+        for key, end, size in observations:
+            self.audio.observe(key, 'reading', end, size)
+            if end == size:
+                self.audio.observe(key, 'complete')
         return response

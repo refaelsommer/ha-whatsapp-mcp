@@ -1,0 +1,96 @@
+"""Synthetic queue progress checks. No uploads, downloads or private data."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from transfer_progress import ACTIVE_SECONDS, MAX_ACTIVE, MAX_RESULTS, RESULT_SECONDS, TransferProgress
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 0
+        self.progress = TransferProgress(clock=lambda: self.now)
+        self.update = self.progress.update
+        self.rows = self.progress.rows
+
+    def test_generation_scoped_display(self):
+        import sqlite3
+        from types import SimpleNamespace
+        db = sqlite3.connect(':memory:')
+        db.execute('CREATE TABLE accounts (ref, request_key, name)')
+        db.execute("INSERT INTO accounts VALUES ('person-a', 'new', 'Account A')")
+        self.update('person-a', 'download', ('old', object()), 'reading', 50, 100)
+        self.update('person-a', 'upload', ('new', object()), 'receiving', 8, 40)
+        self.assertEqual(self.progress.rows(SimpleNamespace(connect=lambda: db)),
+                         [dict(account='Account A', direction='upload', stage='receiving', current=8, total=40)])
+
+    def test_upload_and_uncertain_receipt(self):
+        key = ('person-a', 'upload', ('generation', 'private-key'))
+        self.update(*key, 'receiving', 10, 20)
+        self.update(*key, 'receiving', 20)
+        self.update(*key, 'dispatching')
+        self.update(*key, 'receiving', 1)
+        self.assertEqual(self.rows(), [dict(account='person-a', direction='upload',
+                                            stage='dispatching', current=20, total=20)])
+        self.rows()[0]['current'] = 0
+        self.update(*key, 'unconfirmed')
+        self.update(*key, 'dispatching')
+        self.assertEqual(self.rows()[0]['stage'], 'unconfirmed')
+        self.update(*key, 'complete')
+        self.update(*key, 'failed')
+        self.assertEqual(self.rows()[0]['stage'], 'complete')
+        self.assertEqual(self.rows()[0]['current'], 20)
+
+    def test_read_leg_resets_once(self):
+        key = ('person-a', 'download', 1)
+        self.update(*key, 'preparing')
+        self.assertIsNone(self.rows()[0]['total'])
+        self.update(*key, 'preparing', 100, 100)
+        self.update(*key, 'reading', 5, 90)
+        self.update(*key, 'preparing', 100, 100)
+        self.update(*key, 'reading', 4, 90)
+        self.update(*key, 'reading', 89, 91)
+        self.update(*key, 'failed')
+        self.update(*key, 'reading', 90, 90)
+        self.assertEqual(self.rows(), [dict(account='person-a', direction='download',
+                                            stage='failed', current=5, total=90)])
+
+    def test_distinct_identity_and_invalid_telemetry(self):
+        for stage, current, total in [('reading', 0, 1), ('private reason', 1, 2),
+                                      ('receiving', True, 2), ('receiving', -1, 1),
+                                      ('receiving', 1, 0), ('receiving', 2, 1)]:
+            self.update('person-a', 'upload', 'job', stage, current, total)
+        self.assertEqual(self.rows(), [])
+        self.update('person-a', 'upload', 'job', 'receiving')
+        self.update('person-b', 'upload', 'job', 'receiving')
+        self.update('person-a', 'download', 'job', 'reading')
+        self.assertEqual(len(self.rows()), 3)
+
+    def test_bounds_and_expiry(self):
+        for index in range(MAX_ACTIVE + 10):
+            self.update('person-a', 'download', index, 'reading', index)
+        for index in range(MAX_RESULTS + 10):
+            self.update('person-a', 'upload', index, 'complete', index)
+        self.assertEqual(len(self.rows()), MAX_ACTIVE + MAX_RESULTS)
+        self.assertEqual(self.rows()[0]['current'], 10)
+        self.assertEqual(self.rows()[MAX_ACTIVE]['current'], MAX_RESULTS + 9)
+        self.now = RESULT_SECONDS
+        self.assertEqual(len(self.rows()), MAX_ACTIVE)
+        self.update('person-a', 'download', 10, 'reading', 1)
+        self.now = ACTIVE_SECONDS
+        self.assertEqual(self.rows(), [])
+
+    def test_parallel_reports(self):
+        def observe(count):
+            self.update('person-a', 'upload', 1, 'receiving', count, 2_000_000_000)
+            return self.rows()[0]['current']
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            counts = list(pool.map(observe, range(1000)))
+        self.assertTrue(all(value >= index for index, value in enumerate(counts)))
+        self.assertEqual(self.rows()[0]['current'], 999)
+
+
+if __name__ == '__main__':
+    unittest.main()

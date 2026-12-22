@@ -120,6 +120,16 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
 
+## File transfers
+
+Open **Queues** during a staged document upload or paged approved attachment download. The panel appears automatically, refreshes every three seconds while visible and pauses during queue review. Each row shows the linked account, direction, stage and measured bytes. With no known total the bar is indeterminate.
+
+* Upload measures bytes accepted by MCP. At 100%, **Sending to WhatsApp** still needs a receipt. A successful receipt confirms provider acceptance only.
+* Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized pages through the highest released offset. Complete means MCP released the last page. The client must still check the whole-file hash.
+* These counters cover the direct staged writer and paged media reader. They do not measure Google Drive, inline previews, recognition or recipient activity. The dashboard never fetches media or submits a transfer.
+
+Progress lives in memory only. It clears on restart. Up to 64 active observations expire after 15 minutes without change. Up to 12 recent outcomes remain for one minute. Names of files, recipients, message IDs and proofs stay out of the panel. Absence is never proof of delivery or failure.
+
 ## Queue messages
 
 Open **Queues → Messages** beside a chat to see the active requests for that responder and account, oldest first. Each row shows the trigger, time and individual status. Read up to 25 at a time. Refresh the queue list to include new arrivals. The view is read-only. Opening it never sends, retries, clears or acknowledges a request.

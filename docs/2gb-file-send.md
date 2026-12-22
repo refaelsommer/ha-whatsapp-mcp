@@ -1,6 +1,12 @@
 # Focused 2 GB file sending
 
-**0.0.276 · [Send any file through 2 GB (2,000,000,000 bytes)](message-fidelity.md#send-any-file-through-2-gb).** For ZIP, PDF, a 120 MB video or any other file, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. Use the real MIME type or `application/octet-stream` for unknown data. For original downloads through 2 GB use `get_approved_chat_media` with `file_output=original` and verify every page and the full hash. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+## Current direct file route
+
+Use the [0.0.280 direct document guide](message-fidelity.md#send-any-file-through-2-gb) for all file types through 2,000,000,000 bytes. Existing chat Write and enabled media sending are required. No separate Drive enrollment is needed. See [resume limits](message-fidelity.md#resume-a-large-download) for planned pauses on supported downloads. After an uncertain upload, reconcile the existing job and receipt.
+
+## Earlier Drive and media procedures
+
+The remaining notes document separate legacy routes and historical tests. Their limits and Google session recovery instructions do not apply to current direct files.
 
 The direct and approved-chat Drive begin routes preserve ordinary document display names such as `Meeting notes (final).pdf`. Drive staging and payload storage use generated IDs. Supply the matching MIME type. ZIP display names such as `Meeting notes (final).zip` require `application/zip`. Use one stable request key per authorized transfer.
 

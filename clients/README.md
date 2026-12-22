@@ -1,6 +1,6 @@
 # Private responder adapters
 
-**0.0.276 · [Send any file through 2 GB (2,000,000,000 bytes)](../docs/message-fidelity.md#send-any-file-through-2-gb).** For ZIP, PDF, a 120 MB video or any other file, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. Use the real MIME type or `application/octet-stream` for unknown data. For original downloads through 2 GB use `get_approved_chat_media` with `file_output=original` and verify every page and the full hash. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+**Large downloads.** Verify the [private streaming path](../docs/message-fidelity.md#memory-and-lost-pages) first. [Resume](../docs/message-fidelity.md#resume-a-large-download) only on a supported client at a persisted, complete batch boundary with the same active reader and window. Stop on a lost page, cancellation or expiry. Never put Base64 in chat. See [direct document authorization and sizing](../docs/message-fidelity.md#send-any-file-through-2-gb) for the .280 inline and staged paths.
 
 **0.0.252.** [Local transcription progress](../docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 

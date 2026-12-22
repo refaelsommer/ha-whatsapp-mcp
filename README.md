@@ -1,18 +1,14 @@
 # WhatsApp MCP for Home Assistant OS
 
-**Large downloads.** Verify the [private streaming path](docs/message-fidelity.md#memory-and-lost-pages) before starting. Never accumulate Base64 in chat. A lost page ends the transfer even if MCP accepts later offsets.
+## Files and active requests
 
-**0.0.279.** [Cancel an exact file transfer](docs/message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.
-
-**0.0.279.** [Cancel an active upload or download](docs/multi-account.md#file-transfers) from Queues with confirmation. The AI receives an explicit user cancellation.
-
-**0.0.279.** [Reaction removal](docs/invocation-triggers.md#stop-or-continue) handles an omitted emoji field. [Original file downloads](docs/message-fidelity.md#parallel-original-downloads) can overlap three pages on compatible connections.
-
-**0.0.278.** [Stop or continue a request](docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
-
-**0.0.277.** Open [Queues → File transfers](docs/multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.
-
-**0.0.280 · [Original files through 2 GB](docs/message-fidelity.md#send-any-file-through-2-gb).** Direct account `write_approved_chat` uses standing Write and permitted `send_media` for any document, including ZIP, PDF and MP4. No separate Drive recipient entry is required. Choose inline only when the entire encoded request fits 1 MiB. Otherwise stage the same document with the required caption prefix and chunks up to 5 MiB. Verify the receipt. For downloads require standing Read or Write, visible media and advertised `file_output=original`. Stop on revocation, cancellation or uncertainty.
+| Task | How it works |
+| --- | --- |
+| [Send an original file](docs/message-fidelity.md#send-any-file-through-2-gb) | From 0.0.280, one direct `write_approved_chat` route for PDF, ZIP, video or other files through 2 GB. Use current Write and permitted `send_media`. No separate Drive recipient list. Choose inline only if the whole request fits 1 MiB, otherwise stage with the account’s required caption prefix. |
+| [Download the original](docs/message-fidelity.md#parallel-original-downloads) | Use standing Read or Write, a visible source and advertised `file_output=original`. Stream privately, up to three 5 MiB pages at a time on compatible clients. Verify every page and the complete file. |
+| [Resume a large download](docs/message-fidelity.md#resume-a-large-download) | Grok can continue between execution steps after saving a complete batch. Keep the same transfer and window, return within 120 seconds and respect the original lease. A lost page, expired reader or restart ends this transfer. |
+| [Monitor or cancel](docs/multi-account.md#file-transfers) | **Queues → File transfers** shows progress, recent speed and estimated time left for each stage. Confirm cancellation there or use [bot cancellation](docs/message-fidelity.md#bot-cancellation). Discard partials on cancellation. Verify sends by receipt even at 100%. |
+| [Stop or steer](docs/invocation-triggers.md#stop-or-continue) | Remove your own qualifying reaction before final dispatch to stop the request. Use your configured name with `הסט` or `steer` to continue it, for example `רובי הסט גם מחר`. This does not resume a file transfer. |
 
 **0.0.272.** Use [reply threads](docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
 

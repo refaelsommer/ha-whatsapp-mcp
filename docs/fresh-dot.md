@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+**Original files on 0.0.280.** Verify the live account-qualified tool contract and [direct file permissions](message-fidelity.md#send-any-file-through-2-gb). Confirm a private streaming client and [safe resume support](message-fidelity.md#resume-a-large-download) before relying on long transfers across execution steps. Tool availability can differ between hosted responders.
+
 **0.0.255.** [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.
 
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.

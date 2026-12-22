@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**Large downloads.** Verify the [private streaming path](message-fidelity.md#memory-and-lost-pages) before starting. Never accumulate Base64 in chat. A lost page ends the transfer even if MCP accepts later offsets.
+**Large downloads.** Verify the [private streaming path](message-fidelity.md#memory-and-lost-pages) first. [Resume](message-fidelity.md#resume-a-large-download) only on a supported client at a persisted, complete batch boundary with the same active reader and window. Stop on a lost page, cancellation or expiry. Never put Base64 in chat.
 
 For the .279 Grok client, restore the verified private streaming helpers from the bot store using its restore guide and check their hashes before use. The generic tool output file option truncated a synthetic response at 8 KiB. Use the typed SDK inside the code runtime and write decoded bytes privately without printing the result. Verify each page, place it at its offset, remove the page file and release the response. Pause only after a fully persisted batch. Continue the same verified window, transfer key and valid lease within the 120-second reader idle timeout. On interruption with uncertain coverage, discard partials. Release the file only after complete coverage and whole-file hash verification.
 

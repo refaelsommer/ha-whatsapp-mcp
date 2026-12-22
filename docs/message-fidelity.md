@@ -72,6 +72,17 @@ From .279 the default stays sequential. For a verified thread-safe client and an
 3. Check each batch in byte order, including lengths, offsets, file identity, page hashes and final whole-file hash. The last page can arrive first. Its complete flag only identifies the file end. Never infer success while a page is missing. On denial, missing data, changed window, duplicate offset, timeout or failed verification discard incomplete output without retry or fallback.
 4. Check the original lease before each preparation poll, batch and release. The same guard applies before every invocation-backed upload step, including commit and status. Stop on uncertainty. Existing deadlines apply.
 
+### Resume a large download
+
+Grok’s private streaming client (r122) supports a planned pause **between complete batches** on the same active .279 or .280 download. This is client checkpointing. There is no server `resume` field or dashboard restart button.
+
+1. Start once. Save the private transfer key, exact source and account, file size and digest, fixed page size and returned window ID. Stream decoded bytes into private storage. Never pass file data through chat.
+2. Before yielding, finish all in-flight pages, verify each offset, length and digest, and persist the contiguous output and next offset together. Grok limits each execution step to 15 pages and may yield earlier. A short step can end only at a verified batch boundary.
+3. Continue promptly in the same authorized execution context with the same directory, output and request parameters. Grok’s helper uses `resume:true` and restores `window_id` from its private `state.json`. Check the saved prefix and original authority before requesting the next offset. Preserve the private key. Do not fetch page zero again. The reader expires after **120 seconds idle** and shorter lease or job deadlines take precedence.
+4. Accept only the full verified size and SHA-256. Close temporary resources. On a gap, changed identity, lost checkpoint, cancellation, expired authority, server restart or ambiguous batch, stop and discard partials. Do not resume or start a replacement automatically.
+
+The reference Python `download_document` helper runs in one process. Other hosted clients need their own verified streaming and checkpoint support. For a staged **upload**, retain the original job and proof and check `stage=status` to reconcile a pending result. The upload helper records the handle, not a restartable byte stream. Never repeat a commit or infer WhatsApp acceptance from an offset. Legacy Drive sessions have a separate protocol.
+
 ### Memory and lost pages
 
 Keep large tool results out of chat history and agent memory. Before requesting page zero, verify the hosted client can pass each result directly to a trusted private decoder or protected temporary spool. If that handoff is unavailable, stop before fetching the file. A decoder that accepts a file on disk still needs a safe way to receive the tool output. Never paste Base64 through the model, export credentials, or reuse another executor.

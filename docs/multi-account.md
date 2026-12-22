@@ -10,9 +10,12 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-22 — Deployed [0.0.280](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/28) after idle queue and transfer checks. All [five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51179112979) passed. Tested and merged app tree `08f0ef0e` matched. Verified [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51177095796), both architecture pulls and worker 0.1.63 revision `b1543fd4`. Supervisor started with unchanged options, three workers, two enabled document coordinators and no open file jobs.
+- [x] Verified a synthetic inline PDF, staged PDF to a chat outside the legacy list, chat and account Write, caption prefix, direct operation revocations and denial after grant withdrawal. Tested 2,000,000,000 bytes in both directions with digest checks and a simulated send receipt. No customer document replay.
+
 - [x] 2026-12-22 — Reference client [streaming and lost pages](message-fidelity.md#memory-and-lost-pages) on the existing .279 API. A lost response from the middle of a window stopped the client before the next batch and closed the partial file. No server restart required.
 - [x] Grok r120 supersedes r119. MCP hashes verified. Grok reported matching cache and backup. Instructions stayed 74,597 bytes (74.597 KB). Definition 260,089 → 260,726 → 261,144 bytes (260.089 → 260.726 → 261.144 KB). Media loader 57,212 → 57,867 → 58,221 bytes. Grok completed all 380 synthetic pages across nine execution cells in 648 s with matching whole digest and no temporary files. Dropped, corrupt and cancelled cases discarded partial output. A separate hosted synthetic probe measured 4.1–6.9 s for three parallel 5 MiB calls versus 8.2 s sequential. Session heap peak unavailable.
-- [ ] Live multi-cell continuity and speed remain unverified. Require a new authorized request. Never replay an earlier transfer.
+- [x] Grok subsequently reported a live 1,988,549,075-byte download across 380 pages with the full digest verified. The r122 backup records window restoration across execution steps. The server storage check found no remaining payload. This does not establish a transferable speed estimate or restart recovery.
 
 - [x] 2026-12-22 — Installed [0.0.279](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/26) after checking idle queues and transfers. Verified the tested app tree, Supervisor started status, dashboard response and [all five merged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51117149477). Shared guidance r41 read back exactly (72.185 → 73.044 KB), global guidance 14.823 → 15.195 KB and project AGENTS 27.647 → 27.931 KB.
 - [x] Dot paused native and MCP r110 instructions matched (80.167 → 82.472 KB). Grok remains assigned. Dot hosted discovery still lacks original file output, transfer keys and concurrent windows. Use only discovered capabilities.
@@ -145,6 +148,8 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 **0.0.253.** [Dot seven-minute notes](voice-progress.md#dot-seven-minute-candidate) require the matching private adapter and both verified instruction copies. Only native Dot owner requests with the default window qualify. Grok and paired accounts retain their existing limits.
 
 ## File transfers
+
+A [client resume](message-fidelity.md#resume-a-large-download) uses the same active download after a verified batch. The dashboard observes bytes released by the server. It cannot verify a client checkpoint or recover a lost page.
 
 **0.0.279 dashboard cancellation.** On an active upload or download choose **Cancel upload** or **Cancel download**, review the direction and account, then confirm or select **Keep transferring**. Confirmation targets one transfer on the same linked account. It does not clear the chat queue or cancel unrelated work. Expired, replaced or already dispatched jobs cannot be stopped by an old dialog. If the result is unconfirmed, check status before taking any other action.
 

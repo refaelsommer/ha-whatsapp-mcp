@@ -115,6 +115,7 @@ jobs:
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_api_errors.py
       - run: python3 tests/single_app/check_video_document.py --full
+      - run: python3 tests/single_app/check_audio_transfer.py --full-file
       - run: python3 tests/single_app/check_onboarding.py
   packaged:
     strategy:
@@ -148,6 +149,11 @@ jobs:
           docker run --rm --network none --tmpfs /data:mode=755
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_media_start.py
+      - name: Verify staged files against the packaged coordinator
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single:/clients
+          -v "$PWD/clients:/clients:ro" -v "$PWD/tests/single_app:/tests/single_app:ro"
+          --entrypoint python3 single-app-check /tests/single_app/check_video_document.py Test.test_zip Test.test_extensionless
       - name: Sample small and large generated MP4 files offline
         run: >-
           docker run --rm --network none -e PYTHONPATH=/app/single

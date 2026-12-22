@@ -1,5 +1,7 @@
 """Synthetic end-to-end staging through the real private socket and a receipt stub."""
 import hashlib
+import io
+import zipfile
 import base64
 import threading
 import http.client
@@ -22,7 +24,7 @@ from media_ledger import MediaLedger
 from media_manager import MediaManager
 from media_payload import PayloadPool
 from media_rpc import MediaSocket
-from video_document_client import stage_video
+from video_document_client import download_document, stage_document, stage_video
 
 JID = '12345@g.us'
 BINDING = ('person-a','gen','alias')
@@ -50,6 +52,7 @@ class Test(unittest.TestCase):
                 digest.update(part['data'])
                 off = part['next_offset']
             self.assertEqual((off,digest.hexdigest()),(grant.size,grant.sha256))
+            self.delivered = grant.filename, grant.mime_type, off, digest.hexdigest()
             self.count += 1
             return 'receipt'
         provider.send.side_effect = send
@@ -74,6 +77,7 @@ class Test(unittest.TestCase):
         return video.write(self.service,None,BINDING,JID,dict(kind='document',stage=stage,**args))['structuredContent']
 
     def test_denials(self):
+        self.assertEqual(video.MAX_BYTES, 2_000_000_000)
         args = dict(request_key='test',filename='v.mp4',mime_type='video/mp4',size=video.MAX_BYTES+1,
                     sha256='0'*64,caption='')
         self.assertEqual(self.invoke('begin',**args)['error_code'],'INVALID_VIDEO_STAGE')
@@ -146,6 +150,73 @@ class Test(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+    def test_download_document(self):
+        from audio_transfer import page_response
+        data = bytes(range(256))
+        def read(**args):
+            self.assertEqual(args['file_output'], 'original')
+            offset = args['byte_offset']
+            meta = dict(source_kind='file',mime_type='application/octet-stream',bytes=len(data),
+                        sha256=hashlib.sha256(data).hexdigest())
+            if offset == 0:
+                meta['next_byte_offset'] = 128
+            page = page_response(meta,data[offset:offset+128],offset)
+            if offset == 128:
+                page['structuredContent'].update(changed)
+            return page
+        changed = {}
+        with download_document(read,'alias','mid',client_limit=128) as f:
+            self.assertEqual(f.read(),data)
+        for changed in [dict(sha256='0'*64), dict(chunk_sha256='0'*64), dict(byte_offset=1),
+                        dict(complete=False), dict(bytes=2_000_000_001), dict(next_byte_offset=256)]:
+            with self.assertRaises(ValueError):
+                download_document(read,'alias','mid',client_limit=128)
+
+    def test_metadata(self):
+        for name, mime in [('../a.zip','application/zip'),('..','text/plain'),('x'*129,'text/plain'),
+                           ('a','text/plain; charset=utf8'),('a','image/png\n'),('a',None),('a', 'x/'+'y'*255)]:
+            response = self.invoke('begin',filename=name,mime_type=mime,request_key='bad',size=1,
+                                   sha256='a'*64,caption='')
+            self.assertEqual(response['error_code'],'INVALID_DOCUMENT_METADATA')
+            self.assertTrue(response['reason'])
+        self.assertEqual(self.count,0)
+
+    def document(self, name, data, mime=None):
+        def call(alias,operation,arguments):
+            self.assertEqual((alias,operation,arguments['kind']),('alias','send_media','document'))
+            if arguments['stage']=='status':
+                self.manager.execute(arguments['job'])
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with patch('video_document_client.time.sleep'):
+            receipt = stage_document(call,'alias',io.BytesIO(data),name,'original',checkpoint=lambda h:None,
+                                     **({'mime_type':mime} if mime else {}))
+        self.assertEqual((receipt,self.count),('receipt',1))
+        self.assertEqual(self.delivered,(name,mime or 'application/octet-stream',len(data),hashlib.sha256(data).hexdigest()))
+
+    def test_zip(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive,'w') as z:
+            z.writestr('sample.dat',bytes(video_upload.PAGE_BYTES))
+        self.document('bundle.zip',archive.getvalue(),'application/zip')
+
+    def test_extensionless(self):
+        self.document('DATA',bytes(range(256)))
+
+    def test_text(self):
+        self.document('notes.txt','שלום'.encode(),'text/plain')
+
+    def test_no_retry_after_commit(self):
+        stages, handles = [], []
+        def call(alias, operation, arguments):
+            stages.append(arguments['stage'])
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with self.assertRaisesRegex(RuntimeError,'same job status'):
+            stage_document(call,'alias',io.BytesIO(b'data'),'file','example',
+                           checkpoint=handles.append,status_seconds=0)
+        self.assertEqual(stages,['begin','chunk','commit'])
+        self.assertEqual(len(handles),1)
+        self.assertEqual(self.invoke('status',**handles[0])['state'],'verified')
 
     def test_transfer(self):
         def call(alias,operation,arguments):

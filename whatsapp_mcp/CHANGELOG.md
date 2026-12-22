@@ -1,3 +1,9 @@
+## 0.0.276
+
+- Download original attachments up to 2 GB via the existing approved media reader with file_output=original. Keep native previews, audio extraction and transcription separately bounded.
+
+- Send ZIP, PDF, MP4 and arbitrary binary files through the same staged document operation. Raise the direct upload limit to 2 GB (2,000,000,000 bytes) per file. Keep 5 MiB per upload call and existing recipient permissions.
+
 ## 0.0.275
 
 - Use 5 MiB per original MP4 upload call. This was the fastest reliable size in hosted tests. Smaller files use their actual length. The total remains 800 MiB.

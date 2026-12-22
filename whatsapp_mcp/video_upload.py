@@ -1,4 +1,4 @@
-"""Bounded outer MP4 upload pages. The private coordinator still owns job state."""
+"""Bounded outer document upload pages. The private coordinator still owns job state."""
 import base64
 import hashlib
 import json
@@ -44,7 +44,7 @@ def parse_large(body):
             or not isinstance(params.get('name'), str) or params['name'] not in DIRECT
             or outer.get('operation') != 'send_media' or fields.get('kind') != 'document'
             or fields.get('stage') not in ('chunk','probe') or fields.get('data_base64') != token):
-        raise ValueError('Only direct video uploads allow large requests')
+        raise ValueError('Only direct document uploads allow large requests')
     fields['data_base64'] = body[start:end].decode('ascii')
     return req
 

@@ -1,4 +1,4 @@
-"""Standing account writes of original MP4 documents via the private v2 coordinator."""
+"""Standing account writes of original documents via the private v2 coordinator."""
 import hmac
 import base64
 import hashlib
@@ -13,7 +13,7 @@ from cloud_catalog import all_chats_binding, cross_account_call, requesting_only
 import drive_admin
 from drive_jobs import valid_job
 import legacy_permissions
-from worker_download import MAX_BYTES
+from drive_jobs import MAX_UPLOAD_BYTES as MAX_BYTES
 
 CHUNK_BYTES = video_upload.BLOCK_BYTES
 TOOLS = {'begin': 'media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
@@ -57,20 +57,26 @@ def write(service, db, binding, jid, fields):
     args = dict(fields)
     stage = args.pop('stage', None)
     invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
-                          reason=f'Check MP4 size (1–838860800 bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
+                          reason=f'Check document size (1–{MAX_BYTES} bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
     if not isinstance(stage, str) or stage not in TOOLS or args.pop('kind', None) != 'document':
         return invalid
 
+    # Keep the original signing domain for existing jobs and idempotency keys.
     def sign(purpose, value):
         data = json.dumps(['original-mp4-v1', purpose, *binding, jid, value]).encode()
         return hmac.digest(service.profile['token'].encode(), data, 'sha256').hex()
 
     if stage == 'begin':
         if (args.keys() != FIELDS[stage] or type(args['size']) is not int or not 1 <= args['size'] <= MAX_BYTES
-                or args['mime_type'] != 'video/mp4' or not isinstance(args['filename'], str)
-                or not re.fullmatch(r'[A-Za-z0-9_.-]{1,124}\.mp4', args['filename'], re.I)
                 or not isinstance(args['request_key'], str) or not re.fullmatch('[a-zA-Z0-9_-]{1,128}', args['request_key'])):
             return invalid
+        from media_controller import valid_display_filename
+        mime = args['mime_type']
+        if (not isinstance(mime, str) or len(mime) > 255
+                or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', mime)
+                or not valid_display_filename(args['filename'], mime)):
+            return result(dict(error_code='INVALID_DOCUMENT_METADATA',
+                               reason='Use a simple ASCII filename (1–128 letters, digits, dots, underscores or hyphens, no path or dot entries) and lowercase type/subtype without parameters. For unknown data use application/octet-stream.'), True)
         args.update(recipient=jid, request_key=sign('key', args['request_key']))
     else:
         proof = args.pop('proof', None)
@@ -122,4 +128,4 @@ def write(service, db, binding, jid, fields):
                            reason='Check recipient policy, active jobs, offset, bytes and SHA-256. Preserve the original intent and reconcile status.'), True)
     except (OSError, ValueError, http.client.HTTPException):
         return result(dict(error_code='COORDINATOR_UNAVAILABLE', automatic_retry=False,
-                           reason='Unconfirmed video stage. Check the same job status. Never repeat a send or replace the request key.'), True)
+                           reason='Unconfirmed document stage. Check the same job status. Never repeat a send or replace the request key.'), True)

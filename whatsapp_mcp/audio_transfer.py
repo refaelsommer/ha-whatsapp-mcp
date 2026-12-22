@@ -1,4 +1,4 @@
-"""Original or MP4-derived audio for approved aliases. One active transfer per reader."""
+"""Original files or MP4-derived audio for approved aliases. One active transfer per reader."""
 import base64
 import hashlib
 import os
@@ -9,10 +9,11 @@ from chat_payloads import result
 from scoped_client import MAX_INLINE_AUDIO_BYTES
 import video_audio
 from voice_format import MIMES, TranscriptionError, inspect_audio
-from worker_download import MAX_BYTES, READ_BYTES, DownloadError, download, private_file
+from drive_jobs import MAX_DOCUMENT_BYTES
+from worker_download import READ_BYTES, DownloadError, download, private_file
 
 PAGE_BYTES = 5 * 1024 * 1024
-PAGE_FIELDS = dict(byte_offset=dict(type='integer', minimum=0, maximum=MAX_BYTES-1),
+PAGE_FIELDS = dict(byte_offset=dict(type='integer', minimum=0, maximum=MAX_DOCUMENT_BYTES-1),
                    byte_limit=dict(type='integer', minimum=1, maximum=PAGE_BYTES, default=PAGE_BYTES))
 IDLE_SECONDS = 120
 WAIT_SECONDS = 8
@@ -20,7 +21,22 @@ capacity = threading.BoundedSemaphore(2)
 
 
 def failure(code, **details):
-    return result(dict(error_code=code, **details), True)
+    reasons = {
+        'AUDIO_TRANSFER_EXPIRED': 'Transfer expired. Discard incomplete bytes and verify access before a new read.',
+        'AUDIO_BUSY': 'Transfer capacity is occupied. Preserve the existing job.',
+        'AUDIO_OFFSET_INVALID': 'Use the last verified next_byte_offset on the same attachment.',
+        'ATTACHMENT_UNAVAILABLE': 'The attachment is unavailable. Verify the exact source and visibility.',
+    }
+    suffixes = {
+        'TOO_LARGE': 'Attachment exceeds the reported byte limit. No partial file is available.',
+        'STORAGE_FULL': 'Insufficient temporary storage. Check available worker and server space.',
+        'DOWNLOAD_TIMEOUT': 'Worker transfer exceeded its time limit. Discard incomplete bytes.',
+        'INVALID_LENGTH': 'Original file length was missing, empty or invalid.',
+        'SOURCE_UNAVAILABLE': 'The worker could not retrieve the source. Check availability and size.',
+        'INCOMPLETE': 'Transfer ended early. Discard incomplete bytes.',
+    }
+    reason = reasons.get(code) or suffixes.get(code.partition('_')[2], 'Attachment transfer stopped. Check the error code, source and current permissions.')
+    return result(dict(error_code=code, reason=reason, **details), True)
 
 
 def extract_track(client, jid, mid, output):
@@ -48,17 +64,21 @@ class AudioTransfer:
             self.current = None
             self.changed.notify_all()
 
-    def _run(self, job, client, jid, mid, video):
+    def _run(self, job, client, jid, mid, mode):
         try:
             with private_file() as source:
-                if video == 'original':
-                    size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'})
+                if mode == 'file':
+                    metadata = {}
+                    size, digest = download(client, jid, mid, source, 'FILE', None, metadata=metadata, original=True)
+                    meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'], source_kind='file')
+                elif mode == 'video':
+                    size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, original=True)
                     meta = dict(bytes=size, sha256=digest, mime_type='video/mp4', source_kind='video')
-                elif video:
+                elif mode == 'video_audio':
                     meta = extract_track(client, jid, mid, source)
                 else:
                     metadata = {}
-                    size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata)
+                    size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata, original=True)
                     identity = dict(user=65534, group=65534, extra_groups=[]) if os.geteuid() == 0 else {}
                     inspect_audio(source, metadata['mime'], identity)
                     meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'])
@@ -88,8 +108,8 @@ class AudioTransfer:
                 return
             self.changed.wait(left)
 
-    def read(self, worker, client, jid, mid, offset, limit, legacy, *, video=False):
-        key = (jid, mid, video)
+    def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio"):
+        key = (jid, mid, mode)
         with self.changed:
             job = self.current
             if job and (job['worker'] is not worker or job['key'] != key):
@@ -102,7 +122,7 @@ class AudioTransfer:
                 job = dict(worker=worker, key=key, ready=threading.Event(), cursor=0)
                 self.current = job
                 try:
-                    threading.Thread(target=self._run, args=(job, client, jid, mid, video), daemon=True).start()
+                    threading.Thread(target=self._run, args=(job, client, jid, mid, mode), daemon=True).start()
                 except RuntimeError:
                     capacity.release()
                     self._drop(job)

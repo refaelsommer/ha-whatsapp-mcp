@@ -97,14 +97,15 @@ jobs:
             echo 'Candidate tag already exists; refusing overwrite'
             exit 1
           fi
-          docker build --platform "$PLATFORM" --build-arg "APP_VERSION=$version" --build-arg "TARGETARCH=$ARCH" \
+          # Export a single-platform image directly. A separate docker push can
+          # lose local manifest blobs before the two architecture tags are joined.
+          docker buildx build --push --provenance=false --sbom=false --platform "$PLATFORM" --build-arg "APP_VERSION=$version" --build-arg "TARGETARCH=$ARCH" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
             --label "org.opencontainers.image.version=$version" \
             --label "org.opencontainers.image.whatsapp-reactions=$REACTIONS" \
             --label "io.hass.type=addon" --label "io.hass.arch=$ARCH" --label "io.hass.version=$version" \
             --tag "$image" "$context"
-          docker push "$image"
   manifest:
     needs: build
     runs-on: ubuntu-24.04

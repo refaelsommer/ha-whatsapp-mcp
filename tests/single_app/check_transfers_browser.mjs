@@ -21,11 +21,12 @@ def render(lang):
     rows = [row('upload', 'receiving', 750000000, 2000000000),
             row('download', 'reading', 1024, 4096, 'מאיה'),
             row('download', 'preparing', 0, None)]
+    for i, row_data in enumerate(rows): row_data["cancel_id"] = str(i+1)*32
     rows[0].update(bytes_per_second=1250000, remaining_seconds=1000)
     rows[1].update(bytes_per_second=512, remaining_seconds=6)
     def insert(html):
         root = '<section class="queue-list">'
-        return html.replace(root, root + transfer_list(rows, tr), 1)
+        return html.replace(root, root + transfer_list(rows, tr, 'fixture'), 1)
     page['html'] = insert(page['html'])
     page['active'] = insert(page['listing'])
     rows[:] = [row('upload','dispatching',100,100), row('download','complete',4096,4096),
@@ -44,10 +45,15 @@ async function check(lang, width) {
     colorScheme:phone?'dark':'light',serviceWorkers:'block'});
   page.on('pageerror', e => errors.push(e.message));
   let response = f.active;
+  const requests = [];
   await page.route('**/*', route => {
     const request = route.request();
     if (request.method() === 'GET' && ['https://queue.invalid/queues','https://queue.invalid/queue-list'].includes(request.url()))
       return route.fulfill({contentType:'text/html;charset=utf-8',body:request.url().endsWith('/queues') ? f.html : response});
+    if (request.method() === 'POST' && request.url() === 'https://queue.invalid/cancel-transfer') {
+      requests.push(Object.fromEntries(new URLSearchParams(request.postData())));
+      return route.fulfill({json:{cancelled:requests.length===2},status:requests.length===2?200:409});
+    }
     errors.push(request.url());
     return route.abort();
   });
@@ -87,6 +93,24 @@ async function check(lang, width) {
     assert.match(await timings.last().textContent(), /512 B\/s.*00:00:06/);
     assert.ok((await timings.first().textContent()).includes(lang==='he'?'נותרו':'left'));
     await layout('active');
+    const buttons = rows.locator('.transfer-actions > button');
+    assert.equal(await buttons.count(),3);
+    const dialog = page.locator('.transfer-actions [popover]:popover-open');
+    await buttons.first().click();
+    await dialog.waitFor();
+    await page.evaluate(()=>refreshQueue());
+    if (screenshots) await page.screenshot({path:screenshots+'/'+lang+width+'confirm.png'});
+    await dialog.locator('button[type=button]').click();
+    assert.equal(requests.length,0);
+    await buttons.nth(1).click();
+    await dialog.locator('button:not([type=button])').click();
+    await dialog.locator('[role=alert]').waitFor();
+    assert.ok(await dialog.locator('button:not([type=button])').isDisabled());
+    await dialog.locator('button[type=button]').click();
+    await buttons.first().click();
+    await dialog.locator('button:not([type=button])').click();
+    await dialog.waitFor({state:'hidden'});
+    assert.deepEqual(requests,['2','1'].map(id=>({token:'fixture',transfer:id.repeat(32),confirm:'yes'})));
     // Playwright screenshots can leave an empty inline style on hidden inputs.
     await page.evaluate(() => document.querySelectorAll('input[style=""]').forEach(el => el.removeAttribute("style")));
     const action = page.locator('.queue-messages-open').first();
@@ -95,6 +119,7 @@ async function check(lang, width) {
     await page.evaluate(() => refreshQueue());
     assert.equal(await action.evaluate(el => el === document.activeElement),true);
     assert.equal(await rows.count(),4);
+    assert.equal(await buttons.count(),0);
     assert.equal(await timings.count(),0);
     assert.equal(await rows.locator('img').count(),0);
     assert.ok(!(await rows.allTextContents()).join('').includes('dashboard.'));

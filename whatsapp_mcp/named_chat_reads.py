@@ -11,6 +11,7 @@ import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
 from audio_transfer import AudioTransfer, PAGE_BYTES
+from transfer_progress import user_cancelled
 from drive_jobs import MAX_DOCUMENT_BYTES
 from named_chat_catalog import CHAT_MEDIA, REACTIONS
 from video_preview import VideoJobs
@@ -189,13 +190,19 @@ class ApprovedChatReads:
         else:
             response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))
 
-        allowed = False
+        allowed = released = False
         try:
             visible = not attachment or self.archive(visibility) == kind
             allowed = visible and self._authorized_worker(binding, jid, operation, field, expected=worker) is not None
         finally:
             if reservation:
-                allowed = self.audio.release_page(reservation, offset, allowed)
+                released = self.audio.release_page(reservation, offset, allowed)
+        if allowed and (reservation or observations):
+            mode = 'file' if raw_file else 'video' if original else 'video_audio' if output == 'video_audio' else 'audio'
+            if self.audio.was_cancelled((jid, mid, mode)):
+                return user_cancelled()
+            if reservation and not released:
+                return result(dict(error_code='AUDIO_TRANSFER_EXPIRED', reason='Transfer expired. Discard partial output.'), True)
         if not allowed:
             for key, _, _ in observations:
                 self.audio.observe(key, 'failed')

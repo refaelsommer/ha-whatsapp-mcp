@@ -3,6 +3,7 @@ import hmac
 import base64
 import hashlib
 import video_upload
+from transfer_progress import user_cancelled
 import http.client
 import json
 import re
@@ -95,11 +96,20 @@ def write(service, db, binding, jid, fields):
         return invalid
     progress = getattr(service.workers, 'transfer_progress', None)
 
+    def cancelled(job):
+        return progress is not None and progress.cancelled(service.ref, 'upload', (service.generation, job)) is True
+
     def observe(job, phase, current=None, total=None):
+        def cancel():
+            reply = drive_admin.media_call(service.ref, 'media_cancel', dict(job=job))
+            return reply.get('job') == job and reply.get('state') == 'cancelled'
+
         if progress is not None:
-            progress.update(service.ref, 'upload', (service.generation, job), phase, current, total)
+            progress.update(service.ref, 'upload', (service.generation, job), phase, current, total, cancel=cancel)
 
     try:
+        if stage != 'begin' and cancelled(args['job']):
+            return user_cancelled()
         if stage == 'chunk':
             try:
                 data = video_upload.decode(args)
@@ -110,6 +120,8 @@ def write(service, db, binding, jid, fields):
                 return invalid
             if len(data) > CHUNK_BYTES:
                 status = drive_admin.media_call(service.ref, 'media_status', dict(job=args['job']))
+                if cancelled(args['job']):
+                    return user_cancelled()
                 if (status.get('job') != args['job'] or status.get('state') != 'receiving'
                         or type(status.get('size')) is not int or end > status['size']):
                     return invalid
@@ -122,10 +134,12 @@ def write(service, db, binding, jid, fields):
                 if type(response.get('received')) is not int or not offset+len(block) <= response['received'] <= MAX_BYTES:
                     raise ValueError()
                 observe(args['job'], 'receiving', response['received'])
-            return result(response)
+            return user_cancelled() if cancelled(args['job']) else result(response)
         response = drive_admin.media_call(service.ref, TOOLS[stage], args)
         if not valid_job(response.get('job')) or (stage != 'begin' and response['job'] != args['job']):
             raise ValueError()
+        if cancelled(response['job']):
+            return user_cancelled()
         if stage == 'begin':
             response['proof'] = sign('job', response['job'])
             response['chunk_bytes'] = video_upload.PAGE_BYTES
@@ -140,6 +154,8 @@ def write(service, db, binding, jid, fields):
             observe(response['job'], phase, size if phase in ('dispatching', 'complete') else None, size)
         return result(response)
     except PermissionError:
+        if stage != 'begin' and cancelled(args['job']):
+            return user_cancelled()
         return result(dict(error_code='VIDEO_STAGE_DENIED',
                            reason='Check recipient policy, active jobs, offset, bytes and SHA-256. Preserve the original intent and reconcile status.'), True)
     except (OSError, ValueError, http.client.HTTPException):

@@ -97,6 +97,33 @@ class Test(unittest.TestCase):
         self.assertEqual(self.service.workers.transfer_progress.rows()[0]['stage'], 'failed')
         self.assertEqual(self.count,0)
 
+    def test_dashboard_cancel_upload(self):
+        progress = self.service.workers.transfer_progress
+        handle = {}
+        steps = []
+        def call(alias, operation, arguments):
+            steps.append(arguments['stage'])
+            if arguments['stage']=='chunk':
+                accounts = Mock()
+                with patch('accounts.account_is_current',return_value=True):
+                    token = progress.rows()[0]
+                    self.assertEqual(token['stage'],'receiving')
+                    key = ('person-a','upload',('gen',handle['job']))
+                    self.assertTrue(progress.cancel(accounts,progress._controls[key][0]))
+            reply = video.write(self.service,None,BINDING,JID,arguments)
+            self.assertFalse(reply.get('isError'))
+            return reply
+        outcome = stage_document(call,'alias',io.BytesIO(b'fixture'),'sample.zip','fixture',
+                                 checkpoint=handle.update,client_limit=2)
+        self.assertEqual(steps,['begin','chunk'])
+        self.assertEqual(outcome['reason_code'],'cancelled_by_user')
+        self.assertFalse(outcome['automatic_retry'])
+        for stage in ('status','commit'):
+            self.assertEqual(self.invoke(stage,**handle),outcome)
+        self.assertEqual(self.manager.status(handle['job'])['state'],'cancelled')
+        self.assertEqual(progress.rows()[0]['stage'],'cancelled')
+        self.assertEqual(self.count,0)
+
     def test_page_atomic_validation(self):
         data = b'x' * (video.CHUNK_BYTES + 7)
         digest = hashlib.sha256(data).hexdigest()

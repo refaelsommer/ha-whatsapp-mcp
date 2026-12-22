@@ -133,12 +133,16 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## File transfers
 
+**Unreleased dashboard cancellation.** On an active upload or download choose **Cancel upload** or **Cancel download**, review the direction and account, then confirm or select **Keep transferring**. Confirmation targets one transfer on the same linked account. It does not clear the chat queue or cancel unrelated work. Expired, replaced or already dispatched jobs cannot be stopped by an old dialog. If the result is unconfirmed, check status before taking any other action.
+
+Uploads can be cancelled while receiving through the existing coordinator. WhatsApp dispatch cannot be recalled. For downloads the reader closes the current transfer and releases the temporary file as work unwinds. An in-flight worker read or conversion can finish. The same source and mode return the cancellation for the 120-second idle interval to prevent an immediate restart. The dashboard retains recent results for one minute. The client receives [the terminal user cancellation](message-fidelity.md#dashboard-cancellation) in its current or next authorized call.
+
 Open **Queues** during a staged document upload or paged approved attachment download. The panel appears automatically, refreshes every three seconds while visible and pauses during queue review. Each row shows the linked account, direction, stage and measured bytes. With no known total the bar is indeterminate.
 
 From 0.0.278 each moving transfer shows recent speed and, when total size is known, approximate time left (HH:MM:SS). The estimate uses measured byte increases over roughly 30 seconds, including pauses. It appears after at least a second of observations and disappears after 30 seconds without progress. Each download stage starts a new estimate. Estimates cover the current byte transfer only and exclude WhatsApp dispatch and receipt time.
 
 * Upload measures bytes accepted by MCP. At 100%, **Sending to WhatsApp** still needs a receipt. A successful receipt confirms provider acceptance only.
-* Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized pages through the highest released offset. Complete means MCP released the last page. The client must still check the whole-file hash.
+* Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized bytes. For parallel reads completion requires all pages, even when the last page arrived first. The client must still check the whole-file hash.
 * These counters cover the direct staged writer and paged media reader. They do not measure Google Drive, inline previews, recognition or recipient activity. The dashboard never fetches media or submits a transfer.
 
 Progress lives in memory only. It clears on restart. Up to 64 active observations expire after 15 minutes without change. Up to 12 recent outcomes remain for one minute. Names of files, recipients, message IDs and proofs stay out of the panel. Absence is never proof of delivery or failure.

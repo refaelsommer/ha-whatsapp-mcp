@@ -1,5 +1,7 @@
 # Project rules
 
+**Unreleased.** Check [dashboard cancellation](docs/message-fidelity.md#dashboard-cancellation) on synthetic uploads and downloads. Verify exact generation, stale handles, authorization, no dispatch after cancellation, both locales and no automatic retries.
+
 **Local candidate.** Test omitted and explicit reaction clears with the compiled worker. Verify original file batches with `check_audio_transfer.py` and `check_video_document.py`, including late cancellation, revoked access, out-of-order reads and corruption. Require hosted discovery and a concurrent client before enabling [parallel reads](docs/message-fidelity.md#parallel-original-downloads).
 
 **0.0.278.** Verify [stop and steer](docs/invocation-triggers.md#stop-or-continue) on synthetic owner and member routes. Preserve exact actor and current grants, final claims, source proofs and FIFO. Check active file transfers and unresolved work as well as the invocation queue before an update. Honor any current restart hold. Test transfer rates, stalls and stage resets with check_transfer_progress.py and verify check_transfers_browser.mjs in both languages.

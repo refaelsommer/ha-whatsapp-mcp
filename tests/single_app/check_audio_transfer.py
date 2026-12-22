@@ -163,6 +163,56 @@ class Transfer(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_dashboard_cancel_download(self):
+        from transfer_progress import TransferProgress
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
+        self.addCleanup(sys.path.pop,0)
+        from video_document_client import download_document
+        progress = self.reader.audio.progress = TransferProgress()
+        self.setup_source(4096)
+        offsets = []
+        def call(**args):
+            offsets.append(args['byte_offset'])
+            if args['byte_offset']:
+                token = next(iter(progress._controls.values()))[0]
+                with patch('accounts.account_is_current',return_value=True):
+                    self.assertTrue(progress.cancel(Mock(), token))
+            return self.reader.read_media(CHAT_MEDIA,args,self.binding,'fixture@g.us')
+        result = download_document(call,self.binding[2],'source',client_limit=1024)
+        self.assertEqual(result['reason_code'],'cancelled_by_user')
+        self.assertFalse(result['automatic_retry'])
+        self.assertEqual(offsets,[0,1024])
+        self.assertEqual(progress.rows()[0]['stage'],'cancelled')
+        self.assertIsNone(self.reader.audio.current)
+
+    def test_dashboard_cancel_during_preparation(self):
+        from threading import Event
+        from concurrent.futures import ThreadPoolExecutor
+        from transfer_progress import TransferProgress
+        progress = self.reader.audio.progress = TransferProgress()
+        self.setup_source(2*MiB)
+        ready, resume = Event(), Event()
+        original = self.body.read
+        def blocked(n):
+            ready.set()
+            resume.wait(5)
+            return original(n)
+        self.body.read = blocked
+        with ThreadPoolExecutor(1) as pool:
+            request = pool.submit(self.read,byte_limit=1024)
+            try:
+                self.assertTrue(ready.wait(3))
+                token = next(iter(progress._controls.values()))[0]
+                with patch('accounts.account_is_current',return_value=True):
+                    self.assertTrue(progress.cancel(Mock(),token))
+                reply = request.result(timeout=2)
+                self.assertFalse(reply.get('isError'))
+                self.assertEqual(reply['structuredContent']['reason_code'],'cancelled_by_user')
+                self.assertEqual(self.read(byte_limit=1024),reply)
+            finally:
+                resume.set()
+        self.assertEqual(progress.rows()[0]['stage'],'cancelled')
+
     def test_queue_original(self):
         from transfer_progress import TransferProgress
         progress = self.reader.audio.progress = TransferProgress()

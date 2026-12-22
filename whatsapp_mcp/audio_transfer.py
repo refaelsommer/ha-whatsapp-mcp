@@ -7,6 +7,7 @@ import threading
 import time
 
 from chat_payloads import result
+from transfer_progress import user_cancelled, MAX_CANCELLED
 from scoped_client import MAX_INLINE_AUDIO_BYTES
 import video_audio
 from voice_format import MIMES, TranscriptionError, inspect_audio
@@ -42,9 +43,9 @@ def failure(code, **details):
     return result(dict(error_code=code, reason=reason, **details), True)
 
 
-def extract_track(client, jid, mid, output):
+def extract_track(client, jid, mid, output, **options):
     with private_file() as source:
-        download(client, jid, mid, source, 'VIDEO', {'video/mp4'})
+        download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, **options)
         duration = video_audio.extract(source, output)
     size = output.seek(0, os.SEEK_END)
     if not 0 < size <= video_audio.MAX_AUDIO_BYTES:
@@ -64,10 +65,32 @@ class AudioTransfer:
         self.generation = generation
         self.changed = threading.Condition()
         self.current = None
+        self.stopped = {}
+
+    def cancel(self, transfer):
+        with self.changed:
+            job = self.current
+            if not job or job['transfer'] != transfer or 'error' in job:
+                return False
+            job['cancelled'].set()
+            self.stopped[job['key']] = time.monotonic() + IDLE_SECONDS
+            if len(self.stopped) > MAX_CANCELLED:
+                del self.stopped[next(iter(self.stopped))]
+            self._drop(job, finished=True)
+            job['ready'].set()
+            return True
+
+    def was_cancelled(self, key):
+        with self.changed:
+            now = time.monotonic()
+            while self.stopped and self.stopped[next(iter(self.stopped))] <= now:
+                del self.stopped[next(iter(self.stopped))]
+            return key in self.stopped
 
     def observe(self, key, phase, current=None, total=None):
         if self.progress is not None:
-            self.progress.update(self.account, 'download', key, phase, current, total)
+            self.progress.update(self.account, 'download', key, phase, current, total,
+                                 cancel=lambda: self.cancel(key))
 
     def _drop(self, job, *, finished=False):
         if job and self.current is job:
@@ -80,6 +103,8 @@ class AudioTransfer:
         try:
             with private_file() as source:
                 def report(current, total):
+                    if job['cancelled'].is_set():
+                        raise DownloadError('AUDIO_INCOMPLETE')
                     self.observe(job['transfer'], 'preparing', current, total)
                 options = dict(progress=report) if self.progress is not None else {}
                 if mode == 'file':
@@ -90,7 +115,7 @@ class AudioTransfer:
                     size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'}, original=True, **options)
                     meta = dict(bytes=size, sha256=digest, mime_type='video/mp4', source_kind='video')
                 elif mode == 'video_audio':
-                    meta = extract_track(client, jid, mid, source)
+                    meta = extract_track(client, jid, mid, source, **options)
                 else:
                     metadata = {}
                     size, digest = download(client, jid, mid, source, 'AUDIO', MIMES, metadata=metadata, original=True, **options)
@@ -98,6 +123,8 @@ class AudioTransfer:
                     inspect_audio(source, metadata['mime'], identity)
                     meta = dict(bytes=size, sha256=digest, mime_type=metadata['mime'])
                 with self.changed:
+                    if job['cancelled'].is_set():
+                        return
                     job.update(source=source, meta=meta)
                     self._serve(job)
                 return
@@ -110,6 +137,8 @@ class AudioTransfer:
         finally:
             capacity.release()
         with self.changed:
+            if job['cancelled'].is_set():
+                return
             self.observe(job['transfer'], 'failed')
             job['error'] = error
             self._serve(job)
@@ -152,6 +181,8 @@ class AudioTransfer:
              parallel=False, window_id=None):
         key = (jid, mid, mode)
         with self.changed:
+            if self.was_cancelled(key):
+                return user_cancelled()
             job = self.current
             if job and (job['worker'] is not worker or job['key'] != key):
                 return failure('AUDIO_BUSY')
@@ -163,7 +194,7 @@ class AudioTransfer:
                     return failure('AUDIO_TRANSFER_EXPIRED')
                 if not capacity.acquire(blocking=False):
                     return failure('AUDIO_BUSY')
-                job = dict(worker=worker, key=key, ready=threading.Event(), cursor=0)
+                job = dict(worker=worker, key=key, ready=threading.Event(), cancelled=threading.Event(), cursor=0)
                 if parallel:
                     job.update(window_id=secrets.token_hex(16), pending={0}, reserved=set(), limit=limit)
                 job['transfer'] = (self.generation, object())
@@ -178,6 +209,8 @@ class AudioTransfer:
         if not job['ready'].wait(WAIT_SECONDS):
             return result(dict(error_code='AUDIO_PREPARING', state='processing', retry_after_seconds=3))
         with self.changed:
+            if job['cancelled'].is_set():
+                return user_cancelled()
             if job is not self.current or time.monotonic() >= job['expires']:
                 self._drop(job)
                 return failure('AUDIO_TRANSFER_EXPIRED')

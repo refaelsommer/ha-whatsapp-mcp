@@ -620,6 +620,26 @@ queueList.addEventListener('click',event=>{
   const button = event.target.closest('[data-queue-refresh],[data-queue-after]');
   if (button) loadMessages(button.closest('.queue-messages'),button.dataset.queueAfter);
 });
+queueList.addEventListener('submit', async event=>{
+  const form = event.target;
+  if (!form.matches('.transfer-actions form')) return;
+  event.preventDefault();
+  if (form.hasAttribute('aria-busy')) return;
+  form.setAttribute('aria-busy','true');
+  const panel = form.closest('[popover]');
+  form.querySelector('button:not([type=button])').disabled = true;
+  try {
+    const response = await fetch(form.action, {method:'POST', body:new URLSearchParams(new FormData(form)),
+      redirect:'error', signal:AbortSignal.timeout(15000)});
+    if (response.ok && (await response.json()).cancelled === true) {
+      if (panel.matches(':popover-open')) panel.hidePopover();
+      refreshQueue();
+      return;
+    }
+  } catch { /* A lost receipt must never trigger a second cancellation. */ }
+  form.removeAttribute('aria-busy');
+  panel.querySelector('[role=alert]').hidden = false;
+});
 let refreshingQueue = false;
 function reviewingQueue() {
   return queueList.querySelector(':popover-open, details[open]');

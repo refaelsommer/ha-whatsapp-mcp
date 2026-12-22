@@ -31,6 +31,10 @@ To verify a client's transport **before** a real upload on a confirmed .274 serv
 
 Run `python3 tests/single_app/benchmark_video_upload.py` on a test machine. For one 120 MiB deterministic payload, three orders, authenticated loopback HTTP, isolated Grok catalog, real coordinator and simulated receipt, the median chunk times were 5.232 s (256 KiB), 3.854 s (1 MiB), 3.637 s (2 MiB), 3.412 s (5 MiB), 3.382 s (10 MiB). All 15 cases matched the whole SHA-256 and one simulated receipt. Excludes setup, commit and provider time. Hosted synthetic checks on .274 changed the choice. At 1, 2 and 5 MiB all three checks at each size returned the exact digest, with median round trips of 3.436 s, 3.648 s and 5.836 s respectively. Both 10 MiB requests returned UNAVAILABLE. The original .274 upload size is superseded. These timings cover synthetic zero-byte payloads over the hosted connector, excluding disk staging and WhatsApp delivery. Do not infer a universal proxy limit from the failures.
 
+## Dashboard cancellation
+
+Unreleased. On the current or next authorized staged upload call or paged attachment read, handle `isError=false`, `state=cancelled`, `reason_code=cancelled_by_user`, `automatic_retry=false` before parsing any page or receipt. The reason describes an intentional dashboard stop. End the transfer, discard partial output and stop progress notices. Do not retry, commit, change keys or report a failure or successful delivery. No separate notification or WhatsApp post is generated. The reference client returns the terminal dictionary instead of a receipt or file. The explicit user reason is transient in this process, retained up to 30 minutes for uploads and 120 seconds for the same download, subject to capacity. Reconcile any uncertain dispatch independently.
+
 ## Parallel original downloads
 
 Local candidate only. The default stays sequential. For a verified thread-safe client and an account advertising both fields, use `download_document(..., parallel=True, invocation=guard)` on the existing approved media tool. Use the original lease guard for invocation work. Standalone reads still require independent standing authority.

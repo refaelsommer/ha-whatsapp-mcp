@@ -267,6 +267,11 @@ select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px
 .queue-transfers li > div {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
 .queue-transfers li > div:first-child {flex-wrap:nowrap}
 .queue-transfers progress {display:block;min-width:0;width:100%;height:10px;accent-color:var(--accent)}
+.queue-transfers li > .transfer-actions {justify-content:flex-end}
+.transfer-actions > button.danger {background:var(--surface);border:1px solid currentColor;color:var(--danger);min-height:44px;font-size:.875rem;padding:8px 14px}
+.transfer-actions .actions {display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:430px){.transfer-actions .actions button {width:100%}}
+.transfer-actions [role=alert] {color:var(--danger)}
 .transfer-details {color:var(--muted);font-size:.875rem}
 .transfer-timing {font-size:.875rem;font-variant-numeric:tabular-nums}
 .transfer-timing bdi {color:var(--accent);font-weight:600}

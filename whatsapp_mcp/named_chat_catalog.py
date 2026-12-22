@@ -13,6 +13,8 @@ TEXT_SEND = 'send_approved_chat_text'
 CHAT_MEDIA = 'get_approved_chat_media'
 PROFILE_PICTURE = 'get_approved_chat_profile_picture'
 CHAT_WRITE = 'write_approved_chat'
+USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user, stop immediately. '
+               'User cancellation is final, not a failure. Discard partial data. Never retry or switch routes.')
 DOCUMENT_SEND = (
     ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
     'with the verified alias, standing Write and existing document/staging recipient policy. No Drive or URL needed. '
@@ -21,7 +23,7 @@ DOCUMENT_SEND = (
     'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
     'Check received after each. At full size commit once. Poll status for succeeded with receipt. '
-    'cancel only before commit. Never resend an uncertain write or change keys to retry.')
+    'cancel only before commit. Never resend an uncertain write or change keys to retry.' + USER_CANCEL)
 REACTIONS = 'message_reactions'
 DEFAULT_REACTION_LIMIT = 100
 MAX_REACTION_LIMIT = 500
@@ -71,7 +73,7 @@ def shared_schemas(allowed_tools, writes):
             'For any paged transfer use byte_offset=0 and byte_limit=5242880 (default and maximum). '
             'On AUDIO_PREPARING wait retry_after_seconds and repeat the same read. Follow next_byte_offset until complete. '
             'Decode structuredContent.base64 privately and verify byte_count, chunk_sha256, total bytes and sha256. '
-            'Idle expiry 120s. Retrieval does not transcribe.',
+            'Idle expiry 120s. Retrieval does not transcribe.' + USER_CANCEL,
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
                                         parallel=dict(type='boolean'), window_id=dict(type='string',pattern='^[a-f0-9]{32}$'),
                                         file_output=dict(type='string',enum=['original']), image_output=dict(type='string',enum=['base64']), video_output=dict(type='string',enum=['original']),

@@ -1,3 +1,8 @@
+## Unreleased
+
+- Recognize verified phone reaction removals with omitted text. Check the original invocation lease at transfer boundaries in the reference client.
+- Allow opt-in batches of three original file pages with per-page permission checks and ordered verification. Keep existing sequential clients compatible.
+
 ## 0.0.278
 
 - Show recent speed and estimated time remaining per upload and download stage in Queues.

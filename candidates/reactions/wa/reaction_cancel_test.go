@@ -167,3 +167,69 @@ func TestMemberReactionClear(t *testing.T) {
 		t.Fatal("member event created owner attestation")
 	}
 }
+
+// Some senders omit the optional empty string on a clear. Exercise the
+// serialized form, including the full target key, through the live receiver.
+func TestPhoneOmittedReactionClear(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	read := cancellationSocket(t)
+	chat := alicePN.String()
+	for i, emoji := range []string{"👀", "🤔"} {
+		target := "clear-on-request"
+		now := time.Now().UnixMilli() - 2000 + int64(i)*500
+		noteLocalReaction(chat, target, emoji, now)
+		wire := c.cli.BuildReaction(alicePN, ownJID, target, "")
+		wire.ReactionMessage.SenderTimestampMS = proto.Int64(now + 200)
+		wire.ReactionMessage.Text = nil
+		data, err := proto.Marshal(wire)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var msg waE2E.Message
+		if err := proto.Unmarshal(data, &msg); err != nil {
+			t.Fatal(err)
+		}
+		event := liveMessage(alicePN, ownJID, "phone-clear", true, "", &msg)
+		event.Info.Timestamp = time.UnixMilli(now + 200).Truncate(time.Second)
+		c.onMessage(event)
+		read("CANCEL1 " + time.UnixMilli(now+200).UTC().Format(time.RFC3339Nano) + " " + target + " " + chat)
+		c.onMessage(event)
+		read("")
+	}
+}
+
+func TestOmittedClearRequiresExactProof(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	read := cancellationSocket(t)
+	now := time.Now().UnixMilli() - 1000
+	target := "guarded-target"
+	noteLocalReaction(alicePN.String(), target, "🤔", now)
+	for _, invalid := range []string{"wrong-chat", "missing-author", "grouped", "old", "other-actor", "no-time", "valid"} {
+		wire := c.cli.BuildReaction(alicePN, ownJID, target, "")
+		body := wire.ReactionMessage
+		body.Text = nil
+		body.SenderTimestampMS = proto.Int64(now + 100)
+		event := liveMessage(alicePN, ownJID, invalid, true, "", wire)
+		event.Info.Timestamp = time.UnixMilli(now + 100)
+		switch invalid {
+		case "wrong-chat":
+			body.Key.RemoteJID = proto.String(testGroup.String())
+		case "missing-author":
+			body.Key.FromMe = nil
+		case "grouped":
+			body.GroupingKey = proto.String("👍")
+		case "old":
+			event.Info.Timestamp = event.Info.Timestamp.Add(-time.Minute)
+		case "other-actor":
+			event.Info.IsFromMe = false
+			event.Info.Sender = alicePN
+		case "no-time":
+			body.SenderTimestampMS = nil
+		}
+		c.onMessage(event)
+		if invalid != "valid" {
+			read("")
+		}
+	}
+	read("CANCEL1 " + time.UnixMilli(now+100).UTC().Format(time.RFC3339Nano) + " " + target + " " + alicePN.String())
+}

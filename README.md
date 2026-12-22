@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**Local candidate, unreleased.** [Reaction removal](docs/invocation-triggers.md#stop-or-continue) handles an omitted emoji field. [Original file downloads](docs/message-fidelity.md#parallel-original-downloads) can overlap three pages on compatible connections.
+
 **0.0.278.** [Stop or continue a request](docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
 
 **0.0.277.** Open [Queues → File transfers](docs/multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.

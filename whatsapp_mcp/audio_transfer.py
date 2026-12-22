@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import os
+import secrets
 import threading
 import time
 
@@ -12,6 +13,7 @@ from voice_format import MIMES, TranscriptionError, inspect_audio
 from drive_jobs import MAX_DOCUMENT_BYTES
 from worker_download import READ_BYTES, DownloadError, download, private_file
 
+FILE_WINDOW = 3
 PAGE_BYTES = 5 * 1024 * 1024
 PAGE_FIELDS = dict(byte_offset=dict(type='integer', minimum=0, maximum=MAX_DOCUMENT_BYTES-1),
                    byte_limit=dict(type='integer', minimum=1, maximum=PAGE_BYTES, default=PAGE_BYTES))
@@ -23,6 +25,7 @@ capacity = threading.BoundedSemaphore(2)
 def failure(code, **details):
     reasons = {
         'AUDIO_TRANSFER_EXPIRED': 'Transfer expired. Discard incomplete bytes and verify access before a new read.',
+        'FILE_WINDOW_INVALID': 'Unexpected or duplicate page. Discard partial output and check the current batch.',
         'AUDIO_BUSY': 'Transfer capacity is occupied. Preserve the existing job.',
         'AUDIO_OFFSET_INVALID': 'Use the last verified next_byte_offset on the same attachment.',
         'ATTACHMENT_UNAVAILABLE': 'The attachment is unavailable. Verify the exact source and visibility.',
@@ -121,11 +124,39 @@ class AudioTransfer:
                 return
             self.changed.wait(left)
 
-    def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio", observations=None):
+    def release_page(self, window_id, offset, allowed):
+        """Count only pages that passed the final visibility and grant checks."""
+        with self.changed:
+            job = self.current
+            if not job or job.get('window_id') != window_id or offset not in job['reserved']:
+                return False
+            if not allowed or time.monotonic() >= job['expires']:
+                self._drop(job)
+                return False
+            size = job['meta']['bytes']
+            limit = job['limit']
+            job['reserved'].remove(offset)
+            job['pending'].remove(offset)
+            job['cursor'] += min(limit, size-offset)
+            job['expires'] = time.monotonic() + IDLE_SECONDS
+            self.observe(job['transfer'], 'reading', job['cursor'], size)
+            if job['cursor'] == size:
+                self.observe(job['transfer'], 'complete')
+                self._drop(job, finished=True)
+            elif not job['pending']:
+                start = job['cursor']
+                job['pending'] = set(range(start, min(size, start + FILE_WINDOW*limit), limit))
+            return True
+
+    def read(self, worker, client, jid, mid, offset, limit, legacy, *, mode="audio", observations=None,
+             parallel=False, window_id=None):
         key = (jid, mid, mode)
         with self.changed:
             job = self.current
             if job and (job['worker'] is not worker or job['key'] != key):
+                return failure('AUDIO_BUSY')
+            if job and (parallel != ('window_id' in job) or
+                        parallel and (limit != job['limit'] or offset and window_id != job['window_id'])):
                 return failure('AUDIO_BUSY')
             if not job:
                 if offset:
@@ -133,6 +164,8 @@ class AudioTransfer:
                 if not capacity.acquire(blocking=False):
                     return failure('AUDIO_BUSY')
                 job = dict(worker=worker, key=key, ready=threading.Event(), cursor=0)
+                if parallel:
+                    job.update(window_id=secrets.token_hex(16), pending={0}, reserved=set(), limit=limit)
                 job['transfer'] = (self.generation, object())
                 self.observe(job['transfer'], 'preparing')
                 self.current = job
@@ -151,7 +184,10 @@ class AudioTransfer:
             if 'error' in job:
                 self._drop(job)
                 return job['error']
-            if offset not in (job['cursor'], job.get('last')):
+            if parallel:
+                if offset not in job['pending'] or offset in job['reserved']:
+                    return failure('FILE_WINDOW_INVALID')
+            elif offset not in (job['cursor'], job.get('last')):
                 return failure('AUDIO_OFFSET_INVALID')
             size = job['meta']['bytes']
             count = min(limit, size-offset)
@@ -164,6 +200,12 @@ class AudioTransfer:
                 return failure('AUDIO_INCOMPLETE')
             end = offset + count
             meta = job['meta'].copy()
+            if parallel:
+                job['reserved'].add(offset)
+                meta.update(window_id=job['window_id'], window_pages=FILE_WINDOW)
+                if end < size:
+                    meta['next_byte_offset'] = end
+                return page_response(meta, data, offset)
             if end == size:
                 self._drop(job, finished=True)
             else:

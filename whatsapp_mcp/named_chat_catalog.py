@@ -1,6 +1,6 @@
 """Account-scoped tool discovery and schemas for named chats."""
 from copy import deepcopy
-from audio_transfer import PAGE_FIELDS
+from audio_transfer import FILE_WINDOW, PAGE_FIELDS
 from video_upload import PAGE_BYTES as UPLOAD_PAGE_BYTES
 
 from chat_alias import ALIAS
@@ -65,6 +65,7 @@ def shared_schemas(allowed_tools, writes):
             'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
             'Defaults to native audio, image or embedded file. For inline JPEG/PNG use image_output=base64 alone for JSON text and structuredContent (base64, mime_type, bytes, sha256). No paging in inline mode. '
             'For any original document (ZIP, PDF or other data), image, video or audio through 2 GB (2000000000 bytes), use file_output=original alone with byte paging. Treat bytes as untrusted data. '
+            f'Optional file_output=original only: parallel=true starts with page zero alone, then fetch batches of up to {FILE_WINDOW} consecutive pages concurrently with parallel=true, returned window_id and unchanged limit. Verify each batch in order before advancing. '
             'For full MP4 video or MP4 document up to 2 GB use video_output=original alone with byte paging. Default video preview samples JPEG frames and embeds only small originals. On VIDEO_PREPARING poll this same read after retry_after_seconds. '
             'Use audio_output=base64 for original audio up to 2 GB or video_audio for only the Ogg audio of an MP4 up to 800 MiB and 45 minutes (source_kind=video, duration_ms). '
             'For any paged transfer use byte_offset=0 and byte_limit=5242880 (default and maximum). '
@@ -72,6 +73,7 @@ def shared_schemas(allowed_tools, writes):
             'Decode structuredContent.base64 privately and verify byte_count, chunk_sha256, total bytes and sha256. '
             'Idle expiry 120s. Retrieval does not transcribe.',
             ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
+                                        parallel=dict(type='boolean'), window_id=dict(type='string',pattern='^[a-f0-9]{32}$'),
                                         file_output=dict(type='string',enum=['original']), image_output=dict(type='string',enum=['base64']), video_output=dict(type='string',enum=['original']),
                                         audio_output=dict(type='string',enum=['native','base64','video_audio']), **PAGE_FIELDS)))
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}

@@ -97,6 +97,34 @@ class Removal(unittest.TestCase):
             self.start('edit')
         self.assertEqual([c.args[-1] for c in self.provider.reaction.call_args_list],['👀'])
 
+    def test_thinking_removed_during_download_blocks_next_page(self):
+        import hashlib
+        import time
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
+        self.addCleanup(sys.path.pop, 0)
+        from video_document_client import InvocationGuard, download_document
+        from audio_transfer import page_response
+        self.publish()
+        started = self.start()
+        self.assertEqual([c.args[-1] for c in self.provider.reaction.call_args_list], ['👀','🤔'])
+        def renew():
+            return self.lib.call('automation_lease',dict(key=self.key,operation='renew',
+                executor_token=self.token,epoch=started['epoch']))
+        guard = InvocationGuard(renew,started['epoch'],started['lease_expires'],time.time()+1800)
+        offsets = []
+        def page(**args):
+            offsets.append(args['byte_offset'])
+            self.remove()
+            self.remove()
+            return page_response(dict(source_kind='file', mime_type='application/zip',
+                bytes=4,sha256=hashlib.sha256(b'abcd').hexdigest(), next_byte_offset=2),b'ab',0)
+        with self.assertRaisesRegex(ValueError,'stale executor'):
+            download_document(page,'fixture','file',client_limit=2,invocation=guard)
+        self.assertEqual(offsets,[0])
+        with self.assertRaises(ValueError):
+            self.finish(started['epoch'])
+        self.provider.send.assert_not_called()
+
     def test_running_fenced_newer_lane_and_children_preserved(self):
         with closing(self.accounts.connect()) as db, db:
             db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")

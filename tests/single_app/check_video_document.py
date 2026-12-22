@@ -239,17 +239,80 @@ class Test(unittest.TestCase):
         for i in range(15):
             now += 40
             guard.check('chunk')
-        self.assertEqual(check.call_count,6)
+        self.assertEqual(check.call_count,16)
         guard.check('commit')
-        self.assertEqual(check.call_count,7)
+        self.assertEqual(check.call_count,17)
         now += 301
         with self.assertRaises(RuntimeError):
             guard.check('status')
-        self.assertEqual(check.call_count,7)
+        self.assertEqual(check.call_count,17)
+
+    def test_stop_during_upload_and_download(self):
+        from video_document_client import InvocationGuard
+        from audio_transfer import page_response
+        ok = dict(structuredContent=dict(epoch=2,expires=1300))
+        def guard(steps):
+            return InvocationGuard(Mock(side_effect=[ok]*steps+[dict(isError=True)]),2,1200,2800,clock=lambda:1000)
+        stages = []
+        def write(alias, operation, arguments):
+            stages.append(arguments['stage'])
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with self.assertRaisesRegex(RuntimeError,'renewal unconfirmed'):
+            stage_document(write,'alias',io.BytesIO(b'fixture'),'fixture.dat','stop',
+                           checkpoint=lambda h:None,client_limit=3,invocation=guard(2))
+        self.assertEqual(stages,['begin','chunk'])
+        self.assertEqual(self.count,0)
+        def page(**args):
+            data = b'abcd'
+            offset = args['byte_offset']
+            meta = dict(source_kind='file',mime_type='application/octet-stream',bytes=4,
+                        sha256=hashlib.sha256(data).hexdigest())
+            if not offset:
+                meta['next_byte_offset'] = 2
+            return page_response(meta,data[offset:offset+2],offset)
+        for count in (1,2):
+            read = Mock(side_effect=page)
+            with self.assertRaisesRegex(RuntimeError,'renewal unconfirmed'):
+                download_document(read,'alias','mid',client_limit=2,invocation=guard(count))
+            self.assertEqual(read.call_count,count)
+
+    def test_parallel_batch_stops_before_next_window(self):
+        from video_document_client import InvocationGuard
+        from audio_transfer import page_response
+        data = b'abcdef'
+        for fault in ('stop','token','digest'):
+            stopped = threading.Event()
+            active = threading.Barrier(3, timeout=5)
+            offsets = []
+            def renew():
+                return dict(isError=stopped.is_set(), structuredContent=dict(epoch=2,expires=1300))
+            guard = InvocationGuard(renew,2,1200,2800,clock=lambda:1000)
+            def read(**args):
+                offset = args['byte_offset']
+                offsets.append(offset)
+                if offset:
+                    self.assertEqual(args['window_id'], 'a'*32)
+                    active.wait()
+                meta = dict(source_kind='file',mime_type='application/zip',bytes=len(data),
+                            sha256=hashlib.sha256(data).hexdigest(),next_byte_offset=offset+1,
+                            window_id='a'*32, window_pages=3)
+                reply = page_response(meta, data[offset:offset+1], offset)
+                if offset == 2:
+                    if fault == 'stop':
+                        stopped.set()
+                    elif fault == 'token':
+                        reply['structuredContent']['window_id'] = 'b'*32
+                    else:
+                        reply['structuredContent']['chunk_sha256'] = '0'*64
+                return reply
+            with self.assertRaisesRegex(RuntimeError if fault == 'stop' else ValueError,
+                                        'renewal unconfirmed|changed download window|Invalid document page'):
+                download_document(read,'alias','mid',client_limit=1,invocation=guard,parallel=True)
+            self.assertEqual(sorted(offsets),[0,1,2,3])
 
     def test_invocation_lost_before_commit(self):
         from video_document_client import InvocationGuard
-        renew = Mock(side_effect=[dict(structuredContent=dict(epoch=2,expires=1300)),dict(isError=True)])
+        renew = Mock(side_effect=[dict(structuredContent=dict(epoch=2,expires=1300))]*2+[dict(isError=True)])
         guard = InvocationGuard(renew,2,1200,2800,clock=lambda:1000)
         def call(alias, operation, arguments):
             return video.write(self.service,None,BINDING,JID,arguments)

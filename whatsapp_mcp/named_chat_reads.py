@@ -104,6 +104,7 @@ class ApprovedChatReads:
 
     def read_media(self, name, args, binding, jid):
         observations = []
+        reservation = None
         attachment = name == CHAT_MEDIA
         if attachment:
             mid = args.get('message_id')
@@ -111,6 +112,13 @@ class ApprovedChatReads:
             offset, limit = args.get('byte_offset', 0), args.get('byte_limit', PAGE_BYTES)
             legacy = 'byte_offset' not in args and 'byte_limit' not in args
             raw_file = 'file_output' in args
+            parallel = args.get('parallel', False)
+            window_id = args.get('window_id')
+            if ('parallel' in args or 'window_id' in args) and (
+                    not raw_file or type(parallel) is not bool or
+                    (not parallel or not offset) and 'window_id' in args or
+                    parallel and offset and (not isinstance(window_id, str) or not re.fullmatch('[a-f0-9]{32}', window_id))):
+                raise ValueError('Invalid original file batch. Start with parallel=true at offset zero, then supply its window_id.')
             if raw_file and (args['file_output'] != 'original' or {'video_output','image_output','audio_output'} & args.keys()):
                 raise ValueError('Invalid attachment request')
             original = 'video_output' in args
@@ -122,7 +130,7 @@ class ApprovedChatReads:
             if (type(offset) is not int or not 0 <= offset < MAX_DOCUMENT_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
                     or (not legacy and not original and not raw_file and output == 'native')
-                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
+                    or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'parallel', 'window_id', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
             operation, field = 'get_media', 'chat_jid'
@@ -152,7 +160,10 @@ class ApprovedChatReads:
             if raw_file:
                 if kind not in ('video', 'document', 'image', 'audio'):
                     return result(dict(error_code='FILE_FORMAT_UNSUPPORTED', reason='Select a visible document, video, image or audio attachment.'), True)
-                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='file')
+                response = self.audio.read(worker, client, jid, mid, offset, limit, False, observations=observations, mode='file',
+                                           parallel=parallel, window_id=window_id)
+                if parallel:
+                    reservation = response.get('structuredContent', {}).get('window_id')
             elif original:
                 if kind not in ('video', 'document'):
                     return result(dict(error_code='VIDEO_FORMAT_UNSUPPORTED', reason='Select an MP4 video or MP4 document.'), True)
@@ -175,17 +186,23 @@ class ApprovedChatReads:
                     response = result(dict(error_code='MEDIA_INLINE_TOO_LARGE', limit_bytes=MAX_RESPONSE_BYTES), True)
             if as_image:
                 response = image_result(response)
-            if self.archive(visibility) != kind:
-                for key, _, _ in observations:
-                    self.audio.observe(key, 'failed')
-                return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
         else:
             response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))
 
-        if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
+        allowed = False
+        try:
+            visible = not attachment or self.archive(visibility) == kind
+            allowed = visible and self._authorized_worker(binding, jid, operation, field, expected=worker) is not None
+        finally:
+            if reservation:
+                allowed = self.audio.release_page(reservation, offset, allowed)
+        if not allowed:
             for key, _, _ in observations:
                 self.audio.observe(key, 'failed')
-            return result(dict(error_code='READ_NOT_GRANTED'), True)
+            code = 'READ_NOT_GRANTED' if visible else 'ATTACHMENT_UNAVAILABLE'
+            if not reservation:
+                return result(dict(error_code=code), True)
+            return result(dict(error_code=code, reason='File access or visibility changed. Discard partial output.'), True)
         # Only count pages released by the final visibility and access checks.
         for key, end, size in observations:
             self.audio.observe(key, 'reading', end, size)

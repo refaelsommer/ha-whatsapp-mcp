@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**Unreleased.** [Parallel original downloads](message-fidelity.md#parallel-original-downloads) require explicit discovery of `parallel` and `window_id` on the exact account’s `get_approved_chat_media`. The existing single-page contract remains the default.
+
 **0.0.276 · [Send any file through 2 GB (2,000,000,000 bytes)](message-fidelity.md#send-any-file-through-2-gb).** For ZIP, PDF, a 120 MB video or any other file, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. Use the real MIME type or `application/octet-stream` for unknown data. For original downloads through 2 GB use `get_approved_chat_media` with `file_output=original` and verify every page and the full hash. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
 
 **0.0.272.** Use [reply threads](history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.

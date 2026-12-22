@@ -73,6 +73,8 @@ class InvocationSourceSocket:
                 removed = consume(self.accounts, self.ref, self.generation, data, self.queue_routes)
                 if removed:
                     chat, mid, event_ref = removed
+                    from invocation_queue import trace_wake
+                    trace_wake(event_ref, "cancelled_by_reaction")
                     self.pending_refs.pop(event_ref, None)
                     self.pending_sources.pop((chat,mid), None)
                     self.queue_dirty = True

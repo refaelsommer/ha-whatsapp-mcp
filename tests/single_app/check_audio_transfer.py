@@ -82,6 +82,87 @@ class Transfer(unittest.TestCase):
         args.update(fields)
         return self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
 
+    def test_original_window(self):
+        from transfer_progress import TransferProgress
+        progress = self.reader.audio.progress = TransferProgress()
+        self.setup_source(4001)
+        args = dict(alias=self.binding[2], message_id='source', file_output='original', byte_limit=1024, parallel=True)
+        def read(offset, **extra):
+            return self.reader.read_media(CHAT_MEDIA, dict(args, byte_offset=offset, **extra), self.binding, 'fixture@g.us')
+        with self.assertRaises(ValueError):
+            read(0, parallel=1)
+        with self.assertRaises(ValueError):
+            self.read(parallel=True)
+        first = read(0)['structuredContent']
+        self.assertEqual(first['window_pages'], 3)
+        with self.assertRaises(ValueError):
+            read(1024)
+        args['window_id'] = first['window_id']
+        for extra in (dict(window_id='0'*32), dict(byte_limit=512)):
+            self.assertTrue(read(1024, **extra)['isError'])
+        for wrong in (1000, 4096):
+            self.assertTrue(read(wrong)['isError'])
+        self.assertTrue(read(3072)['structuredContent']['complete'])
+        self.assertEqual(progress.rows()[0]['current'], 1953)
+        self.assertTrue(read(3072)['isError'])
+        self.assertFalse(read(1024).get('isError'))
+        self.assertFalse(read(2048).get('isError'))
+        self.assertEqual(progress.rows()[0]['stage'], 'complete')
+        self.assertIsNone(self.reader.audio.current)
+        self.assertTrue(read(2048)['isError'])
+
+    def test_window_revocation(self):
+        self.setup_source(4096)
+        args = dict(alias=self.binding[2], message_id='source', file_output='original', byte_limit=1024, parallel=True)
+        def read(**fields):
+            return self.reader.read_media(CHAT_MEDIA, dict(args, **fields), self.binding, 'fixture@g.us')
+        token = read()['structuredContent']['window_id']
+        self.reader.archive = Mock(side_effect=['audio', None])
+        reply = read(byte_offset=2048, window_id=token)
+        self.assertTrue(reply['isError'])
+        self.assertNotIn('base64', str(reply))
+        self.assertIsNone(self.reader.audio.current)
+
+    def test_window_client(self):
+        for parallel in (False, True):
+            self.window_http(9*1024+13, 1024, parallel, 0)
+
+    def window_http(self, size, limit, parallel, delay):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'clients'))
+        self.addCleanup(sys.path.pop, 0)
+        from video_document_client import download_document
+        self.setup_source(size)
+        token = secrets.token_hex(32)
+        catalog = Mock()
+        def serve(name, args):
+            response = self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
+            sleep(delay)
+            return response
+        catalog.call_tool.side_effect = serve
+        with CloudServer(0, token, catalog) as server, patch.object(Handler, 'trace'):
+            thread = Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            def call(**args):
+                params = dict(name='person_a__'+CHAT_MEDIA, arguments=args)
+                with closing(HTTPConnection(*server.server_address,timeout=30)) as conn:
+                    conn.request('POST','/mcp',json.dumps(dict(jsonrpc='2.0',id=args['byte_offset'],method='tools/call',params=params)),
+                                 headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                    return json.load(conn.getresponse())['result']
+            try:
+                started = monotonic()
+                with download_document(call, self.binding[2], 'source', client_limit=limit, parallel=parallel) as f:
+                    elapsed = monotonic()-started
+                    digest = sha256()
+                    for block in iter(lambda:f.read(MiB), b''):
+                        digest.update(block)
+                    self.assertEqual(f.tell(), size)
+                    self.assertEqual(digest.digest(), self.body.digest.digest())
+                self.assertIsNone(self.reader.audio.current)
+                return elapsed
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_queue_original(self):
         from transfer_progress import TransferProgress
         progress = self.reader.audio.progress = TransferProgress()
@@ -340,6 +421,18 @@ if __name__ == '__main__':
         finally:
             case.tearDown()
             case.doCleanups()
+    elif '--window-benchmark' in sys.argv:
+        size = 1_800_000_000 if '--large' in sys.argv else 100*MiB
+        for delay in ((0.05,) if '--large' in sys.argv else (0, 0.25)):
+            for parallel in (False, True):
+                case = Transfer()
+                case.setUp()
+                try:
+                    elapsed = case.window_http(size,5*MiB,parallel,delay)
+                    print(f'{size} bytes, {delay}s simulated delay per call, parallel={parallel}: {elapsed:.3f}s', flush=True)
+                finally:
+                    case.tearDown()
+                    case.doCleanups()
     elif '--benchmark' in sys.argv:
         for limits in ((192*1024,512*1024,MiB,2*MiB,5*MiB), (5*MiB,2*MiB,MiB,512*1024,192*1024)):
             for limit in limits:

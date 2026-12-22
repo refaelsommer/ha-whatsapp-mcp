@@ -1,3 +1,7 @@
+## 0.0.272
+
+- Added direct quote filters and connected threads to archive search.
+
 ## 0.0.271
 
 - Search the full retained message archive by Hebrew or English text, authorized chats, sender, date, direction or media type. Added indexed word search, restricted SQL SELECT, counts and permission-bound pagination.

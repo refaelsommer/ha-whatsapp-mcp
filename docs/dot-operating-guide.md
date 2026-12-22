@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.272.** Use [reply threads](history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
+
 **0.0.271.** For an explicit authorized owner search, [search_history](history-search.md) checks the retained archive before paging. Resolve the exact chat first. Preserve owner verification, lease and output rules. Never substitute cross-account, member or paired access.
 
 **0.0.270.** [Standalone names](invocation-triggers.md#name-boundaries) trigger even next to punctuation. Never start from an embedded substring. Use the original verified source or reaction as usual.

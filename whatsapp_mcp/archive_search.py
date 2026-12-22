@@ -9,6 +9,21 @@ MAX_TEXT = 4096
 MAX_PAGE_BYTES = 110000
 
 
+def _thread_cte(constraints):
+    # One authorized chat. Both ends must be visible, so missing parents
+    # cannot join orphaned branches. UNION terminates cycles and forks.
+    return """WITH RECURSIVE nodes(id,parent) AS (
+        SELECT m.message_id, m.reply_to FROM messages m WHERE """ + ' AND '.join(constraints) + """
+          AND m.message_id <> ''
+    ), thread(id) AS (
+        SELECT id FROM nodes WHERE id=?
+        UNION
+        SELECT n.id FROM nodes n JOIN thread t ON n.parent=t.id
+        UNION
+        SELECT p.id FROM thread t JOIN nodes n ON n.id=t.id JOIN nodes p ON p.id=n.parent
+    ), """
+
+
 def search(db, request):
     args, scope = request['filters'], request['scope']
     plan = parse_sql(args.get('sql', 'SELECT * FROM messages'))
@@ -33,7 +48,14 @@ def search(db, request):
                    ' AND '.join(constraints), values).fetchone()[0], None, 0)
     constraints.append('m.seq<=?')
     values.append(watermark)
-    for field, expression in [('since','m.timestamp>=?'), ('until','m.timestamp<?'),
+    prefix = 'WITH '
+    if 'thread_id' in args:
+        if len(scope['allowed'] or ()) != 1:
+            raise ValueError('Thread lookup requires one authorized chat.')
+        prefix = _thread_cte(constraints)
+        values = [*values, args['thread_id'], *values]
+        constraints.append('m.message_id IN (SELECT id FROM thread)')
+    for field, expression in [('reply_to','m.reply_to=?'), ('since','m.timestamp>=?'), ('until','m.timestamp<?'),
                               ('sender_jid','m.sender_jid=?'), ('media_type',"coalesce(m.media_type,'')=?"),
                               ('from_me','m.from_me=?')]:
         if field in args:
@@ -52,9 +74,10 @@ def search(db, request):
         values.append(search_fold(term))
     # Only compiler-selected identifiers and operators enter the statement. User
     # predicates are a separate AND term outside the server-owned scope.
-    sql = """WITH visible AS (
+    sql = prefix + """visible AS (
         SELECT m.seq,m.chat_jid,coalesce(m.sender_jid,'') AS sender_jid,
                date(m.timestamp,'unixepoch') AS day,m.timestamp,m.message_id AS id,
+               coalesce(m.reply_to,'') AS reply_to,
                coalesce(m.text,'') AS text,coalesce(m.media_type,'') AS media_type,m.from_me
         FROM messages m WHERE """ + ' AND '.join(constraints) + ') '
     fields = ['count(*) AS count' if c == 'count' else c for c in columns]

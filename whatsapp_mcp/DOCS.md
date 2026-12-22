@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.272.** Use [reply threads](../docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
+
 **0.0.271.** [Search archived messages](../docs/history-search.md) in approved chats with Hebrew keywords or read-only SQL.
 
 **0.0.270.** Use the [configured name](../docs/invocation-triggers.md#name-boundaries) as a standalone word. A comma after the name works. Names inside longer words stay silent.

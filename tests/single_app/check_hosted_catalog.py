@@ -890,6 +890,10 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
         chat_permissions.decide(self.accounts,keys['write'],'approve')
         self.assertEqual(submit(args)['structuredContent']['id'],'receipt')
+        staged = dict(args, operation='send_media', arguments=dict(stage='begin', kind='document'))
+        self.assertEqual(submit(staged)['structuredContent']['error_code'],'VIDEO_DOCUMENT_UNAVAILABLE')
+        with patch('video_document.authorized',return_value=True):
+            self.assertEqual(submit(staged)['structuredContent']['error_code'],'INVALID_VIDEO_STAGE')
         old_sdk = dict(IMAGE,path='',source_url='')
         self.assertEqual(self.invoke('person_a__send_media',recipient=CHAT[ref],**old_sdk)['id'],'receipt')
         self.assertEqual(submit(dict(args,operation='send_media',arguments=old_sdk))['structuredContent']['id'],'receipt')
@@ -899,6 +903,7 @@ class HostedCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             submit(dict(args,arguments=dict(POLL,recipient=CHAT['person-b'])))
         chat_permissions.decide(self.accounts,keys['write'],'revoke')
+        self.assertEqual(submit(staged)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
         self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
         chat_permissions.set_account_role(self.accounts,ref,ref,'write')
         self.assertEqual(submit(args)['structuredContent']['id'],'receipt')

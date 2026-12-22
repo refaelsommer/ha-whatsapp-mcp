@@ -58,21 +58,32 @@ def listen(stop, stream=None):
 def cancel(ref, job):
     if ref not in SLOTS or not valid_job(job):
         raise ValueError('Invalid account or Drive job')
+    result = media_call(ref, 'drive_cancel', {'job': job})
+    if result.get('job') != job or result.get('drive_state') != 'cancelled_deleted':
+        raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
+    return {field:result.get(field) for field in ('job','drive_state','media_state','receipt')}
+
+
+def media_call(ref, tool, arguments):
+    if ref not in SLOTS or tool not in ('drive_cancel','media_begin','media_upload_chunk','media_commit','media_status','media_cancel'):
+        raise ValueError('Invalid coordinator operation')
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(CANCEL_TIMEOUT_SECONDS)
         sock.connect(f'/data/account-config/{ref}/cloud-media/rpc.sock')
         conn = http.client.HTTPConnection('localhost')
         conn.sock = sock
-        conn.request('POST','/v2/call',json.dumps({'tool':'drive_cancel','arguments':{'job':job}}),
+        conn.request('POST','/v2/call',json.dumps({'tool':tool,'arguments':arguments}),
                      {'Content-Type':'application/json'})
         with conn.getresponse() as response:
+            if response.status == 400 and tool != 'drive_cancel':
+                raise PermissionError('Media request denied')
             if response.status != 200:
-                raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
+                raise ValueError('Media coordinator response unavailable')
             envelope = json.loads(read_bounded_body(response, MAX_RESPONSE_BYTES))
             result = envelope.get('result') if isinstance(envelope, dict) else None
-            if not isinstance(result, dict) or result.get('job') != job or result.get('drive_state') != 'cancelled_deleted':
-                raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
-            return {field:result.get(field) for field in ('job','drive_state','media_state','receipt')}
+            if not isinstance(result, dict):
+                raise ValueError('Invalid media response')
+            return result
 
 
 REQUIRED = {'drive_begin','drive_commit','drive_status'}

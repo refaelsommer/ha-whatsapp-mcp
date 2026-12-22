@@ -6,7 +6,7 @@ import threading
 import time
 
 from drive_delivery import stage_and_commit, finish_cleanup
-from drive_staging import StagedFile, access_token, begin_upload
+from drive_staging import DriveReauthorizationRequired, StagedFile, access_token, begin_upload
 
 
 RECONCILE_POLL_SECONDS = 5
@@ -46,7 +46,14 @@ class DriveJobs:
                 return dict(job=job, state=row[1] if row else media['state'], media_state=media['state'])
             if row:
                 return dict(job=job, state=row[1], **({'upload_url':row[0]} if row[0] and row[1]=='awaiting_upload' else {}))
-            _, fid, session = begin_upload(self.folder,args['size'],args['sha256'],self.token)
+            try:
+                _, fid, session = begin_upload(self.folder,args['size'],args['sha256'],self.token)
+            except DriveReauthorizationRequired:
+                # Token exchange precedes even ID allocation. No Drive session or commit exists.
+                if self.controller.cancel(job)['state'] != 'cancelled':
+                    raise
+                return dict(error_code='DRIVE_REAUTH_REQUIRED', automatic_retry=False,
+                            reason='Drive staging authorization expired or revoked. No upload created. Reauthorize Drive separately. For MP4 use staged write_approved_chat send_media through 800 MiB.')
             self.db.execute('INSERT INTO jobs VALUES(?,?,?,?,?)',
                             (job,json.dumps(args),fid,session,'awaiting_upload'))
             return dict(job=job,state='awaiting_upload',upload_url=session)

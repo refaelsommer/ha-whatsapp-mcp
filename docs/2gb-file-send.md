@@ -1,5 +1,7 @@
 # Focused 2 GB file sending
 
+**0.0.273 · [Original MP4 through 800 MiB](message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+
 The direct and approved-chat Drive begin routes preserve ordinary document display names such as `Meeting notes (final).pdf`. Drive staging and payload storage use generated IDs. Supply the matching MIME type. ZIP display names such as `Meeting notes (final).zip` require `application/zip`. Use one stable request key per authorized transfer.
 
 ## Hosted media capabilities by direction

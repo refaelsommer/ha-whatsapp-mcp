@@ -114,6 +114,7 @@ jobs:
       - run: python3 tests/single_app/check_invocation_video.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_api_errors.py
+      - run: python3 tests/single_app/check_video_document.py --full
       - run: python3 tests/single_app/check_onboarding.py
   packaged:
     strategy:

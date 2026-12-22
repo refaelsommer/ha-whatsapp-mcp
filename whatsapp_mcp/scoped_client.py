@@ -172,6 +172,9 @@ class ScopedClient:
                           'clientInfo':{'name':'whatsapp-account-gateway','version':'1'}}})
             exchange('initialized', 'POST', {'jsonrpc':'2.0','method':'notifications/initialized'}, session)
             result, _ = exchange('operation', 'POST', {'jsonrpc':'2.0','method':method,'params':params,'id':2}, session)
+            if (method == 'tools/call' and params.get('name') == 'drive_begin'
+                    and (result.get('structuredContent') or {}).get('error_code') == 'DRIVE_REAUTH_REQUIRED'):
+                result['isError'] = True
             return result
         finally:
             if session:

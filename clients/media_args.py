@@ -23,7 +23,7 @@ def prepare_media(arguments, local_file=None):
         if not data:
             raise ValueError('file is empty')
         if len(data) > MAX_INLINE_BYTES:
-            raise ValueError('local files are limited to 16 MiB; use source_url and kind=document for larger files')
+            raise ValueError('inline adapter limit 16 MiB. For MP4 through 800 MiB use staged write_approved_chat send_media kind=document (video_document_client). For other large files use an approved document route')
         args['data'] = base64.b64encode(data).decode('ascii')
         args.setdefault('file_name', path.name)
         mime = mimetypes.guess_type(path.name)[0]

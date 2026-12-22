@@ -40,6 +40,12 @@ def guard(accounts, ref, operation, args):
                 raise ValueError('This account operation was revoked for this chat')
 
 
+def current(grant, now):
+    start, end = (datetime.fromisoformat(grant[k].replace('Z','+00:00')).timestamp()
+                  for k in ('starts_at','expires_at'))
+    return start <= now < end
+
+
 def inventory(server, account_ref=None):
     entries = {}
     workers = server.workers
@@ -72,9 +78,7 @@ def inventory(server, account_ref=None):
                 operation = grant['tool']
                 if operation not in endpoint.allowed_tools or grant.get('argument_scope') != 'constrained':
                     continue
-                start,end = (datetime.fromisoformat(grant[k].replace('Z','+00:00')).timestamp()
-                             for k in ('starts_at','expires_at'))
-                if start <= now < end:
+                if current(grant, now):
                     for field in FIELDS:
                         for target in grant.get('arguments',{}).get(field,[]):
                             if isinstance(target,str) and CHAT.fullmatch(target):

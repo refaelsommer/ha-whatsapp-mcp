@@ -51,7 +51,10 @@ class AudioTransfer:
     def _run(self, job, client, jid, mid, video):
         try:
             with private_file() as source:
-                if video:
+                if video == 'original':
+                    size, digest = download(client, jid, mid, source, 'VIDEO', {'video/mp4'})
+                    meta = dict(bytes=size, sha256=digest, mime_type='video/mp4', source_kind='video')
+                elif video:
                     meta = extract_track(client, jid, mid, source)
                 else:
                     metadata = {}

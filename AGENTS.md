@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.273 · [Original MP4 through 800 MiB](docs/message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+
 **0.0.272.** Use [reply threads](docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply. Test cycles, invisible parents, cross-chat collisions and revocation before release.
 
 **0.0.271.** Verify [history search](docs/history-search.md) through the packaged reader and synthetic hosted routes. Check Hebrew, older matches, SQL limits, scope changes and denied results before release.

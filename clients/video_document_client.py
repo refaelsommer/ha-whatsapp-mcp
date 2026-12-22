@@ -1,0 +1,58 @@
+"""Bounded original MP4 sender. Inject an authorized account's write_approved_chat."""
+import base64
+import hashlib
+import time
+
+LIMIT = 800 * 1024 * 1024
+CHUNK = 256 * 1024
+
+
+def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint):
+    """One explicit intent. Persist the private job handle before upload. Never auto-retry."""
+    def step(stage, **fields):
+        reply = call(alias=alias, operation='send_media', arguments=dict(kind='document', stage=stage, **fields))
+        if reply.get('isError') or 'error_code' in reply.get('structuredContent', {}):
+            raise RuntimeError('Video stage stopped: ' + reply.get('structuredContent', {}).get('error_code','unconfirmed'))
+        return reply['structuredContent']
+
+    source.seek(0)
+    digest, size = hashlib.sha256(), 0
+    for block in iter(lambda: source.read(CHUNK), b''):
+        size += len(block)
+        if size > LIMIT:
+            raise ValueError('MP4 exceeds 800 MiB')
+        digest.update(block)
+    if not size:
+        raise ValueError('Empty video')
+    sha = digest.hexdigest()
+    source.seek(0)
+    initial = step('begin', filename=filename, request_key=request_key, size=size, sha256=sha,
+                   mime_type='video/mp4', caption=caption)
+    handle = dict(job=initial['job'], proof=initial['proof'])
+    checkpoint(handle.copy())
+    if (initial['state'] != 'receiving' or initial['size'] != size or initial['sha256'] != sha
+            or initial['chunk_bytes'] != CHUNK):
+        raise RuntimeError('Reconcile existing job before proceeding')
+    offset = 0
+    while offset < size:
+        data = source.read(min(CHUNK, size-offset))
+        if not data:
+            raise ValueError('Source changed')
+        page = step('chunk', **handle, offset=offset, sha256=hashlib.sha256(data).hexdigest(),
+                    data_base64=base64.b64encode(data).decode('ascii'))
+        offset += len(data)
+        if page['received'] != offset or page['size'] != size:
+            raise RuntimeError('Unconfirmed chunk offset')
+    if source.read(1):
+        raise ValueError('Source changed')
+    result = step('commit', **handle)
+    for _ in range(60):
+        if result['job'] != handle['job'] or result['size'] != size or result['sha256'] != sha:
+            raise RuntimeError('Job mismatch')
+        if result['state'] == 'succeeded' and result.get('receipt'):
+            return result['receipt']
+        if result['state'] not in ('verified', 'dispatching'):
+            break
+        time.sleep(2)
+        result = step('status', **handle)
+    raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')

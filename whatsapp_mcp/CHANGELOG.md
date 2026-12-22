@@ -1,3 +1,7 @@
+## 0.0.273
+
+- Send original MP4 documents and retrieve full MP4 files up to 800 MiB on authorized accounts. Clarify inline limits and identify revoked Drive staging credentials.
+
 ## 0.0.272
 
 - Added direct quote filters and connected threads to archive search.

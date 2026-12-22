@@ -1,5 +1,7 @@
 # Private responder adapters
 
+**0.0.273 · [Original MP4 through 800 MiB](../docs/message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+
 **0.0.252.** [Local transcription progress](../docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 
 For [approved recording downloads](../docs/message-fidelity.md#retrieve-an-original-recording) in 0.0.251, use the existing authorized account and alias. Verify 5 MiB pages with the synthetic probe on each connector. An 800 MiB recording needs 160 full pages at that size. Stream verified bytes to temporary storage. Do not pass pages to independent transcription jobs. Keep the previous verified size if a larger probe fails. Confirm the responder instructions and their corresponding MCP backup separately after updates.

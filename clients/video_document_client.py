@@ -9,6 +9,7 @@ import time
 LIMIT = 2_000_000_000
 CHUNK = 256 * 1024
 MAX_WINDOW = 3
+BASE64_BLOCK = 64 * 1024  # Multiple of four, in encoded characters.
 MAX_PAGE = 5 * 1024 * 1024
 FINISH_RESERVE = 30
 
@@ -125,6 +126,24 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')
 
 
+def _write_page(output, encoded, count, expected, whole):
+    """Bound decoding scratch space independently of the selected page size."""
+    if (not isinstance(encoded, str) or len(encoded) != 4*((count+2)//3)
+            or encoded.find('=', 0, -2) != -1):
+        raise ValueError('Invalid document page')
+    chunk = hashlib.sha256()
+    written = 0
+    for pos in range(0, len(encoded), BASE64_BLOCK):
+        block = base64.b64decode(encoded[pos:pos+BASE64_BLOCK], validate=True)
+        if output.write(block) != len(block):
+            raise OSError('Incomplete file write')
+        written += len(block)
+        chunk.update(block)
+        whole.update(block)
+    if written != count or chunk.hexdigest() != expected:
+        raise ValueError('Invalid document page')
+
+
 def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False, transfer_key=None):
     """Return a private seekable temporary file only after full verification. Caller closes it. User cancellation returns the terminal result dict."""
     import tempfile
@@ -172,6 +191,7 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                     delay = page['retry_after_seconds']
                     if offset or type(delay) is not int or not 1 <= delay <= 30 or time.monotonic() + delay >= deadline:
                         raise RuntimeError('Invalid or expired preparation')
+                    del page, reply
                     time.sleep(delay)
                     continue
                 if 'error_code' in page:
@@ -188,24 +208,23 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                 if (type(size) is not int or not 1 <= size <= LIMIT or page['source_kind'] != 'file'
                         or identity is not None and identity != current
                         or type(page['byte_offset']) is not int or page['byte_offset'] != offset
-                        or len(page['base64']) > 4*((client_limit+2)//3)):
+                        or type(page['byte_count']) is not int):
                     raise ValueError('Invalid or changed file metadata')
                 identity = current
-                data = base64.b64decode(page['base64'], validate=True)
-                end = offset + len(data)
-                if (not 0 < len(data) <= client_limit or end > size or type(page['byte_count']) is not int
-                        or parallel and len(data) != min(client_limit, size-offset)
-                        or len(data) != page['byte_count'] or hashlib.sha256(data).hexdigest() != page['chunk_sha256']
+                count = page['byte_count']
+                end = offset + count
+                if (not 0 < count <= client_limit or end > size
+                        or parallel and count != min(client_limit, size-offset)
                         or page['complete'] is not (end == size)
                         or (end == size and 'next_byte_offset' in page)
                         or (end < size and (type(page.get('next_byte_offset')) is not int or page['next_byte_offset'] != end))):
                     raise ValueError('Invalid document page')
-                if output.write(data) != len(data):
-                    raise OSError('Incomplete file write')
-                digest.update(data)
+                _write_page(output, page['base64'], count, page['chunk_sha256'], digest)
+                # Drop the entire envelope before scheduling or waiting for more.
+                del page, reply
                 offset = end
                 if end == size:
-                    if digest.hexdigest() != page['sha256']:
+                    if digest.hexdigest() != identity[2]:
                         raise ValueError('Document digest mismatch')
                     if invocation is not None:
                         invocation.check('release')

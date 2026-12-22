@@ -215,6 +215,43 @@ class Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 download_document(read,'alias','mid',client_limit=128)
 
+    def test_streaming_decoder_and_lost_batch(self):
+        from audio_transfer import page_response
+        import video_document_client as client
+        limit = 5 * 1024 * 1024
+        data = b'x' * (limit + 7)
+        meta = dict(source_kind='file',mime_type='application/zip',bytes=len(data),
+                    sha256=hashlib.sha256(data).hexdigest())
+        def read(**args):
+            offset = args['byte_offset']
+            return page_response(dict(meta, **({'next_byte_offset':limit} if not offset else {})),
+                                 data[offset:offset+limit], offset)
+        decode = base64.b64decode
+        def bounded(encoded, **kw):
+            self.assertLessEqual(len(encoded), client.BASE64_BLOCK)
+            return decode(encoded, **kw)
+        with patch.object(client.base64, 'b64decode', side_effect=bounded):
+            with download_document(read, 'alias', 'mid') as output:
+                self.assertEqual(output.read(), data)
+
+        # Simulate a lost reply after the server has consumed page 8.
+        offsets = []
+        payload = bytes(range(13))
+        def lost(**args):
+            offset = args['byte_offset']
+            offsets.append(offset)
+            if offset == 8:
+                raise ConnectionError('lost page')
+            info = dict(meta, bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(),
+                        window_id='a'*32, window_pages=3, next_byte_offset=offset+1)
+            return page_response(info,payload[offset:offset+1],offset)
+        partial = tempfile.TemporaryFile()
+        with patch.object(tempfile, 'TemporaryFile', return_value=partial):
+            with self.assertRaisesRegex(ConnectionError, 'lost page'):
+                download_document(lost, 'alias', 'mid', parallel=True, client_limit=1)
+        self.assertTrue(partial.closed)
+        self.assertEqual(sorted(offsets),list(range(10)))
+
     def test_metadata(self):
         for name, mime in [('../a.zip','application/zip'),('..','text/plain'),('x'*129,'text/plain'),
                            ('a','text/plain; charset=utf8'),('a','image/png\n'),('a',None),('a', 'x/'+'y'*255)]:

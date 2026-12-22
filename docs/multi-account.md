@@ -10,6 +10,9 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-22 — Reference client [streaming and lost pages](message-fidelity.md#memory-and-lost-pages) on the existing .279 API. A lost response from the middle of a window stopped the client before the next batch and closed the partial file. No server restart required.
+- [x] Grok r119 saved a private helper rule. Treat hosted handoff and actual large-file execution as separate verification steps.
+
 - [x] 2026-12-22 — Installed [0.0.279](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/26) after checking idle queues and transfers. Verified the tested app tree, Supervisor started status, dashboard response and [all five merged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51117149477). Shared guidance r41 read back exactly (72.185 → 73.044 KB), global guidance 14.823 → 15.195 KB and project AGENTS 27.647 → 27.931 KB.
 - [x] Dot paused native and MCP r110 instructions matched (80.167 → 82.472 KB). Grok remains assigned. Dot hosted discovery still lacks original file output, transfer keys and concurrent windows. Use only discovered capabilities.
 - [x] Grok MCP r118 readback verified (instructions 75,123 → 74,597 bytes, 75.123 → 74.597 KB). Grok reported all eight cache files aligned with the backup and both account schemas exposing keyed cancellation and parallel downloads. Native wrapper revision 45 was reported by Grok, without independent runtime verification.

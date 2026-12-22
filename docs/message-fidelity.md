@@ -64,6 +64,24 @@ From .279 the default stays sequential. For a verified thread-safe client and an
 3. Check each batch in byte order, including lengths, offsets, file identity, page hashes and final whole-file hash. The last page can arrive first. Its complete flag only identifies the file end. Never infer success while a page is missing. On denial, missing data, changed window, duplicate offset, timeout or failed verification discard incomplete output without retry or fallback.
 4. Check the original lease before each preparation poll, batch and release. The same guard applies before every invocation-backed upload step, including commit and status. Stop on uncertainty. Existing deadlines apply.
 
+### Memory and lost pages
+
+Keep large tool results out of chat history and agent memory. Before requesting page zero, verify the hosted client can pass each result directly to a trusted private decoder or protected temporary spool. If that handoff is unavailable, stop before fetching the file. A decoder that accepts a file on disk still needs a safe way to receive the tool output. Never paste Base64 through the model, export credentials, or reuse another executor.
+
+Choose one page size that fits the measured client budget, including three simultaneous JSON responses and runtime overhead. The 5 MiB allowance is a ceiling. Each full 5 MiB page contains 6,990,508 Base64 characters before JSON parsing. In the reference client, `download_document` decodes in 64 KiB encoded blocks into one private file, checks each page and releases its response before fetching another batch. The caller must keep its own transport free of retained responses and close the verified file.
+
+MCP advances the window when every page passes its final access check, before the network or disk write is confirmed. Dashboard bytes count released pages. A client crash can lose a batch even if the server accepts the following offsets. After a missing result or `FILE_WINDOW_INVALID`, stop and discard all partials. Never probe later offsets, repeat an old page or reuse a closed invocation. An abandoned reader expires after 120 seconds of inactivity. A new authorized download starts at zero with a fresh key.
+
+Run `python3 tests/single_app/benchmark_download_memory.py --large` on macOS or Linux to measure peak client RSS in a separate process. On macOS with Python 3.14, a synthetic 1,988,549,075-byte file, loopback HTTP and 50 ms artificial delay per request, all three runs had three concurrent requests and verified the full SHA-256.
+
+| Page size | Pages | Elapsed | Peak client RSS |
+|---|---:|---:|---:|
+| 5 MiB | 380 | 31.97 s | 494.75 MiB |
+| 2 MiB | 949 | 42.82 s | 67.39 MiB |
+| 1 MiB | 1,897 | 61.29 s | 59.64 MiB |
+
+These figures include interpreter and HTTP parsing overhead. Measure the actual host before choosing a page size. A chat runtime that stores tool results can exceed its memory budget even with smaller pages.
+
 Run `python3 tests/single_app/check_audio_transfer.py --window-benchmark` for a local HTTP comparison. Add `--large` for 1,800,000,000 bytes with 50 ms simulated delay per call. This measures synthetic response delay, not the production network or provider.
 
 ## Read a quoted photo

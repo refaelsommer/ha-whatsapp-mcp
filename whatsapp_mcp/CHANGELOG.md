@@ -1,6 +1,6 @@
 ## 0.0.276
 
-- Send ZIP, PDF, MP4 and arbitrary binary files through the same staged document operation. Keep 800 MiB per file, 5 MiB per upload call and existing recipient permissions.
+- Send ZIP, PDF, MP4 and arbitrary binary files through the same staged document operation. Raise the direct upload limit to 2 GB (2,000,000,000 bytes) per file. Keep 5 MiB per upload call and existing recipient permissions.
 
 ## 0.0.275
 

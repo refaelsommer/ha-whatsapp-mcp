@@ -3,7 +3,7 @@ import base64
 import hashlib
 import time
 
-LIMIT = 800 * 1024 * 1024
+LIMIT = 2_000_000_000
 CHUNK = 256 * 1024
 MAX_PAGE = 5 * 1024 * 1024
 
@@ -29,7 +29,7 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     for block in iter(lambda: source.read(CHUNK), b''):
         size += len(block)
         if size > LIMIT:
-            raise ValueError('File exceeds 800 MiB')
+            raise ValueError('File exceeds 2 GB (2000000000 bytes)')
         digest.update(block)
     if not size:
         raise ValueError('Empty file')

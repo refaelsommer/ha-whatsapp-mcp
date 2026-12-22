@@ -77,6 +77,7 @@ class Test(unittest.TestCase):
         return video.write(self.service,None,BINDING,JID,dict(kind='document',stage=stage,**args))['structuredContent']
 
     def test_denials(self):
+        self.assertEqual(video.MAX_BYTES, 2_000_000_000)
         args = dict(request_key='test',filename='v.mp4',mime_type='video/mp4',size=video.MAX_BYTES+1,
                     sha256='0'*64,caption='')
         self.assertEqual(self.invoke('begin',**args)['error_code'],'INVALID_VIDEO_STAGE')

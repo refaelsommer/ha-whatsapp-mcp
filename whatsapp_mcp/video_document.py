@@ -13,7 +13,7 @@ from cloud_catalog import all_chats_binding, cross_account_call, requesting_only
 import drive_admin
 from drive_jobs import valid_job
 import legacy_permissions
-from worker_download import MAX_BYTES
+from drive_jobs import MAX_UPLOAD_BYTES as MAX_BYTES
 
 CHUNK_BYTES = video_upload.BLOCK_BYTES
 TOOLS = {'begin': 'media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
@@ -57,7 +57,7 @@ def write(service, db, binding, jid, fields):
     args = dict(fields)
     stage = args.pop('stage', None)
     invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
-                          reason=f'Check document size (1–838860800 bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
+                          reason=f'Check document size (1–{MAX_BYTES} bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
     if not isinstance(stage, str) or stage not in TOOLS or args.pop('kind', None) != 'document':
         return invalid
 

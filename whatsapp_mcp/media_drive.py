@@ -53,7 +53,7 @@ class DriveJobs:
                 if self.controller.cancel(job)['state'] != 'cancelled':
                     raise
                 return dict(error_code='DRIVE_REAUTH_REQUIRED', automatic_retry=False,
-                            reason='Drive staging authorization expired or revoked. No upload created. Reauthorize Drive separately. For files already available locally use staged write_approved_chat send_media through 800 MiB.')
+                            reason='Drive staging authorization expired or revoked. No upload created. Reauthorize Drive separately. For files already available locally use staged write_approved_chat send_media through 2 GB.')
             self.db.execute('INSERT INTO jobs VALUES(?,?,?,?,?)',
                             (job,json.dumps(args),fid,session,'awaiting_upload'))
             return dict(job=job,state='awaiting_upload',upload_url=session)

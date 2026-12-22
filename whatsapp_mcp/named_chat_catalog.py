@@ -14,7 +14,7 @@ CHAT_MEDIA = 'get_approved_chat_media'
 PROFILE_PICTURE = 'get_approved_chat_profile_picture'
 CHAT_WRITE = 'write_approved_chat'
 DOCUMENT_SEND = (
-    ' For files of any type including ZIP, PDF and MP4 videos through 800 MiB (including 120 MB), use direct write_approved_chat operation=send_media '
+    ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
     'with the verified alias, standing Write and existing document/staging recipient policy. No Drive or URL needed. '
     'Inline request and player limits are not file limits. Sends one original document. '
     'arguments always include kind=document and stage. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '

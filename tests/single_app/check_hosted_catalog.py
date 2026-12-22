@@ -739,6 +739,8 @@ class HostedCatalog(unittest.TestCase):
             # Confirm the specific chat grant, and separately exercise account-wide ranking.
             self.assertEqual(call(prefix+'named_chat_read_status',alias=alias)['access'],'standing')
             self.check_chat(prefix,ref,alias)
+            search = call(prefix+'search_history', chats=[alias], sql="SELECT id FROM messages WHERE text LIKE '%FIXTURE%'")
+            self.assertIn({'id':'source'},search['rows'])
             chat_permissions.set_account_role(self.accounts,ref,ref,'write')
             ranking = call(prefix+'rank_outgoing_chats',since=self.now-60,until=self.now+1)
             self.assertEqual(ranking['chats'][0]['count'],1)

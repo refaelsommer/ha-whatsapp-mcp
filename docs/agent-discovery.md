@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.271.** Discover the account-qualified [search_history](history-search.md) tool before using it. Require current standing Read or Write and an explicit authorized search scope.
+
 **0.0.270.** The worker matches [standalone invocation names](invocation-triggers.md#name-boundaries) before dispatch. Use the verified event as usual. Reaction triggers and API fields are unchanged.
 
 **0.0.269.** On the existing approved chat media tool, [image_output=base64](message-fidelity.md#read-a-quoted-photo) returns inline JPEG/PNG bytes in JSON for clients that hide native images.

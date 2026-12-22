@@ -1,3 +1,7 @@
+## 0.0.271
+
+- Search the full retained message archive by Hebrew or English text, authorized chats, sender, date, direction or media type. Added indexed word search, restricted SQL SELECT, counts and permission-bound pagination.
+
 ## 0.0.270
 
 - Ignore invocation names embedded in longer words on all accounts. Standalone names next to punctuation and configured emoji reactions still work.

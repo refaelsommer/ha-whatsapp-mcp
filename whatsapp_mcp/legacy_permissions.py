@@ -7,9 +7,9 @@ import re
 import time
 
 from accounts import account_is_current
+from chat_alias import CHAT
 from worker_policy import native_policy
 
-CHAT = re.compile(r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:lid|s\.whatsapp\.net))')
 FIELDS = ('chat_jid', 'recipient', 'jid', 'chat_ref', 'canonical_jid', 'from_chat_jid', 'group_jid')
 
 

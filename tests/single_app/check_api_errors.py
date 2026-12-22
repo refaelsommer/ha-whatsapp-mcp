@@ -99,7 +99,7 @@ class ToolErrors(unittest.TestCase):
         self.assertTrue(member_contract.TOOL_NAMES <= grok)
         self.assertTrue(set(case.schema) <= grok)
         for names in (dot, grok):
-            self.assertTrue({'person_a__list_messages', 'person_b__list_active_chats',
+            self.assertTrue({'person_a__search_history','person_b__search_history','person_a__list_messages', 'person_b__list_active_chats',
                              'paired_phone__invocation_finish', 'checkpoint_get',
                              'context_db_search', 'scheduled_post_update', 'person_c__invocation_start',
                              'person_a__drive_begin_with_progress', 'person_a__drive_sync_progress'} <= names)

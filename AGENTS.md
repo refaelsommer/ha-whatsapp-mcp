@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.271.** Verify [history search](docs/history-search.md) through the packaged reader and synthetic hosted routes. Check Hebrew, older matches, SQL limits, scope changes and denied results before release.
+
 **0.0.270.** Test [invocation boundaries](docs/invocation-triggers.md#name-boundaries) in the compiled worker and archived source checks. Cover Hebrew, punctuation, new messages, edits, members, owner receipts and independent reaction triggers.
 
 **0.0.269.** Check [image output](docs/message-fidelity.md#read-a-quoted-photo) through both accounts with the hosted catalog test. Verify native blocks, JSON text, exact bytes, denial and grant revocation without private photos.

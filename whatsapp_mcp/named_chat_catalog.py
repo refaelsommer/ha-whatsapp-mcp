@@ -96,7 +96,9 @@ def discover(endpoint, shared, shared_tools):
     can_rank = 'list_messages' in endpoint.allowed_tools
     tools = deepcopy(endpoint.list_tools())
     if shared and can_rank:
+        from history_search import schema as history_schema
         tools = [t for t in tools if t['name'] != REACTIONS]
+        tools.append(history_schema())
     for tool in tools:
         if tool['name'] != 'list_messages':
             continue

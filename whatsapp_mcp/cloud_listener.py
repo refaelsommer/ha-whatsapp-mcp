@@ -208,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             self.trace_operation = 'tools/call'
             for prefix in ('person_a__','person_b__','paired_phone__'):
                 for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status',
-                             'list_active_chats','group_info','list_messages','get_approved_chat_media'):
+                             'list_active_chats','search_history','group_info','list_messages','get_approved_chat_media'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
             if isinstance(params.get('name'), str) and params['name'] in voice_outcome.INVOCATION_TOOLS:

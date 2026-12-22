@@ -14,6 +14,7 @@ from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
 import archive_client
 import active_chats
+import history_search
 import voice_service
 import legacy_permissions
 import read_requests
@@ -127,6 +128,9 @@ def bind(endpoint, profile, approvals, workers=None):
         return write_service.send_text(binding, jid, fields)
 
     def call(name, args):
+        if shared and can_rank and name == history_search.NAME:
+            return history_search.run(accounts, workers, ref, bound_generation, profile['token'],
+                                      chat_alias, archive, args)
         if shared and can_rank and name == 'transcribe_message':
             target, mid, language = args.get('chat_jid'), args.get('message_id'), args.get('language','auto')
             if (set(args)-{'chat_jid','message_id','language'} or not isinstance(target,str)
@@ -467,4 +471,9 @@ def bind(endpoint, profile, approvals, workers=None):
     def discover():
         return catalog.discover(endpoint, shared, shared_tools)
 
-    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK,active_chats.NAME} if can_rank else set()) | shared_names, discover, call)
+    allowed = endpoint.allowed_tools | shared_names
+    if can_rank:
+        allowed |= {RANK, active_chats.NAME}
+        if shared:
+            allowed |= {history_search.NAME}
+    return AccountEndpoint(ref, allowed, discover, call)

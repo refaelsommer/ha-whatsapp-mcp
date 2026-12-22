@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**Large downloads.** Verify the [private streaming path](message-fidelity.md#memory-and-lost-pages) before starting. Never accumulate Base64 in chat. A lost page ends the transfer even if MCP accepts later offsets.
+
 **0.0.279.** [Cancel an exact file transfer](message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.
 
 **0.0.279.** [Parallel original downloads](message-fidelity.md#parallel-original-downloads) require explicit discovery of `parallel` and `window_id` on the exact account’s `get_approved_chat_media`. The existing single-page contract remains the default.

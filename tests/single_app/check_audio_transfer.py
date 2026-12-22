@@ -82,6 +82,79 @@ class Transfer(unittest.TestCase):
         args.update(fields)
         return self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
 
+    def test_standing_original_downloads_without_staging_policy(self):
+        """Exercise provisioned direct routes, including a non-legacy slot, through real grants."""
+        from threading import Lock
+        from types import SimpleNamespace
+        import chat_permissions
+        from accounts import Accounts
+        from cloud_catalog import AccountEndpoint
+        from named_chats import RESOLVE, bind
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        accounts = Accounts(root)
+        chat_permissions.initialize(accounts)
+        approvals = SimpleNamespace(accounts=accounts, root=root)
+        jid = '123456@g.us'
+        previous = None
+        for letter, role in (('a', 'read'), ('b', 'write'), ('c', 'read')):
+            ref = accounts.add(letter, 'gen-' + letter)
+            self.assertEqual(ref, 'person-' + letter)
+            generation = accounts.generation(ref)
+            worker = Mock(token='fixture')
+            worker.process.poll.return_value = None
+            workers = SimpleNamespace(account_locks={ref: Lock()}, running={ref: worker})
+            base = AccountEndpoint(ref, frozenset({RESOLVE, 'list_messages'}), list, None)
+            endpoint = bind(base, dict(token='fixture'), approvals, workers)
+            self.assertIn(CHAT_MEDIA, {tool['name'] for tool in endpoint.list_tools()})
+            with patch('named_chats.archive_client.query', return_value=[jid]):
+                alias = endpoint.call_tool(RESOLVE, dict(name='Fixture'))['structuredContent']['alias']
+            args = dict(alias=alias, message_id='source', file_output='original',
+                        byte_limit=1024, parallel=True, transfer_key=secrets.token_hex(32))
+            def read(**fields):
+                return endpoint.call_tool(CHAT_MEDIA, dict(args, **fields))['structuredContent']
+
+            # Resolving a chat and allowing text sends do not authorize files.
+            self.connection.reset_mock()
+            if previous:
+                self.assertEqual(read(alias=previous)['error_code'], 'CHAT_ALIAS_UNRESOLVED')
+            previous = alias
+            binding = ref, generation, alias
+            for permission in ('send_text', role):
+                chat_permissions.request(accounts, binding, 'Fixture', [permission])
+                with closing(accounts.connect()) as db:
+                    key, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=? AND operation=?',
+                                      (ref, permission)).fetchone()
+                self.assertEqual(read()['error_code'], 'READ_NOT_GRANTED')
+                chat_permissions.decide(accounts, key, 'approve')
+            self.connection.request.assert_not_called()
+            with patch('named_chats.archive_client.query', return_value='document') as archive:
+                self.setup_source(1200)
+                first = read()
+                second = read(byte_offset=1024, window_id=first['window_id'])
+                self.assertTrue(second['complete'])
+                data = b''.join(b64decode(p['base64'], validate=True) for p in (first, second))
+                self.assertEqual(sha256(data).hexdigest(), self.body.digest.hexdigest())
+                self.connection.request.assert_called_once()
+                chat_permissions.decide(accounts, key, 'revoke')
+                self.assertEqual(read()['error_code'], 'READ_NOT_GRANTED')
+                chat_permissions.set_account_role(accounts, ref, generation, role)
+                self.setup_source(1200)
+                first = read()
+                # A revocation during the final page's second visibility check
+                # overrides even a standing all-chat grant and drops the job.
+                def revoke_on_release(*_):
+                    if archive.call_count == 2:
+                        with closing(accounts.connect()) as db, db:
+                            db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                                       (ref, generation, 'get_media', 'chat_jid', jid))
+                    return 'document'
+                archive.reset_mock()
+                archive.side_effect = revoke_on_release
+                denied = read(byte_offset=1024, window_id=first['window_id'])
+                self.assertEqual(denied['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('base64', denied)
+
     def test_original_window(self):
         from transfer_progress import TransferProgress
         progress = self.reader.audio.progress = TransferProgress()

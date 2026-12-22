@@ -1,15 +1,16 @@
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.62@sha256:9bc54e75b2d4c7c63d9d8b752e93cbea74e8b96d0c68428fa3b0269eda026c94 AS worker
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.63@sha256:b7e4654d10c63544132423f8b9551be010db5205651ea04affddd255aa4bbd24 AS worker
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.56@sha256:74fb085f76b846a9c7b54d33ffe4ef38e865f786b569a6d0e5bd02baaa3c8484
 # Upgrade only the shared native worker. Keep the existing Python provisioning and runtime.
 COPY --from=worker /usr/local/bin/whatsapp-mcp /usr/local/bin/whatsapp-mcp
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5,ee3f31db743b061f83377e258f579438b16e6583,2deae70eb2a872c21b60c151d40abcd8de13bcb4:41b5670785a6ce36ec4e4ad22309aac234ee1dd6
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5,ee3f31db743b061f83377e258f579438b16e6583,2deae70eb2a872c21b60c151d40abcd8de13bcb4,41b5670785a6ce36ec4e4ad22309aac234ee1dd6:b1543fd4a9a777dad24f2aa6ae7c28075430c19d
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
 COPY locales/ ./locales/
 COPY translation.py audio_check.ogg audio_check_wide.ogg ./
+COPY --from=worker /media_admission.py /media_controller.py /media_manager.py /media_ledger.py /media_provider.py /
 COPY media_rpc.py media_service.py media_workers.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py http_response.py /
 RUN cp /cloud_provision.py /media_*.py ./
 COPY account_inventory.py context_accounts.py context_sync.py context_repository.py context_transport.py sync_view_model.py context_service.py context_audit.py context_health.py context_alerts.py snapshot_history.py snapshot_restore.py dashboard_snapshots.py context_readback.py context_handoff.py context_merge.py context_v5.sql owner_phone_policy.py sync_views.py owner_pairing.py accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \

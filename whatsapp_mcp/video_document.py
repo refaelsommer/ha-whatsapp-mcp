@@ -7,7 +7,6 @@ from transfer_progress import cancellation_result
 import http.client
 import json
 import re
-import time
 
 from chat_payloads import result
 from cloud_catalog import all_chats_binding, cross_account_call, requesting_only
@@ -17,44 +16,36 @@ import legacy_permissions
 from drive_jobs import MAX_UPLOAD_BYTES as MAX_BYTES
 
 CHUNK_BYTES = video_upload.BLOCK_BYTES
-TOOLS = {'begin': 'media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
+TOOLS = {'begin': 'approved_media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
          'status': 'media_status', 'cancel': 'media_cancel'}
-REQUIRED = drive_admin.REQUIRED | {'send_media'}
 FIELDS = {'begin': {'request_key', 'filename', 'size', 'sha256', 'caption', 'mime_type'},
           'chunk': {'offset', 'data_base64', 'sha256'}}
 
 
-def authorized(service, db, jid):
+def unavailable_reason(service, db, jid):
+    """Additional transport checks after ApprovedChatWrites verifies standing Write.
+
+    The named route supplies the bound recipient. The private coordinator
+    distinguishes these jobs from legacy recipient-list and Drive admissions.
+    """
     if (cross_account_call.get() or requesting_only.get() or all_chats_binding.get() is not None
-            or not REQUIRED <= service.endpoint.allowed_tools):
-        return False
+            or 'send_media' not in service.endpoint.allowed_tools):
+        return 'Staging requires the direct account and its send_media operation.'
+    for op in ('send_media', 'drive_begin'):
+        if legacy_permissions.blocked(db, service.ref, service.generation, op, 'recipient', jid):
+            return 'Document sending or staging was explicitly revoked for this chat.'
     worker = service.workers.running.get(service.ref)
-    if not worker or worker.process.poll() is not None or not getattr(worker, "media", None) or worker.media.poll() is not None:
-        return False
-    # The coordinator additionally enforces its own immutable recipient, quota and deadline.
-    now = time.time()
-    approved = set()
-    values = dict(recipient=jid, kind='document', path='', source_url='')
-    for grant in json.loads(service.profile['policy'])['grants']:
-        op = grant['tool']
-        if op not in REQUIRED or not legacy_permissions.current(grant, now):
-            continue
-        if op in ('drive_status', 'drive_commit'):
-            if grant.get('argument_scope') == 'all_arguments':
-                approved.add(op)
-            continue
-        constraints = grant.get('arguments', {})
-        if (grant.get('argument_scope') == 'constrained' and 'recipient' in constraints
-                and all(k in values and values[k] in allowed for k, allowed in constraints.items())
-                and not legacy_permissions.blocked(db, service.ref, service.generation, op, 'recipient', jid)):
-            approved.add(op)
-    return approved == REQUIRED
+    if not worker or worker.process.poll() is not None:
+        return 'The account worker is offline. Check the linked account status.'
+    if not getattr(worker, 'media', None) or worker.media.poll() is not None:
+        return 'The document coordinator is offline. Check account media service health.'
+    return None
 
 
 def write(service, db, binding, jid, fields):
-    if not authorized(service, db, jid):
-        return result(dict(error_code='VIDEO_DOCUMENT_UNAVAILABLE',
-                           reason='Check the direct account, current document and staging grants for this recipient and worker availability.'), True)
+    if reason := unavailable_reason(service, db, jid):
+        return result(dict(error_code='VIDEO_DOCUMENT_UNAVAILABLE', reason=reason,
+                           automatic_retry=False, next_step='Stop. Preserve the original job and reconcile any prior commit.'), True)
     args = dict(fields)
     stage = args.pop('stage', None)
     invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
@@ -94,6 +85,9 @@ def write(service, db, binding, jid, fields):
         return invalid
     if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > 2048):
         return invalid
+    if stage == 'begin' and not args['caption'].startswith(service.caption_prefix):
+        return result(dict(error_code='INVALID_DOCUMENT_METADATA', automatic_retry=False,
+                           reason='The staged caption must start with the account’s required prefix. Check the account tool description before sending.'), True)
     progress = getattr(service.workers, 'transfer_progress', None)
 
     def cancelled(job):

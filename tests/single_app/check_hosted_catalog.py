@@ -892,7 +892,7 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(submit(args)['structuredContent']['id'],'receipt')
         staged = dict(args, operation='send_media', arguments=dict(stage='begin', kind='document'))
         self.assertEqual(submit(staged)['structuredContent']['error_code'],'VIDEO_DOCUMENT_UNAVAILABLE')
-        with patch('video_document.authorized',return_value=True):
+        with patch('video_document.unavailable_reason',return_value=None):
             self.assertEqual(submit(staged)['structuredContent']['error_code'],'INVALID_VIDEO_STAGE')
         old_sdk = dict(IMAGE,path='',source_url='')
         self.assertEqual(self.invoke('person_a__send_media',recipient=CHAT[ref],**old_sdk)['id'],'receipt')

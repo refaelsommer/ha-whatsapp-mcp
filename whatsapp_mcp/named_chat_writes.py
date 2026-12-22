@@ -28,6 +28,7 @@ class ApprovedChatWrites:
         self.ref = endpoint.ref
         self.generation = generation
         self.profile = profile
+        self.caption_prefix = profile.get('media', {}).get('config', {}).get('policy', {}).get('caption_prefix', '')
         self.all_access = all_access
         self.chat_alias = chat_alias
         self.operations = TARGET_FIELDS.keys() & endpoint.allowed_tools

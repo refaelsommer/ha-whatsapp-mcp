@@ -75,7 +75,8 @@ def bind(endpoint, profile, approvals, workers=None):
     group_counts = active_chats.GroupCounts()
     can_rank = 'list_messages' in endpoint.allowed_tools
     dashboard_reactions = shared and can_rank
-    shared_tools = catalog.shared_schemas(endpoint.allowed_tools, write_service.operations) if shared else []
+    shared_tools = catalog.shared_schemas(endpoint.allowed_tools, write_service.operations,
+        caption_prefix=write_service.caption_prefix) if shared else []
     shared_names = frozenset(tool['name'] for tool in shared_tools)
 
     def shared_call(name, args, generation):

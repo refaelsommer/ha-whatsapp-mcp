@@ -21,6 +21,9 @@ on:
       - 'tests/test_ha_fetch_progress.py'
       - 'tests/test_media_service.py'
       - 'tests/test_media_rpc.py'
+      - 'tests/test_media_admission_rpc.py'
+      - 'candidates/media-bridge/**'
+      - 'candidates/media_*.py'
       - '.github/workflows/single-app.yml'
 permissions:
   contents: read
@@ -47,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Check SELF pairing grants against the pinned worker
-        run: python3 tests/integration/run_cloud_read.py --cloud-scope --reactions --test-pattern '^Test(InvocationNames|OwnerPhoneCatalog|WholeNoteReply|WholeMCPReply)$'
+        run: python3 tests/integration/run_cloud_read.py --cloud-scope --reactions --test-pattern '^Test(InvocationNames|OwnerPhoneCatalog|WholeNoteReply|WholeMCPReply|MediaAdmissionProviderPythonIntegration|StandingDocumentProvider)$'
   workers:
     runs-on: ubuntu-24.04
     steps:
@@ -119,6 +122,7 @@ jobs:
       - run: python3 tests/single_app/check_invocation_video.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_api_errors.py
+      - run: python3 -m unittest discover -s tests -p test_media_admission_rpc.py
       - run: python3 tests/single_app/check_video_document.py --full
       - run: python3 tests/single_app/check_audio_transfer.py --full-file
       - run: python3 tests/single_app/check_onboarding.py

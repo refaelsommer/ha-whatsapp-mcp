@@ -20,7 +20,7 @@ from runtime_config import (
 from runtime_lifecycle import stop_processes
 from worker_policy import provision
 from worker_signals import SignalPublisher
-from worker_media import launch as launch_media
+from worker_media import STANDING_MEDIA_KEY, launch as launch_media, standing_profile
 
 
 def _registry_busy(error):
@@ -75,6 +75,7 @@ class Workers:
         # never take this lock. A poll only tries account locks without waiting.
         self._inventory_lock = RLock()
         self.bound_routes = set()
+        self.standing_document_routes = set()
         self.publishers = {}
         self.source_handlers = {}
         self.member_providers = {}
@@ -145,9 +146,15 @@ class Workers:
         launcher = Path(__file__).resolve().with_name('worker_entry.py')
         media = None
         media_profile = self.profiles.get(ref, {}).get('media')
+        # Standing files use the approved-chat route, never a synthetic
+        # legacy recipient grant. Rotate the private key with both children.
+        if ref in self.standing_document_routes and env['WHATSAPP_MCP_READ_ONLY'] == 'false':
+            env[STANDING_MEDIA_KEY] = secrets.token_hex(32)
+            if media_profile is None:
+                media_profile = standing_profile(ref)
         if media_profile:
             slot = self.storage.parent / 'account-config' / ref
-            media = launch_media(slot, ref, uid, media_profile)
+            media = launch_media(slot, ref, uid, media_profile, standing_key=env.get(STANDING_MEDIA_KEY))
             env.update(HA_DOT_MEDIA_ENABLED='true', HA_DOT_MEDIA_ACCOUNT=ref, HA_DOT_MEDIA_PROTOCOL='v2',
                        HA_DOT_DRIVE_ENABLED='true' if 'drive' in media_profile else 'false')
         try:

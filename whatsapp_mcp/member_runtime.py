@@ -35,7 +35,7 @@ def configure_member_runtime(root, options, services, cloud):
     verifier_files = (root / 'grok-runtime.sha256', root / 'grok-self-trial.sha256')
     verifier_hashes = [path.read_text().strip() for path in verifier_files if path.exists()]
     bind_member_credentials(cloud, accounts, credentials, archive, reviewer,
-                            forbidden=forbidden, verifier_hashes=verifier_hashes)
+                            forbidden=forbidden, verifier_hashes=verifier_hashes, profiles=profiles)
     signals = {ref: profile.get('signal', {}) for ref, profile in profiles.items()}
     routes = configure(json.loads(options.get('member_wake_routes', '{}')), credentials,
                        [signal.get('webhook') for signal in signals.values()])
@@ -50,11 +50,11 @@ def configure_member_runtime(root, options, services, cloud):
     hosted = local_run = None
     if (root / 'grok-runtime.sha256').exists() and (options.get('member_grok_webhook_grant') or not dedicated_grok):
         # Hosted Grok judges answer scope; HA verifies the source and destination.
-        hosted = MemberResponder(accounts, 'grok', cloud.catalog, archive, lambda policy, source, text: True)
+        hosted = MemberResponder(accounts, 'grok', cloud.catalog, archive, lambda policy, source, text: True, profiles=profiles)
         shared['grok'] = {}
     elif key and model_name:
         model = GrokMember(key, model_name)
-        executor = MemberResponder(accounts, 'grok', cloud.catalog, archive, model.review)
+        executor = MemberResponder(accounts, 'grok', cloud.catalog, archive, model.review, profiles=profiles)
         local_run = partial(model.run, executor)
     return MemberRuntime(routes, shared, hosted, local_run, discovery_principals,
                          any(value is not None for value in (reviewer, hosted, local_run)))

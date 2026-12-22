@@ -73,6 +73,10 @@ jobs:
       - run: python3 tests/single_app/check_voice_parallel_service.py
       - run: python3 -m unittest discover -s tests/single_app -p check_booking_review.py
       - run: python3 tests/single_app/check_invocation_queue.py
+      - run: python3 tests/single_app/check_invocation_removal.py
+      - run: python3 tests/single_app/check_invocation_steer.py
+      - run: python3 tests/single_app/check_member_steer.py
+      - run: python3 tests/single_app/check_linked_reactions.py
       - run: python3 tests/single_app/check_owner_dispatch.py
       - run: python3 tests/single_app/check_owner_webhook.py
       - run: python3 tests/single_app/check_queue_messages.py

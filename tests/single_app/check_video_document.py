@@ -228,6 +228,37 @@ class Test(unittest.TestCase):
         self.assertEqual(len(handles),1)
         self.assertEqual(self.invoke('status',**handles[0])['state'],'verified')
 
+    def test_invocation_renewal(self):
+        from video_document_client import InvocationGuard
+        now = 1000
+        def renew():
+            return dict(content=[dict(type='text',text=json.dumps(dict(epoch=2,expires=now+300)))])
+        check = Mock(side_effect=renew)
+        guard = InvocationGuard(check,2,now+300,now+1800,clock=lambda:now)
+        guard.check('begin')
+        for i in range(15):
+            now += 40
+            guard.check('chunk')
+        self.assertEqual(check.call_count,6)
+        guard.check('commit')
+        self.assertEqual(check.call_count,7)
+        now += 301
+        with self.assertRaises(RuntimeError):
+            guard.check('status')
+        self.assertEqual(check.call_count,7)
+
+    def test_invocation_lost_before_commit(self):
+        from video_document_client import InvocationGuard
+        renew = Mock(side_effect=[dict(structuredContent=dict(epoch=2,expires=1300)),dict(isError=True)])
+        guard = InvocationGuard(renew,2,1200,2800,clock=lambda:1000)
+        def call(alias, operation, arguments):
+            return video.write(self.service,None,BINDING,JID,arguments)
+        with self.assertRaisesRegex(RuntimeError,'renewal unconfirmed'):
+            stage_document(call,'alias',io.BytesIO(b'fixture'),'fixture.dat','lease',
+                           checkpoint=lambda h:None,invocation=guard)
+        self.assertEqual(self.count,0)
+        self.assertEqual(self.service.workers.transfer_progress.rows()[0]['stage'],'receiving')
+
     def test_transfer(self):
         def call(alias,operation,arguments):
             self.assertEqual((alias,operation),('alias','send_media'))

@@ -1,5 +1,17 @@
 # Manage invocation names and reactions
 
+## Stop or continue
+
+Version 0.0.278 supports owners and authorized members. Use the same account, chat and sender as the original request.
+
+**Stop.** Remove your invocation reaction from the exact target. If you invoked by name, remove your own 👀 or 🤔 from that message. A member cannot remove the linked account’s reaction. They can add their own 👀 or 🤔 on their original message and then remove it. Adding the status marker alone does not start another run.
+
+Only explicit live removal of a previously observed marker counts. Replacements, historical reactions and someone else’s removal cannot stop the request. Ordering must be unambiguous. Marker memory is bounded to 30 minutes and clears on worker restart. The server checks the account generation, exact target and active request, and for members also the participant and current grant revisions. A cancelled preparation loses its authority to finish, including a queued reply still awaiting final dispatch. A model already running may take time to stop. Dispatches already claimed and external actions already performed cannot be recalled. Stop on a closed request. Never retry the send or start it again.
+
+**Continue.** Send a new text starting with your configured invocation name, followed by `הסט` or `steer` and the additional instruction. For example, `רובי, הסט תכלול גם את יום שני` or `Rubi steer include Monday too`. This is an ordered follow-up. The original reply can arrive first. Neither edits nor a reaction turn a previous message into a steer command.
+
+Direct owner `invocation_start` returns an optional `steer` object for a recognized command. Use `state=linked`, `instruction`, `previous_event_ref` and `previous_source_text` only with the original current fence. The prior owner text must be verified in permitted managed context with a matching final receipt in the same chat within 30 minutes. Member continuations use only the existing member rules and bounded member source path with matching identity, grant and policy. Never use owner history for a member. Keep the earlier text as context, apply the new instruction under current policy and never repeat a prior action or treat earlier text as fresh approval. With `no_context` or missing proof, ask which request to continue. Never choose a different chat or search for a replacement.
+
 ## Name boundaries
 
 From 0.0.270, configured names and phrases match literally, ignoring case, anywhere in the message. The name must stand alone on both sides. Adjacent Unicode letters, numbers, combining marks and connector punctuation such as underscores keep it inside a word. Spaces, line breaks, commas and parentheses separate it.

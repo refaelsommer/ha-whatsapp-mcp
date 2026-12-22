@@ -1056,7 +1056,15 @@ class Handoff(unittest.TestCase):
                 receiver.recv(256)
                 followup = receiver.reference_for([('INVOKE:'+chat).encode()])
                 self.assertNotEqual(followup,event)
-                fresh = rpc('invocation_start',dict(event_ref=followup,epoch=0,language='en'))
+                with patch('scoped_invocation.archive_client.query',return_value=dict(
+                        verified=True,later_message=False,source_text='Example הסט גם אתמול')):
+                    fresh = rpc('invocation_start',dict(event_ref=followup,epoch=0,language='en'))
+                self.assertEqual(fresh['source_text'],'Example הסט גם אתמול')
+                if delivery=='queued':
+                    self.assertEqual(fresh['steer'],dict(state='linked',instruction='גם אתמול',
+                                    previous_event_ref=event,previous_source_text='what did I write?'))
+                else:
+                    self.assertEqual(fresh['steer']['state'],'no_context')
                 turns = fresh['owner_context']['turns']
                 if delivery=='direct':
                     self.assertIn('context_db_search',fresh['owner_context']['history_hint'])

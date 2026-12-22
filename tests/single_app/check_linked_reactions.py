@@ -52,8 +52,7 @@ class LinkedReactions(unittest.TestCase):
             endpoints.append(bind(endpoint, profile, approvals, library, self.handlers))
         self.catalog = CloudCatalog(endpoints)
         for mock in (patch('scoped_invocation.archive_client.query', side_effect=self.verify),
-                     patch('invocation_provider.READY_REACTION_GAP_SECONDS', 0),
-                     patch('invocation_session.READY_REACTION_GAP_SECONDS', 0, create=True)):
+                     patch('invocation_timing.READY_REACTION_GAP_SECONDS', 0)):
             mock.start()
             self.addCleanup(mock.stop)
 

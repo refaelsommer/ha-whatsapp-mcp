@@ -6,16 +6,20 @@ from member_contract import EVENT_REF_BYTES
 from invocation_timing import INVOCATION_WINDOW_SECONDS, MEMBER_FEEDBACK_WAIT_SECONDS
 
 
-def admit(db, account, generation, chat, actor, message, kind, stamp, source_seconds, *, feedback):
+def current_grant(db, account, generation, chat, actor, source_seconds):
     if not chat.endswith('@g.us') and actor != chat:
         return None
-    grant = db.execute("""SELECT p.id,t.revision,coalesce(r.revision,0)
+    return db.execute("""SELECT p.id,t.revision,coalesce(r.revision,0)
         FROM invocation_participants p JOIN accounts a ON a.request_key=p.generation
         JOIN invocation_topics t ON t.generation=p.generation AND t.chat=p.chat
         LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
         WHERE p.generation=? AND a.ref=? AND p.chat=? AND p.participant=? AND p.created_at<=?
         AND a.ref NOT IN (SELECT ref FROM deleting)""",
         (generation, account, chat, actor, source_seconds)).fetchone()
+
+
+def admit(db, account, generation, chat, actor, message, kind, stamp, source_seconds, *, feedback):
+    grant = current_grant(db, account, generation, chat, actor, source_seconds)
     if not grant:
         return None
     db.execute("DELETE FROM member_invocations WHERE expires<=unixepoch() AND state='pending'")

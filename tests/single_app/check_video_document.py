@@ -1,5 +1,8 @@
 """Synthetic end-to-end staging through the real private socket and a receipt stub."""
 import hashlib
+import base64
+import threading
+import http.client
 import json
 from pathlib import Path
 import sys
@@ -10,6 +13,8 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/x) for x in ('whatsapp_mcp', 'clients', 'candidates')]
+import video_upload
+from cloud_listener import CloudServer, Handler
 import drive_admin
 import video_document as video
 from media_admission import MediaAdmissionPolicy
@@ -62,7 +67,7 @@ class Test(unittest.TestCase):
         self.service.profile = dict(token='test',policy=json.dumps(dict(grants=grants)))
         import socket
         connect = socket.socket.connect
-        self.enterContext(patch.object(socket.socket,'connect',lambda s, addr: connect(s,str(root/'rpc.sock'))))
+        self.enterContext(patch.object(socket.socket,'connect',lambda s, addr: connect(s,str(root/'rpc.sock') if s.family == socket.AF_UNIX else addr)))
         self.revoked = self.enterContext(patch('legacy_permissions.blocked',return_value=False))
 
     def invoke(self, stage, **args):
@@ -84,6 +89,62 @@ class Test(unittest.TestCase):
         self.revoked.return_value = False
         self.assertEqual(self.invoke('cancel',**handle)['state'],'cancelled')
         self.assertEqual(self.count,0)
+
+    def test_page_atomic_validation(self):
+        data = b'x' * (video.CHUNK_BYTES + 7)
+        digest = hashlib.sha256(data).hexdigest()
+        initial = self.invoke('begin', request_key='test', filename='v.mp4', mime_type='video/mp4',
+                              size=len(data), sha256=digest, caption='')
+        handle = dict(job=initial['job'], proof=initial['proof'])
+        args = dict(offset=0, data_base64=base64.b64encode(data).decode(), sha256=digest, **handle)
+        for bad in [dict(offset=1), dict(sha256='f'*64), dict(data_base64='!!!!'),dict(proof='invalid')]:
+            self.assertIn('error_code',self.invoke('chunk',**(args | bad)))
+            self.assertEqual(self.manager.payloads.status('person-a',initial['job'])['received'],0)
+        self.assertEqual(self.invoke('chunk',**args)['received'],len(data))
+        self.assertEqual(self.invoke('cancel',**handle)['state'],'cancelled')
+        self.assertEqual(self.count,0)
+
+    def test_large_http(self):
+        from named_chats import video_upload as protocol
+        key = 't'*48
+        catalog = Mock()
+        catalog.call_tool.side_effect = lambda name,args: protocol.probe(args)
+        with CloudServer(0,key,catalog) as server, patch.object(Handler,'trace'):
+            thread = threading.Thread(target=server.serve_forever,args=(.01,))
+            thread.start()
+            try:
+                def call(body):
+                    conn = http.client.HTTPConnection(*server.server_address)
+                    try:
+                        conn.request('POST','/mcp',body,{'Content-Type':'application/json','Authorization':'Bearer '+key})
+                        res = conn.getresponse()
+                        return res.status,res.read()
+                    finally:
+                        conn.close()
+                def envelope(size):
+                    data = bytes(size)
+                    fields = dict(kind='document',stage='probe',data_base64=base64.b64encode(data).decode(),
+                                  sha256=hashlib.sha256(data).hexdigest())
+                    params = dict(name='person_a__write_approved_chat',arguments=dict(alias=protocol.PROBE_ALIAS,
+                                  operation='send_media',arguments=fields))
+                    return json.dumps(dict(id=1,jsonrpc='2.0',method='tools/call',params=params)).encode()
+                body = envelope(1024**2)
+                for invalid in (body.replace(b'probe',b'commit'),body.replace(b'person_a__',b'person_a_on_person_b__'),
+                                body.replace(b'send_media',b'send_message'),body.replace(b'data_base64',b'text'),
+                                body.replace(b'"stage":',b'"stage":"commit","stage":')):
+                    self.assertEqual(call(invalid)[0],413)
+                catalog.call_tool.assert_not_called()
+                for size in (1024**2, 2*1024**2, 5*1024**2, 10*1024**2):
+                    status, raw = call(envelope(size))
+                    self.assertEqual(status,200)
+                    value = json.loads(raw)['result']['structuredContent']
+                    self.assertEqual(value,dict(state='probe_only',bytes=size,sha256=hashlib.sha256(bytes(size)).hexdigest()))
+                status, raw = call(envelope(protocol.PAGE_BYTES+1))
+                self.assertTrue(status==413 or json.loads(raw)['result']['isError'])
+                self.assertEqual(self.count,0)
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_transfer(self):
         def call(alias,operation,arguments):

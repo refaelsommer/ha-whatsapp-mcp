@@ -8,6 +8,11 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-22 — Installed [0.0.273](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/19) after [all five checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51041861804). The merged add-on tree matched the tested tree. Verified idle queue before and after, unchanged settings and started version. Shared agents-md r36 read back exactly.
+- [x] The original authorized Person A sender confirmed a single [original MP4 document](message-fidelity.md#original-mp4-through-800-mib) with nine chunks, one commit, succeeded status, matching size, SHA-256 and receipt. No additional test sends. Person B live acceptance waived. Both account routes passed synthetic staging. The 120 and 800 MiB upload checks used a simulated provider, and the 800 MiB download used 160 synthetic HTTP pages.
+- [ ] Grok acknowledged deployment. Dot confirmed restored read access and stale hosted media discovery. Separate private responder readbacks pending.
+- [ ] Original downloads on hosted clients require actual video_output discovery. Google Drive staging separately requires renewed authorization on the affected account. Direct staged MP4 transfer works without it.
+
 - [x] 2026-12-22 — Installed [0.0.272](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/18) after [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51015104847). Merge `2d27e412` and tested commit `1cf77b41` share app tree `5f0e123b`. Confirmed startup, unchanged options and idle queue. [Reply threads](history-search.md#reply-threads) use the existing search endpoint. Isolated tests covered both account prefixes, cycles, missing parents and a 10,001-message chain.
 - [x] Live Person A SQL reply filtering confirmed a known direct link. Grok reported native pin readback and verified the backup copies. MCP revisions r110/r30/r23 matched the staged hashes. Responder instructions grew from 75,256 to 75,302 bytes and hot rules from 30,241 to 30,287. The r110 backup is 262,141 bytes with only 3 bytes free.
 - [x] After reconnecting, Grok discovered both `thread_id` and `reply_to`. One live Person A `search_history` call from a child returned the parent, child and sibling with both quote links verified and no continuation. Only IDs were requested.

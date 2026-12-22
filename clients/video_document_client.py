@@ -1,14 +1,21 @@
 """Bounded original document sender. Inject an authorized account's write_approved_chat."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
+import re
 import hashlib
 import json
 import time
 
 LIMIT = 2_000_000_000
 CHUNK = 256 * 1024
+MAX_WINDOW = 3
 MAX_PAGE = 5 * 1024 * 1024
-RENEW_INTERVAL = 120
 FINISH_RESERVE = 30
+
+
+def _cancelled(page):
+    return (page.get('state') == 'cancelled' and page.get('reason_code') in ('cancelled_by_user','cancelled_by_bot')
+            and page.get('automatic_retry') is False)
 
 
 class InvocationGuard:
@@ -20,28 +27,26 @@ class InvocationGuard:
         self.expires = lease_expires
         self.deadline = source_deadline
         self.clock = clock
-        self.next_check = 0
 
     def check(self, stage):
         now = self.clock()
         if now >= self.expires or now + FINISH_RESERVE >= self.deadline:
             raise RuntimeError('Invocation deadline reached. Stop without retry.')
-        if stage in ('begin', 'commit') or now >= self.next_check:
-            reply = self.renew()
-            info = reply.get('structuredContent')
-            if reply.get('content'):
-                text = json.loads(reply['content'][0]['text'])
-                if info is not None and info != text:
-                    raise RuntimeError('Conflicting lease receipts. Stop without retry.')
-                info = text
-            expires = info.get('expires') if isinstance(info,dict) else None
-            if (reply.get('isError') or type(expires) is not int or type(info.get('epoch')) is not int
-                    or info['epoch'] != self.epoch or expires <= self.clock() + FINISH_RESERVE
-                    or self.clock() + FINISH_RESERVE >= self.deadline):
-                raise RuntimeError('Invocation renewal unconfirmed. Stop without retry.')
-            self.expires = expires
-            self.next_check = min(now + RENEW_INTERVAL, expires - FINISH_RESERVE)
-
+        # A cached expiry is not proof of current ownership after a reaction
+        # removal. Check the exact original lease before each bounded operation.
+        reply = self.renew()
+        info = reply.get('structuredContent')
+        if reply.get('content'):
+            text = json.loads(reply['content'][0]['text'])
+            if info is not None and info != text:
+                raise RuntimeError('Conflicting lease receipts. Stop without retry.')
+            info = text
+        expires = info.get('expires') if isinstance(info,dict) else None
+        if (reply.get('isError') or type(expires) is not int or type(info.get('epoch')) is not int
+                or info['epoch'] != self.epoch or expires <= self.clock() + FINISH_RESERVE
+                or self.clock() + FINISH_RESERVE >= self.deadline):
+            raise RuntimeError('Invocation renewal unconfirmed. Stop without retry.')
+        self.expires = expires
 
 
 def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE, status_seconds=120, invocation=None):
@@ -77,6 +82,8 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     source.seek(0)
     initial = step('begin', filename=filename, request_key=request_key, size=size, sha256=sha,
                    mime_type=mime_type, caption=caption)
+    if _cancelled(initial):
+        return initial
     handle = dict(job=initial['job'], proof=initial['proof'])
     checkpoint(handle.copy())
     if (initial['state'] != 'receiving' or initial['size'] != size or initial['sha256'] != sha
@@ -90,6 +97,8 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
             raise ValueError('Source changed')
         page = step('chunk', **handle, offset=offset, sha256=hashlib.sha256(data).hexdigest(),
                     data_base64=base64.b64encode(data).decode('ascii'))
+        if _cancelled(page):
+            return page
         offset += len(data)
         if page['received'] != offset or page['size'] != size:
             raise RuntimeError('Unconfirmed chunk offset')
@@ -98,6 +107,8 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     result = step('commit', **handle)
     deadline = time.monotonic() + status_seconds
     while True:
+        if _cancelled(result):
+            return result
         if result['job'] != handle['job'] or result['size'] != size or result['sha256'] != sha:
             raise RuntimeError('Job mismatch')
         if result['state'] == 'succeeded' and result.get('receipt'):
@@ -114,56 +125,92 @@ def stage_document(call, alias, source, filename, request_key, caption='', *, ch
     raise RuntimeError('Delivery unconfirmed. Inspect same job status only.')
 
 
-def download_document(call, alias, message_id, *, client_limit=MAX_PAGE):
-    """Return a private seekable temporary file only after full verification. Caller closes it."""
+def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False, transfer_key=None):
+    """Return a private seekable temporary file only after full verification. Caller closes it. User cancellation returns the terminal result dict."""
     import tempfile
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
         raise ValueError('Choose a download page size through 5 MiB')
+    if type(parallel) is not bool:
+        raise ValueError('Choose a supported download mode')
+    if transfer_key is not None and (not isinstance(transfer_key,str) or not re.fullmatch('[0-9a-f]{64}',transfer_key)):
+        raise ValueError('Use a private random 32-byte hex key')
+    window_id = None
+
+    def fetch(start):
+        options = dict(parallel=True) if parallel else {}
+        if transfer_key is not None:
+            options['transfer_key'] = transfer_key
+        if start and parallel:
+            options['window_id'] = window_id
+        return call(alias=alias, message_id=message_id, file_output='original',
+                    byte_offset=start, byte_limit=client_limit, **options)
+
     output = tempfile.TemporaryFile()
     try:
         digest = hashlib.sha256()
         offset = 0
         identity = None
         deadline = time.monotonic() + 20 * 60
-        while True:
-            reply = call(alias=alias, message_id=message_id, file_output='original',
-                         byte_offset=offset, byte_limit=client_limit)
-            page = reply['structuredContent']
-            if reply.get('isError'):
-                raise RuntimeError('Document download denied or unavailable')
-            if page.get('error_code') == 'AUDIO_PREPARING' and page.get('state') == 'processing':
-                delay = page['retry_after_seconds']
-                if offset or type(delay) is not int or not 1 <= delay <= 30 or time.monotonic() + delay >= deadline:
-                    raise RuntimeError('Invalid or expired preparation')
-                time.sleep(delay)
-                continue
-            if 'error_code' in page:
-                raise RuntimeError('Document download stopped')
-            size = page['bytes']
-            current = (size, page['mime_type'], page['sha256'])
-            if (type(size) is not int or not 1 <= size <= LIMIT or page['source_kind'] != 'file'
-                    or identity is not None and identity != current
-                    or type(page['byte_offset']) is not int or page['byte_offset'] != offset
-                    or len(page['base64']) > 4*((client_limit+2)//3)):
-                raise ValueError('Invalid or changed file metadata')
-            identity = current
-            data = base64.b64decode(page['base64'], validate=True)
-            end = offset + len(data)
-            if (not 0 < len(data) <= client_limit or end > size or type(page['byte_count']) is not int
-                    or len(data) != page['byte_count'] or hashlib.sha256(data).hexdigest() != page['chunk_sha256']
-                    or page['complete'] is not (end == size)
-                    or (end == size and 'next_byte_offset' in page)
-                    or (end < size and (type(page.get('next_byte_offset')) is not int or page['next_byte_offset'] != end))):
-                raise ValueError('Invalid document page')
-            if output.write(data) != len(data):
-                raise OSError('Incomplete file write')
-            digest.update(data)
-            offset = end
-            if end == size:
-                if digest.hexdigest() != page['sha256']:
-                    raise ValueError('Document digest mismatch')
-                output.seek(0)
-                return output
+        # One guarded batch at a time. Never schedule across a verification boundary.
+        with ThreadPoolExecutor(max_workers=MAX_WINDOW) as pool:
+            pending = []
+            while True:
+                if not pending:
+                    if invocation is not None:
+                        invocation.check('read')
+                    if parallel and offset:
+                        stop = min(identity[0], offset + MAX_WINDOW * client_limit)
+                        pending = [pool.submit(fetch, pos) for pos in range(offset, stop, client_limit)]
+                reply = pending.pop(0).result() if pending else fetch(offset)
+                page = reply['structuredContent']
+                if reply.get('isError'):
+                    raise RuntimeError('Document download denied or unavailable')
+                if _cancelled(page):
+                    output.close()
+                    return page
+                if page.get('error_code') == 'AUDIO_PREPARING' and page.get('state') == 'processing':
+                    delay = page['retry_after_seconds']
+                    if offset or type(delay) is not int or not 1 <= delay <= 30 or time.monotonic() + delay >= deadline:
+                        raise RuntimeError('Invalid or expired preparation')
+                    time.sleep(delay)
+                    continue
+                if 'error_code' in page:
+                    raise RuntimeError('Document download stopped')
+                size = page['bytes']
+                if parallel:
+                    token = page.get('window_id')
+                    if (not isinstance(token, str) or not re.fullmatch('[a-f0-9]{32}', token)
+                            or window_id is not None and token != window_id
+                            or type(page.get('window_pages')) is not int or page['window_pages'] != MAX_WINDOW):
+                        raise ValueError('Missing or changed download window')
+                    window_id = token
+                current = (size, page['mime_type'], page['sha256'])
+                if (type(size) is not int or not 1 <= size <= LIMIT or page['source_kind'] != 'file'
+                        or identity is not None and identity != current
+                        or type(page['byte_offset']) is not int or page['byte_offset'] != offset
+                        or len(page['base64']) > 4*((client_limit+2)//3)):
+                    raise ValueError('Invalid or changed file metadata')
+                identity = current
+                data = base64.b64decode(page['base64'], validate=True)
+                end = offset + len(data)
+                if (not 0 < len(data) <= client_limit or end > size or type(page['byte_count']) is not int
+                        or parallel and len(data) != min(client_limit, size-offset)
+                        or len(data) != page['byte_count'] or hashlib.sha256(data).hexdigest() != page['chunk_sha256']
+                        or page['complete'] is not (end == size)
+                        or (end == size and 'next_byte_offset' in page)
+                        or (end < size and (type(page.get('next_byte_offset')) is not int or page['next_byte_offset'] != end))):
+                    raise ValueError('Invalid document page')
+                if output.write(data) != len(data):
+                    raise OSError('Incomplete file write')
+                digest.update(data)
+                offset = end
+                if end == size:
+                    if digest.hexdigest() != page['sha256']:
+                        raise ValueError('Document digest mismatch')
+                    if invocation is not None:
+                        invocation.check('release')
+                    output.seek(0)
+                    return output
     except BaseException:
         output.close()
         raise

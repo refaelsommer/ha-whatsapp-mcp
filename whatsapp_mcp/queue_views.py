@@ -26,7 +26,7 @@ def _transfer_timing(row, tr):
             f'{estimate}</div>')
 
 
-def _transfer(row, tr):
+def _transfer(row, tr, token):
     direction = escape(tr('dashboard.transfer.' + row['direction']))
     account = escape(row['account'])
     stage = row['stage']
@@ -41,16 +41,24 @@ def _transfer(row, tr):
         attributes = f' max="{total}" value="{current}"'
     bar = (f'<progress aria-label="{direction} · {account} · {status}"{attributes}></progress>'
            if total or stage in ('preparing', 'reading', 'receiving', 'dispatching') else '')
+    control = ''
+    if token and row.get('cancel_id') and stage in ('receiving', 'preparing', 'reading'):
+        popup = 'stop-' + row['cancel_id']
+        button = _confirmation(popup, popup+'-title', tr('dashboard.transfer.cancel_'+row['direction']),
+            row['account'], tr('dashboard.transfer.warning'), 'cancel-transfer',
+            dict(token=token, transfer=row['cancel_id'], confirm='yes'), tr, danger=True,
+            dismiss=tr('dashboard.transfer.keep'), warning=tr('dashboard.transfer.unconfirmed_cancel'))
+        control = f'<div class="transfer-actions">{button}</div>'
     return (f'<li data-stage="{escape(stage)}">'
             f'<div><strong>{direction} · <bdi>{account}</bdi></strong>{percent}</div>{bar}'
             f'<div class="transfer-details"><span>{status}</span><bdi dir="ltr">{size}</bdi></div>'
-            f'{_transfer_timing(row, tr)}</li>')
+            f'{_transfer_timing(row, tr)}{control}</li>')
 
 
-def transfer_list(rows, tr):
+def transfer_list(rows, tr, token=None):
     if not rows:
         return ''
-    items = ''.join(_transfer(row, tr) for row in rows)
+    items = ''.join(_transfer(row, tr, token) for row in rows)
     return (f'<section class="queue-transfers" aria-labelledby="transfer-heading">'
             f'<h2 id="transfer-heading">{escape(tr("dashboard.transfer.title"))}</h2>'
             f'<ul>{items}</ul></section>')
@@ -93,14 +101,15 @@ def queue_messages(page, tr):
     return f'<div class="queue-message-page" data-through="{page.through}" data-next="{after}">{body}</div>'
 
 
-def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False):
+def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False, dismiss=None, warning=None):
+    note = f'<p role="alert" hidden>{escape(warning)}</p>' if warning else ''
     style = 'danger' if danger else ''
     return (popover_button(popup, label, style) +
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{heading}">'
             f'<h2 id="{heading}">{label} · <bdi>{escape(chat)}</bdi>?</h2><p>{explanation}</p>'
             f'<form class="actions" action="{action}" method="post">{hidden_inputs(fields)}'
-            f'{dismiss_button(popup, tr("dashboard.cancel"))} '
-            f'{submit_button(label, style)}</form></div>')
+            f'{dismiss_button(popup, dismiss or tr("dashboard.cancel"))} '
+            f'{submit_button(label, style)}</form>{note}</div>')
 
 
 def queue_list(cards, token, tr):

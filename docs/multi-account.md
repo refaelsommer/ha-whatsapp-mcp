@@ -2,12 +2,17 @@
 
 ## Mobile accounts
 
+See [bot and dashboard cancellation](message-fidelity.md#bot-cancellation) for transfer lifetimes and terminal results.
+
 At viewport widths up to 600 CSS pixels, open **Settings** with the gear. The toolbar highlights the default responder. **Queues** shows active queue and message counts, and the bell opens pending approvals. Search by account name, reference or status. Tap anywhere on an account row to open its details. The initial is decorative. Use the account reference to distinguish similar names. Wider screens retain **View account**.
 
 For an offline layout check, run `node tests/single_app/check_accounts_browser.mjs` with Playwright, then repeat with `WEBKIT=1`. Set `PYTHON` to the project interpreter and optionally set `SCREENSHOTS` to an output directory. The fixture uses fictional accounts and intercepts all requests.
 
 ## Release history
 
+- [x] 2026-12-22 — 0.0.279 [native tests and 2 GB storage](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51111232427) passed on both architectures. Verified anonymous pulls and provenance for both account [0.1.62 images](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51113688428). Discarded the incomplete 0.1.61 build. Tested English and Hebrew queue controls in Chromium and WebKit at 360, 430 and 1280 px. Stopped and completed transfers released their payloads in synthetic tests.
+
+- [x] Local follow-up only — Tested omitted reaction text, transfer lease loss and [three-page reads](message-fidelity.md#parallel-original-downloads) on synthetic data. A 1,800,000,000-byte loopback transfer with 50 ms simulated delay per call took 40.85 s sequentially and 28.70 s in batches, with matching SHA-256. No deployment or hosted performance evidence.
 - [x] 2026-12-22 — [Stop and steer](invocation-triggers.md#stop-or-continue) candidate 0.0.278. The 13 local suites passed 201 synthetic tests including exact owner and member scope, dispatch races, Hebrew and English, receipt checks, responder handoff and early upload lease renewal.
 - [x] 2026-12-22 — Installed [0.0.278](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/25) after approval and idle transfer and invocation checks. The [tested](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51099758467) and merged app trees matched. [Native validation](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51093942463) and [candidate publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51096190272) passed. Verified the image index and both architecture digests. Home Assistant started with unchanged options. All three accounts were discoverable after the connector recovered. Queue timing styles verified live. Synthetic transfer rates and estimates passed in Chromium and WebKit in both languages at 360, 430 and 1280 px.
 - [x] Shared instructions r40 verified (71,490 → 72,185 bytes, 71.490 → 72.185 KB). Local guidance 14,490 → 14,495 bytes (14.490 → 14.495 KB). Paused Dot r109 verified (78,854 → 80,167 bytes, 78.854 → 80.167 KB). Default assignment unchanged. Personal Dot stays outside member execution. Its hosted catalog does not explicitly describe linked steer output or original file download.
@@ -132,12 +137,16 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## File transfers
 
+**0.0.279 dashboard cancellation.** On an active upload or download choose **Cancel upload** or **Cancel download**, review the direction and account, then confirm or select **Keep transferring**. Confirmation targets one transfer on the same linked account. It does not clear the chat queue or cancel unrelated work. Expired, replaced or already dispatched jobs cannot be stopped by an old dialog. If the result is unconfirmed, check status before taking any other action.
+
+Uploads can be cancelled while receiving through the existing coordinator. WhatsApp dispatch cannot be recalled. For downloads the reader closes the current transfer and releases the temporary file as work unwinds. An in-flight worker read or conversion can finish. The same source and mode return the cancellation for the 120-second idle interval to prevent an immediate restart. The dashboard retains recent results for one minute. The client receives [the terminal user cancellation](message-fidelity.md#dashboard-cancellation) in its current or next authorized call.
+
 Open **Queues** during a staged document upload or paged approved attachment download. The panel appears automatically, refreshes every three seconds while visible and pauses during queue review. Each row shows the linked account, direction, stage and measured bytes. With no known total the bar is indeterminate.
 
 From 0.0.278 each moving transfer shows recent speed and, when total size is known, approximate time left (HH:MM:SS). The estimate uses measured byte increases over roughly 30 seconds, including pauses. It appears after at least a second of observations and disappears after 30 seconds without progress. Each download stage starts a new estimate. Estimates cover the current byte transfer only and exclude WhatsApp dispatch and receipt time.
 
 * Upload measures bytes accepted by MCP. At 100%, **Sending to WhatsApp** still needs a receipt. A successful receipt confirms provider acceptance only.
-* Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized pages through the highest released offset. Complete means MCP released the last page. The client must still check the whole-file hash.
+* Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized bytes. For parallel reads completion requires all pages, even when the last page arrived first. The client must still check the whole-file hash.
 * These counters cover the direct staged writer and paged media reader. They do not measure Google Drive, inline previews, recognition or recipient activity. The dashboard never fetches media or submits a transfer.
 
 Progress lives in memory only. It clears on restart. Up to 64 active observations expire after 15 minutes without change. Up to 12 recent outcomes remain for one minute. Names of files, recipients, message IDs and proofs stay out of the panel. Absence is never proof of delivery or failure.

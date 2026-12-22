@@ -43,6 +43,16 @@ def post(server, method, params, token='synthetic'):
 
 
 class ToolErrors(unittest.TestCase):
+    def test_finish_stop_reasons(self):
+        from tool_failures import classify
+        for name in ('person_a__invocation_finish','person_b__invocation_finish'):
+            for reason in ('Invocation closed. Stop without retry.', 'Invocation delivery unavailable',
+                           'Stale finish reservation or checkpoint', 'Expired or stale executor'):
+                details = classify(name,ValueError(reason))['structuredContent']
+                self.assertEqual(details['reason'],reason)
+                self.assertFalse(details['automatic_retry'])
+            self.assertNotIn('private-message',str(classify(name,ValueError('private-message'))))
+
     def test_invalid_result_does_not_drop_connection(self):
         from unittest.mock import Mock
         catalog = Mock()

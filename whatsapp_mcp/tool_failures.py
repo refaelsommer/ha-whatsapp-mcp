@@ -10,6 +10,17 @@ FINISH_VALIDATION_ERRORS = frozenset({
     'Use checkpoint_revision returned by invocation_start',
     'Expected AI-identified final response',
     'Choose one final response or cancellation',
+    'Queued finish requires a text reply and configured worker',
+    'Extended reply requires a synchronous Dot note',
+    'Missing whole note recognition receipt', 'Missing voice window',
+})
+
+FINISH_STOPS = frozenset({
+    'Invocation closed. Stop without retry.', 'Invocation delivery unavailable',
+    'Stale finish reservation or checkpoint', 'Invocation cannot be cancelled without reconciliation',
+    'Finish job already exists', 'Completed action is immutable', 'Active requesting account required',
+    'Invocation delivery already recorded', 'Invalid acknowledgment receipt',
+    'This route requires an AI-identified quoted reply',
 })
 
 START_ERRORS = frozenset({
@@ -47,13 +58,13 @@ def outcome(value, failed):
     return dict(isError=failed, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
 
 
-def failure(code, reason, **fields):
+def failure(code, reason, *, next_step=None, **fields):
     advice = {
         'INVALID_ARGUMENT': 'Check the named fields against the current tool schema.',
         'FINISH_INPUT_INVALID': 'Check the original invocation and its checkpoint. Do not start another invocation.',
         'AUTOMATION_STANDBY': 'Stop and preserve the existing checkpoint.',
     }
-    return outcome(dict(error_code=code, reason=reason, next_step=advice.get(code,
+    return outcome(dict(error_code=code, reason=reason, next_step=next_step or advice.get(code,
                         'Stop and preserve state. Reconcile any uncertain write before retrying.'), **fields), True)
 
 
@@ -67,8 +78,18 @@ def classify(operation, exc):
                                 reason='No matching automation in the current library view.'), False)
         if operation.endswith('__invocation_finish') and reason in FINISH_VALIDATION_ERRORS:
             return failure('FINISH_INPUT_INVALID', reason)
+        if operation.endswith('__invocation_finish') and reason in FINISH_STOPS:
+            return failure('FINISH_RECONCILIATION_REQUIRED', reason, automatic_retry=False,
+                           next_step='Stop. Reconcile the exact action and receipt. Never repeat the reply or claim a new lease.')
+        if reason == 'Expired or stale executor' and (operation.endswith('__invocation_finish') or operation == 'automation_lease'):
+            return failure('REQUEST_DENIED', reason, automatic_retry=False,
+                           next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action.')
         if reason in SAFE_REASONS:
             return failure('REQUEST_DENIED', reason)
+        if operation.endswith('__invocation_finish'):
+            return failure('SCOPE_OR_INPUT_REJECTED',
+                           'Finish rejected. Verify the exact account, chat, source message, executor, epoch and lane checkpoint from the original start.',
+                           automatic_retry=False, next_step='Reconcile the original dispatch before any further action. Do not send a second reply.')
         if operation.endswith('__list_messages'):
             return failure('SCOPE_OR_INPUT_REJECTED',
                            'Message read rejected. Check the exact chat, current read scope and list_messages fields.')

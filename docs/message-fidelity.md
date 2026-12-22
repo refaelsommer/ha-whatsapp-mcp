@@ -31,6 +31,41 @@ To verify a client's transport **before** a real upload on a confirmed .274 serv
 
 Run `python3 tests/single_app/benchmark_video_upload.py` on a test machine. For one 120 MiB deterministic payload, three orders, authenticated loopback HTTP, isolated Grok catalog, real coordinator and simulated receipt, the median chunk times were 5.232 s (256 KiB), 3.854 s (1 MiB), 3.637 s (2 MiB), 3.412 s (5 MiB), 3.382 s (10 MiB). All 15 cases matched the whole SHA-256 and one simulated receipt. Excludes setup, commit and provider time. Hosted synthetic checks on .274 changed the choice. At 1, 2 and 5 MiB all three checks at each size returned the exact digest, with median round trips of 3.436 s, 3.648 s and 5.836 s respectively. Both 10 MiB requests returned UNAVAILABLE. The original .274 upload size is superseded. These timings cover synthetic zero-byte payloads over the hosted connector, excluding disk staging and WhatsApp delivery. Do not infer a universal proxy limit from the failures.
 
+## Bot cancellation
+
+From 0.0.279, discover the account-qualified tool and verify the original caller, current permission and exact job before acting on an authorized stop. Keep the same account, generation, alias and invocation fence. Never log keys, proofs or partial data.
+
+**Upload.** Before dispatch, call the same `write_approved_chat` once with the job and proof from begin.
+
+```json
+{"alias":"APPROVED_ALIAS","operation":"send_media","arguments":{"kind":"document","stage":"cancel","job":"ORIGINAL_JOB","proof":"ORIGINAL_PROOF"}}
+```
+
+**Download.** For paged bytes generate a fresh cryptographically random 32-byte key encoded as 64 lowercase hex digits. Include `transfer_key` from page zero on every read and poll, including parallel batches. Use the same executor and `get_approved_chat_media` to cancel. Replace the placeholders. Omit all output, window and paging fields on cancellation.
+
+```json
+{"alias":"APPROVED_ALIAS","message_id":"SOURCE_ID","transfer_key":"ORIGINAL_PRIVATE_KEY","cancel":true}
+```
+
+Without that initial key, stop requesting pages and use the authorized dashboard if needed. On `isError=false`, `state=cancelled`, `automatic_retry=false`, distinguish `cancelled_by_bot` from `cancelled_by_user`. End progress and discard partial data. A denial, `TRANSFER_NOT_ACTIVE`, lost response or previous dispatch cannot prove cancellation. Reconcile the existing receipt. Never retry, start another transfer, or claim a dispatched file was recalled.
+
+**Storage.** Completed and cancelled uploads release staging storage. The final download page releases the open file after reading (after all approved pages for parallel reads). Cancellation interrupts the private worker stream and closes temporary files as the request unwinds. Idle readers expire after 120 seconds. Keep bounded status and delivery records for reconciliation. Close any returned file handle in the client, including on failure. This does not delete the source or a requested destination copy.
+
+## Dashboard cancellation
+
+From .279 on the current or next authorized staged upload call or paged attachment read, handle `isError=false`, `state=cancelled`, `reason_code=cancelled_by_user`, `automatic_retry=false` before parsing any page or receipt. The reason describes an intentional dashboard stop. End the transfer, discard partial output and stop progress notices. Do not retry, commit, change keys or report a failure or successful delivery. No separate notification or WhatsApp post is generated. The reference client returns the terminal dictionary instead of a receipt or file. The explicit user reason is transient in this process, retained up to 30 minutes for uploads and 120 seconds for the same download, subject to capacity. Reconcile any uncertain dispatch independently.
+
+## Parallel original downloads
+
+From .279 the default stays sequential. For a verified thread-safe client and an account advertising both fields, use `download_document(..., parallel=True, invocation=guard)` on the existing approved media tool. Use the original lease guard for invocation work. Standalone reads still require independent standing authority.
+
+1. Ask for `file_output=original`, `parallel=true`, `byte_offset=0` and a fixed `byte_limit` through 5 MiB. Poll only a confirmed `AUDIO_PREPARING` at the requested interval. Verify page zero alone.
+2. Keep the returned `window_id` private and require `window_pages=3`. Starting at the verified next offset, request up to three consecutive offsets spaced by the same limit, below total size. Keep the exact account, alias, message, mode, window ID and page size. The server checks visibility and grants on every page. A window ID does not authorize access.
+3. Check each batch in byte order, including lengths, offsets, file identity, page hashes and final whole-file hash. The last page can arrive first. Its complete flag only identifies the file end. Never infer success while a page is missing. On denial, missing data, changed window, duplicate offset, timeout or failed verification discard incomplete output without retry or fallback.
+4. Check the original lease before each preparation poll, batch and release. The same guard applies before every invocation-backed upload step, including commit and status. Stop on uncertainty. Existing deadlines apply.
+
+Run `python3 tests/single_app/check_audio_transfer.py --window-benchmark` for a local HTTP comparison. Add `--large` for 1,800,000,000 bytes with 50 ms simulated delay per call. This measures synthetic response delay, not the production network or provider.
+
 ## Read a quoted photo
 
 On 0.0.269, use the correct account's `get_approved_chat_media` under current standing Read or Write. Match the verified alias and original quoted attachment's `reply_to.message_id`. Never substitute the command ID, event reference or another chat. A client that can see native images can keep using the default and read the image block after the text label.

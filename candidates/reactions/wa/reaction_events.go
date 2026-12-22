@@ -66,6 +66,7 @@ type reactionMarker struct {
 	armed bool
 }
 
+const clearEnvelopeTolerance = 30 * time.Second
 const maxReactionMarkers = 4096
 
 type markerSet struct {
@@ -131,11 +132,19 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 		markers = &memberMarkers
 	}
 	if r.Emoji == "" {
-		// Missing text is not proof of explicit removal. IsFromMe covers
-		// the owner's phone and other linked devices, never a participant.
+		// GetText maps both an explicit empty reaction and an omitted optional
+		// string to "". Accept the latter only on a complete, fresh live key.
+		// reactionEvent already verified the canonical chat, actor, ID and time.
 		body := e.Message.GetReactionMessage()
-		if body == nil || body.Text == nil {
+		if body == nil || body.GetGroupingKey() != "" {
 			return
+		}
+		if body.Text == nil {
+			key := body.GetKey()
+			if key.GetRemoteJID() == "" || key.FromMe == nil || len(body.ProtoReflect().GetUnknown()) != 0 ||
+				e.Info.Timestamp.IsZero() || e.Info.Timestamp.Sub(time.UnixMilli(r.EventAt)).Abs() > clearEnvelopeTolerance {
+				return
+			}
 		}
 		if fresh, armed := markers.observe(target, r.EventAt, false); fresh && armed {
 			event := time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID

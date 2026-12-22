@@ -1,3 +1,13 @@
+## 0.0.279
+
+- Cancel staged uploads and keyed downloads from the authorized client. Release temporary payloads and interrupt blocked download streams.
+- Distinguish stale executor and finish reconciliation errors.
+
+- Confirm cancellation of individual uploads and downloads in Queues. Return a terminal user cancellation to the AI without retry.
+
+- Recognize verified phone reaction removals with omitted text. Check the original invocation lease at transfer boundaries in the reference client.
+- Allow opt-in batches of three original file pages with per-page permission checks and ordered verification. Keep existing sequential clients compatible.
+
 ## 0.0.278
 
 - Show recent speed and estimated time remaining per upload and download stage in Queues.

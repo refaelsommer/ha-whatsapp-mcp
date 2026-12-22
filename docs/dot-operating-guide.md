@@ -1,5 +1,11 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.279.** [Cancel an exact file transfer](message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.
+
+**0.0.279.** Treat [cancelled_by_user](message-fidelity.md#dashboard-cancellation) as an intentional terminal stop. Discard partial files and do not retry or send failure notices.
+
+**0.0.279.** Keep sequential downloads on current installations. Only after discovering [parallel original downloads](message-fidelity.md#parallel-original-downloads) and verifying concurrent client support, opt in for an approved original file. For invocation-backed transfers check the original lease before every batch, upload step and release. Stop on cancellation or uncertainty.
+
 **0.0.278.** [Stop or continue a request](invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
 
 **0.0.277.** Open [Queues → File transfers](multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.

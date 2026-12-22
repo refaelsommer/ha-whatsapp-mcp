@@ -15,6 +15,73 @@ class ProgressTests(unittest.TestCase):
         self.update = self.progress.update
         self.rows = self.progress.rows
 
+    def test_dashboard_confirmation(self):
+        import sqlite3
+        from unittest.mock import Mock
+        from dashboard_forms import authenticated_fields
+        from dashboard_queues import update
+        def connect():
+            db = sqlite3.connect(':memory:')
+            db.execute('CREATE TABLE accounts (ref, request_key, name)')
+            db.execute('CREATE TABLE deleting (ref)')
+            db.execute("INSERT INTO accounts VALUES ('person-a', ?, 'Account A')", (gen,))
+            return db
+        gen = 'current'
+        handler = Mock(path='/cancel-transfer')
+        handler.valid_form.side_effect = lambda form,*keys: authenticated_fields(form,'valid',*keys)
+        handler.reply.side_effect = lambda status,*args: status
+        handler.server.accounts.connect.side_effect = connect
+        handler.server.workers.transfer_progress = self.progress
+        stop = Mock(return_value=True)
+        key = ('person-a','upload',(gen,'private-job'))
+        self.update(*key, 'receiving', 2, 10, cancel=stop)
+        row, = self.rows(handler.server.accounts)
+        self.assertNotIn('private-job',str(row))
+        form = dict(token=['valid'],confirm=['yes'],transfer=[row['cancel_id']])
+        for changes in (dict(token=['wrong']),dict(confirm=['no']),dict(transfer=['a','b']),dict(extra=['x'])):
+            self.assertEqual(update(handler,dict(form,**changes)),403)
+        gen = 'replacement'
+        self.assertEqual(update(handler,form),409)
+        gen = 'current'
+        stop.assert_not_called()
+        self.assertEqual(update(handler,form),200)
+        self.assertEqual(update(handler,form),409)
+        stop.assert_called_once()
+        self.update(*key, 'receiving', 8, 10)
+        self.assertEqual(self.rows()[0]['stage'],'cancelled')
+        self.assertNotIn('cancel_id',self.rows(handler.server.accounts)[0])
+        self.assertTrue(self.progress.cancellation(*key))
+
+    def test_no_cancel_after_dispatch(self):
+        from unittest.mock import Mock
+        stop = Mock()
+        key = ('person-a','upload',('current','job'))
+        self.update(*key,'receiving',1,5,cancel=stop)
+        token = self.progress._controls[key][0]
+        self.update(*key,'dispatching',5,5)
+        self.assertFalse(self.progress.cancel(None,token))
+        stop.assert_not_called()
+
+    def test_expired_control_cannot_cancel_replacement(self):
+        from unittest.mock import Mock
+        stop = Mock(return_value=True)
+        key = ('person-a','download',('current',object()))
+        self.update(*key,'preparing',cancel=stop)
+        stale = self.progress._controls[key][0]
+        self.now += ACTIVE_SECONDS
+        self.update(*key,'reading',1,10,cancel=stop)
+        self.assertFalse(self.progress.cancel(None, stale))
+        stop.assert_not_called()
+
+    def test_unconfirmed_stop_is_not_a_cancellation(self):
+        from unittest.mock import Mock, patch
+        key = ('person-a','upload',('current','job'))
+        self.update(*key,'receiving',1,10,cancel=lambda:False)
+        with patch('accounts.account_is_current',return_value=True):
+            self.assertFalse(self.progress.cancel(Mock(),self.progress._controls[key][0]))
+        self.assertFalse(self.progress.cancellation(*key))
+        self.assertEqual(self.rows()[0]['stage'],'receiving')
+
     def test_generation_scoped_display(self):
         import sqlite3
         from types import SimpleNamespace

@@ -27,7 +27,7 @@ class DownloadError(Exception):
         self.details = details
 
 
-def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, progress=None, original=False):
+def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, progress=None, original=False, on_connect=None):
     """Reject short, oversized and mismatched bodies before any decoder sees bytes."""
     limit = MAX_DOCUMENT_BYTES if original else MAX_BYTES
     request = dict(chat_jid=jid, message_id=mid)
@@ -39,6 +39,8 @@ def download(client, jid, mid, file, kind, accepted_mimes, *, metadata=None, pro
             conn.timeout = STREAM_SECONDS
             conn.request('POST','/media-download',json.dumps(request),
                          headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'})
+            if on_connect:
+                on_connect(conn.sock)
             with conn.getresponse() as response:
                 if response.status != 200:
                     code = {429:kind+'_BUSY',404:'ATTACHMENT_UNAVAILABLE',422:kind+'_SOURCE_UNAVAILABLE'}

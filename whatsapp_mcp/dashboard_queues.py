@@ -1,5 +1,6 @@
 """Dispatch administrative queue and booking forms after checking their exact fields."""
 import json
+import http.client
 import re
 import sqlite3
 
@@ -7,13 +8,22 @@ import booking_review
 import invocation_queue
 
 
-PATHS = frozenset(('/close-booking', '/close-uncertain-invocation', '/resend-trigger', '/empty-queue', '/reset-queue'))
+PATHS = frozenset(('/cancel-transfer', '/close-booking', '/close-uncertain-invocation', '/resend-trigger', '/empty-queue', '/reset-queue'))
 QUEUE_NUMBER = re.compile(r'[0-9]{1,18}')
 
 
 def update(handler, form):
     server = handler.server
     path = handler.path
+    if path == '/cancel-transfer':
+        if (not handler.valid_form(form, 'transfer', 'confirm') or form['confirm'] != ['yes']
+                or not re.fullmatch('[a-f0-9]{32}', form['transfer'][0])):
+            return handler.reply(403, handler.tr('dashboard.invalid_queue_form'))
+        try:
+            cancelled = server.workers.transfer_progress.cancel(server.accounts, form['transfer'][0])
+        except (OSError, ValueError, http.client.HTTPException, sqlite3.Error):
+            cancelled = False
+        return handler.reply(200 if cancelled else 409, json.dumps(dict(cancelled=cancelled)), 'application/json')
     if path == '/close-booking':
         if not handler.valid_form(form, 'lane', 'action', 'stamp'):
             return handler.reply(403, handler.tr('dashboard.invalid_booking_form'))

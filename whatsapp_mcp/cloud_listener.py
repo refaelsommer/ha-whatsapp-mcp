@@ -18,6 +18,10 @@ from translation import translate
 import voice_outcome
 import voice_audio
 import audio_transfer
+import video_upload
+
+NORMAL_REQUEST_BYTES = 1024 * 1024
+UPLOAD_SLOT_SECONDS = 5
 
 
 def read_failure_hint(params, detail=None):
@@ -177,12 +181,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(415)
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 1024 * 1024:
-                return self.respond(413)
-            self.connection.settimeout(15)
-            req = json.loads(self.rfile.read(length))
-        except (ValueError, OSError, RecursionError):
+        except ValueError:
             return self.respond(400)
+        if len(self.headers.get_all('Content-Length', [])) != 1 or 'Transfer-Encoding' in self.headers:
+            return self.respond(400)
+        if not 0 < length <= video_upload.MAX_REQUEST:
+            return self.respond(413)
+        large = length > NORMAL_REQUEST_BYTES
+        if large and not video_upload.LARGE_SLOT.acquire(timeout=UPLOAD_SLOT_SECONDS):
+            return self.respond(429)
+        try:
+            try:
+                self.connection.settimeout(15)
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    return self.respond(400)
+                req = video_upload.parse_large(body) if large else json.loads(body)
+                del body
+            except (ValueError, OSError, RecursionError):
+                return self.respond(413 if large else 400)
+            return self.dispatch_request(req, catalog, received_ms)
+        finally:
+            if large:
+                video_upload.LARGE_SLOT.release()
+
+    def dispatch_request(self, req, catalog, received_ms):
         if not isinstance(req, dict) or req.get('jsonrpc') != '2.0' or not isinstance(req.get('method'), str):
             return self.respond(400)
         if 'id' not in req:

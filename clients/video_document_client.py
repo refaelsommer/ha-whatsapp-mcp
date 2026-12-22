@@ -5,9 +5,10 @@ import time
 
 LIMIT = 800 * 1024 * 1024
 CHUNK = 256 * 1024
+MAX_PAGE = 10 * 1024 * 1024
 
 
-def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint):
+def stage_video(call, alias, source, filename, request_key, caption='', *, checkpoint, client_limit=MAX_PAGE):
     """One explicit intent. Persist the private job handle before upload. Never auto-retry."""
     def step(stage, **fields):
         reply = call(alias=alias, operation='send_media', arguments=dict(kind='document', stage=stage, **fields))
@@ -15,6 +16,8 @@ def stage_video(call, alias, source, filename, request_key, caption='', *, check
             raise RuntimeError('Video stage stopped: ' + reply.get('structuredContent', {}).get('error_code','unconfirmed'))
         return reply['structuredContent']
 
+    if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
+        raise ValueError('Choose an upload page size through 10 MiB')
     source.seek(0)
     digest, size = hashlib.sha256(), 0
     for block in iter(lambda: source.read(CHUNK), b''):
@@ -31,11 +34,12 @@ def stage_video(call, alias, source, filename, request_key, caption='', *, check
     handle = dict(job=initial['job'], proof=initial['proof'])
     checkpoint(handle.copy())
     if (initial['state'] != 'receiving' or initial['size'] != size or initial['sha256'] != sha
-            or initial['chunk_bytes'] != CHUNK):
+            or type(initial.get('chunk_bytes')) is not int or not 1 <= initial['chunk_bytes'] <= MAX_PAGE):
         raise RuntimeError('Reconcile existing job before proceeding')
+    chunk_bytes = min(initial['chunk_bytes'], client_limit)
     offset = 0
     while offset < size:
-        data = source.read(min(CHUNK, size-offset))
+        data = source.read(min(chunk_bytes, size-offset))
         if not data:
             raise ValueError('Source changed')
         page = step('chunk', **handle, offset=offset, sha256=hashlib.sha256(data).hexdigest(),

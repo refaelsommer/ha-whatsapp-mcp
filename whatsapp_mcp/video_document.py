@@ -1,5 +1,8 @@
 """Standing account writes of original MP4 documents via the private v2 coordinator."""
 import hmac
+import base64
+import hashlib
+import video_upload
 import http.client
 import json
 import re
@@ -12,7 +15,7 @@ from drive_jobs import valid_job
 import legacy_permissions
 from worker_download import MAX_BYTES
 
-CHUNK_BYTES = 256 * 1024
+CHUNK_BYTES = video_upload.BLOCK_BYTES
 TOOLS = {'begin': 'media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
          'status': 'media_status', 'cancel': 'media_cancel'}
 REQUIRED = drive_admin.REQUIRED | {'send_media'}
@@ -54,7 +57,7 @@ def write(service, db, binding, jid, fields):
     args = dict(fields)
     stage = args.pop('stage', None)
     invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
-                          reason='Check stage fields, original MP4 size (1–838860800 bytes), job proof and chunk bounds (262144 bytes).'), True)
+                          reason=f'Check MP4 size (1–838860800 bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
     if not isinstance(stage, str) or stage not in TOOLS or args.pop('kind', None) != 'document':
         return invalid
 
@@ -77,7 +80,7 @@ def write(service, db, binding, jid, fields):
             return invalid
         if stage == 'chunk' and (type(args['offset']) is not int or not 0 <= args['offset'] < MAX_BYTES
                                 or not isinstance(args['data_base64'], str)
-                                or not 0 < len(args['data_base64']) <= 4*((CHUNK_BYTES+2)//3)
+                                or not 0 < len(args['data_base64']) <= video_upload.MAX_ENCODED
                                 or not args['data_base64'].isascii()):
             return invalid
     if 'sha256' in args and (not isinstance(args['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', args['sha256'])):
@@ -85,15 +88,34 @@ def write(service, db, binding, jid, fields):
     if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > 2048):
         return invalid
     try:
-        response = drive_admin.media_call(service.ref, TOOLS[stage], args)
         if stage == 'chunk':
-            if type(response.get('received')) is not int or not 0 < response['received'] <= MAX_BYTES:
-                raise ValueError()
-        elif not valid_job(response.get('job')) or (stage != 'begin' and response['job'] != args['job']):
+            try:
+                data = video_upload.decode(args)
+            except ValueError:
+                return invalid
+            end = args['offset'] + len(data)
+            if end > MAX_BYTES:
+                return invalid
+            if len(data) > CHUNK_BYTES:
+                status = drive_admin.media_call(service.ref, 'media_status', dict(job=args['job']))
+                if (status.get('job') != args['job'] or status.get('state') != 'receiving'
+                        or type(status.get('size')) is not int or end > status['size']):
+                    return invalid
+            for pos in range(0, len(data), CHUNK_BYTES):
+                block = data[pos:pos+CHUNK_BYTES]
+                offset = args['offset'] + pos
+                part = dict(job=args['job'], offset=offset, data_base64=base64.b64encode(block).decode('ascii'),
+                            sha256=hashlib.sha256(block).hexdigest())
+                response = drive_admin.media_call(service.ref, TOOLS[stage], part)
+                if type(response.get('received')) is not int or not offset+len(block) <= response['received'] <= MAX_BYTES:
+                    raise ValueError()
+            return result(response)
+        response = drive_admin.media_call(service.ref, TOOLS[stage], args)
+        if not valid_job(response.get('job')) or (stage != 'begin' and response['job'] != args['job']):
             raise ValueError()
         if stage == 'begin':
             response['proof'] = sign('job', response['job'])
-            response['chunk_bytes'] = CHUNK_BYTES
+            response['chunk_bytes'] = video_upload.PAGE_BYTES
         return result(response)
     except PermissionError:
         return result(dict(error_code='VIDEO_STAGE_DENIED',

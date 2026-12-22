@@ -18,6 +18,7 @@ import history_search
 import voice_service
 import legacy_permissions
 import read_requests
+import video_upload
 import chat_permissions
 
 from chat_payloads import result, MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS
@@ -81,6 +82,8 @@ def bind(endpoint, profile, approvals, workers=None):
         alias = args.get('alias')
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
+        if name == catalog.CHAT_WRITE and alias == video_upload.PROBE_ALIAS:
+            return video_upload.probe(args)
         binding = (ref,generation,alias)
         if generation != bound_generation:
             raise ValueError('Account unavailable')

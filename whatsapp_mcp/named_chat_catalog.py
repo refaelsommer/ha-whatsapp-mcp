@@ -1,6 +1,7 @@
 """Account-scoped tool discovery and schemas for named chats."""
 from copy import deepcopy
 from audio_transfer import PAGE_FIELDS
+from video_upload import PAGE_BYTES as UPLOAD_PAGE_BYTES
 
 from chat_alias import ALIAS
 from chat_payloads import MAX_MESSAGE_ID_LENGTH, MAX_TEXT_LENGTH
@@ -18,7 +19,7 @@ VIDEO_SEND = (
     'Inline request and player limits are not file limits. Sends one original document. '
     'arguments always include kind=document and stage. begin: request_key (stable), filename (simple ASCII .mp4), '
     'mime_type=video/mp4, caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
-    'Only while receiving: chunk with offset starting at 0, data_base64 (up to 262144 raw bytes), chunk sha256. '
+    f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
     'Check received after each. At full size commit once. Poll status for succeeded with receipt. '
     'cancel only before commit. Never resend an uncertain write or change keys to retry.')
 REACTIONS = 'message_reactions'

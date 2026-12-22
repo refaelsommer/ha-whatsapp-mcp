@@ -1,3 +1,7 @@
+## 0.0.274
+
+- Stage original MP4 documents in up to 10 MiB per call. The private coordinator still handles 256 KiB blocks. Added a synthetic upload check with no job or delivery. Other request and download limits stay unchanged.
+
 ## 0.0.273
 
 - Send original MP4 documents and retrieve full MP4 files up to 800 MiB on authorized accounts. Clarify inline limits and identify revoked Drive staging credentials.

@@ -1,0 +1,103 @@
+"""Standing account writes of original MP4 documents via the private v2 coordinator."""
+import hmac
+import http.client
+import json
+import re
+import time
+
+from chat_payloads import result
+from cloud_catalog import all_chats_binding, cross_account_call, requesting_only
+import drive_admin
+from drive_jobs import valid_job
+import legacy_permissions
+from worker_download import MAX_BYTES
+
+CHUNK_BYTES = 256 * 1024
+TOOLS = {'begin': 'media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
+         'status': 'media_status', 'cancel': 'media_cancel'}
+REQUIRED = drive_admin.REQUIRED | {'send_media'}
+FIELDS = {'begin': {'request_key', 'filename', 'size', 'sha256', 'caption', 'mime_type'},
+          'chunk': {'offset', 'data_base64', 'sha256'}}
+
+
+def authorized(service, db, jid):
+    if (cross_account_call.get() or requesting_only.get() or all_chats_binding.get() is not None
+            or not REQUIRED <= service.endpoint.allowed_tools):
+        return False
+    worker = service.workers.running.get(service.ref)
+    if not worker or worker.process.poll() is not None or not getattr(worker, "media", None) or worker.media.poll() is not None:
+        return False
+    # The coordinator additionally enforces its own immutable recipient, quota and deadline.
+    now = time.time()
+    approved = set()
+    values = dict(recipient=jid, kind='document', path='', source_url='')
+    for grant in json.loads(service.profile['policy'])['grants']:
+        op = grant['tool']
+        if op not in REQUIRED or not legacy_permissions.current(grant, now):
+            continue
+        if op in ('drive_status', 'drive_commit'):
+            if grant.get('argument_scope') == 'all_arguments':
+                approved.add(op)
+            continue
+        constraints = grant.get('arguments', {})
+        if (grant.get('argument_scope') == 'constrained' and 'recipient' in constraints
+                and all(k in values and values[k] in allowed for k, allowed in constraints.items())
+                and not legacy_permissions.blocked(db, service.ref, service.generation, op, 'recipient', jid)):
+            approved.add(op)
+    return approved == REQUIRED
+
+
+def write(service, db, binding, jid, fields):
+    if not authorized(service, db, jid):
+        return result(dict(error_code='VIDEO_DOCUMENT_UNAVAILABLE',
+                           reason='Check the direct account, current document and staging grants for this recipient and worker availability.'), True)
+    args = dict(fields)
+    stage = args.pop('stage', None)
+    invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
+                          reason='Check stage fields, original MP4 size (1–838860800 bytes), job proof and chunk bounds (262144 bytes).'), True)
+    if not isinstance(stage, str) or stage not in TOOLS or args.pop('kind', None) != 'document':
+        return invalid
+
+    def sign(purpose, value):
+        data = json.dumps(['original-mp4-v1', purpose, *binding, jid, value]).encode()
+        return hmac.digest(service.profile['token'].encode(), data, 'sha256').hex()
+
+    if stage == 'begin':
+        if (args.keys() != FIELDS[stage] or type(args['size']) is not int or not 1 <= args['size'] <= MAX_BYTES
+                or args['mime_type'] != 'video/mp4' or not isinstance(args['filename'], str)
+                or not re.fullmatch(r'[A-Za-z0-9_.-]{1,124}\.mp4', args['filename'], re.I)
+                or not isinstance(args['request_key'], str) or not re.fullmatch('[a-zA-Z0-9_-]{1,128}', args['request_key'])):
+            return invalid
+        args.update(recipient=jid, request_key=sign('key', args['request_key']))
+    else:
+        proof = args.pop('proof', None)
+        if (args.keys() != FIELDS.get(stage, set()) | {'job'} or not valid_job(args['job'])
+                or not isinstance(proof, str) or not proof.isascii()
+                or not hmac.compare_digest(sign('job', args['job']), proof)):
+            return invalid
+        if stage == 'chunk' and (type(args['offset']) is not int or not 0 <= args['offset'] < MAX_BYTES
+                                or not isinstance(args['data_base64'], str)
+                                or not 0 < len(args['data_base64']) <= 4*((CHUNK_BYTES+2)//3)
+                                or not args['data_base64'].isascii()):
+            return invalid
+    if 'sha256' in args and (not isinstance(args['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', args['sha256'])):
+        return invalid
+    if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > 2048):
+        return invalid
+    try:
+        response = drive_admin.media_call(service.ref, TOOLS[stage], args)
+        if stage == 'chunk':
+            if type(response.get('received')) is not int or not 0 < response['received'] <= MAX_BYTES:
+                raise ValueError()
+        elif not valid_job(response.get('job')) or (stage != 'begin' and response['job'] != args['job']):
+            raise ValueError()
+        if stage == 'begin':
+            response['proof'] = sign('job', response['job'])
+            response['chunk_bytes'] = CHUNK_BYTES
+        return result(response)
+    except PermissionError:
+        return result(dict(error_code='VIDEO_STAGE_DENIED',
+                           reason='Check recipient policy, active jobs, offset, bytes and SHA-256. Preserve the original intent and reconcile status.'), True)
+    except (OSError, ValueError, http.client.HTTPException):
+        return result(dict(error_code='COORDINATOR_UNAVAILABLE', automatic_retry=False,
+                           reason='Unconfirmed video stage. Check the same job status. Never repeat a send or replace the request key.'), True)

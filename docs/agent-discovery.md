@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.273 · [Original MP4 through 800 MiB](message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+
 **0.0.272.** Use [reply threads](history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
 
 **0.0.271.** Discover the account-qualified [search_history](history-search.md) tool before using it. Require current standing Read or Write and an explicit authorized search scope.

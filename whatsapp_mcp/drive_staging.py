@@ -117,13 +117,24 @@ class StagedFile:
         raise ValueError("Drive file still accessible")
 
 
+class DriveReauthorizationRequired(ValueError):
+    pass
+
+
 def access_token(credentials):
     """Refresh a dedicated Drive grant. Never follow redirects with credentials."""
     body = urlencode({key: credentials[key] for key in
                       ('client_id', 'client_secret', 'refresh_token')} |
                      {'grant_type': 'refresh_token'}).encode()
     request = Request('https://oauth2.googleapis.com/token', data=body)
-    with build_opener(NoRedirect()).open(request, timeout=CONTROL_TIMEOUT_SECONDS) as response:
+    try:
+        response = build_opener(NoRedirect()).open(request, timeout=CONTROL_TIMEOUT_SECONDS)
+    except HTTPError as exc:
+        with exc:
+            if exc.code == 400 and read_object(exc, TOKEN_RESPONSE_BYTES).get('error') == 'invalid_grant':
+                raise DriveReauthorizationRequired('Drive reauthorization required') from None
+        raise
+    with response:
         value = read_object(response, TOKEN_RESPONSE_BYTES).get('access_token')
     if not isinstance(value, str) or not value or not value.isascii() or not value.isprintable():
         raise ValueError('Drive access token unavailable')

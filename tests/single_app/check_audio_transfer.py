@@ -204,11 +204,16 @@ class Transfer(unittest.TestCase):
                              'AUDIO_TRANSFER_EXPIRED')
             self.connection.request.assert_called_once()
 
-    def exercise(self, size, limit):
+    def exercise(self, size, limit, video=False):
         self.setup_source(size)
+        mode = dict(audio_output='base64')
+        if video:
+            self.reader.archive = Mock(return_value='video')
+            self.body.getheader = {'Content-Length':str(size), 'X-Media-Type':'video/mp4'}.__getitem__
+            mode = dict(video_output='original')
         token = secrets.token_hex(32)
         catalog = Mock()
-        catalog.call_tool.side_effect = lambda name, args: self.read(**args)
+        catalog.call_tool.side_effect = lambda name, args: self.reader.read_media(CHAT_MEDIA, args, self.binding, 'fixture@g.us')
         digest = sha256()
         offset = count = 0
         with CloudServer(0,token,catalog) as server, patch.object(Handler,'trace'):
@@ -218,7 +223,7 @@ class Transfer(unittest.TestCase):
                 started = monotonic()
                 while offset < size:
                     params = dict(name='person_a__'+CHAT_MEDIA, arguments=dict(
-                        alias=self.binding[2], message_id='source', audio_output='base64',
+                        alias=self.binding[2], message_id='source', **mode,
                         byte_offset=offset, byte_limit=limit))
                     with closing(HTTPConnection(*server.server_address,timeout=20)) as conn:
                         conn.request('POST','/mcp',json.dumps(dict(jsonrpc='2.0',id=1,method='tools/call',params=params)),
@@ -248,6 +253,22 @@ class Transfer(unittest.TestCase):
         self.connection.request.assert_called_once()
         print(size,limit,count,round(elapsed,3),digest.hexdigest()[:12],flush=True)
 
+    def test_original_video(self):
+        self.exercise(5*MiB+5000,5*MiB,True)
+
+    def test_original_limits(self):
+        self.reader.archive = Mock(return_value='document')
+        self.setup_source(800*MiB+1)
+        args = dict(alias=self.binding[2], message_id='source', video_output='original')
+        with self.assertRaises(ValueError):
+            self.read(video_output='original')
+        def read():
+            return self.reader.read_media(CHAT_MEDIA,args,self.binding,'fixture@g.us')['structuredContent']
+        self.assertEqual(read()['error_code'], 'VIDEO_FORMAT_UNSUPPORTED')
+        self.body.getheader = {'Content-Length':str(self.body.size), 'X-Media-Type':'video/mp4'}.__getitem__
+        self.assertEqual(read()['error_code'], 'VIDEO_TOO_LARGE')
+        self.assertEqual(self.body.pos, 0)
+
     def test_multi_page(self):
         self.exercise(5*MiB+5000,5*MiB)
 
@@ -258,7 +279,7 @@ if __name__ == '__main__':
         case = Transfer()
         case.setUp()
         try:
-            case.exercise(int(sys.argv[2])*MiB, int(sys.argv[3])*1024)
+            case.exercise(int(sys.argv[2])*MiB, int(sys.argv[3])*1024, '--video' in sys.argv)
             print('peak_rss', resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         finally:
             case.tearDown()

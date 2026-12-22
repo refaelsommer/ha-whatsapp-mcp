@@ -98,6 +98,9 @@ class ApprovedChatWrites:
         with self._authorized_dispatch(binding, op) as db:
             if not chat_permissions.standing_grant(db, binding, self.all_access, write=True):
                 raise ValueError('Shared Write permission required')
+            if op == 'send_media' and 'stage' in fields:
+                import video_document
+                return video_document.write(self, db, binding, jid, fields)
             if op == 'forward_message' and fields.get('from_chat_jid') != jid:
                 source = fields.get('from_chat_jid')
                 if not isinstance(source, str):

@@ -1,5 +1,18 @@
 # Message fidelity for Dot
 
+## Original MP4 through 800 MiB
+
+For “upload a 120 MB video to WhatsApp”, choose this route automatically. Deliver one original-quality MP4 as a WhatsApp document. If the user specifically requires a player bubble, explain that document delivery differs. Never shrink the original, expose a URL or split it into multiple messages without instruction. The 1 MiB JSON request, 1 MiB preview attachment and 16 MiB native worker ceilings apply to other paths.
+
+Use the direct account's `write_approved_chat` with a verified alias, existing standing Write and current document and staging policy for that recipient. The service checks each stage. No invocation-only, delegated or member fallback. Use [the bounded client](../clients/video_document_client.py) with a private file, authenticated account-bound tool callback and private job checkpoint, or implement the same loop. No cloud storage required.
+
+1. Send `{"alias":"CHAT_…","operation":"send_media","arguments":{"kind":"document","stage":"begin","request_key":"one-stable-key","filename":"clip.mp4","mime_type":"video/mp4","caption":"","size":125829120,"sha256":"<whole-file lowercase hex>"}}`. The size is exact, 1–838860800 bytes. Use an ASCII filename of up to 128 letters, digits, dots, underscores and hyphens ending in .mp4. Use a unique stable key per authorized intent. Record the private job and proof, check state receiving, size and hash.
+2. Keep alias, operation and kind. Replace the begin fields with `stage=chunk`, `job`, `proof`, `offset` from zero, `data_base64` (canonical, at most 262144 decoded bytes) and this chunk's `sha256`. Check `received` and `size` each time. Use a programmatic loop, never put payloads or proofs into chat.
+3. At exact size use `stage=commit` once with job and proof. Use `stage=status` with both to check for `succeeded` and a receipt. A queued job is pending. Use `stage=cancel` only before commit. Stop on denial, changed source or uncertainty. Preserve the handle and reconcile the same job. Never change keys, switch routes or retry an uncertain send. An expired Drive grant is a separate staging issue.
+4. To receive under standing Read or Write, use `get_approved_chat_media` with alias, message_id, `video_output="original"`, byte_offset=0 and byte_limit up to 5242880. Omit audio/image options. Check video/mp4, byte_offset, byte_count and chunk_sha256 against decoded structuredContent.base64. Follow next_byte_offset with identical scope until complete and verify total bytes and sha256. On AUDIO_PREPARING wait retry_after_seconds for this same read. Idle expiry is 120 seconds. Neither preview nor transcription limits apply to the original.
+
+Test with `tests/single_app/check_video_document.py --120` and `--full`, and `tests/single_app/check_audio_transfer.py --measure 800 5120 --video`. Synthetic transport and mock receipts do not verify external WhatsApp delivery.
+
 ## Read a quoted photo
 
 On 0.0.269, use the correct account's `get_approved_chat_media` under current standing Read or Write. Match the verified alias and original quoted attachment's `reply_to.message_id`. Never substitute the command ID, event reference or another chat. A client that can see native images can keep using the default and read the image block after the text label.

@@ -362,7 +362,7 @@ class CloudCatalog:
                 'Invalid media base64': 'The data field must contain valid base64.',
                 'Expected JPEG or PNG': 'Supply JPEG or PNG image bytes. If you include mime_type, it must match those bytes.',
                 'Invalid inline filename': 'Use a display filename without path separators or control characters.',
-                'Invalid inline media': 'Supply inline base64 data, a supported kind and the matching file metadata.',
+                'Invalid inline media': 'Check inline data and metadata. For MP4 up to 800 MiB use staged write_approved_chat send_media kind=document.',
                 'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',
                 'This route requires an AI-identified quoted reply': 'Supply reply_to and begin the reply text with 🤖.',
             }

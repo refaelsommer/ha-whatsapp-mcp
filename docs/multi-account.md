@@ -11,7 +11,8 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 ## Release history
 
 - [x] 2026-12-22 — Reference client [streaming and lost pages](message-fidelity.md#memory-and-lost-pages) on the existing .279 API. A lost response from the middle of a window stopped the client before the next batch and closed the partial file. No server restart required.
-- [x] Grok r119 saved a private helper rule. Treat hosted handoff and actual large-file execution as separate verification steps.
+- [x] Grok r120 supersedes r119. MCP hashes verified. Grok reported matching cache and backup. Instructions stayed 74,597 bytes (74.597 KB). Definition 260,089 → 260,726 → 261,144 bytes (260.089 → 260.726 → 261.144 KB). Media loader 57,212 → 57,867 → 58,221 bytes. Grok completed all 380 synthetic pages across nine execution cells in 648 s with matching whole digest and no temporary files. Dropped, corrupt and cancelled cases discarded partial output. A separate hosted synthetic probe measured 4.1–6.9 s for three parallel 5 MiB calls versus 8.2 s sequential. Session heap peak unavailable.
+- [ ] Live multi-cell continuity and speed remain unverified. Require a new authorized request. Never replay an earlier transfer.
 
 - [x] 2026-12-22 — Installed [0.0.279](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/26) after checking idle queues and transfers. Verified the tested app tree, Supervisor started status, dashboard response and [all five merged checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51117149477). Shared guidance r41 read back exactly (72.185 → 73.044 KB), global guidance 14.823 → 15.195 KB and project AGENTS 27.647 → 27.931 KB.
 - [x] Dot paused native and MCP r110 instructions matched (80.167 → 82.472 KB). Grok remains assigned. Dot hosted discovery still lacks original file output, transfer keys and concurrent windows. Use only discovered capabilities.

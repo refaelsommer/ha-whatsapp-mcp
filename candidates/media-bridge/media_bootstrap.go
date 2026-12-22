@@ -14,6 +14,7 @@ import (
 func StartConfiguredMedia(ctx context.Context, directory, account string, backend WhatsApp, opts Options) (*MediaProviderListener, string, error) {
 	var provider *MediaProviderListener
 	var err error
+	standingOnly := false
 	switch os.Getenv("HA_DOT_MEDIA_PROTOCOL") {
 	case "", "v1":
 		config, loadErr := LoadMediaConfiguration(directory, account)
@@ -26,6 +27,7 @@ func StartConfiguredMedia(ctx context.Context, directory, account string, backen
 		if loadErr != nil {
 			return nil, "", loadErr
 		}
+		standingOnly = len(config.Policy.Recipients) == 0
 		provider, err = StartMediaAdmissionProvider(filepath.Join(directory, "provider.sock"), backend, opts, config.Policy, nil)
 	default:
 		return nil, "", errors.New("invalid media protocol")
@@ -50,6 +52,11 @@ func StartConfiguredMedia(ctx context.Context, directory, account string, backen
 			owner, ok := info.Sys().(*syscall.Stat_t)
 			if !ok || owner.Uid != uint32(os.Geteuid()) || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0600 {
 				return fail()
+			}
+			if standingOnly {
+				// Only the private approved-chat dispatcher may reach this
+				// coordinator. Preserve the existing native catalog digest.
+				return provider, "", nil
 			}
 			return provider, rpc, nil
 		}

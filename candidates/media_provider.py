@@ -6,15 +6,18 @@ as unknown_outcome and never automatically repeats a send.
 import base64
 from dataclasses import asdict
 import hashlib
+import hmac
 import http.client
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import stat
 import time
 
 from media_ledger import TransferError, identifier
+from media_controller import StandingMediaGrant
 from media_dispatch_identity import planned_message_id
 from media_payload import PayloadPool
 
@@ -140,6 +143,8 @@ class AdmissionWhatsAppProvider(LocalWhatsAppProvider):
     def __init__(self, path, policy, clock=time.time):
         self.policy = policy
         self.policy_fingerprint = policy.fingerprint()
+        key = os.environ.get('HA_STANDING_MEDIA_KEY', '')
+        self._standing_key = bytes.fromhex(key) if re.fullmatch('[0-9a-f]{64}', key) else None
         super().__init__(path, clock)
 
     def _headers(self, grant):
@@ -148,8 +153,14 @@ class AdmissionWhatsAppProvider(LocalWhatsAppProvider):
         raw = json.dumps(asdict(grant), sort_keys=True, separators=(',', ':')).encode('ascii')
         if len(raw) > 16384:
             raise TransferError('Provider declaration too large')
-        return dict(super()._headers(grant), **{
+        headers = dict(super()._headers(grant), **{
             'X-Media-Policy': self.policy_fingerprint,
             'X-Media-Dispatch-ID': planned_message_id(grant.fingerprint()),
             'X-Media-Declaration': base64.b64encode(raw).decode('ascii'),
         })
+        if isinstance(grant, StandingMediaGrant):
+            if not self._standing_key:
+                raise TransferError('Standing provider unavailable')
+            binding = f'standing-document-v1\n{self.policy_fingerprint}\n{grant.fingerprint()}'
+            headers['X-Media-Standing'] = hmac.digest(self._standing_key, binding.encode('ascii'), 'sha256').hex()
+        return headers

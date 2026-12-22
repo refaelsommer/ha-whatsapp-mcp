@@ -69,7 +69,8 @@ func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 	validHash := regexp.MustCompile(`^[a-f0-9]{64}$`)
 	computed, fingerprintErr := mediaGrantFingerprint(grant)
 	if (maxDuration != time.Hour && maxDuration != 24*time.Hour) || err != nil || fingerprintErr != nil || computed != grant.Fingerprint || opts.ReadOnly || !validHash.MatchString(grant.Fingerprint) || !validHash.MatchString(grant.SHA256) ||
-		!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.Recipient) ||
+		(!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.Recipient) &&
+			!(dispatchID != "" && regexp.MustCompile(`^[0-9]+@lid$`).MatchString(grant.Recipient))) ||
 		!validDisplayFilename(grant.Filename, grant.MIMEType) ||
 		grant.Size <= 0 || grant.Size > wa.MaxDocumentBytes || grant.Filename == "" || path.Base(grant.Filename) != grant.Filename ||
 		len(grant.Filename) > 128 || strings.ContainsAny(grant.Filename, "\\\r\n") || len(grant.Caption) > 2048 ||

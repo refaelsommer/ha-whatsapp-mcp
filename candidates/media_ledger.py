@@ -77,6 +77,7 @@ class MediaLedger:
             self.db.execute('''CREATE TABLE IF NOT EXISTS admissions (
                 job TEXT PRIMARY KEY, policy_fingerprint TEXT NOT NULL,
                 accepted_at INTEGER NOT NULL)''')
+            self.db.execute('CREATE TABLE IF NOT EXISTS standing_admissions (job TEXT PRIMARY KEY)')
             self.db.execute('''CREATE TABLE IF NOT EXISTS media_intents (
                 job TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)''')
             self.db.execute('''CREATE TABLE IF NOT EXISTS dispatch_identities (
@@ -183,7 +184,12 @@ class MediaLedger:
             self._expire()
             return self._view(self._row(account, job))
 
-    def begin_admitted(self, policy, declaration):
+    def standing_job(self, job):
+        """Keep the peer restriction on terminal jobs across restarts too."""
+        with self.lock:
+            return self.db.execute('SELECT 1 FROM standing_admissions WHERE job=?', (job,)).fetchone() is not None
+
+    def begin_admitted(self, policy, declaration, *, standing=False):
         """Atomically persist first admission and transfer metadata, no payload.
 
         Trusted coordinator API. Caller-provided account/clock values are rejected
@@ -203,7 +209,7 @@ class MediaLedger:
                 if admission is None or admission['policy_fingerprint'] != policy_hash:
                     raise TransferError('Transfer policy changed')
                 accepted = admission['accepted_at']
-            grant = policy.admit(declaration, accepted_at=accepted, now=now)
+            grant = policy.admit(declaration, accepted_at=accepted, now=now, standing=standing)
             intent = self._intent(grant)
             if old is None:
                 if self._uncertain_intent(account, intent):
@@ -214,6 +220,8 @@ class MediaLedger:
             status = self._begin_locked(account, key, grant.fingerprint(), grant.size, grant.sha256, grant.expires, False, grant.MAX_SECONDS)
             if old is None:
                 self.db.execute('INSERT INTO admissions VALUES (?,?,?)', (status['job'], policy_hash, accepted))
+                if standing:
+                    self.db.execute('INSERT INTO standing_admissions VALUES (?)', (status['job'],))
                 self.db.execute('INSERT INTO media_intents VALUES (?,?)', (status['job'], intent))
             return status, grant
 

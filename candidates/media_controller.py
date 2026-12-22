@@ -32,6 +32,7 @@ def valid_display_filename(name, mime):
 @dataclass(frozen=True, repr=False)
 class MediaGrant:
     MAX_SECONDS: ClassVar[int] = 3600
+    RECIPIENT: ClassVar = re.compile(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)')
     account: str
     approval: str
     recipient: str
@@ -45,7 +46,7 @@ class MediaGrant:
 
     def __post_init__(self):
         identifier(self.account); identifier(self.approval)
-        if (not isinstance(self.recipient, str) or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)', self.recipient)
+        if (not isinstance(self.recipient, str) or not self.RECIPIENT.fullmatch(self.recipient)
                 or not valid_display_filename(self.filename, self.mime_type)
                 or not isinstance(self.mime_type, str) or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', self.mime_type)
                 or not isinstance(self.caption, str) or len(self.caption.encode()) > 2048
@@ -63,6 +64,11 @@ class MediaGrant:
 class AdmittedMediaGrant(MediaGrant):
     """Trusted v2 admission only; not a caller-selectable grant field."""
     MAX_SECONDS: ClassVar[int] = 86400
+
+
+class StandingMediaGrant(AdmittedMediaGrant):
+    """An exact approved-chat target supplied by the privileged registry only."""
+    RECIPIENT = re.compile(r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))')
 
 
 class MediaController:

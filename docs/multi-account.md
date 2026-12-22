@@ -10,6 +10,10 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 ## Release history
 
+- [x] 2026-12-23 — Verified .280 responder backup revisions and hashes. Grok r123 reports its local cache matches the saved media rules. Definition 261,544 → 261,331 bytes (261.544 → 261.331 KB), detail 58,764 → 58,465 bytes. The media rule takes precedence over older Drive hints in the pinned instructions. Shared guidance r42 definition 73,746 → 73,823 bytes. Global guidance 15,195 → 15,134 bytes and project guidance 28,152 → 28,163 bytes.
+- [x] Dot r111 native and MCP instructions match, 82,472 → 85,672 bytes (82.472 → 85.672 KB). Definition 238,527 → 241,729 bytes. Assignment unchanged, Grok active and Dot paused. Grok discovered direct upload guidance for both accounts and the Person B staged caption prefix. Grok confirmed its earlier live download resumed across steps with all 380 pages verified.
+- [ ] Dot hosted file output, keyed cancellation and parallel window fields remain unavailable. Its open send arguments alone do not verify staged document support. Keep those routes conditional. No live .280 document send was performed.
+
 - [x] 2026-12-22 — Deployed [0.0.280](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/28) after idle queue and transfer checks. All [five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51179112979) passed. Tested and merged app tree `08f0ef0e` matched. Verified [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51177095796), both architecture pulls and worker 0.1.63 revision `b1543fd4`. Supervisor started with unchanged options, three workers, two enabled document coordinators and no open file jobs.
 - [x] Verified a synthetic inline PDF, staged PDF to a chat outside the legacy list, chat and account Write, caption prefix, direct operation revocations and denial after grant withdrawal. Tested 2,000,000,000 bytes in both directions with digest checks and a simulated send receipt. No customer document replay.
 

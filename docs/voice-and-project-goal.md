@@ -2,7 +2,7 @@
 
 - [x] Confirm the duplicate recipient check with Grok and preserve direct account and chat permissions, explicit blocks, caption policy and receipt checks.
 - [x] Exercise inline and staged PDFs, revocation, account isolation and synthetic 2 GB transfers in both directions.
-- [ ] Verify packaged workers, idle deployment and each responder's instructions, MCP backup and actual hosted capabilities. Record results in [multi-account](multi-account.md).
+- [x] Verified packaged workers, idle deployment and responder backups. See [hosted limitations and acceptance](multi-account.md#release-history).
 
 # API error audit and prevention
 

@@ -9,6 +9,23 @@ def _size(value):
     return f'{value} B' if value < KIB else size_label(value)
 
 
+def _transfer_timing(row, tr):
+    rate = row.get('bytes_per_second')
+    if not rate:
+        return ''
+    speed = _size(max(1, round(rate)))
+    remaining = row.get('remaining_seconds')
+    estimate = ''
+    if remaining:
+        hours, rest = divmod(remaining, 3600)
+        minutes, seconds = divmod(rest, 60)
+        duration = f'{hours:02}:{minutes:02}:{seconds:02}'
+        label = tr('dashboard.transfer.remaining', duration=duration)
+        estimate = f'<span>{escape(label)}</span>'
+    return (f'<div class="transfer-timing"><bdi dir="ltr">{speed}/s</bdi>'
+            f'{estimate}</div>')
+
+
 def _transfer(row, tr):
     direction = escape(tr('dashboard.transfer.' + row['direction']))
     account = escape(row['account'])
@@ -26,7 +43,8 @@ def _transfer(row, tr):
            if total or stage in ('preparing', 'reading', 'receiving', 'dispatching') else '')
     return (f'<li data-stage="{escape(stage)}">'
             f'<div><strong>{direction} · <bdi>{account}</bdi></strong>{percent}</div>{bar}'
-            f'<div class="transfer-details"><span>{status}</span><bdi dir="ltr">{size}</bdi></div></li>')
+            f'<div class="transfer-details"><span>{status}</span><bdi dir="ltr">{size}</bdi></div>'
+            f'{_transfer_timing(row, tr)}</li>')
 
 
 def transfer_list(rows, tr):

@@ -420,6 +420,7 @@
   "dashboard.transfer.preparing": "בהכנה להורדה",
   "dashboard.transfer.reading": "בהעברה ללקוח",
   "dashboard.transfer.receiving": "בקבלת הקובץ",
+  "dashboard.transfer.remaining": "נותרו כ־{duration}",
   "dashboard.transfer.title": "העברות קבצים",
   "dashboard.transfer.unconfirmed": "המסירה לא אושרה",
   "dashboard.transfer.upload": "העלאה",

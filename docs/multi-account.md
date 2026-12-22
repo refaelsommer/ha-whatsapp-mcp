@@ -131,6 +131,8 @@ For an offline layout check, run `node tests/single_app/check_accounts_browser.m
 
 Open **Queues** during a staged document upload or paged approved attachment download. The panel appears automatically, refreshes every three seconds while visible and pauses during queue review. Each row shows the linked account, direction, stage and measured bytes. With no known total the bar is indeterminate.
 
+From 0.0.278 each moving transfer shows recent speed and, when total size is known, approximate time left (HH:MM:SS). The estimate uses measured byte increases over roughly 30 seconds, including pauses. It appears after at least a second of observations and disappears after 30 seconds without progress. Each download stage starts a new estimate. Estimates cover the current byte transfer only and exclude WhatsApp dispatch and receipt time.
+
 * Upload measures bytes accepted by MCP. At 100%, **Sending to WhatsApp** still needs a receipt. A successful receipt confirms provider acceptance only.
 * Download first measures preparation when the worker reports a length. The percentage starts again for the client leg, counting authorized pages through the highest released offset. Complete means MCP released the last page. The client must still check the whole-file hash.
 * These counters cover the direct staged writer and paged media reader. They do not measure Google Drive, inline previews, recognition or recipient activity. The dashboard never fetches media or submits a transfer.

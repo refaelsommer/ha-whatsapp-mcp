@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-**0.0.278.** [Stop or continue a request](../docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request.
+**0.0.278.** [Stop or continue a request](../docs/invocation-triggers.md#stop-or-continue). Remove your reaction before final dispatch to stop your own request. Send `רובי הסט גם מחר` or `Rubi steer include tomorrow too` with your configured name to continue the prior request. In Queues, recent speed and estimated time left apply to the current upload or download stage only. Confirm delivery separately.
 
 **0.0.277.** Open [Queues → File transfers](../docs/multi-account.md#file-transfers) for current upload and download percentages, bytes and stages. Verify the send receipt separately.
 

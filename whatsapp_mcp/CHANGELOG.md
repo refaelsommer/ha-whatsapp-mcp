@@ -1,3 +1,7 @@
+## 0.0.275
+
+- Use 5 MiB per original MP4 upload call. This was the fastest reliable size in hosted tests. Smaller files use their actual length. The total remains 800 MiB.
+
 ## 0.0.274
 
 - Stage original MP4 documents in up to 10 MiB per call. The private coordinator still handles 256 KiB blocks. Added a synthetic upload check with no job or delivery. Other request and download limits stay unchanged.

@@ -1,6 +1,6 @@
 # Private responder adapters
 
-**0.0.274 · [Original MP4 through 800 MiB](../docs/message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 10 MiB per upload call on a verified client. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
+**0.0.275 · [Original MP4 through 800 MiB](../docs/message-fidelity.md#original-mp4-through-800-mib).** For “send a 120 MB video”, use staged `write_approved_chat` with `operation=send_media` and `kind=document`. Use the returned `chunk_bytes` up to 5 MiB per upload call on a verified client. One original file, no Google Drive required. For downloads use `get_approved_chat_media` with `video_output=original`. The 1 MiB JSON/preview and 16 MiB native limits do not cap this route. Verify the account, standing grant and recipient policy first.
 
 **0.0.252.** [Local transcription progress](../docs/voice-progress.md#local-transcription-progress) uses one signed owner notice and measured 5% steps. Check hosted availability before use. Preserve the existing single finish, current grants and responder assignment.
 

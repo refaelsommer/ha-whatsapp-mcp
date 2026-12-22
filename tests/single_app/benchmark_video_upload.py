@@ -40,6 +40,9 @@ def run(limit, trial, f, digest):
         alias = runtime.call_tool('person_a__resolve_chat_by_name',dict(name='Fixture'))['structuredContent']['alias']
         token = secrets.token_hex(32)
         with (CloudServer(0, token, runtime) as server, patch.object(Handler,'trace',lambda *a,**kw:None),
+              # Lift both limits only inside this isolated test to reproduce the 10 MiB candidate.
+              patch.object(video_upload, 'MAX_ENCODED', 4*((limit+2)//3)),
+              patch.object(video_upload, 'MAX_REQUEST', max(MIB, 4*((limit+2)//3)+video_upload.ENVELOPE_BYTES)),
               patch.object(video_upload, 'PAGE_BYTES', limit)):
             thread = threading.Thread(target=server.serve_forever, args=(.01,))
             thread.start()

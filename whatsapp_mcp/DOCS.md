@@ -1,6 +1,6 @@
 # WhatsApp MCP dashboard
 
-**0.0.274.** Send an original MP4 up to 800 MiB as one document using an approved account and recipient with standing Write and staging policy. Use write_approved_chat, send_media, kind=document and stages begin, chunk (use begin.chunk_bytes up to 10 MiB or a smaller verified client limit), commit once and status until a receipt. Download with get_approved_chat_media, video_output=original in up to 5 MiB pages. Keep the job proof private. No Drive authorization is needed for this route.
+**0.0.275.** Send an original MP4 up to 800 MiB as one document using an approved account and recipient with standing Write and staging policy. Use write_approved_chat, send_media, kind=document and stages begin, chunk (use begin.chunk_bytes up to 5 MiB or a smaller verified client limit), commit once and status until a receipt. Download with get_approved_chat_media, video_output=original in up to 5 MiB pages. Keep the job proof private. No Drive authorization is needed for this route.
 
 **0.0.272.** Use [reply threads](../docs/history-search.md#reply-threads) on the existing account-qualified `search_history`. Filter direct quotes with SQL `reply_to` or pass `thread_id` and one authorized chat for connected replies. Follow every cursor. Adjacent messages alone do not establish a reply.
 

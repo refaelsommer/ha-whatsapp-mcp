@@ -96,6 +96,9 @@ def classify(operation, exc):
         if reason == 'Expired or stale executor' and (operation.endswith('__invocation_finish') or operation == 'automation_lease'):
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
                            next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action.')
+        if operation.endswith('__invocation_steer'):
+            return failure('STEER_UNAVAILABLE', 'The original owner lease, queued instruction or acknowledgment could not be verified.',
+                           automatic_retry=False, next_step='Stop. Reconcile only the original request. Never repeat a status answer or send separately.')
         if reason in SAFE_REASONS:
             return failure('REQUEST_DENIED', reason)
         if operation.endswith('__invocation_finish'):

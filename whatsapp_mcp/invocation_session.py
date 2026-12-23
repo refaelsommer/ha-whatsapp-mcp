@@ -169,7 +169,7 @@ class InvocationSession:
         return dict(reactions=reactions, **saved)
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
-               checkpoint, verify, *, event=None, release=False):
+               checkpoint, verify, *, event=None, release=False, steer_guard=None):
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():
             raise ValueError('Expected AI-identified final response')
         timings = {'finish_received_utc_ms': time.time_ns() // 1_000_000}
@@ -202,6 +202,8 @@ class InvocationSession:
                     raise ValueError('Use checkpoint_revision returned by invocation_start')
             state, ack, _, receipt = row
             if state == 'preparing':
+                if steer_guard:
+                    steer_guard(db)
                 db.execute("UPDATE invocation_delivery SET state='finishing',final_hash=? WHERE action=?",
                            (fingerprint,action))
         reactions = {}

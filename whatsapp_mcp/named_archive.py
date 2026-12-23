@@ -247,6 +247,11 @@ def query(db, args):
         kind = args['kind']
         if kind not in ('new', 'edit', 'reaction') or (kind == 'reaction' and 'participant' in args):
             return {'verified': False}
+        if args.get('plain_steer'):
+            if kind != 'new' or not db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? "
+                    "AND coalesce(reply_to,'')='' AND coalesce(media_type,'')='' AND length(text)<=4352",
+                    (args['jid'],args['message_id'])).fetchone():
+                return {'verified':False}
         row = db.execute(
             "SELECT text,timestamp,edited_at,EXISTS(SELECT 1 FROM messages AS later "
             "WHERE later.chat_jid=m.chat_jid AND (later.timestamp>m.timestamp OR "

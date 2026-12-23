@@ -18,6 +18,7 @@ import subprocess
 import time
 
 import archive_client
+import live_steer
 import member_context
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
@@ -307,7 +308,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     enrolled = ref in getattr(pairing, 'managed', {})
     native_audio = not enrolled and workers is not None and bool(profile.get("token"))
     finish_tool = TOOLS[1]
+    steer_tool = live_steer.schema(COMMON)
     if native_audio:
+        extra.append(steer_tool)
         finish_tool = deepcopy(finish_tool)
         finish_tool['inputSchema']['properties']['text'].update(
             maxLength=MAX_NOTE_REPLY,
@@ -345,19 +348,21 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     def checked_dispatch(name,args):
         try:
             return dispatch(name,args)
+        except live_steer.QueueChanged:
+            return live_steer.pending()
         except RemovedByUser:
             return invocation_cancelled()
         except ValueError:
             # Removal can win while the provider is being verified.
             chat = args.get('chat_jid') if isinstance(args,dict) else None
-            if name == FINISH and isinstance(chat,str) and chat in scope:
-                validate(args,finish_tool['inputSchema'],'invocation')
+            if name in (FINISH,live_steer.NAME) and isinstance(chat,str) and chat in scope:
+                validate(args,(steer_tool if name == live_steer.NAME else finish_tool)['inputSchema'],'invocation')
                 if stopped_finish(args):
                     return invocation_cancelled()
             raise
 
     def call(name,args):
-        if name in (FINISH, paired_audio.PROGRESS_TOOL) and isinstance(args, dict):
+        if name in (FINISH,live_steer.NAME, paired_audio.PROGRESS_TOOL) and isinstance(args, dict):
             chat = args.get('chat_jid')
             if isinstance(chat, str) and chat in scope:
                 from voice_progress import DELIVERY_LOCKS
@@ -443,6 +448,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     if row and user_stopped(db,row[0]):
                         return invocation_cancelled(job_id=args['job_id'])
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
+        if name == live_steer.NAME:
+            from cloud_catalog import cross_account_call, requesting_only, all_chats_binding
+            validate(args,steer_tool['inputSchema'],'invocation')
+            chat = args['chat_jid']
+            if (not native_audio or chat not in scope or caller.get() not in ('dot','grok') or cross_account_call.get()
+                    or requesting_only.get() or all_chats_binding.get() is not None):
+                raise ValueError('Active requesting account required')
+            return live_steer.check(library,ref,generation,scope[chat]['automation'],args,
+                                    names,archive_query,session.provider)[0]
         if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
         schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0] if name == START else finish_tool)['inputSchema']
@@ -578,10 +592,16 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 worker = workers.running.get(ref)
                 if not row or not workers.voice_jobs.whole_note_completed(ref, worker, generation, chat, row[0]):
                     raise ValueError('Missing whole note recognition receipt')
+            steer_guard = None
+            if native_audio and not args.get('cancel') and caller.get() in ('dot','grok'):
+                result,steer_guard = live_steer.check(library,ref,generation,rules['automation'],
+                                                      args,names,archive_query,session.provider,finishing=True)
+                if result:
+                    return result
             if args.get('queued'):
                 if args.get('cancel') or not profile.get('token'):
                     raise ValueError('Queued finish requires a text reply and configured worker')
-                value = enqueue_finish(library,ref,generation,rules['automation'],args,profile['token'])
+                value = enqueue_finish(library,ref,generation,rules['automation'],args,profile['token'],steer_guard=steer_guard)
                 return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if args.get('cancel') is True:
                 value = session.cancel(*target,args['executor_token'],args['epoch'],
@@ -639,7 +659,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         attach_steer(approvals.accounts, history, names, generation, rules['automation'], value, token=token)
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
-                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))
+                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False),steer_guard=steer_guard)
             if history and value.get('receipt') and event[0] in ('new','edit','reaction'):
                 try:
                     with closing(approvals.accounts.connect()) as db:

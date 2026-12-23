@@ -69,10 +69,8 @@ class MemberSteer(unittest.TestCase):
 
     def test_fifo_verified_and_only_one_new_answer(self):
         original = self.read(self.first)
-        event = self.add('next')
-        with self.assertRaisesRegex(ValueError,'pending'):
-            self.read(event)
         self.finish(original)
+        event = self.add('next')
         value = self.read(event)
         self.assertEqual(value['steer'],dict(state='linked',instruction='והחזרה?',
                                              previous_source_text=self.text['first']))
@@ -82,6 +80,154 @@ class MemberSteer(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.finish(value)
         self.assertEqual(self.sent,['first','next'])
+
+    def submit(self, original):
+        return self.bot.call_tool('member_invocation_finish',dict(event_ref=original['event_ref'],
+            policy_token=original['policy_token'],decision='answer',text='Friday'))
+
+    def test_active_steer_updates_one_review_and_claim(self):
+        from member_wakes import next_wake
+        status = Mock()
+        self.bot.catalog.invocation_providers = {self.ref:status}
+        original = self.read(self.first)
+        child = self.add('next')
+        self.assertIsNone(next_wake(self.accounts,{'dot':('fixture','')}))
+        with self.assertRaisesRegex(ValueError,'pending'):
+            self.read(child)
+        with self.assertRaises(ValueError):
+            self.submit(dict(original,policy_token='0'*64))
+        stale = self.submit(original)
+        self.assertFalse(stale['isError'])
+        self.assertEqual(stale['structuredContent']['state'],'steer_pending')
+        self.assertFalse(stale['structuredContent']['automatic_retry'])
+        self.assertNotIn(self.text['next'],str(stale))
+        self.review.assert_not_called()
+        self.assertFalse(self.sent)
+        fresh = self.read(self.first)
+        self.assertEqual(fresh['source_text'],self.text['first'])
+        self.assertEqual(fresh['active_steers'],['והחזרה?'])
+        self.assertNotEqual(fresh['policy_token'],original['policy_token'])
+        status.reaction.assert_called_once_with(self.chat,'first','🤔')
+        with self.assertRaises(ValueError):
+            self.submit(original)
+        self.submit(fresh)
+        self.assertEqual(json.loads(self.review.call_args.args[1])['active_steers'],fresh['active_steers'])
+        self.assertEqual(self.sent,['first'])
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
+                [('sent',),('steered',)])
+        self.assertIsNone(next_wake(self.accounts,{'dot':('fixture','')}))
+        with self.assertRaises(ValueError):
+            self.read(child)
+
+    def test_during_review_local_member_revises_in_order(self):
+        from member_grok import GrokMember
+        model = GrokMember('fixture','fixture')
+        model.ask = Mock(return_value=dict(decision='answer',text='Friday'))
+        def changed(*args):
+            self.add('next')
+            self.text['third'] = 'Bot steer include locations'
+            self.add('third')
+            self.review.side_effect = None
+            return True
+        self.review.side_effect = changed
+        self.assertEqual(model.run(self.bot,self.first)['structuredContent']['state'],'sent')
+        self.assertEqual(self.sent,['first'])
+        self.assertEqual(model.ask.call_count,2)
+        self.assertEqual(model.ask.call_args.args[1]['active_steers'],['והחזרה?','include locations'])
+        self.assertEqual(self.review.call_count,2)
+
+    def test_active_ordinary_and_other_member_are_not_joined(self):
+        self.accounts.approve_member(self.ref,'gen',self.chat,'222@lid','Group','B','School',1,['Published dates'])
+        original = self.read(self.first)
+        self.add('next','222@lid')
+        self.text['normal'] = 'Bot separate question'
+        self.add('normal')
+        self.add('next')
+        self.submit(original)
+        self.assertEqual(self.review.call_args.args[1],self.text['first'])
+        self.assertEqual(self.sent,['first'])
+
+    def test_context_checkpoint_and_member_clear(self):
+        original = self.read(self.first)
+        self.add('next')
+        result = self.bot.call_tool('member_invocation_context',dict(event_ref=self.first,
+            policy_token=original['policy_token']))
+        self.assertEqual(result['structuredContent']['state'],'steer_pending')
+        fresh = self.read(self.first)
+        self.clear_first()
+        self.assertEqual(self.submit(fresh)['structuredContent']['state'],'cancelled')
+        self.assertFalse(self.sent)
+        from member_wakes import next_wake
+        self.assertIsNone(next_wake(self.accounts,{'dot':('fixture','')}))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
+                [('cancelled',),('steer_closed',)])
+
+    def test_child_clear_only_removes_its_own_instruction(self):
+        from invocation_removal import _cancel_member
+        self.read(self.first)
+        self.add('next')
+        self.text['third'] = 'Bot steer include locations'
+        self.add('third')
+        draft = self.read(self.first)
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            _cancel_member(db,self.ref,'gen',self.chat,'next',self.actor,
+                           (int(datetime.datetime.now().timestamp()),1))
+        self.assertEqual(self.submit(draft)['structuredContent']['state'],'steer_pending')
+        revised = self.read(self.first)
+        self.assertEqual(revised['active_steers'],['include locations'])
+        self.submit(revised)
+        self.assertEqual(self.sent,['first'])
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
+                [('sent',),('cancelled',),('steered',)])
+
+    def test_new_source_between_last_read_and_claim(self):
+        import member_steer
+        from unittest.mock import patch
+        original = self.read(self.first)
+        active = member_steer.active
+        calls = []
+        def race(*args):
+            batch = active(*args)
+            calls.append(1)
+            if len(calls)==2:
+                self.add('next')
+            return batch
+        with patch.object(member_steer,'active',side_effect=race):
+            self.assertEqual(self.submit(original)['structuredContent']['state'],'steer_pending')
+        self.assertFalse(self.sent)
+
+    def test_active_media_excluded_and_revocation_blocks(self):
+        self.read(self.first)
+        self.add('next')
+        def media(tool,args):
+            result = self.transport(tool,args)
+            if tool=='message_context' and args['message_id']=='next':
+                result['structuredContent']['messages'][-1]['media_type']='image'
+            return result
+        self.endpoint.call_tool.side_effect = media
+        self.assertNotIn('active_steers',self.read(self.first))
+        self.endpoint.call_tool.side_effect = self.transport
+        fresh = self.read(self.first)
+        self.accounts.revoke_participant(self.grant)
+        with self.assertRaises(ValueError):
+            self.submit(fresh)
+        self.assertFalse(self.sent)
+
+    def test_steer_column_upgrade_keeps_existing_events(self):
+        from registry_schema import install
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('DROP TRIGGER close_member_steers')
+            db.execute('ALTER TABLE member_invocations DROP COLUMN steer_parent')
+            install(db)
+            install(db)
+            self.assertEqual(db.execute('SELECT ref,state,steer_parent FROM member_invocations').fetchall(),
+                             [(self.first,'pending',None)])
+        self.submit(self.read(self.first))
+        self.assertEqual(self.sent,['first'])
 
     def test_no_other_member(self):
         self.finish(self.read(self.first))

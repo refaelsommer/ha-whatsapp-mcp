@@ -1,3 +1,9 @@
+# Message reads and active steering · 2026-12-23
+
+- [x] Add [optional receipts and poll results](history-search.md#read-receipts-and-poll-results) and test both synthetic accounts, anonymous polls, revoked scope and incomplete evidence.
+- [x] Test [active steering](invocation-triggers.md#steer-an-active-request) including owner heartbeat, question, member review, cancellation and final-claim races.
+- [ ] Verify packaged release, deployment and client readbacks.
+
 # Intentional stops · 2026-12-23 · 0.0.281
 
 - [x] Return the [terminal cancellation result](invocation-triggers.md#stop-or-continue) for verified removals. Test owner, member, stale proof, queued reply and final-claim boundaries.

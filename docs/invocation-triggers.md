@@ -4,6 +4,26 @@
 
 Clients must check the original invocation lease at each transfer boundary. A standing chat permission alone does not convey cancellation. An already started provider fetch or outstanding batch may finish. Do not start another batch or release the output after a failed guard.
 
+## Steer an active request
+
+While a task runs, send a **new plain text** message in the same chat starting with the configured invocation name and `הסט` or `steer`, followed by the instruction. For example, `רובי הסט תוסיף גם את יום שני` adds a requirement. `רובי הסט כמה כבר הושלם?` asks about current progress. The original task remains active. Keep the instruction on the same message as the command, without quoting, forwarding or attaching media.
+
+**When it takes effect.** On 0.0.283 an updated bot can pick up the next eligible instruction before final dispatch. For a short owner request check once immediately before finish. During long work also check after the step that crosses about 60 seconds since the last check. Do not add per-step or pre-action steering polls. Keep independent safety and lease checks on their own schedules. This is cooperative. A running tool call or a model generating an answer must yield first. An action already dispatched cannot be undone. An ordinary message ahead of the update keeps its place. After a final reply is committed or queued for delivery, the existing [ordered follow-up](#stop-or-continue) applies.
+
+### Direct owner protocol
+
+Verify the account-qualified `invocation_steer` schema. Preserve the original accepted start, actor, account, chat, source, checkpoint and deadlines. Use the same four original fields on every call. Do not create a second run or obtain another lease.
+
+1. For a small heartbeat send `chat_jid`, `message_id`, `executor_token`, `epoch` and `pending_only=true`. Success returns just `{"pending":false}` or `{"pending":true}`. This renews the existing live queued lease within the original deadline. Keep existing explicit renewal requirements. Never busy-loop.
+2. On true, poll with just the four original fields. `state=idle` means continue. `state=steer_pending` provides the verified update's `event_ref` and `instruction`. Apply it once to the remaining work within current permissions. Preserve required confirmations. Never replay earlier effects.
+3. Acknowledge with the original fields and `ack_event_ref` set to that exact event. Expect `state=accepted`. For a question, optionally include `answer` beginning with 🤖, up to 512 characters total. This claims **one** same-chat reply quoting that question. Require `state=answered` and its receipt. Acknowledgment alone sends no WhatsApp text. Never use another send tool.
+4. Drain pending updates and finish the original task. Both synchronous and queued `invocation_finish` can return `state=steer_pending` before dispatch. If the event reference is absent, poll again. Incorporate the update before submitting a revised answer under the same lease. A pending result is neither delivery nor a queued job.
+5. On [intentional cancellation](#stop-or-continue) stop silently, including in parent agents. On stale scope, uncertainty, mismatched proof or missing receipt, stop and reconcile existing evidence without another send.
+
+### Authorized members
+
+Use only the original member route and its current grant. Refresh `member_invocation_rules` on the same event between steps, apply verified `active_steers` in order under the existing topics and limits, and use the returned policy token. A member context or finish response of `steer_pending` requires a fresh review of the original event before delivery. Only eligible same-member instructions can join the question. The member path produces one reviewed final response and has no owner status-answer privilege.
+
 ## Stop or continue
 
 **0.0.281 terminal response.** When verified removal wins before the final claim, the next matching `invocation_start`, `invocation_finish` or `invocation_finish_status` returns `isError=false`. Authorized member rules, context and finish use the same result on their separate route. Check this before interpreting success, extracting a receipt or handling an error. Both `structuredContent` and the JSON text carry the same data.
@@ -29,7 +49,7 @@ Version 0.0.278 supports owners and authorized members. Use the same account, ch
 
 Only explicit live removal of a previously observed marker counts. Replacements, historical reactions and someone else’s removal cannot stop the request. Ordering must be unambiguous. Marker memory is bounded to 30 minutes and clears on worker restart. The server checks the account generation, exact target and active request, and for members also the participant and current grant revisions. A cancelled preparation loses its authority to finish, including a queued reply still awaiting final dispatch. A model already running may take time to stop. Dispatches already claimed and external actions already performed cannot be recalled. Stop on a closed request. Never retry the send or start it again.
 
-**Continue.** Send a new text starting with your configured invocation name, followed by `הסט` or `steer` and the additional instruction. For example, `רובי, הסט תכלול גם את יום שני` or `Rubi steer include Monday too`. This is an ordered follow-up. The original reply can arrive first. Neither edits nor a reaction turn a previous message into a steer command.
+**Continue after completion or on older clients.** Send a new text starting with your configured invocation name, followed by `הסט` or `steer` and the additional instruction. For example, `רובי, הסט תכלול גם את יום שני` or `Rubi steer include Monday too`. This is an ordered follow-up. The original reply can arrive first. Neither edits nor a reaction turn a previous message into a steer command.
 
 Direct owner `invocation_start` returns an optional `steer` object for a recognized command. Use `state=linked`, `instruction`, `previous_event_ref` and `previous_source_text` only with the original current fence. The prior owner text must be verified in permitted managed context with a matching final receipt in the same chat within 30 minutes. Member continuations use only the existing member rules and bounded member source path with matching identity, grant and policy. Never use owner history for a member. Keep the earlier text as context, apply the new instruction under current policy and never repeat a prior action or treat earlier text as fresh approval. With `no_context` or missing proof, ask which request to continue. Never choose a different chat or search for a replacement.
 

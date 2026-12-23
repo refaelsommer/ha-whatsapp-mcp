@@ -54,5 +54,8 @@ def list_tools():
     entries = [deepcopy(tool) for tool in TOOLS]
     for entry in entries:
         entry['description'] += (' On state=cancelled with reason_code=cancelled_by_user stop silently. '
-                                 'Never retry, repair, decline or send through another route.')
+                                 'Never retry, repair, decline or send through another route. '
+                                 'On state=steer_pending reread member_invocation_rules on the original event_ref, '
+                                 'apply active_steers in order within current rules and finish only the revised '
+                                 'answer with the new policy_token. Never repeat actions.')
     return entries

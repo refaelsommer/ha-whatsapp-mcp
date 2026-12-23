@@ -77,7 +77,7 @@ def read_status(accounts, account, generation, job, holder):
     return row
 
 
-def enqueue(library, ref, generation, key, args, secret):
+def enqueue(library, ref, generation, key, args, secret, *, steer_guard=None):
     chat, mid, epoch = args['chat_jid'], args['message_id'], args['epoch']
     token = args['executor_token']
     if not args['text'].startswith('🤖') or not args['text'][1:].strip():
@@ -106,6 +106,8 @@ def enqueue(library, ref, generation, key, args, secret):
             (action,runtime,epoch,digest(token),args['checkpoint_revision'])).fetchone()
         if not valid:
             raise ValueError('Stale finish reservation or checkpoint')
+        if steer_guard:
+            steer_guard(db)
         job = secrets.token_hex(JOB_ID_BYTES)
         new_owner = digest(worker_token(secret,job))
         db.execute('UPDATE automation_runtime SET owner=? WHERE key=? AND epoch=?',(new_owner,runtime,epoch))

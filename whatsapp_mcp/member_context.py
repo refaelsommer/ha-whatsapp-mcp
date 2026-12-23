@@ -28,7 +28,7 @@ def _read_messages(endpoint, chat, message, before):
     return messages
 
 
-def verify_chat_read(endpoint, chat, message, actor, before, include_quote):
+def verify_chat_read(endpoint, chat, message, actor, before, include_quote, *, include_target=False):
     if chat.endswith('@g.us'):
         if 'group_info' not in endpoint.allowed_tools:
             raise ValueError('Member roster unavailable')
@@ -44,7 +44,7 @@ def verify_chat_read(endpoint, chat, message, actor, before, include_quote):
     messages = _read_messages(endpoint, chat, message, before)
     if include_quote:
         return quoted_message(endpoint, chat, messages[-1].get('reply_to'))
-    return messages[:-1]
+    return messages if include_target else messages[:-1]
 
 
 def quoted_message(endpoint, chat, ref):

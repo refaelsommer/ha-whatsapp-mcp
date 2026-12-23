@@ -26,6 +26,9 @@ def install(db):
         lane TEXT PRIMARY KEY, responder TEXT NOT NULL, account TEXT NOT NULL,
         generation TEXT NOT NULL, chat TEXT NOT NULL, UNIQUE(responder,account,generation,chat))""")
     db.execute("CREATE TABLE IF NOT EXISTS emptied_invocations (action TEXT PRIMARY KEY, deadline INTEGER NOT NULL)")
+    # Queue resets and expired leases must never be reported as emoji removals.
+    db.execute("""CREATE TABLE IF NOT EXISTS invocation_user_stops (
+        action TEXT PRIMARY KEY, owner TEXT, epoch INTEGER, deadline INTEGER NOT NULL)""")
     db.execute('CREATE INDEX IF NOT EXISTS invocation_chat_fifo ON invocation_queue(responder,account,generation,chat,seq)')
     db.execute('CREATE INDEX IF NOT EXISTS invocation_fifo ON invocation_queue(responder,seq)')
 
@@ -56,6 +59,13 @@ def enqueue(db, responder, account, generation, chat, action, ref, deadline):
 
 def was_emptied(db, action):
     return db.execute("SELECT 1 FROM emptied_invocations WHERE action=? AND deadline>=unixepoch()", (action,)).fetchone()
+
+
+def user_stopped(db, action, *, token=None, epoch=None):
+    from automation_state import digest
+    row = db.execute("SELECT owner,epoch FROM invocation_user_stops WHERE action=? AND deadline>=unixepoch()",
+                     (action,)).fetchone()
+    return bool(row and (token is None or row == (digest(token), epoch)))
 
 
 class QueueCard(NamedTuple):
@@ -282,6 +292,7 @@ def cancel_before_dispatch(db, action, deadline):
     """Atomically fence one exact owner action. Caller holds BEGIN IMMEDIATE."""
     delivery = db.execute('SELECT automation,epoch,state,final_hash,receipt FROM invocation_delivery '
                           'WHERE action=?', (action,)).fetchone()
+    owner = epoch = None
     if delivery:
         key, epoch, phase, fingerprint, receipt = delivery
         if phase not in ('starting', 'preparing') or fingerprint is not None or receipt is not None:
@@ -294,9 +305,13 @@ def cancel_before_dispatch(db, action, deadline):
         db.execute("""UPDATE invocation_outbox SET state='cancelled',payload=NULL,finished_at=unixepoch()
             WHERE action=? AND runtime=? AND epoch=? AND state IN ('queued','processing') AND receipt IS NULL""",
             (action,key,epoch))
+        holder = db.execute('SELECT owner FROM automation_runtime WHERE key=? AND epoch=?', (key,epoch)).fetchone()
+        owner = holder[0] if holder else None
         _retire_executor(db, key, epoch)
     elif db.execute('SELECT 1 FROM automation_actions WHERE action=?', (action,)).fetchone():
         return False
+    db.execute('DELETE FROM invocation_user_stops WHERE deadline < unixepoch()')
+    db.execute('INSERT OR REPLACE INTO invocation_user_stops VALUES(?,?,?,?)', (action,owner,epoch,deadline))
     db.execute('INSERT OR REPLACE INTO emptied_invocations VALUES(?,?)', (action,deadline))
     db.execute('DELETE FROM invocation_queue WHERE action=?', (action,))
     return True

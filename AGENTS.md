@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.281 · [Intentional cancellation](docs/invocation-triggers.md#stop-or-continue).** On `state=cancelled` with `reason_code=cancelled_by_user`, stop silently. Discard the draft. The responder, parent and recovery agents must never retry, react, acknowledge or use a separate send. A rejected or uncertain finish never authorizes alternate delivery.
+
 **Large downloads.** Verify the [private streaming path](docs/message-fidelity.md#memory-and-lost-pages) first. [Resume](docs/message-fidelity.md#resume-a-large-download) only on a supported client at a persisted, complete batch boundary with the same active reader and window. Stop on a lost page, cancellation or expiry. Never put Base64 in chat.
 
 **0.0.279.** [Cancel an exact file transfer](docs/message-fidelity.md#bot-cancellation) using its original credentials. Supply a private transfer key from the first download page. Stop on either cancellation reason, discard partial bytes and never replay. Verify the live account schema first.

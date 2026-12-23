@@ -38,7 +38,7 @@ class MemberSteer(unittest.TestCase):
         stamp = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
         with closing(self.accounts.connect()) as db,db:
             event = admit(db,self.ref,'gen',self.chat,actor or self.actor,mid,kind,
-                          stamp.isoformat(),int(stamp.timestamp()),feedback=False)
+                          stamp.isoformat().replace('+00:00','Z'),int(stamp.timestamp()),feedback=False)
             self.assertIsNotNone(event)
             return event
 
@@ -92,6 +92,60 @@ class MemberSteer(unittest.TestCase):
             self.finish(value)
         self.finish(value,'clarify')
         self.assertEqual(self.sent,['first','next'])
+
+    def clear_first(self, *args):
+        from invocation_removal import _cancel_member
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            _cancel_member(db,self.ref,'gen',self.chat,'first',self.actor,
+                           (int(datetime.datetime.now().timestamp()),1))
+
+    def test_member_cancelled_only_for_current_session(self):
+        from tool_failures import invocation_cancelled
+        previous = self.read(self.first)
+        current = self.read(self.first)
+        self.clear_first()
+        self.endpoint.call_tool.reset_mock()
+        self.bot.source_reader = Mock(side_effect=AssertionError('Unexpected source read'))
+        ref = dict(event_ref=self.first)
+        context = dict(ref,policy_token=current['policy_token'])
+        finish = dict(context,decision='decline')
+        for operation,args in [('rules',ref),('context',context),('finish',finish)]:
+            result = self.bot.call_tool('member_invocation_'+operation,args)
+            self.assertEqual(result,invocation_cancelled())
+            self.assertEqual(result['structuredContent']['reason_code'],'cancelled_by_user')
+            self.assertFalse(result['isError'])
+        for stale in ('0'*64, previous['policy_token']):
+            with self.assertRaises(ValueError):
+                self.bot.call_tool('member_invocation_finish',dict(finish,policy_token=stale))
+        with self.assertRaises(ValueError):
+            MemberResponder(self.accounts,'grok').call_tool('member_invocation_rules',ref)
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('UPDATE invocation_topics SET revision=revision+1')
+        with self.assertRaises(ValueError):
+            self.bot.call_tool('member_invocation_finish',finish)
+        self.endpoint.call_tool.assert_not_called()
+        self.assertFalse(self.sent)
+
+    def test_cancel_while_thinking_or_reviewing(self):
+        from member_grok import GrokMember
+        from tool_failures import invocation_cancelled
+        model = GrokMember('fixture','fixture')
+        model.ask = Mock(return_value=dict(decision='answer',text='Friday'))
+        self.review.side_effect = self.clear_first
+        self.assertEqual(model.run(self.bot,self.first),invocation_cancelled())
+        self.assertEqual(model.run(self.bot,self.first),invocation_cancelled())
+        model.ask.assert_called_once()
+        self.assertFalse(self.sent)
+
+    def test_cancel_during_marker_does_not_release_source(self):
+        from tool_failures import invocation_cancelled
+        provider = Mock()
+        provider.reaction.side_effect = self.clear_first
+        self.bot.catalog.invocation_providers = {self.ref:provider}
+        self.assertEqual(self.bot.call_tool('member_invocation_rules',dict(event_ref=self.first)),
+                         invocation_cancelled())
+        self.assertFalse(self.sent)
 
     def test_no_skipping_cancelled(self):
         self.finish(self.read(self.first))

@@ -6,6 +6,23 @@ Clients must check the original invocation lease at each transfer boundary. A st
 
 ## Stop or continue
 
+**0.0.281 terminal response.** When verified removal wins before the final claim, the next matching `invocation_start`, `invocation_finish` or `invocation_finish_status` returns `isError=false`. Authorized member rules, context and finish use the same result on their separate route. Check this before interpreting success, extracting a receipt or handling an error. Both `structuredContent` and the JSON text carry the same data.
+
+```json
+{
+  "state": "cancelled",
+  "reason_code": "cancelled_by_user",
+  "stop": true,
+  "automatic_retry": false,
+  "reason": "The user deliberately cancelled this request by removing the reaction.",
+  "next_step": "Stop silently now, including parent and recovery agents. Do not retry, resend, react, send separately, start a new request or use another tool to answer."
+}
+```
+
+Queued status also includes the original `job_id` and `receipt=null`. Propagate this result through every handoff. Discard the draft and partial output, clean up local work and end silently. Never use standing Write to finish a cancelled request, even from a parent agent. No notice, reaction, new invocation or alternate delivery. A fresh independent user request keeps its own scope.
+
+This is a response on a matching call, with no extra polling or push required. If the proof has expired, the lease is stale, fields disagree or a final dispatch was already claimed, stop and reconcile existing evidence only. Do not infer deliberate cancellation or permission to send again.
+
 Version 0.0.278 supports owners and authorized members. Use the same account, chat and sender as the original request.
 
 **Stop.** Remove your invocation reaction from the exact target. If you invoked by name, remove your own 👀 or 🤔 from that message. A member cannot remove the linked account’s reaction. They can add their own 👀 or 🤔 on their original message and then remove it. Adding the status marker alone does not start another run.

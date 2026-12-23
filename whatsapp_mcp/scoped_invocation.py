@@ -27,7 +27,8 @@ from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
-from invocation_queue import retire_unreserved_ref, was_emptied
+from invocation_queue import retire_unreserved_ref, was_emptied, user_stopped
+from tool_failures import invocation_cancelled
 
 MAX_NOTE_REPLY = 8192
 START, FINISH = 'invocation_start', 'invocation_finish'
@@ -156,6 +157,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         require_invocation_write(approvals.accounts, binding, chat)
         return 'approved_chat'
 
+    class RemovedByUser(ValueError):
+        pass
+
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False, retire_obsolete=True, voice_args=None):
         with closing(approvals.accounts.connect()) as db:
             from voice_window import window
@@ -169,6 +173,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                "ORDER BY julianday(source_time) DESC,kind ASC,invocation_sources.rowid DESC LIMIT 1",
                                (ref,generation,chat,mid)).fetchone()
             if event and was_emptied(db, invocation_action_key(ref,generation,chat,mid,event[:2])):
+                if owner_context and user_stopped(db, invocation_action_key(ref,generation,chat,mid,event[:2])):
+                    if not event_ref or db.execute("""SELECT 1 FROM invocation_event_refs WHERE ref=? AND account=?
+                            AND generation=? AND chat=? AND message_id=? AND kind=? AND source_time=?""",
+                            (event_ref,ref,generation,chat,mid,*event[:2])).fetchone():
+                        raise RemovedByUser()
                 raise ValueError('Invocation closed. Stop without retry.')
         if not event:
             raise ValueError('Fresh invocation unavailable')
@@ -315,14 +324,46 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         trigger_tool = trigger_policy.schema(COMMON)
         extra.append(trigger_tool)
 
+    def stopped_finish(args):
+        # Bind to the original fence, even if a newer event targets this message.
+        from automation_state import digest
+        chat, mid = args['chat_jid'], args['message_id']
+        token, epoch = args['executor_token'], args['epoch']
+        with closing(approvals.accounts.connect()) as db:
+            if not account_is_current(db,ref,generation):
+                return False
+            action = fenced_action(db,ref,generation,chat,mid,token,epoch)
+            if user_stopped(db, action, token=token, epoch=epoch):
+                return True
+            # Enqueue transfers the fence to the worker. The client retains its
+            # original outbox holder proof, not the worker token.
+            row = db.execute("""SELECT action FROM invocation_outbox WHERE account=? AND generation=?
+                AND chat=? AND message=? AND epoch=? AND holder=? AND state='cancelled' AND receipt IS NULL""",
+                (ref,generation,chat,mid,epoch,digest(token))).fetchone()
+            return bool(row and user_stopped(db,row[0]))
+
+    def checked_dispatch(name,args):
+        try:
+            return dispatch(name,args)
+        except RemovedByUser:
+            return invocation_cancelled()
+        except ValueError:
+            # Removal can win while the provider is being verified.
+            chat = args.get('chat_jid') if isinstance(args,dict) else None
+            if name == FINISH and isinstance(chat,str) and chat in scope:
+                validate(args,finish_tool['inputSchema'],'invocation')
+                if stopped_finish(args):
+                    return invocation_cancelled()
+            raise
+
     def call(name,args):
         if name in (FINISH, paired_audio.PROGRESS_TOOL) and isinstance(args, dict):
             chat = args.get('chat_jid')
             if isinstance(chat, str) and chat in scope:
                 from voice_progress import DELIVERY_LOCKS
                 with DELIVERY_LOCKS.for_key((ref, generation, chat)):
-                    return dispatch(name,args)
-        return dispatch(name,args)
+                    return checked_dispatch(name,args)
+        return checked_dispatch(name,args)
 
     def dispatch(name,args):
         history = get_history()
@@ -395,6 +436,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             validate(args,STATUS_TOOL['inputSchema'],'finish_status')
             from invocation_outbox import status
             value = status(library.accounts,ref,generation,args['job_id'],args['executor_token'],args.get('wait_seconds',0))
+            if value.get('state') == 'cancelled' and value.get('receipt') is None:
+                with closing(library.accounts.connect()) as db:
+                    row = db.execute('SELECT action FROM invocation_outbox WHERE job=? AND account=? AND generation=?',
+                                     (args['job_id'],ref,generation)).fetchone()
+                    if row and user_stopped(db,row[0]):
+                        return invocation_cancelled(job_id=args['job_id'])
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
@@ -426,6 +473,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             # Recognize notices issued before terminal event records were introduced.
             action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
             with closing(approvals.accounts.connect()) as db, db:
+                if user_stopped(db,action) and account_is_current(db,ref,generation):
+                    return invocation_cancelled()
                 if was_emptied(db, action):
                     raise ValueError('Invocation closed. Stop without retry.')
                 if db.execute("SELECT 1 FROM invocation_approval_notices WHERE action=? AND phase='notice'",(action,)).fetchone():
@@ -513,6 +562,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
                 raise ValueError('Choose one final response or cancellation')
+            if stopped_finish(args):
+                return invocation_cancelled()
             if len(args.get('text', '')) > MAX_TEXT_LENGTH:
                 if not native_audio or args.get('queued') or caller.get() != 'dot':
                     raise ValueError('Extended reply requires a synchronous Dot note')
@@ -561,8 +612,14 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                (ref,generation,origin_alias,chat))
                     db.execute('INSERT OR IGNORE INTO named_read_labels VALUES(?,?,?,?)',
                                (ref,generation,origin_alias,origin_alias))
-            value = session.start(*target,event[:2],token,args['epoch'],args['language'],
-                                  rules['editable'],rules['quote_required'],verify)
+            try:
+                value = session.start(*target,event[:2],token,args['epoch'],args['language'],
+                                      rules['editable'],rules['quote_required'],verify)
+            except ValueError:
+                with closing(approvals.accounts.connect()) as db:
+                    if account_is_current(db,ref,generation) and user_stopped(db,invocation_action_key(ref,generation,chat,mid,event[:2])):
+                        return invocation_cancelled()
+                raise
             if 'timings' in value:
                 value['timings']['handler_entered_utc_ms'] = entered
                 if server_issued:
@@ -596,7 +653,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     def discover():
         # HA owns the compound schemas. A worker cannot shadow an owner-only
         # operation or supply an alternative version of its input contract.
-        compound = [TOOLS[0],finish_tool,PERMISSION_TOOL,*extra]
+        compound = [dict(t, description=t['description'] + ' On cancelled_by_user stop silently, including all parent agents. Never retry, send separately or react.')
+                    if t['name'] in (START, FINISH, STATUS_TOOL['name']) else t
+                    for t in (TOOLS[0],finish_tool,PERMISSION_TOOL,*extra)]
         reserved = {entry['name'] for entry in compound}
         return [entry for entry in endpoint.list_tools() if entry['name'] not in reserved] + compound
 

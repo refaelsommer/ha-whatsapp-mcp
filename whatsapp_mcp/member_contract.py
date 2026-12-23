@@ -51,4 +51,8 @@ TOOL_NAMES = frozenset(tool['name'] for tool in TOOLS)
 
 
 def list_tools():
-    return [deepcopy(tool) for tool in TOOLS]
+    entries = [deepcopy(tool) for tool in TOOLS]
+    for entry in entries:
+        entry['description'] += (' On state=cancelled with reason_code=cancelled_by_user stop silently. '
+                                 'Never retry, repair, decline or send through another route.')
+    return entries

@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.282 · [Read receipts and poll results](docs/history-search.md#read-receipts-and-poll-results).** For an authorized direct standing read, request `include_read_receipts` or `include_poll_results` on `list_messages` or `search_history` only when advertised. Both default off. Preserve anonymous voting and report only observed evidence.
+
 [WhatsApp Web features missing from MCP](docs/whatsapp-web-gaps.md)
 
 **0.0.281 · [Intentional cancellation](docs/invocation-triggers.md#stop-or-continue).** On `state=cancelled` with `reason_code=cancelled_by_user`, stop silently. Discard the draft. The responder, parent and recovery agents must never retry, react, acknowledge or use a separate send. A rejected or uncertain finish never authorizes alternate delivery.

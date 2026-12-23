@@ -13,7 +13,7 @@ def _denied():
     return PermissionError('Search requires current standing Read or Write on every selected chat.')
 
 
-def _snapshot(accounts, ref, generation, need_aliases):
+def _snapshot(accounts, ref, generation, need_aliases, operations=()):
     with closing(accounts.connect()) as db:
         db.execute('BEGIN')
         if not account_is_current(db, ref, generation):
@@ -21,7 +21,7 @@ def _snapshot(accounts, ref, generation, need_aliases):
         wide = chat_permissions.account_role(db, ref, generation) in ('read', 'write')
         excluded = set()
         blocked = set()
-        for op in ('list_messages', 'search_history', 'search_messages'):
+        for op in ('list_messages', 'search_history', 'search_messages', *operations):
             excluded.update(legacy_permissions.revoked_targets(db, ref, generation, op, 'chat_jid'))
             blocked.update(legacy_permissions.revoked_targets(db, ref, generation, op, 'alias'))
         blocked.update(legacy_permissions.revoked_targets(db, ref, generation, 'named archive read', 'alias'))
@@ -41,7 +41,7 @@ def _snapshot(accounts, ref, generation, need_aliases):
         return wide, excluded, blocked, dict(rows)
 
 
-def resolve_scope(accounts, ref, generation, chats, chat_alias, *, archive=None):
+def resolve_scope(accounts, ref, generation, chats, chat_alias, *, archive=None, operations=()):
     """Return deterministic worker restrictions. Resolve again before releasing results."""
     if cross_account_call.get() or requesting_only.get() or all_chats_binding.get() is not None:
         raise _denied()
@@ -50,7 +50,7 @@ def resolve_scope(accounts, ref, generation, chats, chat_alias, *, archive=None)
             for c in chats)):
         raise ValueError('Use a non-empty list of exact chat IDs or CHAT_ aliases.')
     aliases = {c for c in chats or () if re.fullmatch(ALIAS, c)}
-    snapshot = _snapshot(accounts, ref, generation, bool(aliases))
+    snapshot = _snapshot(accounts, ref, generation, bool(aliases), operations)
     wide, excluded, blocked, saved = snapshot
     known = {alias: jid for alias, jid in saved.items() if isinstance(jid, str)
              and legacy_permissions.CHAT.fullmatch(jid) and chat_alias(generation, jid) == alias}
@@ -61,7 +61,7 @@ def resolve_scope(accounts, ref, generation, chats, chat_alias, *, archive=None)
         if archive is None:
             raise _denied()
         candidates = archive(dict(operation='all_chat_ids', include_orphans=True))
-        if not isinstance(candidates, list) or snapshot != _snapshot(accounts, ref, generation, bool(aliases)):
+        if not isinstance(candidates, list) or snapshot != _snapshot(accounts, ref, generation, bool(aliases), operations):
             raise _denied()
         for jid in candidates:
             if isinstance(jid, str) and legacy_permissions.CHAT.fullmatch(jid):

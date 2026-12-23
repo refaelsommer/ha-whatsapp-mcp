@@ -1,4 +1,5 @@
 """Direct standing-grant search. Bind every continuation to filters, account and current scope."""
+import message_options
 import base64
 from copy import deepcopy
 import hashlib
@@ -20,7 +21,7 @@ MAX_QUERY = 512
 MAX_TERMS = 16
 MAX_CURSOR = 1024
 IDENTIFIER = dict(type='string',minLength=1,maxLength=128)
-FIELDS = dict(chats=dict(type='array',minItems=1,maxItems=MAX_CHATS,items=IDENTIFIER),
+FIELDS = dict(**message_options.FIELDS, chats=dict(type='array',minItems=1,maxItems=MAX_CHATS,items=IDENTIFIER),
               thread_id=IDENTIFIER, reply_to=IDENTIFIER,
               query=dict(type='string',minLength=1,maxLength=MAX_QUERY),
               mode=dict(type='string',enum=['contains','all','words']),
@@ -53,7 +54,11 @@ def _string(value, maximum):
 def filters(args):
     if not isinstance(args,dict) or set(args)-FIELDS.keys():
         raise ValueError('Use only documented search_history fields.')
+    options = message_options.requested(args)
     selected = dict(args)
+    for flag in message_options.FIELDS:
+        if not selected.get(flag):
+            selected.pop(flag,None)
     limit = selected.pop('limit',20)
     cursor = selected.pop('cursor',None)
     if type(limit) is not int or not 1 <= limit <= PAGE:
@@ -70,7 +75,9 @@ def filters(args):
     if 'thread_id' in args and len(args.get('chats', [])) != 1:
         raise ValueError('For thread_id select exactly one approved chat in chats.')
     if 'sql' in args:
-        parse_sql(args['sql'])
+        columns = parse_sql(args['sql'])['columns']
+        if options and columns != ['*'] and not {'chat_jid','id'} <= set(columns):
+            raise ValueError('For receipts or poll results select * or include chat_jid and id on individual messages.')
         if 'query' in args:
             raise ValueError('Choose sql or query. Use AND in SQL to combine conditions.')
     if 'query' in args:
@@ -85,7 +92,7 @@ def filters(args):
             raise ValueError('Use up to 16 terms with letters or digits, or choose contains.')
     elif 'mode' in args:
         raise ValueError('Specify query when choosing a search mode.')
-    if not (set(selected)-{'exclude'}) and not selected.get('exclude'):
+    if not (set(selected)-{'exclude'}-message_options.FIELDS.keys()) and not selected.get('exclude'):
         raise ValueError('Provide a query, a SELECT, or a chat or message filter.')
     if 'from_me' in args and type(args['from_me']) is not bool:
         raise ValueError('Use true or false for from_me.')
@@ -122,7 +129,8 @@ def run(accounts, workers, ref, generation, token, chat_alias, archive, args):
         return failure('INVALID_ARGUMENT', str(exc))
     try:
         def authorize():
-            return resolve_scope(accounts,ref,generation,selected.get('chats'),chat_alias,archive=archive)
+            return resolve_scope(accounts,ref,generation,selected.get('chats'),chat_alias,archive=archive,
+                                 operations=message_options.requested(selected))
         scope = authorize()
         original = worker()
         binding = json.dumps([NAME,ref,generation,selected,scope],sort_keys=True).encode()

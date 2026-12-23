@@ -143,6 +143,10 @@ jobs:
         run: >-
           docker run --rm --network none -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_search_history.py
+      - name: Verify observed receipts and poll privacy in the packaged reader
+        run: >-
+          docker run --rm --network none -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_message_insights.py
       - name: Check account-specific invocation dispatch without network
         run: >-
           docker run --rm --network none --tmpfs /data:mode=755

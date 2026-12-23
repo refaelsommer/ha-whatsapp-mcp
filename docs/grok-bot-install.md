@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.282 · [Read receipts and poll results](history-search.md#read-receipts-and-poll-results).** For an authorized direct standing read, request `include_read_receipts` or `include_poll_results` on `list_messages` or `search_history` only when advertised. Both default off. Preserve anonymous voting and report only observed evidence.
+
 **0.0.281 · [Intentional cancellation](invocation-triggers.md#stop-or-continue).** On `state=cancelled` with `reason_code=cancelled_by_user`, stop silently. Discard the draft. The responder, parent and recovery agents must never retry, react, acknowledge or use a separate send. A rejected or uncertain finish never authorizes alternate delivery.
 
 **Large downloads.** Verify the [private streaming path](message-fidelity.md#memory-and-lost-pages) first. [Resume](message-fidelity.md#resume-a-large-download) only on a supported client at a persisted, complete batch boundary with the same active reader and window. Stop on a lost page, cancellation or expiry. Never put Base64 in chat.

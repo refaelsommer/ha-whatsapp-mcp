@@ -15,6 +15,9 @@ from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 import archive_client
 import active_chats
 import history_search
+import message_options
+from search_scope import resolve_scope
+from tool_failures import failure
 import voice_service
 import legacy_permissions
 import read_requests
@@ -132,6 +135,23 @@ def bind(endpoint, profile, approvals, workers=None):
         return write_service.send_text(binding, jid, fields)
 
     def call(name, args):
+        metadata = ()
+        if shared and can_rank and name == 'list_messages' and isinstance(args,dict):
+            try:
+                metadata = message_options.requested(args)
+            except ValueError as exc:
+                return failure('INVALID_ARGUMENT', str(exc))
+            args = {k:v for k,v in args.items() if k not in message_options.FIELDS}
+            if metadata:
+                target = args.get('chat_jid')
+                if (set(args)-{'chat_jid','limit','before_cursor'} or not isinstance(target,str)
+                        or type(args.get('limit')) is not int or not 1<=args['limit']<=message_options.PAGE_LIMIT):
+                    return failure('INVALID_ARGUMENT','For message details use chat_jid, limit 1–50 and optional before_cursor.')
+                if legacy_permissions.CHAT.fullmatch(target):
+                    registration.ensure(target, 'list_messages')
+                    args['chat_jid'] = chat_alias(bound_generation,target)
+                if not re.fullmatch(ALIAS,args['chat_jid']):
+                    return failure('INVALID_ARGUMENT','Choose one exact CHAT_ alias or chat JID.')
         if shared and can_rank and name == history_search.NAME:
             return history_search.run(accounts, workers, ref, bound_generation, profile['token'],
                                       chat_alias, archive, args)
@@ -435,8 +455,18 @@ def bind(endpoint, profile, approvals, workers=None):
                 or not re.fullmatch(r'[0-9]{1,18}:[0-9]{1,18}',cursor)):
             return result(dict(error_code='INVALID_ARGUMENT'),True)
         paged = standing or broad_read
+        if metadata:
+            def permitted():
+                try:
+                    current_scope = resolve_scope(accounts,ref,generation,[alias],chat_alias,operations=metadata)
+                    return current_scope['allowed'] == [row[0]]
+                except PermissionError:
+                    return False
+            if not paged or not permitted():
+                return failure('READ_NOT_GRANTED','Message details require direct standing Read or Write and permitted operations.')
+        options = {key:True for key, op in message_options.OPERATIONS.items() if op in metadata}
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],
-                              limit=limit+int(paged),cursor=cursor,paged=paged,include_reactions=reaction_allowed))
+                              limit=limit+int(paged),cursor=cursor,paged=paged,include_reactions=reaction_allowed,**options))
         next_cursor = messages[limit-1]['cursor'] if len(messages)>limit else None
         messages = messages[:limit]
         for message in messages:
@@ -471,6 +501,8 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
                 db.execute('UPDATE named_read_requests SET remaining=remaining-? WHERE id=?',(len(messages),live[0]))
                 read_requests.audit(db,live[0],'read',len(messages))
+        if metadata and not permitted():
+            return failure('READ_NOT_GRANTED','Access changed during the message read. Discard the result.')
         return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until'],next_cursor=next_cursor))
     def discover():
         return catalog.discover(endpoint, shared, shared_tools)

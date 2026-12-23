@@ -823,6 +823,31 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call(prefix+'search_history', chats=[alias], thread_id='source',
                 sql="SELECT id,reply_to FROM messages WHERE reply_to='quoted'")['rows'],
                 [{'id':'source','reply_to':'quoted'}])
+            self.archives[ref].executescript("""
+                ALTER TABLE messages ADD COLUMN media_ref BLOB;
+                CREATE TABLE receipts(chat_jid,message_id,participant_jid,delivered_at,read_at,played_at);
+                CREATE TABLE poll_votes(chat_jid,poll_id,voter_jid,selected);
+                INSERT INTO receipts SELECT chat_jid,message_id,'321@lid',10,20,0 FROM messages;
+                UPDATE messages SET media_type='poll',media_ref=x'1201511a030a01411a030a01422001';
+            """)
+            flags = dict(include_read_receipts=True,include_poll_results=True)
+            for operation in ('list_messages','search_history'):
+                props = self.schema[prefix+operation]['inputSchema']['properties']
+                for flag in flags:
+                    self.assertEqual(props[flag]['type'],'boolean')
+            for target in (alias,jid):
+                item = call(prefix+'list_messages',chat_jid=target,limit=1,**flags)['messages'][0]
+                self.assertEqual(item['read_receipts']['read_count'],1)
+                self.assertEqual(item['poll_results']['question'],'Q')
+                self.assertNotIn('chat_jid',item)
+            default = call(prefix+'list_messages',chat_jid=alias,limit=1,include_read_receipts=False)['messages'][0]
+            self.assertNotIn('read_receipts',default)
+            self.assertNotIn('poll_results',default)
+            enriched = call(prefix+'search_history',chats=[alias],thread_id='source',**flags)['rows'][0]
+            for key in ('read_receipts','poll_results'):
+                self.assertEqual(enriched[key],item[key])
+            self.archives[ref].execute("UPDATE messages SET media_type='audio'")
+            self.archives[ref].execute('ALTER TABLE messages DROP COLUMN media_ref')
             search = call(prefix+'search_history', chats=[alias], sql="SELECT id FROM messages WHERE text LIKE '%FIXTURE%'")
             self.assertIn({'id':'source'},search['rows'])
             chat_permissions.set_account_role(self.accounts,ref,ref,'write')

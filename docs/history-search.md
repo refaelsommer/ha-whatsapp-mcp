@@ -1,5 +1,29 @@
 # Search retained WhatsApp history
 
+## Read receipts and poll results
+
+From 0.0.282, check the live account schema and enable either boolean only when requested. Both default to false. Use the existing direct standing Read or Write permission on the exact chat. Visibility, account generation and operation blocks still apply. Temporary, delegated, paired and member routes do not gain access.
+
+For recent messages, call the account's `list_messages` with the resolved chat alias or exact JID. With details enabled, the response uses the named format (`messages`, alias, time bounds and `next_cursor`). Use a limit of 1–50 and pass the returned cursor as `before_cursor` with the same flags.
+
+```json
+{"chat_jid":"123456789@g.us","limit":10,"include_read_receipts":true,"include_poll_results":true}
+```
+
+For a known poll or message, use the same account's `search_history` with one chat and its exact message ID. For a list of polls use `media_type="poll"` instead of SQL. For an entire thread use `thread_id`. Keep the original filters and flags when passing `cursor`. SQL must select individual messages with `*` or at least `chat_jid,id`. Counts and grouped queries cannot include details.
+
+```json
+{"chats":["123456789@g.us"],"sql":"SELECT * FROM messages WHERE id = 'EXAMPLE_ID'","include_poll_results":true}
+```
+
+- Outgoing messages can include `read_receipts`. Report observed `delivered_count`, `read_count` and `played_count` independently. A participant may have a display name and one or more Unix-second fields (`delivered_at`, `read_at`, `played_at`). Missing observations can reflect privacy settings or offline periods. Never infer unread status or that everyone has read a message.
+- Polls can include `poll_results` with the question, `multiple`, `anonymous` and `options`. Each option has a name and observed vote count. A later selection replaces the earlier selection. A withdrawal removes the vote. Multiple choices make the sum of votes unsuitable as a voter count. Anonymous polls omit voter lists entirely. Never infer identities or assign `unknown_option_votes` to an option.
+- `coverage=observed_only` means the linked worker may have missed events. `coverage=unavailable` means no reliable result is available, even if the message itself is visible. On `truncated=true` disclose incomplete details. At most 24 participant entries or voter labels are returned per message with a bounded page budget. Use a smaller page for oversized details. Keep identities private and include only what the user requested.
+
+These flags read existing observations. They do not mark messages as read, send receipts or cast votes. The legacy standalone worker tools have separate policies. Never switch routes after a denial.
+
+## Search examples
+
 From 0.0.271, use the account-qualified `search_history` tool only when the current client advertises it. Identify the account with `list_accounts`. Resolve a requested group with the same account’s `resolve_chat_by_name`, confirm ambiguous names, then pass its exact alias or JID in `chats`. This example uses a fictional group on `person_a__search_history`.
 
 ```json

@@ -1,13 +1,15 @@
 # WhatsApp Web features missing from MCP
 
-Compared with the standard account tools in WhatsApp MCP 0.0.280–281. A feature may also depend on the account, permissions or WhatsApp rollout.
+Compared with the standard account tools in WhatsApp MCP 0.0.282. A feature may also depend on the account, permissions or WhatsApp rollout.
+
+**Added in 0.0.282** — [Observed read receipts and poll results](history-search.md#read-receipts-and-poll-results) on authorized message reads.
 
 ## Present in the underlying worker, missing from the standard MCP tools
 
 | Area | WhatsApp Web actions |
 | --- | --- |
 | Inbox | Archive or unarchive, pin a chat, mute a chat, mark a chat as read |
-| Messages | Forward a message natively, inspect delivery and read receipts, view poll results |
+| Messages | Forward a message natively |
 | Contacts and places | Search contacts, share a contact or location |
 | [Groups](https://faq.whatsapp.com/493270532852273/?cms_platform=web) | Manage participants and administrator roles |
 | [Status](https://faq.whatsapp.com/643144237275579/?cms_platform=web) | View or post status updates |

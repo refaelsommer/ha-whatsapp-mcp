@@ -361,6 +361,10 @@ def query(db, args):
         summaries = reaction_summaries(db,args['jid'],[m['message_id'] for m in messages if 'message_id' in m])
         for message in messages:
             message.update(summaries.get(message.get('message_id'), dict(reaction_coverage='unavailable')))
+    if args.get('paged') and (args.get('include_read_receipts') or args.get('include_poll_results')):
+        from message_options import attach
+        # Exclude the lookahead row used only to establish next_cursor.
+        attach(db, messages[:args['limit']-1], args, jid=args['jid'])
     return messages
 
 

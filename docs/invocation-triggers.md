@@ -12,6 +12,12 @@ While a task runs, send a **new plain text** message in the same chat starting w
 
 **When it takes effect.** On 0.0.283 an updated bot can pick up the next eligible instruction before final dispatch. For a short owner request check once immediately before finish. During long work also check after the step that crosses about 60 seconds since the last check. Do not add per-step or pre-action steering polls. Keep independent safety and lease checks on their own schedules. This is cooperative. A running tool call or a model generating an answer must yield first. An action already dispatched cannot be undone. An ordinary message ahead of the update keeps its place. After a final reply is committed or queued for delivery, the existing [ordered follow-up](#stop-or-continue) applies.
 
+### Interruptible waits
+
+On a supported direct owner run, classify an explicit delay as long work before choosing a short-answer path, even for simple arithmetic. Set the requested reply time once using a monotonic clock. Sleep only until the earliest of that target, the next steering check (about 60 seconds since start or last check), and any earlier renewal, cancellation, safety or deadline boundary. If already due, check before sleeping. Use the original lease and the [direct owner protocol](#direct-owner-protocol). Stop on cancellation or lost authority.
+
+For example, if a five-minute wait starts at 10:00 and `Assistant steer add Tuesday and answer now` arrives 30 seconds later, check around 10:01. Apply the addition and end the optional wait. Acknowledge once without a separate status answer, drain any further updates, then use the required pre-finish check and one revised reply. Keep the original target for an addition alone. Preserve mandatory approvals, timing restrictions and deadlines. A check is cooperative, so tool and model latency can delay the reply.
+
 ### Direct owner protocol
 
 Verify the account-qualified `invocation_steer` schema. Preserve the original accepted start, actor, account, chat, source, checkpoint and deadlines. Use the same four original fields on every call. Do not create a second run or obtain another lease.

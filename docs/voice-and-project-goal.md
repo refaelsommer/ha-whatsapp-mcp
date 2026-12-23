@@ -1,5 +1,7 @@
 # Message reads and active steering · 2026-12-23
 
+- [x] Check [interruptible delayed answers](invocation-triggers.md#interruptible-waits) with synthetic immediate, unchanged, additive and cancelled requests on the existing owner route.
+
 - [x] 0.0.284 — Deployed [shared steering reaction handling](multi-account.md#steering-reaction-verification-for-00284) and verified the running files.
 
 - [x] Add [optional receipts and poll results](history-search.md#read-receipts-and-poll-results) and test both synthetic accounts, anonymous polls, revoked scope and incomplete evidence.

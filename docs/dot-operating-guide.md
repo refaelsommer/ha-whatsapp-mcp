@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-**0.0.284 · [Steer an active request](invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` before finish and about once a minute during long work. On `steer_pending`, process the update before finishing. Member workflows refresh their own rules. Never start another run or replay an action. MCP handles 👀 → 🤔 → ✅ on the steering message itself. Never add a bot reaction or extra send.
+**0.0.284 · [Steer an active request](invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` before finish and about once a minute during long work. Split [intentional waits](invocation-triggers.md#interruptible-waits) at those checks. On `steer_pending`, process the update before finishing. Member workflows refresh their own rules. Never start another run or replay an action. MCP handles 👀 → 🤔 → ✅ on the steering message itself. Never add a bot reaction or extra send.
 
 **0.0.282 · [Read receipts and poll results](history-search.md#read-receipts-and-poll-results).** For an authorized direct standing read, request `include_read_receipts` or `include_poll_results` on `list_messages` or `search_history` only when advertised. Both default off. Preserve anonymous voting and report only observed evidence.
 

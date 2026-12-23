@@ -1,5 +1,13 @@
 # Single-app WhatsApp MCP migration
 
+## Delayed answer checks on 0.0.284
+
+On 2026-12-23 a five-minute delayed answer accepted a steering update only near completion. The receipt arrived 288 seconds after the follow-up. The available evidence does not identify the exact sleep calls. Grok r128 changed the [wait procedure](invocation-triggers.md#interruptible-waits) in the responder without an MCP restart. Its loader detail grew from 62,201 to 62,926 UTF-8 bytes (62.201 to 62.926 KB). The canonical backup grew from 257,059 to 257,808 bytes (257.059 to 257.808 KB). The global Codex guide grew from 15,897 to 16,001 bytes (15.897 to 16.001 KB) and the project guide from 29,317 to 29,409 bytes (29.317 to 29.409 KB).
+
+Grok r129 routes explicit delays through the full wait rules before any sleep, including short arithmetic requests. Seven synthetic routing cases covered delayed and ordinary requests. The fast core grew from 7,503 to 7,740 bytes (7.503 to 7.740 KB), taking the backup to 258,059 bytes (258.059 KB). The native loader and main instructions were unchanged. Grok verified local cache and backup parity, and the r129 revision digest matched independently. Assignment r39 stayed on Grok. Dot was notified but adoption remains unconfirmed.
+
+Eleven server steering tests passed. Four virtual-clock client scenarios against the synthetic hosted fixture and eight separate Grok simulations covered changed timing, retained timing, cancellation and single delivery. No live test or replay. Real response latency still depends on the responder yielding for the next check.
+
 ## Steering reaction verification for 0.0.284
 
 On 2026-12-23, [PR 32](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/32) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51295794323). The tested and merged app trees matched. Verified idle queues and transfers before updating from 0.0.283. Supervisor reported started, all six changed Python files matched the tested build and settings were unchanged.

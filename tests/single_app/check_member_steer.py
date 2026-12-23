@@ -153,12 +153,48 @@ class MemberSteer(unittest.TestCase):
         self.add('next','222@lid')
         self.text['normal'] = 'Bot separate question'
         self.add('normal')
-        self.add('next')
         self.submit(original)
         self.assertEqual(self.review.call_args.args[1],self.text['first'])
         self.assertEqual(self.sent,['first'])
         self.assertEqual(status.reaction.call_args_list,
                          [call(self.chat,'first','🤔'),call(self.chat,'first','✅')])
+
+    def test_steers_pass_waiting_questions_and_only_join_current_turn(self):
+        from member_wakes import next_wake
+        def wake():
+            return next_wake(self.accounts,{'dot':('fixture','')})
+        self.text.update(waiting='Bot separate question',later='Bot steer include locations',
+                         waiting2='Bot another question',last='רובי הסט פחות 19',after='Bot steer new detail')
+        mids = list(self.text)
+        def window(tool,args):
+            result = self.transport(tool,args)
+            if tool=='message_context' and args['before']:
+                i = mids.index(args['message_id'])
+                visible = mids[max(0,i-args['before']):i+1]
+                result['structuredContent'].update(target_index=len(visible)-1,
+                    messages=[dict(chat_jid=self.chat,id=m,text=self.text[m]) for m in visible])
+            return result
+        self.endpoint.call_tool.side_effect = window
+        original = self.read(self.first)
+        queued = {mid:self.add(mid) for mid in mids[1:-1]}
+        self.assertIsNone(wake())
+        with self.assertRaisesRegex(ValueError,'pending'):
+            self.read(queued['waiting'])
+        self.assertEqual(self.submit(original)['structuredContent']['state'],'steer_pending')
+        fresh = self.read(self.first)
+        self.assertEqual(fresh['active_steers'],['והחזרה?','include locations','פחות 19'])
+        self.submit(fresh)
+        self.assertEqual(json.loads(self.review.call_args.args[1])['active_steers'],fresh['active_steers'])
+        self.assertEqual(wake().event_ref,queued['waiting'])
+        self.assertNotIn('active_steers',self.read(queued['waiting']))
+        self.add('after')
+        refreshed = self.read(queued['waiting'])
+        self.assertEqual(refreshed['active_steers'],['new detail'])
+        self.submit(refreshed)
+        self.assertEqual(wake().event_ref,queued['waiting2'])
+        self.finish(self.read(queued['waiting2']))
+        self.assertIsNone(wake())
+        self.assertEqual(self.sent,['first','waiting','waiting2'])
 
     def test_context_checkpoint_and_member_clear(self):
         original = self.read(self.first)
@@ -175,6 +211,32 @@ class MemberSteer(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
                 [('cancelled',),('steer_closed',)])
+
+    def test_clear_after_overtake_keeps_waiting_request(self):
+        from member_wakes import next_wake
+        self.read(self.first)
+        self.text['normal'] = 'Bot separate question'
+        waiting = self.add('normal')
+        self.add('next')
+        self.assertEqual(self.read(self.first)['active_steers'],['והחזרה?'])
+        self.clear_first()
+        self.assertEqual(next_wake(self.accounts,{'dot':('fixture','')}).event_ref,waiting)
+        self.assertNotIn('active_steers',self.read(waiting))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
+                [('cancelled',),('preparing',),('steer_closed',)])
+        self.assertFalse(self.sent)
+
+    def test_overtake_does_not_extend_authorized_window(self):
+        import member_contract
+        self.read(self.first)
+        for n in range(member_contract.MAX_CONTEXT_MESSAGES):
+            self.text[str(n)] = 'Bot separate question'
+            self.add(str(n))
+        self.add('next')
+        self.assertNotIn('active_steers',self.read(self.first))
+        self.assertFalse(any(c.args[0]=='message_context' and c.args[1]['message_id']=='next'
+                             for c in self.endpoint.call_tool.call_args_list))
 
     def test_child_clear_only_removes_its_own_instruction(self):
         from invocation_removal import _cancel_member
@@ -361,7 +423,9 @@ class MemberSteer(unittest.TestCase):
 
     def test_new_command_only(self):
         self.text['first'] = 'Bot steer something'
-        self.assertEqual(self.read(self.first)['steer']['state'],'no_context')
+        current = self.read(self.first)
+        self.assertEqual(current['steer']['state'],'no_context')
+        self.finish(current,'clarify')
         self.text['next'] = 'Bot steering wheel'
         self.assertNotIn('steer',self.read(self.add('next')))
         self.text['reaction'] = 'Bot steer something'

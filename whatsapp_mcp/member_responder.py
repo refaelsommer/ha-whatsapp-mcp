@@ -45,7 +45,8 @@ class MemberResponder:
         default = default_responder(db)
         if effective_owner(db,RESPONDER,default) != self.bot:
             raise ValueError('Member invocation unavailable')
-        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name,a.ref,i.generation,i.grant_id
+        row = db.execute(f"""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name,a.ref,i.generation,i.grant_id,
+                i.state='pending' AND {member_steer.WAITING_BEHIND_ACTIVE}
             FROM member_invocations i JOIN accounts a ON a.request_key=i.generation
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
                 AND p.chat=i.chat AND p.participant=i.participant
@@ -56,6 +57,8 @@ class MemberResponder:
                          (event_ref,sent,sent)).fetchone()
         if not row:
             raise ValueError('Member invocation unavailable')
+        if row[10]:
+            raise ValueError('Earlier member invocation pending')
         from member_policy import defaults, SCOPE
         generation, flat = db.execute('SELECT generation,grant_id IN (SELECT grant_id FROM flat_member_grants) FROM member_invocations WHERE ref=?',(event_ref,)).fetchone()
         _,base = defaults(db,generation)

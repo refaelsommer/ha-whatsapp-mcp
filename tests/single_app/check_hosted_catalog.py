@@ -495,10 +495,10 @@ class HostedCatalog(unittest.TestCase):
         return fields, fence
 
     def queue_followup(self, text='Assistant steer add Tuesday', *, mid='child'):
-        seq = 2 if mid=='child' else 3
+        seq, = self.archives['person-a'].execute('SELECT max(seq)+1 FROM messages').fetchone()
         self.archives['person-a'].execute("""INSERT INTO messages
             VALUES(?,?,?,?,?,0,0,0,1,'123@lid',0,'',NULL)""", (seq,CHAT['person-a'],mid,text,self.now))
-        event = self.owner_signal('SOURCE1 new',str(seq*100),mid)
+        event = self.owner_signal('SOURCE1 new',f'{seq:03d}',mid)
         self.assertTrue(event)
         self.queue_owner_event(mid,event)
         return event
@@ -594,6 +594,8 @@ class HostedCatalog(unittest.TestCase):
     def test_active_steer_arriving_after_poll_before_final_claim(self):
         import live_steer
         fields, fence = self.active_parent()
+        # A stable ordinary head must not hide changes behind it from either finish guard.
+        self.queue_followup('Assistant unrelated question',mid='ordinary')
         check = live_steer.check
         for mid in ('child','later'):
             received = []
@@ -613,14 +615,104 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(self.invoke('person_a__invocation_finish',**fields,text='🤖 Updated')['receipt'],'receipt')
         self.assertEqual(len(self.text_sends),1)
 
-    def test_active_steer_never_skips_an_ordinary_queued_turn(self):
-        fields, fence = self.active_parent()
-        original = self.queue_followup('Assistant unrelated question')
-        self.queue_followup(mid='later')
-        self.assertEqual(self.invoke('person_a__invocation_steer',**fence)['state'],'idle')
-        self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+    def test_active_steer_arithmetic_across_an_ordinary_request(self):
         from invocation_queue import next_wake
-        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],original))
+        self.archives['person-a'].execute("UPDATE messages SET text='Assistant כמה זה 5 כפול 6'")
+        fields, fence = self.active_parent()
+        tool = 'person_a__invocation_steer'
+        changes = ['פלוס 12 ותענה עכשיו','פלוס 9','פלוס 2','פלוס 10','פלוס 19']
+        expected = [(self.queue_followup('Assistant הסט '+text,mid=f'add{i}'),text)
+                    for i,text in enumerate(changes)]
+        ordinary = self.queue_followup('Assistant מה שלומך?',mid='ordinary')
+        expected.append((self.queue_followup('Assistant הסט פחות 19',mid='subtract'),'פחות 19'))
+        total = 5*6
+        for event, instruction in expected:
+            self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':True})
+            update = self.invoke(tool,**fence)
+            self.assert_steer_pending(update,event,instruction)
+            op, amount, *_ = update['instruction'].split()
+            total += {'פלוס':1,'פחות':-1}[op]*int(amount)
+            self.assertEqual(self.invoke(tool,**fence,ack_event_ref=event)['state'],'accepted')
+        self.assertEqual(total,63)
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':False})
+        self.invoke('person_a__invocation_finish',**fields,text=f'🤖 {total}',release_lease=True)
+        self.assertEqual(self.text_sends,[dict(recipient=CHAT['person-a'],reply_to='source',text='🤖 63')])
+        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],ordinary))
+
+    def test_active_steer_bypasses_waiters_in_order_without_reordering_them(self):
+        from invocation_queue import next_wake
+        fields, fence = self.active_parent()
+        tool = 'person_a__invocation_steer'
+        first = self.queue_followup('Assistant unrelated question',mid='first')
+        second = self.queue_followup('Assistant another task',mid='second')
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':False})
+        a = self.queue_followup()
+        third = self.queue_followup('Assistant third task',mid='third')
+        b = self.queue_followup('Assistant steer add Wednesday',mid='later')
+        self.assert_steer_pending(self.invoke(tool,**fence),a)
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(tool,dict(fence,ack_event_ref=b))
+        self.assertEqual(self.invoke(tool,**fence,ack_event_ref=a)['state'],'accepted')
+        self.assert_steer_pending(self.invoke(tool,**fence),b,'add Wednesday')
+        self.assertEqual(self.invoke(tool,**fence,ack_event_ref=a)['state'],'accepted')
+        self.assertEqual(self.invoke(tool,**fence,ack_event_ref=b)['state'],'accepted')
+        self.assertEqual(self.invoke(tool,**fence)['state'],'idle')
+        self.assertIsNone(next_wake(self.accounts,'fixture','person-a','person-a'))
+        self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],first))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT event_ref FROM invocation_queue ORDER BY seq').fetchall(),
+                             [(first,),(second,),(third,)])
+
+    def test_active_steer_cancelled_child_behind_waiter_cannot_be_acknowledged(self):
+        from invocation_queue import next_wake
+        fields, fence = self.active_parent()
+        tool = 'person_a__invocation_steer'
+        first = self.queue_followup('Assistant unrelated question',mid='first')
+        event = self.queue_followup()
+        self.assert_steer_pending(self.invoke(tool,**fence),event)
+        self.owner_signal(fraction='800',mid='child')
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(tool,dict(fence,ack_event_ref=event,answer='🤖 stale'))
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':False})
+        self.assertFalse(self.text_sends)
+        self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],first))
+
+    def test_active_steer_priority_is_bound_to_original_responder(self):
+        _, fence = self.active_parent()
+        tool = 'person_a__invocation_steer'
+        self.queue_followup('Assistant ordinary request',mid='waiting')
+        other = self.queue_followup('Assistant steer other responder',mid='foreign')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_queue SET responder='other' WHERE event_ref=?",(other,))
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':False})
+        event = self.queue_followup()
+        self.assert_steer_pending(self.invoke(tool,**fence),event)
+        self.assertEqual(self.invoke(tool,**fence,ack_event_ref=event)['state'],'accepted')
+        self.assertEqual(self.invoke(tool,**fence)['state'],'idle')
+        with closing(self.accounts.connect()) as db:
+            self.assertTrue(db.execute('SELECT 1 FROM invocation_queue WHERE event_ref=?',(other,)).fetchone())
+
+    def test_active_steer_beyond_first_page_never_wakes_as_another_request(self):
+        from invocation_queue import next_wake
+        from invocation_text import STEER_PAGE
+        fields, fence = self.active_parent()
+        waiting = [self.queue_followup('Assistant ordinary request',mid=f'request{i}')
+                   for i in range(STEER_PAGE)]
+        event = self.queue_followup()
+        tool = 'person_a__invocation_steer'
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':True})
+        self.assert_steer_pending(self.invoke(tool,**fence),event)
+        self.assertEqual(self.invoke(tool,**fence,ack_event_ref=event)['state'],'accepted')
+        self.assertEqual(self.invoke(tool,**fence,pending_only=True),{'pending':False})
+        self.assertIsNone(next_wake(self.accounts,'fixture','person-a','person-a'))
+        self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],waiting[0]))
+        with closing(self.accounts.connect()) as db:
+            rows = db.execute('SELECT event_ref,wake_attempt FROM invocation_queue ORDER BY seq').fetchall()
+            self.assertEqual(rows,[(ref,int(i==0)) for i,ref in enumerate(waiting)])
+        self.assertEqual(len(self.text_sends),1)
 
     def test_active_steer_invalidated_fence_or_source_never_sends(self):
         _, fence = self.active_parent()
@@ -684,12 +776,14 @@ class HostedCatalog(unittest.TestCase):
 
     def test_active_steer_parent_cancel_blocks_pending_answer(self):
         _, fence = self.active_parent()
+        waiting = self.queue_followup('Assistant unrelated question',mid='waiting')
         event = self.queue_followup()
         self.assert_steer_pending(self.invoke('person_a__invocation_steer',**fence),event)
         self.owner_signal(fraction='500')
         self.assert_user_stop('invocation_steer',dict(fence,ack_event_ref=event,answer='🤖 Checking'))
         with closing(self.accounts.connect()) as db:
             self.assertFalse(db.execute('SELECT 1 FROM invocation_queue WHERE event_ref=?',(event,)).fetchone())
+            self.assertTrue(db.execute('SELECT 1 FROM invocation_queue WHERE event_ref=?',(waiting,)).fetchone())
         self.assertFalse(self.text_sends)
 
     def test_legacy_trial_discovery_and_source_binding_stay_separate(self):

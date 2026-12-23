@@ -81,6 +81,15 @@ def resolve(responder, db, event, policy, source):
     return dict(state='linked',instruction=instruction,previous_source_text=text)
 
 
+# Use the same lane boundary for wake selection and rule claims. A delayed
+# webhook for a waiting question must not compete for the active turn's steers.
+WAITING_BEHIND_ACTIVE = """i.kind='new' AND EXISTS (SELECT 1 FROM member_invocations prior
+    WHERE prior.generation=i.generation AND prior.chat=i.chat AND prior.participant=i.participant
+    AND prior.grant_id=i.grant_id AND prior.topic_revision=i.topic_revision
+    AND prior.rule_revision=i.rule_revision AND prior.rowid<i.rowid
+    AND prior.kind IN ('new','edit') AND prior.expires>unixepoch() AND prior.state='preparing')"""
+
+
 class Pending(ValueError):
     """The authenticated draft must be recomputed before any final claim."""
 
@@ -109,7 +118,7 @@ def _plain(row, text):
 
 
 def active(responder, db, event, policy, source):
-    """Only contiguous verified new instructions can join the original text turn."""
+    """Collect verified steers in arrival order without consuming waiting questions."""
     names = responder.profiles.get(policy['account_ref'],{}).get('signal',{}).get('invocation_names','')
     if not names or member_history.restricts_window(policy) or len(source)>contract.MAX_CONTEXT_TEXT_CHARS:
         return EMPTY
@@ -123,17 +132,20 @@ def active(responder, db, event, policy, source):
     for row in rows[1:]:
         if (row.kind!='new' or row.receipt is not None or row.message==parent.message
                 or (row.grant,row.topic,row.rules)!=(parent.grant,parent.topic,parent.rules)
-                or not row.live or row.bot not in ('',responder.bot) or row.parent not in (None,event)
+                or not row.live or row.bot not in ('',responder.bot)
                 or stamp is None or row.stamp is None or not now-INVOCATION_WINDOW_SECONDS<=stamp<=row.stamp<=now):
             break
-        if row.state=='cancelled' and row.parent==event:
+        # A previous turn may have consumed rows after this queued question.
+        # They cannot contribute to this turn or block a later instruction.
+        if row.parent and row.state in ('steered','steer_closed','cancelled'):
             continue
-        if row.state!='pending':
+        if row.state!='pending' or row.parent not in (None,event):
             break
         text = responder.source(db,row.ref)
         instruction = parse(text,names.split(','))
         if not instruction:
-            break
+            # Retain this row in the snapshot for the transactional recheck.
+            continue
         window = responder.verify_chat_read(db,row.ref,before=contract.MAX_CONTEXT_MESSAGES,include_target=True)
         matches = [m for m in window[:-1] if m.get('id')==parent.message]
         if (len(matches)!=1 or not _plain(matches[0],source)

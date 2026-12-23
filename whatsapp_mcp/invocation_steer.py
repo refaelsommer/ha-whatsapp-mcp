@@ -1,7 +1,7 @@
 """Read-only continuation metadata for a freshly accepted direct owner FIFO turn."""
 from contextlib import closing
 import json
-import re
+from invocation_text import parse
 import sqlite3
 
 from context_service import Reader
@@ -80,12 +80,6 @@ def _link(accounts, history, generation, responder, value, token):
                 (ref,chat,*previous)).fetchone()
     if row and row[0] and row[0] == first['text']:
         return dict(previous_event_ref=previous[0],previous_source_text=row[0])
-
-
-def parse(text, names):
-    from trigger_requests import command
-    match = re.fullmatch(r'(?:הסט|steer)\s+(.+)', command(text,names), re.I | re.S | re.ASCII)
-    return (match[1].strip() or None) if match else None
 
 
 def attach_steer(accounts, history, names, generation, responder, value, *, token=None):

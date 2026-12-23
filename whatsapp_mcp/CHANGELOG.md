@@ -1,3 +1,7 @@
+## 0.0.285
+
+- Deliver eligible steers to the active request in order across ordinary waiting requests. Preserve queued order, member visibility limits and final dispatch checks.
+
 ## 0.0.284
 
 - Advance reactions on active owner and member steering messages through the shared invocation feedback path. Keep one combined reply and the existing reaction delay.

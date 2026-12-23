@@ -1,5 +1,22 @@
 # Single-app WhatsApp MCP migration
 
+## Release verification for 0.0.283
+
+2026-12-23 (Israel). Deployed PRs #29–31 together from 0.0.280 after checking idle queues and transfers. All five [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51206874470) passed. Tested commit `8ae49940` and merge `9e6d6e9b` share app tree `64c3ffaca365c5717c61c43c1c5c992adc56e818`. Verified the running version, all 21 changed Python files, three workers and unchanged settings. Synthetic tests covered cancellation, opt-in reads, anonymous votes, owner and member steering, revoked access and late updates before final dispatch.
+
+Grok refreshed its authenticated catalog and confirmed [active steering](invocation-triggers.md#steer-an-active-request), terminal stop guidance and [optional read evidence](history-search.md#read-receipts-and-poll-results). Check for updates about once a minute during long work at a safe step boundary and before finishing. A blocking operation can delay the check. Dot's hosted catalog still lacks the steering tool, receipt and poll flags, search and explicit stop guidance. Keep those paths conditional until fresh discovery. Assignment r39 retained Grok and the previous pins. All 11 mapped Dot routines remain paused. No live WhatsApp messages or invocations were used for release verification.
+
+Verified native and MCP copies. Sizes use UTF-8 and decimal KB. Compact JSON and canonical JSON are different serializations.
+
+| Record | Bytes before → after | KB before → after |
+|---|---:|---:|
+| Grok r123 → r127 instructions | 74,597 → 74,597 | 74.597 → 74.597 |
+| Grok r123 → r127 compact backup | 261,331 → 256,950 | 261.331 → 256.950 |
+| Dot r111 → r116 instructions | 85,672 → 93,381 | 85.672 → 93.381 |
+| Dot r111 → r116 canonical backup | 241,729 → 249,444 | 241.729 → 249.444 |
+| Shared agents-md r42 → r46 compact backup | 73,823 → 78,575 | 73.823 → 78.575 |
+| Global Codex guide | 15,134 → 15,897 | 15.134 → 15.897 |
+
 ## Mobile accounts
 
 See [bot and dashboard cancellation](message-fidelity.md#bot-cancellation) for transfer lifetimes and terminal results.

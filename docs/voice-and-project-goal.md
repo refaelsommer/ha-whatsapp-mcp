@@ -2,12 +2,12 @@
 
 - [x] Add [optional receipts and poll results](history-search.md#read-receipts-and-poll-results) and test both synthetic accounts, anonymous polls, revoked scope and incomplete evidence.
 - [x] Test [active steering](invocation-triggers.md#steer-an-active-request) including owner heartbeat, question, member review, cancellation and final-claim races.
-- [ ] Verify packaged release, deployment and client readbacks.
+- [x] Verified [packaging, deployment and client readbacks](multi-account.md#release-verification-for-00283). Grok discovered the new tools. Dot awaits hosted catalog refresh.
 
 # Intentional stops · 2026-12-23 · 0.0.281
 
 - [x] Return the [terminal cancellation result](invocation-triggers.md#stop-or-continue) for verified removals. Test owner, member, stale proof, queued reply and final-claim boundaries.
-- [ ] Verify deployment, responder rules and MCP backup readbacks.
+- [x] Verified deployment, responder rules and MCP backup readbacks in [0.0.283](multi-account.md#release-verification-for-00283).
 
 # Recording regression checks · 2026-12-23 · 0.0.280
 

@@ -1,5 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] 2026-12-23 — Deployed [0.0.283](multi-account.md#release-verification-for-00283) with intentional stops, optional receipts and polls, and active steering. Verified both backups. Dot still needs fresh hosted discovery before use.
+
 - [x] 0.0.280 — Deployed the [direct file permission fix](multi-account.md#release-history) without changing assignments or grants. Verified packaged account isolation, synthetic uploads and downloads and live service readiness. Check [resume limits](message-fidelity.md#resume-a-large-download) before a planned pause.
 
 - [x] 0.0.266 — Verified [tool errors and checkpoint handling](multi-account.md) on the hosted connections using synthetic inputs. Correlate listener and client evidence before attributing a sign-in prompt to authentication.

@@ -75,6 +75,12 @@ def _install_member_invocations(db):
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
                 default_revision INTEGER NOT NULL, source_sha256 TEXT NOT NULL)''')
     columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
+    if 'cancellation_token_hash' not in columns:
+        db.execute('ALTER TABLE member_invocations ADD COLUMN cancellation_token_hash TEXT')
+    # Drop the non-authorizing token fingerprint on handoff, rollback or dispatch.
+    db.execute("""CREATE TRIGGER IF NOT EXISTS member_forget_token AFTER UPDATE OF state ON member_invocations
+                WHEN NEW.cancellation_token_hash IS NOT NULL AND NEW.state NOT IN ('preparing','cancelled')
+                BEGIN UPDATE member_invocations SET cancellation_token_hash=NULL WHERE ref=NEW.ref; END""")
     if 'feedback_until' not in columns:
         db.execute('ALTER TABLE member_invocations ADD COLUMN feedback_until INTEGER NOT NULL DEFAULT 0')
     if 'next_wake' not in columns:

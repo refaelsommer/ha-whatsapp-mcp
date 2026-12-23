@@ -1,5 +1,9 @@
 # WhatsApp MCP for Home Assistant OS
 
+[WhatsApp Web features missing from MCP](docs/whatsapp-web-gaps.md)
+
+**0.0.281 · [Intentional cancellation](docs/invocation-triggers.md#stop-or-continue).** On `state=cancelled` with `reason_code=cancelled_by_user`, stop silently. Discard the draft. The responder, parent and recovery agents must never retry, react, acknowledge or use a separate send. A rejected or uncertain finish never authorizes alternate delivery.
+
 ## Files and active requests
 
 | Task | How it works |

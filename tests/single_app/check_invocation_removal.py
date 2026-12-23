@@ -209,7 +209,10 @@ class Removal(unittest.TestCase):
         self.assertEqual(phases,[('processing','preparing',None,'reserved','{}')])
         status = call('person_a__invocation_finish_status',dict(job_id=queued['job_id'],
             executor_token=start['executor_token']))['structuredContent']
-        self.assertEqual(status,dict(job_id=queued['job_id'],state='cancelled',receipt=None))
+        self.assertEqual((status['job_id'],status['state'],status['receipt']), (queued['job_id'],'cancelled',None))
+        self.assertEqual(status['reason_code'],'cancelled_by_user')
+        self.assertIs(status['stop'],True)
+        self.assertIs(status['automatic_retry'],False)
         self.assertEqual([r[1] for r in fixture.reactions],['👀','🤔'])
         self.assertFalse(process_one(fixture.accounts,fixture.catalog,fixture.ref,'fixture'))
 

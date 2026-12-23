@@ -1,3 +1,8 @@
+# Intentional stops · 2026-12-23 · 0.0.281
+
+- [x] Return the [terminal cancellation result](invocation-triggers.md#stop-or-continue) for verified removals. Test owner, member, stale proof, queued reply and final-claim boundaries.
+- [ ] Verify deployment, responder rules and MCP backup readbacks.
+
 # Recording regression checks · 2026-12-23 · 0.0.280
 
 - [x] 174 tests across 14 offline suites passed. The new hosted catalog check verifies inline Opus under Write and denial under Read on two synthetic accounts. The staged transfer check verifies one simulated receipt, byte-identical sequential and parallel original downloads and cleanup. Real FFmpeg decoding and duration checks passed. No live WhatsApp delivery was exercised.

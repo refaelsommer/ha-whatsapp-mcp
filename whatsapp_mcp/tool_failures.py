@@ -58,6 +58,15 @@ def outcome(value, failed):
     return dict(isError=failed, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
 
 
+def invocation_cancelled(*, job_id=None):
+    """Only for a verified user stop before any final dispatch."""
+    job = dict(job_id=job_id,receipt=None) if job_id else {}
+    return outcome(dict(**job, state='cancelled', reason_code='cancelled_by_user', stop=True,
+                        automatic_retry=False, reason='The user deliberately cancelled this request by removing the reaction.',
+                        next_step='Stop silently now, including parent and recovery agents. Do not retry, resend, react, '
+                                  'send separately, start a new request or use another tool to answer.'), False)
+
+
 def failure(code, reason, *, next_step=None, **fields):
     advice = {
         'INVALID_ARGUMENT': 'Check the named fields against the current tool schema.',
@@ -76,6 +85,9 @@ def classify(operation, exc):
         if operation in LOOKUPS and reason == 'Unavailable automation':
             return outcome(dict(state='not_found', found=False,
                                 reason='No matching automation in the current library view.'), False)
+        if operation.endswith('__invocation_start') and reason == 'Invocation closed. Stop without retry.':
+            return failure('REQUEST_DENIED', reason, automatic_retry=False,
+                           next_step='Stop silently. Never restart or send separately, including from a parent agent.')
         if operation.endswith('__invocation_finish') and reason in FINISH_VALIDATION_ERRORS:
             return failure('FINISH_INPUT_INVALID', reason)
         if operation.endswith('__invocation_finish') and reason in FINISH_STOPS:

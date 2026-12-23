@@ -366,7 +366,7 @@ class HostedCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.runtime.call_tool(tool,dict(fields,operation='add',kind='name',value='רובי'))
 
-    def start_fixture_reply(self, ref='person-a'):
+    def prepare_fixture_reply(self, ref):
         call = self.invoke
         prefix = ref.replace('-', '_') + '__'
         doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
@@ -378,7 +378,10 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             perm, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=?',(ref,)).fetchone()
         chat_permissions.decide(self.accounts,perm,'approve')
-        start = call(prefix + 'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+
+    def start_fixture_reply(self, ref='person-a'):
+        HostedCatalog.prepare_fixture_reply(self, ref)
+        start = self.invoke(ref.replace('-', '_') + '__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
         return fields
 
@@ -389,6 +392,81 @@ class HostedCatalog(unittest.TestCase):
         queued = call('person_a__invocation_finish',**args)
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
         return args, check
+
+    def owner_signal(self, kind='CANCEL1', fraction='100'):
+        ref = 'person-a'
+        sock = Mock()
+        stamp = datetime.fromtimestamp(self.now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+        sock.recv.return_value = f'{kind} {stamp}.{fraction}Z source {CHAT[ref]}'.encode()
+        receiver = InvocationSourceSocket(sock,self.accounts,ref,ref)
+        receiver.recv(256)
+        return receiver.reference_for([('INVOKE:' + CHAT[ref]).encode()])
+
+    def assert_user_stop(self, operation, args):
+        with patch.object(NativeScopedClient,'request') as native, patch.object(WorkerTextClient,'request') as worker:
+            reply = self.runtime.call_tool('person_a__' + operation, args)
+            worker.assert_not_called()
+            native.assert_not_called()
+        self.assertIs(reply['isError'], False)
+        value = reply['structuredContent']
+        self.assertEqual(json.loads(reply['content'][0]['text']), value)
+        self.assertEqual(value['state'], 'cancelled')
+        self.assertEqual(value['reason_code'], 'cancelled_by_user')
+        self.assertIs(value['stop'], True)
+        self.assertIs(value['automatic_retry'], False)
+        self.assertTrue(value['reason'].strip())
+        self.assertIn('stop', value['next_step'].lower())
+        self.assertIsNone(value.get('receipt'))
+        self.assertNotIn('executor_token', value)
+        return value
+
+    def test_owner_removed_eyes_before_start(self):
+        self.prepare_fixture_reply('person-a')
+        self.owner_signal()
+        start = dict(event_ref=self.events['person-a'],epoch=0,language='en')
+        self.assert_user_stop('invocation_start', start)
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool('person_a__invocation_start',dict(start,event_ref=self.events['person-b']))
+
+    def test_closed_without_reaction_evidence_is_not_a_user_stop(self):
+        args = dict(self.start_fixture_reply(), text='🤖 fixture')
+        # A generic closure may have both a tombstone and a cancelled delivery.
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("INSERT INTO emptied_invocations SELECT action,unixepoch()+60 FROM invocation_delivery")
+            db.execute("UPDATE invocation_delivery SET state='cancelled'")
+        with self.assertRaisesRegex(ValueError, 'Invocation closed'):
+            self.runtime.call_tool('person_a__invocation_finish', args)
+
+    def test_owner_removed_thinking_before_finish(self):
+        args = dict(self.start_fixture_reply(), text='🤖 fixture')
+        self.owner_signal()
+        self.assert_user_stop('invocation_finish', args)
+        self.assert_user_stop('invocation_finish', dict(args,queued=True))
+        for bad in (dict(executor_token='0'*64), dict(epoch=args['epoch']+1)):
+            with self.subTest(field=next(iter(bad))), self.assertRaises(ValueError):
+                self.runtime.call_tool('person_a__invocation_finish',dict(args,**bad))
+        # A new trigger on the exact same message must not absorb a late answer.
+        newer = self.owner_signal('SOURCE1 reaction', '500')
+        self.assertTrue(newer)
+        self.assertNotEqual(newer, self.events['person-a'])
+        self.assert_user_stop('invocation_finish', args)
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state,receipt FROM invocation_delivery').fetchall(), [('cancelled',None)])
+            self.assertFalse(db.execute('SELECT 1 FROM invocation_outbox').fetchone())
+
+    def test_owner_stop_after_enqueue_before_dispatch(self):
+        from invocation_outbox import process_one
+        args, check = self.enqueue_fixture_reply()
+        self.owner_signal()
+        self.assert_user_stop('invocation_finish', args)
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        result = self.assert_user_stop('invocation_finish_status', check)
+        self.assertEqual(result['job_id'], check['job_id'])
+        self.assertIsNone(result['receipt'])
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT state,payload FROM invocation_outbox').fetchall(), [('cancelled',None)])
 
     def test_legacy_trial_discovery_and_source_binding_stay_separate(self):
         from grok_trial import GrokTrial
@@ -511,6 +589,7 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db, db:
             db.execute("""UPDATE invocation_delivery SET final_hash='recorded-dispatch'
                 WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+        self.owner_signal()  # A removal after the final claim cannot prove a user stop.
         with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
             process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
             dispatch.assert_not_called()

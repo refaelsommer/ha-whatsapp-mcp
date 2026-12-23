@@ -8,6 +8,8 @@ import re
 import secrets
 from subprocess import SubprocessError
 
+from member_admission import current_grant
+from tool_failures import invocation_cancelled
 import member_context
 import member_history
 import member_steer
@@ -183,7 +185,43 @@ class MemberResponder:
         value = dict(state='sent',receipt=receipt)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
 
+    def _token_hash(self, event, token):
+        return hashlib.sha256(f'{self.bot}:{event}:{token}'.encode()).hexdigest()
+
+    def _cancelled(self, name, args):
+        # Reaction removal destroys the usable proof. Match its last token without
+        # rereading any member content or minting a new authorization.
+        if name not in contract.TOOL_NAMES or not isinstance(args,dict):
+            return False
+        event = args.get('event_ref')
+        if not contract.valid_event_ref(event):
+            return False
+        with closing(self.accounts.connect()) as db:
+            db.execute('BEGIN')
+            if effective_owner(db,RESPONDER,default_responder(db)) != self.bot:
+                return False
+            row = db.execute("""SELECT i.cancellation_token_hash,a.ref,i.generation,i.chat,
+                i.participant,unixepoch(i.source_time),i.grant_id,i.topic_revision,i.rule_revision
+                FROM member_invocations i JOIN accounts a ON a.request_key=i.generation
+                WHERE i.ref=? AND i.state='cancelled' AND i.receipt IS NULL
+                AND i.expires>unixepoch() AND i.wake_bot IN ('',?)""",(event,self.bot)).fetchone()
+            if not row or current_grant(db,*row[1:6]) != row[6:]:
+                return False
+            if name == contract.RULES_NAME:
+                return set(args)=={'event_ref'}
+            token = args.get('policy_token')
+            return bool(row[0] and isinstance(token,str) and re.fullmatch(contract.TOKEN_PATTERN,token)
+                        and hmac.compare_digest(row[0],self._token_hash(event,token)))
+
     def call_tool(self,name,args):
+        try:
+            return self._dispatch(name,args)
+        except ValueError:
+            if self._cancelled(name,args):
+                return invocation_cancelled()
+            raise
+
+    def _dispatch(self,name,args):
         if name == contract.CONTEXT_NAME:
             return self.context(args)
         if name == contract.FINISH_NAME:
@@ -192,6 +230,9 @@ class MemberResponder:
                 or not contract.valid_event_ref(args['event_ref'])):
             raise ValueError('Member invocation unavailable')
         value = self._read_rules(args['event_ref'])
+        # A clear may arrive while the worker is posting the thinking marker.
+        with closing(self.accounts.connect()) as db:
+            self._verify_source_proof(db,args['event_ref'],value['policy_token'],value['source_text'],value.get('steer'))
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
 
     def prepare_wake(self, event_ref, destination):
@@ -276,6 +317,8 @@ class MemberResponder:
             db.execute("""INSERT OR REPLACE INTO member_policy_reads
                 SELECT ref,?,grant_id,topic_revision,rule_revision,? FROM member_invocations WHERE ref=?""",
                        (self.bot,self.proof_hash(token,member_steer.review_source(source,steer)),event_ref))
+            db.execute('UPDATE member_invocations SET cancellation_token_hash=? WHERE ref=?',
+                       (self._token_hash(event_ref,token),event_ref))
             started = db.execute("UPDATE member_invocations SET state='preparing' WHERE ref=? AND state='pending'",(event_ref,)).rowcount
             account,chat,message = db.execute('SELECT a.ref,i.chat,i.message FROM member_invocations i JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?',(event_ref,)).fetchone()
         status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)

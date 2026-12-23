@@ -1,3 +1,7 @@
+## 0.0.281
+
+- Report deliberate reaction removal as a terminal user cancellation to the original owner or authorized member workflow. Include queued status and stop parent-agent delivery attempts. Preserve uncertain final claims.
+
 ## 0.0.280
 
 - Use current direct chat Write and send_media for staged documents without duplicating legacy Drive recipient enrollment.

@@ -1,3 +1,7 @@
+## 0.0.282
+
+- Add optional observed read receipts and poll results to direct standing message lists and history searches. Protect anonymous polls and keep both flags off by default.
+
 ## 0.0.281
 
 - Report deliberate reaction removal as a terminal user cancellation to the original owner or authorized member workflow. Include queued status and stop parent-agent delivery attempts. Preserve uncertain final claims.

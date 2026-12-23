@@ -120,4 +120,6 @@ def search(db, request):
         rows.append(row)
         if group or not counting:
             after = key
+    from message_options import attach
+    attach(db, rows, args)
     return dict(rows=rows, position=position)

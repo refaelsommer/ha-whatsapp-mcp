@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.282 · [Read receipts and poll results](history-search.md#read-receipts-and-poll-results).** For an authorized direct standing read, request `include_read_receipts` or `include_poll_results` on `list_messages` or `search_history` only when advertised. Both default off. Preserve anonymous voting and report only observed evidence.
+
 **0.0.281 · [Intentional cancellation](invocation-triggers.md#stop-or-continue).** On `state=cancelled` with `reason_code=cancelled_by_user`, stop silently. Discard the draft. The responder, parent and recovery agents must never retry, react, acknowledge or use a separate send. A rejected or uncertain finish never authorizes alternate delivery.
 
 **Large downloads.** Verify the [private streaming path](message-fidelity.md#memory-and-lost-pages) first. [Resume](message-fidelity.md#resume-a-large-download) only on a supported client at a persisted, complete batch boundary with the same active reader and window. Stop on a lost page, cancellation or expiry. Never put Base64 in chat.
@@ -746,7 +748,7 @@ argument. Do not treat an existing chat-send approval as status-post approval.
 Group changes and invite-link retrieval similarly require their own explicit
 scope. No such capability has been enabled on the live accounts by these changes.
 
-The generic relay preserves upstream `send_poll` and `poll_results`; no Mac-local
+For the legacy standalone tools only, the generic relay preserves upstream `send_poll` and `poll_results`; no Mac-local
 Python dispatcher is required. They are not enabled by the current bounded media
 pilot. Discover their actual account-qualified names only after approved activation.
 
@@ -959,7 +961,7 @@ not imply attachment permission. Do not infer large-file viability from a small
 inline response; use the separately approved job-based download path for tested
 bounded transfers and follow its release/expiry rules.
 
-`message_receipts` requires `chat_jid` and the exact `message_id` of a message
+The separate legacy tool `message_receipts` requires `chat_jid` and the exact `message_id` of a message
 sent by this account. It returns overall `status` and observed per-recipient
 `delivered_at`, `read_at`, `played_at` values when available. The overall status
 is the furthest reported state of any recipient, not proof all recipients reached

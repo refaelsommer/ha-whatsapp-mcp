@@ -22,7 +22,7 @@ COPY account_inventory.py context_accounts.py context_sync.py context_repository
      invocation_feedback.py invocation_removal.py invocation_steer.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \
      legacy_permissions.py media_restore.py member_admission.py member_context.py member_history.py member_contract.py member_directory.py member_grok.py \
      member_picker.py member_roster.py member_policy.py member_responder.py member_steer.py member_review.py member_runtime.py \
-     member_wakes.py active_chats.py archive_search.py search_scope.py search_sql.py history_search.py named_archive.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \
+     member_wakes.py active_chats.py archive_search.py search_scope.py search_sql.py history_search.py named_archive.py message_options.py message_insights.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \
      profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \
      responder.py responder_context.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \
      runtime_lifecycle.py schedule_dispatch.py scoped_client.py scoped_endpoint.py scoped_invocation.py \

@@ -5,6 +5,7 @@ from video_upload import PAGE_BYTES as UPLOAD_PAGE_BYTES
 
 from chat_alias import ALIAS
 from chat_payloads import MAX_MESSAGE_ID_LENGTH, MAX_TEXT_LENGTH
+import message_options
 import read_requests
 import active_chats
 
@@ -132,6 +133,10 @@ def discover(endpoint, shared, shared_tools):
             ' For a CHAT_ alias use chat_jid and limit; continue a standing read with before_cursor=next_cursor.'
             ' With standing Read or Write, a CHAT_ alias returns per-message message_id, reactions (emoji and count), reactions_truncated and reaction_coverage. Use the alias path for emoji-marked lists. Empty observed_only is incomplete historical evidence. Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
         properties = tool.get('inputSchema',{}).get('properties',{})
+        if shared and can_rank:
+            properties.update(deepcopy(message_options.FIELDS))
+            tool['description'] += (' Optional receipt and poll flags require direct standing access. '
+                                    'Use chat_jid (alias or JID), limit 1–50 and before_cursor for these named-format pages.')
         if 'chat_jid' in properties:
             properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
         native = tool.get('outputSchema')
@@ -142,6 +147,7 @@ def discover(endpoint, shared, shared_tools):
                                     'messages': {'type':'array','items': {
                                         'type':'object','additionalProperties':False,
                                         'required':['timestamp','text'], 'properties': {
+                                            'read_receipts':{'type':'object'}, 'poll_results':{'type':'object'},
                                             'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
                                             'message_id':{'type':'string'}, 'media_type':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
                                             'reactions_truncated':{'type':'boolean'},'reactions':{'type':'array','items':{

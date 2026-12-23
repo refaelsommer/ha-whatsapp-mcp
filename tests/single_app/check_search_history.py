@@ -77,6 +77,36 @@ class ArchiveSearch(unittest.TestCase):
             self.assertNotIn('rows',data)
         return data
 
+    def test_metadata_visibility_paging_and_revoke(self):
+        self.db.executescript("""
+            UPDATE messages SET from_me=1 WHERE message_id IN ('old','expired','removed','other');
+            CREATE TABLE receipts(chat_jid,message_id,participant_jid,delivered_at,read_at,played_at);
+            INSERT INTO receipts VALUES('123@g.us','old','321@lid',10,20,0);
+            INSERT INTO receipts VALUES('456@s.whatsapp.net','old','222@lid',10,30,40);
+        """)
+        flags = dict(include_read_receipts=True, include_poll_results=True)
+        self.search('INVALID_ARGUMENT',**flags)
+        self.search('INVALID_ARGUMENT',chats=[A],include_read_receipts=1)
+        self.search('INVALID_ARGUMENT',chats=[A],sql='SELECT COUNT(*) FROM messages',**flags)
+        self.search('INVALID_ARGUMENT',chats=[A],sql='SELECT text FROM messages',**flags)
+        page = self.search(chats=[A],limit=1,**flags)
+        self.assertNotIn('read_receipts',page['rows'][0])
+        self.search('INVALID_ARGUMENT',chats=[A],cursor=page['next_cursor'])
+        rows = self.search(chats=[A],sql='SELECT chat_jid,id FROM messages WHERE from_me=1',**flags)['rows']
+        self.assertEqual([r['id'] for r in rows],['old'])
+        self.assertEqual(rows[0]['read_receipts']['played_count'],0)
+        self.assertEqual(rows[0]['read_receipts']['read_count'],1)
+        def revoke(*args):
+            page = self.read(*args)
+            with closing(self.accounts.connect()) as db, db:
+                db.execute("INSERT INTO revoked_legacy_scopes VALUES(?, 'gen', 'message_receipts','chat_jid',?)",(self.ref,A))
+            return page
+        self.reader.side_effect = revoke
+        self.search('READ_NOT_GRANTED',chats=[A],**flags)
+        self.reader.side_effect = self.read
+        self.search('READ_NOT_GRANTED',chats=[A],**flags)
+        self.assertTrue(self.search(chats=[A])['rows'])
+
     def test_thread_from_middle(self):
         self.db.executemany('INSERT INTO messages(chat_jid,message_id,reply_to,text,timestamp) VALUES(?,?,?,?,9)',
             [(A,'child','old','תשובה'),(A,'nested','child','המשך'),(A,'sibling','old','עוד'),

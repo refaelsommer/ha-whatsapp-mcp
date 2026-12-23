@@ -5,12 +5,11 @@ from hashlib import sha256
 
 from assignments import require_owner
 from invocation_identity import require_active_owner, invocation_action_key
-from invocation_steer import parse
+from invocation_text import STEER_PAGE
 from tool_failures import outcome
 
 NAME = 'invocation_steer'
 MAX_ANSWER = 512
-MAX_INSTRUCTION = 4096
 
 
 class QueueChanged(ValueError):
@@ -28,7 +27,7 @@ def schema(common):
     spec = tool(NAME, 'Direct owner only. Poll with original active start chat, message, executor and epoch '
         'immediately before finish and about once a minute during long work. On steer_pending apply instruction once to this task, '
         'then acknowledge with ack_event_ref. Optional short answer replies once to that question. '
-        'Continue original work. No new start, lease or replay. On cancelled_by_user stop silently.',
+        'Drain steers in arrival order ahead of waiting requests. Continue original work. No new start, lease or replay. On cancelled_by_user stop silently.',
         {**common,'pending_only':dict(type='boolean',description='Heartbeat and return only pending boolean. Use alone on the original fence. Keep tighter independent lease checks.'),
          'ack_event_ref':dict(type='string',pattern='^[0-9a-f]{32}$'),
          'answer':dict(type='string',minLength=2,maxLength=MAX_ANSWER)})
@@ -36,29 +35,38 @@ def schema(common):
     return spec
 
 
-def successor(db, action):
-    # Never jump over an ordinary request, a different lane, or an active outbox claim.
-    return db.execute("""SELECT q.action,q.event_ref,e.message_id,e.kind,unixepoch(e.source_time),q.deadline
+def candidates(db, action, ref, generation, chat):
+    """Snapshot eligible owner sources only. Never mutate or reorder waiting jobs."""
+    rows = db.execute("""SELECT q.action,q.event_ref,e.message_id,e.kind,unixepoch(e.source_time),q.deadline
         FROM invocation_queue p JOIN invocation_queue q ON q.responder=p.responder AND q.account=p.account
         AND q.generation=p.generation AND q.chat=p.chat AND q.seq>p.seq
         JOIN invocation_event_refs e ON e.ref=q.event_ref AND e.account=q.account
         AND e.generation=q.generation AND e.chat=q.chat
-        WHERE p.action=? AND p.deadline>=unixepoch()
+        WHERE p.action=? AND p.account=? AND p.generation=? AND p.chat=? AND p.deadline>=unixepoch()
         AND NOT EXISTS(SELECT 1 FROM invocation_outbox WHERE action=p.action)
-        ORDER BY q.seq LIMIT 1""",(action,)).fetchone()
+        AND e.kind='new' AND unixepoch() BETWEEN unixepoch(e.source_time) AND q.deadline
+        AND NOT EXISTS(SELECT 1 FROM participant_sources WHERE account=q.account AND generation=q.generation
+                       AND chat=q.chat AND message_id=e.message_id)
+        AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=q.action)
+        AND NOT EXISTS(SELECT 1 FROM emptied_invocations WHERE action=q.action)
+        AND NOT EXISTS(SELECT 1 FROM invocation_approval_notices WHERE action=q.action)
+        AND NOT EXISTS(SELECT 1 FROM invocation_approval_events WHERE event_ref=q.event_ref)
+        ORDER BY q.seq""",(action,ref,generation,chat))
+    return [row for row in rows if row[0] == invocation_action_key(ref,generation,chat,row[2])]
 
 
-def eligible(db, row, ref, generation, chat):
-    action, event, mid, kind, stamp, deadline = row
-    if kind != 'new' or action != invocation_action_key(ref,generation,chat,mid):
-        return False
-    return bool(db.execute("""SELECT 1 WHERE unixepoch() BETWEEN ? AND ?
-        AND NOT EXISTS(SELECT 1 FROM participant_sources WHERE account=? AND generation=? AND chat=? AND message_id=?)
-        AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=?)
-        AND NOT EXISTS(SELECT 1 FROM emptied_invocations WHERE action=?)
-        AND NOT EXISTS(SELECT 1 FROM invocation_approval_notices WHERE action=?)
-        AND NOT EXISTS(SELECT 1 FROM invocation_approval_events WHERE event_ref=?)""",
-        (stamp,deadline,ref,generation,chat,mid,action,action,action,event)).fetchone())
+def next_steer(rows, archive, names, chat):
+    for start in range(0, len(rows), STEER_PAGE):
+        page = rows[start:start+STEER_PAGE]
+        data = archive(dict(operation='next_steer', jid=chat, names=names,
+                            targets=[(row[2],row[4]) for row in page]))
+        if data == {'index':None}:
+            continue
+        index = data.get('index')
+        if type(index) is not int or not 0 <= index < len(page) or not data.get('instruction'):
+            raise ValueError('Steering source verification unavailable')
+        return start + index, data['instruction']
+    return None, None
 
 
 def heartbeat(db,library,key,parent,args):
@@ -124,32 +132,30 @@ def check(library, ref, generation, key, args, names, archive, session, *, finis
                 saved = prior(db,parent)
                 if saved:
                     return saved, None
-        row = successor(db,parent)
-        inspect = row and eligible(db,row,ref,generation,chat)
-        if inspect and finishing:
+        rows = candidates(db,parent,ref,generation,chat)
+        if rows and finishing:
             active(db)
 
+    index, instruction = next_steer(rows, archive, names, chat)
+
     def guard(db):
-        if successor(db,parent) != row:
+        # A new tail cannot invalidate the current offer. A final claim must
+        # compare the entire snapshot, including arrivals behind ordinary jobs.
+        current = candidates(db,parent,ref,generation,chat)
+        end = None if index is None else index + 1
+        if current[:end] != rows[:end]:
             raise QueueChanged()
 
-    def idle():
+    if index is None:
         if ack:
             raise ValueError('Steer no longer pending')
         if peek:
             return outcome(dict(pending=False),False),None
         return (None,guard) if finishing else (outcome(dict(state='idle'),False),None)
 
-    if not inspect:
-        return idle()
-    action,event,mid,kind,stamp,deadline = row
+    action,event,mid,kind,stamp,deadline = rows[index]
     if ack and ack != event:
         raise ValueError('Steer no longer pending')
-    data = archive(dict(operation='verify_invocation',kind=kind,source_seconds=stamp,jid=chat,message_id=mid,
-                        names=names,include_source_text=True,plain_steer=True))
-    instruction = parse(data['source_text'],names) if data.get('verified') and data.get('source_text') else None
-    if not instruction or len(instruction)>MAX_INSTRUCTION:
-        return idle()
     proof = sha256(instruction.encode()).hexdigest()
     if answer:
         provider.verify_send_scope(chat,mid)
@@ -165,8 +171,6 @@ def check(library, ref, generation, key, args, names, archive, session, *, finis
                 if saved:
                     return saved,None
             guard(db)
-            if not eligible(db,row,ref,generation,chat):
-                raise QueueChanged()
             if peek:
                 return outcome(dict(pending=True),False),None
             db.execute('DELETE FROM invocation_steers WHERE deadline<unixepoch()')

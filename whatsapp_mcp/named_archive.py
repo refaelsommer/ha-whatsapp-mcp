@@ -242,6 +242,21 @@ def query(db, args):
     if args['operation'] == 'source_deleted':
         return bool(db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=1',
                                (args['jid'],args['message_id'])).fetchone())
+    if args['operation'] == 'next_steer':
+        # Internal only. Reuse the exact source check in one archive snapshot.
+        # Ordinary queued requests never leave the account reader.
+        from invocation_text import MAX_INSTRUCTION, STEER_PAGE, parse
+        if not 0 < len(args['targets']) <= STEER_PAGE:
+            raise ValueError('Invalid steering page')
+        for index, (mid, stamp) in enumerate(args['targets']):
+            data = query(db, dict(operation='verify_invocation', kind='new', jid=args['jid'],
+                                  names=args['names'], message_id=mid, source_seconds=stamp,
+                                  include_source_text=True, plain_steer=True))
+            if data.get('verified'):
+                instruction = parse(data['source_text'], args['names'])
+                if instruction and len(instruction) <= MAX_INSTRUCTION:
+                    return dict(index=index, instruction=instruction)
+        return dict(index=None)
     if args['operation'] == 'verify_invocation':
         # Called internally after an account-bound source event and route check.
         kind = args['kind']

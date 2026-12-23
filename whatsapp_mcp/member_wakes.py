@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from assignments import RESPONDER, effective_owner
 from invocation_timing import MEMBER_WAKE_POLL_SECONDS, MEMBER_REWAKE_SECONDS
+from member_steer import WAITING_BEHIND_ACTIVE
 from responder import invocation_payload, validate
 from responder_transport import post_prepared_webhook, post_webhook
 from slack_signal import post_signal, valid_webhook
@@ -93,7 +94,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,commands=False):
         if commands_only:
             account_clause += " AND i.kind IN ('new','edit') AND i.wake_bot<>?"
             route_accounts = (*route_accounts, bot)
-        event = db.execute("""SELECT i.ref,a.ref FROM member_invocations i
+        event = db.execute(f"""SELECT i.ref,a.ref FROM member_invocations i
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
               AND p.chat=i.chat AND p.participant=i.participant
             JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
@@ -101,11 +102,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,commands=False):
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
             AND i.feedback_until<=unixepoch() AND i.steer_parent IS NULL
-            AND (i.kind<>'new' OR NOT EXISTS (SELECT 1 FROM member_invocations prior
-                WHERE prior.generation=i.generation AND prior.chat=i.chat AND prior.participant=i.participant
-                AND prior.grant_id=i.grant_id AND prior.topic_revision=i.topic_revision
-                AND prior.rule_revision=i.rule_revision AND prior.rowid<i.rowid
-                AND prior.kind IN ('new','edit') AND prior.expires>unixepoch() AND prior.state='preparing'))
+            AND NOT ({WAITING_BEHIND_ACTIVE})
             AND (i.next_wake<=unixepoch() OR i.wake_bot<>?)""" + account_clause + ' ORDER BY i.rowid LIMIT 1',
             (bot, *route_accounts)).fetchone()
         if not event:

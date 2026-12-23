@@ -10,15 +10,7 @@ from member_policy import defaults
 from member_responder import MemberResponder
 from translation import translate
 import trigger_policy as policy
-
-
-def command(text, names):
-    text = text.strip()
-    for name in sorted(names,key=len,reverse=True):
-        name = name.strip()
-        if name and text[:len(name)].casefold()==name.casefold() and text[len(name):len(name)+1] in (' ', ',', ':'):
-            return text[len(name):].lstrip(' ,:').strip()
-    return ''
+from invocation_text import command
 
 
 def proposal(text, names):

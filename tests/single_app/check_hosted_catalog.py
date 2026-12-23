@@ -532,6 +532,48 @@ class HostedCatalog(unittest.TestCase):
         from invocation_queue import next_wake
         self.assertIsNone(next_wake(self.accounts,'fixture','person-a','person-a'))
 
+    def test_active_steer_reactions_once_on_combined_reply(self):
+        from invocation_provider import InvocationProvider
+        fields, fence = self.active_parent()
+        event = self.queue_followup('Assistant הסט וגם כמה זה 5 פלוס 5')
+        poll = 'person_a__invocation_steer'
+        finish = 'person_a__invocation_finish'
+        chat = CHAT['person-a']
+        marks = []
+        def mark(target, mid, emoji):
+            marks.append((target, mid, emoji))
+            return 'accepted'
+        with patch.object(InvocationProvider,'reaction',side_effect=mark), \
+                patch('invocation_provider.wait_after_reaction') as delay:
+            self.assertTrue(self.invoke(poll,**fence,pending_only=True)['pending'])
+            self.assertEqual(marks,[])
+            result = self.invoke(finish,**fields,text='🤖 old',queued=True)
+            self.assert_steer_pending(result,event,'וגם כמה זה 5 פלוס 5')
+            self.invoke(poll,**fence)
+            self.assertEqual(marks,[(chat,'child','🤔')])
+            for _ in range(2):
+                self.assertEqual(self.invoke(poll,**fence,ack_event_ref=event)['state'],'accepted')
+            self.assertEqual(marks,[(chat,'child','🤔'),(chat,'child','✅')])
+            delay.assert_not_called()
+            self.invoke(finish,**fields,text='🤖 revised',release_lease=True)
+            delay.assert_called_once_with()
+            self.assertEqual(marks[-1],(chat,'source','✅'))
+            self.assertEqual(len(self.text_sends),1)
+
+    def test_active_steer_question_spaces_only_the_first_answer(self):
+        from invocation_provider import InvocationProvider
+        _, fence = self.active_parent()
+        event = self.queue_followup()
+        poll = 'person_a__invocation_steer'
+        with patch.object(InvocationProvider,'reaction',return_value='unconfirmed') as mark, \
+                patch('invocation_provider.wait_after_reaction') as delay:
+            self.invoke(poll,**fence)
+            for _ in range(2):
+                self.invoke(poll,**fence,ack_event_ref=event,answer='🤖 status')
+            self.assertEqual([call.args[1:] for call in mark.call_args_list],[('child','🤔'),('child','✅')])
+            delay.assert_called_once_with()
+            self.assertEqual(len(self.text_sends),1)
+
     def test_active_steer_answer_quotes_child_only_once(self):
         fields, fence = self.active_parent()
         event = self.queue_followup('Assistant, הסט מה המצב?')

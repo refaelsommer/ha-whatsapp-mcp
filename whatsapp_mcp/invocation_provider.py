@@ -9,13 +9,18 @@ from invocation_timing import REACTION_PROOF_TTL_SECONDS, wait_after_reaction
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
-def mark_reply_ready(provider, chat, source_id):
+def mark_thinking(provider, chat, source_id):
+    return provider.reaction(chat, source_id, '🤔')
+
+
+def mark_reply_ready(provider, chat, source_id, *, related=(), before_send=True):
     """Space the final text dispatch after the ready reaction for the chat preview."""
-    result = provider.reaction(chat, source_id, '✅')
-    if result in ('accepted', 'unconfirmed'):
+    # One shared gap after all markers for the same outgoing message.
+    results = [provider.reaction(chat, mid, '✅') for mid in dict.fromkeys((*related, source_id))]
+    if before_send and any(result in ('accepted', 'unconfirmed') for result in results):
         # An unconfirmed reaction can still reach WhatsApp. Do not retry it.
         wait_after_reaction()
-    return result
+    return results[-1]
 
 
 class InvocationProvider:

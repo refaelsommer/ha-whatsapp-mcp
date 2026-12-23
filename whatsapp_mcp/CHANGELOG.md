@@ -1,3 +1,7 @@
+## 0.0.284
+
+- Advance reactions on active owner and member steering messages through the shared invocation feedback path. Keep one combined reply and the existing reaction delay.
+
 ## 0.0.283
 
 - Accept active steering at task checkpoints. Protect queued and direct replies against a last-moment update. Support one quoted owner status answer and separate member policy review.

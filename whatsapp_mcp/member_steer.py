@@ -151,17 +151,23 @@ def check_snapshot(db, event, batch):
 
 
 def reserve(db, event, batch):
-    """Fence only verified children whose instructions are being handed off."""
+    """Return only newly bound children so refreshed rules cannot repeat feedback."""
     check_snapshot(db,event,batch)
     if batch.rows is None:
-        return
+        return ()
+    added = []
     for row in batch.rows[1:]:
         if row.parent==event and row.state=='pending' and row.ref not in batch.refs:
             raise ValueError('Member steering source unavailable')
     for i,row in enumerate(batch.rows):
         if row.ref in batch.refs and row.parent is None:
-            db.execute('UPDATE member_invocations SET steer_parent=? WHERE ref=?',(event,row.ref))
+            # Do not race the admission worker's initial eyes marker.
+            if not db.execute("""UPDATE member_invocations SET steer_parent=?
+                    WHERE ref=? AND feedback_until<=unixepoch()""",(event,row.ref)).rowcount:
+                raise Pending('Member receipt still in progress')
             batch.rows[i] = row._replace(parent=event)
+            added.append(row.message)
+    return added
 
 
 def consume(db, event, batch):
@@ -170,3 +176,4 @@ def consume(db, event, batch):
         if db.execute("""UPDATE member_invocations SET state='steered'
                 WHERE ref=? AND state='pending' AND receipt IS NULL AND steer_parent=?""",(ref,event)).rowcount != 1:
             raise ValueError('Member steering changed')
+    return tuple(row.message for row in batch.rows or () if row.ref in batch.refs)

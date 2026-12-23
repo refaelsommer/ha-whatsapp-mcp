@@ -15,7 +15,7 @@ import member_history
 import member_steer
 import member_contract as contract
 from assignments import RESPONDER, default_responder, effective_owner
-from invocation_provider import InvocationProvider, mark_reply_ready
+from invocation_provider import InvocationProvider, mark_reply_ready, mark_thinking
 from translation import translate
 
 class MemberResponder:
@@ -182,14 +182,15 @@ class MemberResponder:
             current_source,current_steer,current_batch = self._read_authorized_source(db, event, args['policy_token'])
             db.execute('BEGIN IMMEDIATE')
             policy = self._verify_source_proof(db, event, args['policy_token'], current_source, current_steer, current_batch)
-            member_steer.consume(db,event,current_batch)
+            steered = member_steer.consume(db,event,current_batch)
             if self.profiles and decision == 'answer' and not member_history.restricts_window(policy):
                 member_steer.remember(db,event,current_source)
             db.execute("UPDATE member_invocations SET state='dispatching' WHERE ref=?",(event,))
         # A crash or transport error after reservation stays fenced. No fallback send.
         status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
         if status_provider:
-            mark_reply_ready(status_provider,chat,message)
+            # Only the consumed batch shares the original final claim and ready gap.
+            mark_reply_ready(status_provider,chat,message,related=steered)
         receipt = provider.send(chat,'🤖 '+text,message)
         with closing(self.accounts.connect()) as db, db:
             if db.execute("UPDATE member_invocations SET state='sent',receipt=? WHERE ref=? AND state='dispatching'",
@@ -297,7 +298,7 @@ class MemberResponder:
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             value = self.lookup(db,event_ref)
-            member_steer.reserve(db,event_ref,batch)
+            new_steers = member_steer.reserve(db,event_ref,batch)
             if policy != value:
                 raise ValueError('Member invocation unavailable')
             if destination is not None:
@@ -351,8 +352,16 @@ class MemberResponder:
             account,chat,message = db.execute('SELECT a.ref,i.chat,i.message FROM member_invocations i JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?',(event_ref,)).fetchone()
         status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
         value['policy_token'] = token
-        if started and status_provider:
-            status_provider.reaction(chat,message,'🤔')
+        if status_provider:
+            if started:
+                mark_thinking(status_provider,chat,message)
+            for child in new_steers:
+                # A clear or revocation can land while an earlier marker is posting.
+                with closing(self.accounts.connect()) as db:
+                    db.execute('BEGIN')
+                    self._policy_proof(db,event_ref,token)
+                    member_steer.check_snapshot(db,event_ref,batch)
+                mark_thinking(status_provider,chat,child)
         return (value,batch) if with_batch else value
 
 

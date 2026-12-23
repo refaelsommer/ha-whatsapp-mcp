@@ -456,7 +456,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     or requesting_only.get() or all_chats_binding.get() is not None):
                 raise ValueError('Active requesting account required')
             return live_steer.check(library,ref,generation,scope[chat]['automation'],args,
-                                    names,archive_query,session.provider)[0]
+                                    names,archive_query,session)[0]
         if name not in (START,FINISH,PERMISSIONS) and not (triggers and name==trigger_policy.TOOL):
             return endpoint.call_tool(name,args)
         schema = (trigger_tool if name==trigger_policy.TOOL else PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0] if name == START else finish_tool)['inputSchema']
@@ -595,7 +595,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             steer_guard = None
             if native_audio and not args.get('cancel') and caller.get() in ('dot','grok'):
                 result,steer_guard = live_steer.check(library,ref,generation,rules['automation'],
-                                                      args,names,archive_query,session.provider,finishing=True)
+                                                      args,names,archive_query,session,finishing=True)
                 if result:
                     return result
             if args.get('queued'):

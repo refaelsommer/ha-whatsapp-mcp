@@ -1,5 +1,7 @@
 # Message reads and active steering · 2026-12-23
 
+- [x] 0.0.284 — Deployed [shared steering reaction handling](multi-account.md#steering-reaction-verification-for-00284) and verified the running files.
+
 - [x] Add [optional receipts and poll results](history-search.md#read-receipts-and-poll-results) and test both synthetic accounts, anonymous polls, revoked scope and incomplete evidence.
 - [x] Test [active steering](invocation-triggers.md#steer-an-active-request) including owner heartbeat, question, member review, cancellation and final-claim races.
 - [x] Verified [packaging, deployment and client readbacks](multi-account.md#release-verification-for-00283). Grok discovered the new tools. Dot awaits hosted catalog refresh.

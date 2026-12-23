@@ -1,5 +1,13 @@
 # Single-app WhatsApp MCP migration
 
+## Steering reaction verification for 0.0.284
+
+On 2026-12-23, [PR 32](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/32) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51295794323). The tested and merged app trees matched. Verified idle queues and transfers before updating from 0.0.283. Supervisor reported started, all six changed Python files matched the tested build and settings were unchanged.
+
+The previous release could accept an update and deliver a combined reply while leaving the follow-up at 👀. Owner and authorized member workflows now share the [reaction sequence](invocation-triggers.md#steer-an-active-request). Synthetic checks covered heartbeat, late updates, repeated polls and acknowledgments, one combined reply, separate status answers and member authorization. No previous invocation was replayed. Live phone display on a fresh steer remains unverified.
+
+Grok confirmed fresh hosted discovery and compatible existing reaction ownership. Assignment r39 stayed on Grok. Its r127 instructions remained 74,597 bytes (74.597 KB) and canonical backup remained 257,059 bytes (257.059 KB). The private publisher accepted the Dot notice. At 11:27 Israel time the last verified Dot backup was still r116, 93,381 instruction bytes (93.381 KB) and 249,444 canonical bytes (249.444 KB). Dot adoption and hosted availability remain unconfirmed.
+
 ## Release verification for 0.0.283
 
 2026-12-23 (Israel). Deployed PRs #29–31 together from 0.0.280 after checking idle queues and transfers. All five [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51206874470) passed. Tested commit `8ae49940` and merge `9e6d6e9b` share app tree `64c3ffaca365c5717c61c43c1c5c992adc56e818`. Verified the running version, all 21 changed Python files, three workers and unchanged settings. Synthetic tests covered cancellation, opt-in reads, anonymous votes, owner and member steering, revoked access and late updates before final dispatch.

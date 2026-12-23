@@ -13,6 +13,8 @@ from invocation_timing import MAX_WAKE_WAIT_TRACES, OWNER_TRANSIENT_RETRY_SECOND
 
 
 def install(db):
+    import live_steer
+    live_steer.install(db)
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_queue (
         seq INTEGER PRIMARY KEY AUTOINCREMENT, responder TEXT NOT NULL,
         account TEXT NOT NULL, generation TEXT NOT NULL, chat TEXT NOT NULL,
@@ -310,6 +312,8 @@ def cancel_before_dispatch(db, action, deadline):
         _retire_executor(db, key, epoch)
     elif db.execute('SELECT 1 FROM automation_actions WHERE action=?', (action,)).fetchone():
         return False
+    from live_steer import close_offers
+    close_offers(db,action)
     db.execute('DELETE FROM invocation_user_stops WHERE deadline < unixepoch()')
     db.execute('INSERT OR REPLACE INTO invocation_user_stops VALUES(?,?,?,?)', (action,owner,epoch,deadline))
     db.execute('INSERT OR REPLACE INTO emptied_invocations VALUES(?,?)', (action,deadline))

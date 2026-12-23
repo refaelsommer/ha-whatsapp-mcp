@@ -76,6 +76,7 @@ class HostedCatalog(unittest.TestCase):
         self.events = {}
         self.voice_quotes = set()
         self.progress_edits = []
+        self.text_sends = []
         self.approvals = {}
         self.archives = {}
         profiles = {}
@@ -153,7 +154,7 @@ class HostedCatalog(unittest.TestCase):
                 value = dict(job=JOB,declared_bytes=12,media_state='receiving')
             elif op == 'check_text_send':
                 self.assertEqual(args['canonical_jid'],jid)
-                value = dict(jid=jid,reply_chat_jid=jid,reply_id='source',allow_send=True,recipient_allowed=True)
+                value = dict(jid=jid,reply_chat_jid=jid,reply_id=args.get('reply_to','source'),allow_send=True,recipient_allowed=True)
             elif op == 'edit_transfer_notice':
                 self.progress_edits.append((ref,args['text']))
                 self.assertEqual(args['message_id'],'receipt')
@@ -180,10 +181,15 @@ class HostedCatalog(unittest.TestCase):
                     self.assertTrue(args.get('reply_to') and args['text'].startswith('🤖'))
                 self.assertIn(op, NATIVE | {'edit_message','delete_message','react'})
                 value = dict(chat_jid=jid,id='receipt',from_me=True)
+                if op=='send_message':
+                    self.text_sends.append(dict(args))
+                    if args.get('reply_to') == 'child':
+                        value['id'] = 'child-receipt'
                 if op=='message_context':
+                    mid = args['message_id'] if args['message_id'] in ('child','later') else 'source'
                     source, = self.archives[ref].execute(
-                        "SELECT text FROM messages WHERE message_id='source'").fetchone()
-                    value = dict(chat_jid=jid,target_index=0,messages=[dict(chat_jid=jid,id='source',
+                        "SELECT text FROM messages WHERE message_id=?",(mid,)).fetchone()
+                    value = dict(chat_jid=jid,target_index=0,messages=[dict(chat_jid=jid,id=mid,
                                  from_me=True,text=source)])
                     if ref in self.voice_quotes:
                         row = value['messages'][0]
@@ -393,11 +399,11 @@ class HostedCatalog(unittest.TestCase):
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
         return args, check
 
-    def owner_signal(self, kind='CANCEL1', fraction='100'):
+    def owner_signal(self, kind='CANCEL1', fraction='100', mid='source'):
         ref = 'person-a'
         sock = Mock()
         stamp = datetime.fromtimestamp(self.now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
-        sock.recv.return_value = f'{kind} {stamp}.{fraction}Z source {CHAT[ref]}'.encode()
+        sock.recv.return_value = f'{kind} {stamp}.{fraction}Z {mid} {CHAT[ref]}'.encode()
         receiver = InvocationSourceSocket(sock,self.accounts,ref,ref)
         receiver.recv(256)
         return receiver.reference_for([('INVOKE:' + CHAT[ref]).encode()])
@@ -467,6 +473,182 @@ class HostedCatalog(unittest.TestCase):
         self.assertIsNone(result['receipt'])
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute('SELECT state,payload FROM invocation_outbox').fetchall(), [('cancelled',None)])
+
+    def queue_owner_event(self, mid, event):
+        from invocation_identity import invocation_action_key
+        from invocation_queue import enqueue
+        from invocation_timing import INVOCATION_WINDOW_SECONDS
+        route = ('person-a','person-a',CHAT['person-a'])
+        action = invocation_action_key(*route,mid)
+        with closing(self.accounts.connect()) as db, db:
+            enqueue(db,'fixture',*route,action,event,self.now+INVOCATION_WINDOW_SECONDS)
+
+    def active_parent(self):
+        archive = self.archives['person-a']
+        archive.execute("ALTER TABLE messages ADD COLUMN reply_to TEXT")
+        archive.execute("UPDATE messages SET media_type=''")
+        self.queue_owner_event('source',self.events['person-a'])
+        fields = self.start_fixture_reply()
+        fence = {key:fields[key] for key in ('chat_jid','message_id','executor_token','epoch')}
+        self.assertEqual(self.invoke('person_a__invocation_steer',**fence)['state'],'idle')
+        self.assertFalse(self.text_sends)
+        return fields, fence
+
+    def queue_followup(self, text='Assistant steer add Tuesday', *, mid='child'):
+        seq = 2 if mid=='child' else 3
+        self.archives['person-a'].execute("""INSERT INTO messages
+            VALUES(?,?,?,?,?,0,0,0,1,'123@lid',0,'',NULL)""", (seq,CHAT['person-a'],mid,text,self.now))
+        event = self.owner_signal('SOURCE1 new',str(seq*100),mid)
+        self.assertTrue(event)
+        self.queue_owner_event(mid,event)
+        return event
+
+    def assert_steer_pending(self, result, event, instruction='add Tuesday'):
+        self.assertEqual(result['state'],'steer_pending')
+        self.assertEqual(result['event_ref'],event)
+        self.assertEqual(result['instruction'],instruction)
+        for field in ('receipt','job_id','executor_token','lease_released'):
+            self.assertNotIn(field,result)
+        self.assertFalse(self.text_sends)
+
+    def test_active_steer_blocks_stale_finishes_and_preserves_original_lease(self):
+        fields, fence = self.active_parent()
+        event = self.queue_followup()
+        for extra in ({'queued':True},{'release_lease':True}):
+            result = self.invoke('person_a__invocation_finish',**fields,text='🤖 outdated',**extra)
+            self.assert_steer_pending(result,event)
+        with closing(self.accounts.connect()) as db:
+            self.assertFalse(db.execute('SELECT 1 FROM invocation_outbox').fetchone())
+            self.assertEqual(db.execute('SELECT state,final_hash FROM invocation_delivery').fetchall(),
+                             [('preparing',None)])
+        self.assert_steer_pending(self.invoke('person_a__invocation_steer',**fence), event)
+        ack = dict(fence,ack_event_ref=event)
+        self.assertEqual(self.invoke('person_a__invocation_steer',**ack)['state'],'accepted')
+        self.assertEqual(self.invoke('person_a__invocation_steer',**fence)['state'],'idle')
+        self.assertFalse(self.text_sends)
+        final = self.invoke('person_a__invocation_finish',**fields,text='🤖 Tuesday included',release_lease=True)
+        self.assertTrue(final['lease_released'])
+        self.assertEqual(self.text_sends,[dict(recipient=CHAT['person-a'],reply_to='source',text='🤖 Tuesday included')])
+        from invocation_queue import next_wake
+        self.assertIsNone(next_wake(self.accounts,'fixture','person-a','person-a'))
+
+    def test_active_steer_answer_quotes_child_only_once(self):
+        fields, fence = self.active_parent()
+        event = self.queue_followup('Assistant, הסט מה המצב?')
+        tool = 'person_a__invocation_steer'
+        self.assert_steer_pending(self.invoke(tool,**fence),event,'מה המצב?')
+        ack = dict(fence,ack_event_ref=event,answer='🤖 בבדיקה')
+        for _ in range(2):
+            result = self.invoke(tool,**ack)
+            self.assertEqual(result['state'],'answered')
+            self.assertEqual(result['receipt'],'child-receipt')
+        self.assertEqual(self.text_sends,[dict(recipient=CHAT['person-a'],reply_to='child',text=ack['answer'])])
+        self.assertEqual(self.invoke(tool,**fence)['state'],'idle')
+        final = self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+        self.assertEqual(final['receipt'],'receipt')
+        self.assertEqual(len(self.text_sends),2)
+        self.assertEqual(self.text_sends[-1]['reply_to'],'source')
+
+    def test_active_steer_arriving_after_poll_before_final_claim(self):
+        import live_steer
+        fields, fence = self.active_parent()
+        check = live_steer.check
+        for mid in ('child','later'):
+            received = []
+            def interleave(*args, **kwargs):
+                result = check(*args,**kwargs)
+                received.append(self.queue_followup(mid=mid))
+                return result
+            with patch.object(live_steer,'check',side_effect=interleave):
+                blocked = self.invoke('person_a__invocation_finish',**fields,text='🤖 outdated',
+                                      **({'queued':True} if mid=='child' else {}))
+            self.assertEqual(blocked['state'],'steer_pending')
+            self.assertFalse(self.text_sends)
+            event, = received
+            pending = self.invoke('person_a__invocation_steer',**fence)
+            self.assert_steer_pending(pending,event)
+            self.assertEqual(self.invoke('person_a__invocation_steer',**fence,ack_event_ref=event)['state'],'accepted')
+        self.assertEqual(self.invoke('person_a__invocation_finish',**fields,text='🤖 Updated')['receipt'],'receipt')
+        self.assertEqual(len(self.text_sends),1)
+
+    def test_active_steer_never_skips_an_ordinary_queued_turn(self):
+        fields, fence = self.active_parent()
+        original = self.queue_followup('Assistant unrelated question')
+        self.queue_followup(mid='later')
+        self.assertEqual(self.invoke('person_a__invocation_steer',**fence)['state'],'idle')
+        self.invoke('person_a__invocation_finish',**fields,text='🤖 Done',release_lease=True)
+        from invocation_queue import next_wake
+        self.assertEqual(next_wake(self.accounts,'fixture','person-a','person-a'),(CHAT['person-a'],original))
+
+    def test_active_steer_invalidated_fence_or_source_never_sends(self):
+        _, fence = self.active_parent()
+        event = self.queue_followup()
+        tool = 'person_a__invocation_steer'
+        self.assert_steer_pending(self.invoke(tool,**fence),event)
+        ack = dict(fence,ack_event_ref=event,answer='🤖 Checking')
+        for change in (dict(epoch=fence['epoch']+1),dict(executor_token='0'*64),
+                       dict(ack_event_ref=self.events['person-b']),dict(message_id='child')):
+            with self.subTest(field=next(iter(change))), self.assertRaises(ValueError):
+                self.runtime.call_tool(tool,dict(ack,**change))
+        self.archives['person-a'].execute("UPDATE messages SET text='Assistant steer changed' WHERE message_id='child'")
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(tool,ack)
+        self.assertFalse(self.text_sends)
+
+    def test_active_steer_lost_answer_never_repeats_dispatch(self):
+        from invocation_provider import InvocationProvider
+        _, fence = self.active_parent()
+        event = self.queue_followup()
+        tool = 'person_a__invocation_steer'
+        ack = dict(fence,ack_event_ref=event,answer='🤖 Checking')
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(tool,ack)  # no prior offer
+        self.assert_steer_pending(self.invoke(tool,**fence),event)
+        with patch.object(InvocationProvider,'send',side_effect=TimeoutError) as send:
+            for _ in range(2):
+                result = self.invoke(tool,**ack)
+                self.assertEqual(result['state'],'uncertain')
+                self.assertIs(result['automatic_retry'],False)
+                self.assertIsNone(result.get('receipt'))
+            send.assert_called_once_with(CHAT['person-a'],ack['answer'],'child')
+
+    def test_active_steer_ignores_quoted_media_and_untrusted_sources(self):
+        _, fence = self.active_parent()
+        self.queue_followup()
+        for change in ("reply_to='source'", "media_type='image'", "from_me=0", "forwarded=1", "deleted=1"):
+            with self.subTest(change=change):
+                db = self.archives['person-a']
+                db.execute("UPDATE messages SET reply_to=NULL,media_type='',from_me=1,forwarded=0,deleted=0 WHERE message_id='child'")
+                db.execute("UPDATE messages SET " + change + " WHERE message_id='child'")
+                result = self.invoke('person_a__invocation_steer',**fence)
+                self.assertEqual(result['state'],'idle')
+                self.assertNotIn('instruction',result)
+        self.assertFalse(self.text_sends)
+
+    def test_active_steer_minimal_heartbeat(self):
+        _, fence = self.active_parent()
+        name = 'person_a__invocation_steer'
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE automation_runtime SET expires=unixepoch()+5 WHERE owner!=''")
+        self.assertEqual(self.invoke(name,**fence,pending_only=True),{'pending':False})
+        with closing(self.accounts.connect()) as db:
+            self.assertTrue(db.execute("SELECT 1 FROM automation_runtime WHERE expires>unixepoch()+5").fetchone())
+        event = self.queue_followup()
+        self.assertEqual(self.invoke(name,**fence,pending_only=True),{'pending':True})
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(name,dict(fence,pending_only=True,ack_event_ref=event))
+        self.assert_steer_pending(self.invoke(name,**fence),event)
+        self.assertFalse(self.text_sends)
+
+    def test_active_steer_parent_cancel_blocks_pending_answer(self):
+        _, fence = self.active_parent()
+        event = self.queue_followup()
+        self.assert_steer_pending(self.invoke('person_a__invocation_steer',**fence),event)
+        self.owner_signal(fraction='500')
+        self.assert_user_stop('invocation_steer',dict(fence,ack_event_ref=event,answer='🤖 Checking'))
+        with closing(self.accounts.connect()) as db:
+            self.assertFalse(db.execute('SELECT 1 FROM invocation_queue WHERE event_ref=?',(event,)).fetchone())
+        self.assertFalse(self.text_sends)
 
     def test_legacy_trial_discovery_and_source_binding_stay_separate(self):
         from grok_trial import GrokTrial
@@ -870,6 +1052,8 @@ class HostedCatalog(unittest.TestCase):
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['responder_rules'],metadata)
             fence = {k:starts[ref][k] for k in ('epoch','chat_jid','message_id','executor_token','event_ref')}
+            self.assertEqual(call(prefix+'invocation_steer',
+                                  **{k:v for k,v in fence.items() if k!='event_ref'})['state'],'idle')
             progress = prefix+'invocation_audio_progress'
             def report(stage, percent):
                 return call(progress, **fence, stage=stage, percent=percent)

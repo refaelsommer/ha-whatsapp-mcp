@@ -1,3 +1,7 @@
+## 0.0.283
+
+- Accept active steering at task checkpoints. Protect queued and direct replies against a last-moment update. Support one quoted owner status answer and separate member policy review.
+
 ## 0.0.282
 
 - Add optional observed read receipts and poll results to direct standing message lists and history searches. Protect anonymous polls and keep both flags off by default.

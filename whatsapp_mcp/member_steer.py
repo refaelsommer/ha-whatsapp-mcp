@@ -13,7 +13,9 @@ from member_policy import defaults
 _Turn = namedtuple('_Turn', 'ref message kind state receipt grant topic rules generation expires stamp now')
 
 
-def review_source(source, steer):
+def review_source(source, steer, instructions=()):
+    if instructions:
+        return json.dumps(dict(question=source, steer=steer, active_steers=instructions), ensure_ascii=False, sort_keys=True)
     if steer is None:
         return source
     return json.dumps(dict(question=source, steer=steer), ensure_ascii=False, sort_keys=True)
@@ -77,3 +79,94 @@ def resolve(responder, db, event, policy, source):
     if text != verified or responder.lookup(db,event) != policy:
         return missing
     return dict(state='linked',instruction=instruction,previous_source_text=text)
+
+
+class Pending(ValueError):
+    """The authenticated draft must be recomputed before any final claim."""
+
+
+_Candidate = namedtuple('_Candidate','ref message kind state receipt grant topic rules generation expires stamp live bot parent')
+_Batch = namedtuple('_Batch', 'rows refs instructions')
+EMPTY = _Batch(None, (), ())
+
+
+def _successors(db, event):
+    # Compare the same actor's journal again inside the final claim. Never hold
+    # the registry write lock while calling the worker or reading its archive.
+    rows = db.execute("""SELECT i.ref,i.message,i.kind,i.state,i.receipt,i.grant_id,
+                i.topic_revision,i.rule_revision,i.generation,i.expires,unixepoch(i.source_time),
+                i.expires>unixepoch(),i.wake_bot,i.steer_parent
+            FROM member_invocations c JOIN member_invocations i ON i.generation=c.generation
+                AND i.chat=c.chat AND i.participant=c.participant AND i.rowid>=c.rowid
+            WHERE c.ref=? ORDER BY i.rowid LIMIT ?""",
+            (event,contract.MAX_CONTEXT_MESSAGES+1)).fetchall()
+    return [_Candidate(*row) for row in rows]
+
+
+def _plain(row, text):
+    return (not any(row.get(k) for k in ('deleted','revoked','forwarded','forwarded_many_times','media_type'))
+            and row.get('text') == text and len(text)<=contract.MAX_CONTEXT_TEXT_CHARS)
+
+
+def active(responder, db, event, policy, source):
+    """Only contiguous verified new instructions can join the original text turn."""
+    names = responder.profiles.get(policy['account_ref'],{}).get('signal',{}).get('invocation_names','')
+    if not names or member_history.restricts_window(policy) or len(source)>contract.MAX_CONTEXT_TEXT_CHARS:
+        return EMPTY
+    rows = _successors(db,event)
+    if not rows or rows[0].kind not in ('new','edit'):
+        return EMPTY
+    parent = rows[0]
+    now, = db.execute('SELECT unixepoch()').fetchone()
+    stamp = parent.stamp
+    refs, instructions = [], []
+    for row in rows[1:]:
+        if (row.kind!='new' or row.receipt is not None or row.message==parent.message
+                or (row.grant,row.topic,row.rules)!=(parent.grant,parent.topic,parent.rules)
+                or not row.live or row.bot not in ('',responder.bot) or row.parent not in (None,event)
+                or stamp is None or row.stamp is None or not now-INVOCATION_WINDOW_SECONDS<=stamp<=row.stamp<=now):
+            break
+        if row.state=='cancelled' and row.parent==event:
+            continue
+        if row.state!='pending':
+            break
+        text = responder.source(db,row.ref)
+        instruction = parse(text,names.split(','))
+        if not instruction:
+            break
+        window = responder.verify_chat_read(db,row.ref,before=contract.MAX_CONTEXT_MESSAGES,include_target=True)
+        matches = [m for m in window[:-1] if m.get('id')==parent.message]
+        if (len(matches)!=1 or not _plain(matches[0],source)
+                or not _plain(window[-1],text) or window[-1].get('reply_to')):
+            break
+        refs.append(row.ref)
+        instructions.append(instruction)
+        stamp = row.stamp
+    return _Batch(rows,tuple(refs),tuple(instructions))
+
+
+def check_snapshot(db, event, batch):
+    if batch.rows is not None and _successors(db,event)[1:]!=batch.rows[1:]:
+        raise Pending('Refresh the original member rules before finishing')
+
+
+def reserve(db, event, batch):
+    """Fence only verified children whose instructions are being handed off."""
+    check_snapshot(db,event,batch)
+    if batch.rows is None:
+        return
+    for row in batch.rows[1:]:
+        if row.parent==event and row.state=='pending' and row.ref not in batch.refs:
+            raise ValueError('Member steering source unavailable')
+    for i,row in enumerate(batch.rows):
+        if row.ref in batch.refs and row.parent is None:
+            db.execute('UPDATE member_invocations SET steer_parent=? WHERE ref=?',(event,row.ref))
+            batch.rows[i] = row._replace(parent=event)
+
+
+def consume(db, event, batch):
+    check_snapshot(db,event,batch)
+    for ref in batch.refs:
+        if db.execute("""UPDATE member_invocations SET state='steered'
+                WHERE ref=? AND state='pending' AND receipt IS NULL AND steer_parent=?""",(ref,event)).rowcount != 1:
+            raise ValueError('Member steering changed')

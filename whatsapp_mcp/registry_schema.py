@@ -75,6 +75,15 @@ def _install_member_invocations(db):
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
                 default_revision INTEGER NOT NULL, source_sha256 TEXT NOT NULL)''')
     columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
+    if 'steer_parent' not in columns:
+        db.execute('ALTER TABLE member_invocations ADD COLUMN steer_parent TEXT')
+    # An acknowledged instruction must never become an independent job if the
+    # parent is cleared. Keep deliberate child removal distinct from this closure.
+    db.execute("""CREATE TRIGGER IF NOT EXISTS close_member_steers AFTER UPDATE OF state ON member_invocations
+                WHEN NEW.state='cancelled' AND NEW.steer_parent IS NULL BEGIN
+                UPDATE member_invocations SET state='steer_closed'
+                WHERE steer_parent=NEW.ref AND state='pending' AND generation=NEW.generation
+                AND chat=NEW.chat AND participant=NEW.participant AND grant_id=NEW.grant_id; END""")
     if 'cancellation_token_hash' not in columns:
         db.execute('ALTER TABLE member_invocations ADD COLUMN cancellation_token_hash TEXT')
     # Drop the non-authorizing token fingerprint on handoff, rollback or dispatch.

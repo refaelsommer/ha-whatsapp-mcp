@@ -100,7 +100,12 @@ def next_wake(accounts,routes,shared=None,local_grok=False,commands=False):
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
-            AND i.feedback_until<=unixepoch()
+            AND i.feedback_until<=unixepoch() AND i.steer_parent IS NULL
+            AND (i.kind<>'new' OR NOT EXISTS (SELECT 1 FROM member_invocations prior
+                WHERE prior.generation=i.generation AND prior.chat=i.chat AND prior.participant=i.participant
+                AND prior.grant_id=i.grant_id AND prior.topic_revision=i.topic_revision
+                AND prior.rule_revision=i.rule_revision AND prior.rowid<i.rowid
+                AND prior.kind IN ('new','edit') AND prior.expires>unixepoch() AND prior.state='preparing'))
             AND (i.next_wake<=unixepoch() OR i.wake_bot<>?)""" + account_clause + ' ORDER BY i.rowid LIMIT 1',
             (bot, *route_accounts)).fetchone()
         if not event:

@@ -6,7 +6,7 @@ import time
 import sqlite3
 
 from keyed_locks import KeyedLocks
-from invocation_provider import mark_reply_ready
+from invocation_provider import mark_reply_ready, mark_thinking
 from invocation_feedback import InvocationTyping, start_receipt_worker
 from invocation_timing import OWNER_RECEIPT_WORKERS, wait_after_reaction
 from invocation_identity import fenced_action, invocation_action_key
@@ -53,6 +53,23 @@ class InvocationSession:
             return bool(db.execute('INSERT INTO invocation_seen VALUES (?,?) ON CONFLICT(action) '
                 'DO UPDATE SET failed=1 WHERE excluded.failed=1 AND invocation_seen.failed=0',
                 (action,int(failed))).rowcount)
+
+    def begin_reactions(self, chat, source_id, action, *, claim, starting=None):
+        """Caller holds the chat reaction lock across receipt and thinking."""
+        reactions = {}
+        if claim and getattr(self.provider, 'reactions', False):
+            try:
+                if self.claim_receipt(action, starting=starting):
+                    reactions["👀"] = self.provider.reaction(chat, source_id, "👀")
+                    if reactions["👀"] in ('accepted', 'unconfirmed'):
+                        wait_after_reaction()
+            except sqlite3.Error:
+                print('Invocation receipt claim unavailable', flush=True)
+        with closing(self.library.accounts.connect()) as db:
+            if was_emptied(db, action):
+                raise ValueError('Invocation was closed during start')
+        reactions["🤔"] = mark_thinking(self.provider, chat, source_id)
+        return reactions
 
     def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
@@ -103,22 +120,11 @@ class InvocationSession:
                 if not active:
                     return {'verified':False}
                 return verify()
-            reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with self.reaction_lock(generation, chat):
-                if event and getattr(self.provider, 'reactions', False) and result.get('may_execute'):
-                    try:
-                        if self.claim_receipt(action, starting=(runtime, epoch)):
-                            reactions["👀"] = self.provider.reaction(chat, source_id, "👀")
-                            if reactions["👀"] in ('accepted', 'unconfirmed'):
-                                wait_after_reaction()
-                    except sqlite3.Error:
-                        print('Invocation receipt claim unavailable', flush=True)
-                with closing(self.library.accounts.connect()) as db:
-                    if was_emptied(db, action):
-                        raise ValueError('Invocation was closed during start')
-                reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
+                reactions = self.begin_reactions(chat, source_id, action,
+                    claim=event and result.get('may_execute'), starting=(runtime, epoch))
             with closing(self.library.accounts.connect()) as db, db:
                 if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):
                     language = verified['voice_locale']

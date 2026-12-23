@@ -1,5 +1,6 @@
 """Consume verified same-chat continuations while the original owner still holds the lane."""
-from contextlib import closing
+from contextlib import closing, nullcontext
+from invocation_provider import mark_reply_ready
 from hashlib import sha256
 
 from assignments import require_owner
@@ -87,8 +88,9 @@ def pending(**fields):
                         **fields), False)
 
 
-def check(library, ref, generation, key, args, names, archive, provider, *, finishing=False):
+def check(library, ref, generation, key, args, names, archive, session, *, finishing=False):
     """Return (tool result, transactional guard). External reads never hold the registry writer."""
+    provider = session.provider
     accounts = library.accounts
     peek = args.get('pending_only',False)
     if peek and ('ack_event_ref' in args or 'answer' in args):
@@ -151,31 +153,39 @@ def check(library, ref, generation, key, args, names, archive, provider, *, fini
     proof = sha256(instruction.encode()).hexdigest()
     if answer:
         provider.verify_send_scope(chat,mid)
-    with closing(accounts.connect()) as db, db:
-        db.execute('BEGIN IMMEDIATE')
-        if active(db) != parent:
-            raise ValueError('Active requesting account required')
-        if ack:
-            saved = prior(db,parent)
-            if saved:
-                return saved,None
-        guard(db)
-        if not eligible(db,row,ref,generation,chat):
-            raise QueueChanged()
-        if peek:
-            return outcome(dict(pending=True),False),None
-        db.execute('DELETE FROM invocation_steers WHERE deadline<unixepoch()')
+    # Serialize with late receipt workers and concurrent acknowledgments.
+    # Claim each transition durably before I/O and never hold SQLite during it.
+    with session.reaction_lock(generation, chat) if not peek else nullcontext():
+        with closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if active(db) != parent:
+                raise ValueError('Active requesting account required')
+            if ack:
+                saved = prior(db,parent)
+                if saved:
+                    return saved,None
+            guard(db)
+            if not eligible(db,row,ref,generation,chat):
+                raise QueueChanged()
+            if peek:
+                return outcome(dict(pending=True),False),None
+            db.execute('DELETE FROM invocation_steers WHERE deadline<unixepoch()')
+            if not ack:
+                first_offer = db.execute("INSERT OR IGNORE INTO invocation_steers VALUES(?,?,'offered',?,NULL,?)",
+                           (event,parent,proof,deadline)).rowcount
+            else:
+                state = 'uncertain' if answer else 'accepted'
+                if not db.execute("""UPDATE invocation_steers SET state=? WHERE event=? AND parent=?
+                            AND state='offered' AND proof=?""",(state,event,parent,proof)).rowcount:
+                    raise ValueError('Steer not observed under this request')
+                # Reserve before any I/O. Neither a lost result nor a stale wake may redispatch.
+                db.execute('INSERT INTO emptied_invocations VALUES(?,?)',(action,deadline))
+                db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
         if not ack:
-            db.execute("INSERT OR IGNORE INTO invocation_steers VALUES(?,?,'offered',?,NULL,?)",
-                       (event,parent,proof,deadline))
+            if first_offer:
+                session.begin_reactions(chat, mid, action, claim=True)
             return pending(event_ref=event,instruction=instruction),None
-        state = 'uncertain' if answer else 'accepted'
-        if not db.execute("""UPDATE invocation_steers SET state=? WHERE event=? AND parent=?
-                    AND state='offered' AND proof=?""",(state,event,parent,proof)).rowcount:
-            raise ValueError('Steer not observed under this request')
-        # Reserve before any I/O. Neither a lost result nor a stale wake may redispatch.
-        db.execute('INSERT INTO emptied_invocations VALUES(?,?)',(action,deadline))
-        db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
+        mark_reply_ready(provider, chat, mid, before_send=bool(answer))
     if not answer:
         return outcome(dict(state=state,automatic_retry=False),False),None
     try:

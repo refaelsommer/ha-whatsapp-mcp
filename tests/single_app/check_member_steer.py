@@ -3,7 +3,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call, patch
 import datetime
 import json
 import sys
@@ -107,10 +107,18 @@ class MemberSteer(unittest.TestCase):
         self.assertEqual(fresh['source_text'],self.text['first'])
         self.assertEqual(fresh['active_steers'],['והחזרה?'])
         self.assertNotEqual(fresh['policy_token'],original['policy_token'])
-        status.reaction.assert_called_once_with(self.chat,'first','🤔')
+        fresh = self.read(self.first)
+        self.assertEqual(status.reaction.call_args_list,
+                         [call(self.chat,'first','🤔'),call(self.chat,'next','🤔')])
         with self.assertRaises(ValueError):
             self.submit(original)
-        self.submit(fresh)
+        status.reaction.return_value = 'accepted'
+        with patch('invocation_provider.wait_after_reaction') as gap:
+            self.submit(fresh)
+            gap.assert_called_once_with()
+        self.assertEqual(status.reaction.call_args_list,
+                         [call(self.chat,'first','🤔'),call(self.chat,'next','🤔'),
+                          call(self.chat,'next','✅'),call(self.chat,'first','✅')])
         self.assertEqual(json.loads(self.review.call_args.args[1])['active_steers'],fresh['active_steers'])
         self.assertEqual(self.sent,['first'])
         with closing(self.accounts.connect()) as db:
@@ -138,6 +146,8 @@ class MemberSteer(unittest.TestCase):
         self.assertEqual(self.review.call_count,2)
 
     def test_active_ordinary_and_other_member_are_not_joined(self):
+        status = Mock()
+        self.bot.catalog.invocation_providers = {self.ref:status}
         self.accounts.approve_member(self.ref,'gen',self.chat,'222@lid','Group','B','School',1,['Published dates'])
         original = self.read(self.first)
         self.add('next','222@lid')
@@ -147,6 +157,8 @@ class MemberSteer(unittest.TestCase):
         self.submit(original)
         self.assertEqual(self.review.call_args.args[1],self.text['first'])
         self.assertEqual(self.sent,['first'])
+        self.assertEqual(status.reaction.call_args_list,
+                         [call(self.chat,'first','🤔'),call(self.chat,'first','✅')])
 
     def test_context_checkpoint_and_member_clear(self):
         original = self.read(self.first)
@@ -166,6 +178,8 @@ class MemberSteer(unittest.TestCase):
 
     def test_child_clear_only_removes_its_own_instruction(self):
         from invocation_removal import _cancel_member
+        status = Mock()
+        self.bot.catalog.invocation_providers = {self.ref:status}
         self.read(self.first)
         self.add('next')
         self.text['third'] = 'Bot steer include locations'
@@ -180,6 +194,10 @@ class MemberSteer(unittest.TestCase):
         self.assertEqual(revised['active_steers'],['include locations'])
         self.submit(revised)
         self.assertEqual(self.sent,['first'])
+        self.assertEqual(status.reaction.call_args_list,
+                         [call(self.chat,'first','🤔'),call(self.chat,'next','🤔'),
+                          call(self.chat,'third','🤔'),call(self.chat,'third','✅'),
+                          call(self.chat,'first','✅')])
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute('SELECT state FROM member_invocations ORDER BY rowid').fetchall(),
                 [('sent',),('cancelled',),('steered',)])
@@ -201,6 +219,8 @@ class MemberSteer(unittest.TestCase):
         self.assertFalse(self.sent)
 
     def test_active_media_excluded_and_revocation_blocks(self):
+        status = Mock()
+        self.bot.catalog.invocation_providers = {self.ref:status}
         self.read(self.first)
         self.add('next')
         def media(tool,args):
@@ -210,12 +230,15 @@ class MemberSteer(unittest.TestCase):
             return result
         self.endpoint.call_tool.side_effect = media
         self.assertNotIn('active_steers',self.read(self.first))
+        status.reaction.assert_called_once_with(self.chat,'first','🤔')
         self.endpoint.call_tool.side_effect = self.transport
         fresh = self.read(self.first)
         self.accounts.revoke_participant(self.grant)
         with self.assertRaises(ValueError):
             self.submit(fresh)
         self.assertFalse(self.sent)
+        self.assertEqual(status.reaction.call_args_list,
+                         [call(self.chat,'first','🤔'),call(self.chat,'next','🤔')])
 
     def test_steer_column_upgrade_keeps_existing_events(self):
         from registry_schema import install
@@ -289,9 +312,25 @@ class MemberSteer(unittest.TestCase):
         provider = Mock()
         provider.reaction.side_effect = self.clear_first
         self.bot.catalog.invocation_providers = {self.ref:provider}
+        self.add('next')
         self.assertEqual(self.bot.call_tool('member_invocation_rules',dict(event_ref=self.first)),
                          invocation_cancelled())
+        provider.reaction.assert_called_once_with(self.chat,'first','🤔')
         self.assertFalse(self.sent)
+
+    def test_child_initial_feedback_precedes_thinking(self):
+        provider = Mock()
+        self.bot.catalog.invocation_providers = {self.ref:provider}
+        self.read(self.first)
+        child = self.add('next')
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('UPDATE member_invocations SET feedback_until=unixepoch()+60 WHERE ref=?',(child,))
+        self.assertEqual(self.read(self.first)['state'],'steer_pending')
+        provider.reaction.assert_called_once_with(self.chat,'first','🤔')
+        with closing(self.accounts.connect()) as db,db:
+            db.execute('UPDATE member_invocations SET feedback_until=0 WHERE ref=?',(child,))
+        self.read(self.first)
+        provider.reaction.assert_called_with(self.chat,'next','🤔')
 
     def test_no_skipping_cancelled(self):
         self.finish(self.read(self.first))

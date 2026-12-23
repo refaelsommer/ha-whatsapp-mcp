@@ -25,10 +25,10 @@ def install(db):
 def schema(common):
     from automation_schema import tool
     spec = tool(NAME, 'Direct owner only. Poll with original active start chat, message, executor and epoch '
-        'between steps and before side effects. On steer_pending apply instruction once to this task, '
+        'immediately before finish and about once a minute during long work. On steer_pending apply instruction once to this task, '
         'then acknowledge with ack_event_ref. Optional short answer replies once to that question. '
         'Continue original work. No new start, lease or replay. On cancelled_by_user stop silently.',
-        {**common,'pending_only':dict(type='boolean',description='Heartbeat and return only pending boolean. Use alone on original fence after steps, around every 10 seconds when feasible.'),
+        {**common,'pending_only':dict(type='boolean',description='Heartbeat and return only pending boolean. Use alone on the original fence. Keep tighter independent lease checks.'),
          'ack_event_ref':dict(type='string',pattern='^[0-9a-f]{32}$'),
          'answer':dict(type='string',minLength=2,maxLength=MAX_ANSWER)})
     spec['inputSchema']['required'] = list(common)

@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-**0.0.283 · [Steer an active request](invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` during long work and before sends. On `steer_pending`, process the update before finishing. Member workflows refresh their own rules. Never start another run or replay an action.
+**0.0.283 · [Steer an active request](invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` before finish and about once a minute during long work. On `steer_pending`, process the update before finishing. Member workflows refresh their own rules. Never start another run or replay an action.
 
 **0.0.282 · [Read receipts and poll results](history-search.md#read-receipts-and-poll-results).** For an authorized direct standing read, request `include_read_receipts` or `include_poll_results` on `list_messages` or `search_history` only when advertised. Both default off. Preserve anonymous voting and report only observed evidence.
 

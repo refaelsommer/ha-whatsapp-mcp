@@ -1,5 +1,7 @@
 # Message reads and active steering · 2026-12-23
 
+- [x] Deployed [0.0.285 priority steering](multi-account.md#active-steering-priority-in-00285). Verified mixed queues, ordinary FIFO, late steering, revoked scope and the installed reader with synthetic data.
+
 - [x] Check [interruptible delayed answers](invocation-triggers.md#interruptible-waits) with synthetic immediate, unchanged, additive and cancelled requests on the existing owner route.
 
 - [x] 0.0.284 — Deployed [shared steering reaction handling](multi-account.md#steering-reaction-verification-for-00284) and verified the running files.

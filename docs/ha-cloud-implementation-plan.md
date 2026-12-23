@@ -1,5 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] Deployed [0.0.285 priority steering](multi-account.md#active-steering-priority-in-00285). Verified mixed queues, ordinary FIFO, late steering, revoked scope and the installed reader with synthetic data.
+
 - [x] 0.0.284 — Deployed [shared steering reaction handling](multi-account.md#steering-reaction-verification-for-00284) and verified the running files.
 
 - [x] 2026-12-23 — Deployed [0.0.283](multi-account.md#release-verification-for-00283) with intentional stops, optional receipts and polls, and active steering. Verified both backups. Dot still needs fresh hosted discovery before use.

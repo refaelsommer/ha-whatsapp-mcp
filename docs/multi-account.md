@@ -1,5 +1,13 @@
 # Single-app WhatsApp MCP migration
 
+## Active steering priority in 0.0.285
+
+On 2026-12-23, [PR 33](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/33) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51309330568). Verified idle queues and transfers before updating. The tested commit and merge share app tree `bb9b62ba0944e810f13534e84dea48d03956fb8f`. Supervisor confirmed started with unchanged settings. All eight changed Python files matched the tested build. The dashboard and three-account directory responded.
+
+192 local tests passed across 12 suites. An isolated reader check skipped ordinary, quoted, forwarded and foreign messages. A synthetic in-memory check inside the installed app combined six adjustments in order and left one intervening greeting queued. No live invocation or replay. The [steering guide](invocation-triggers.md#steer-an-active-request) covers member limits and the difference between a text instruction and cancellation. Project instructions changed from 29,409 to 29,480 UTF-8 bytes (29.409 to 29.480 KB).
+
+Grok verified its r130 cache and MCP backup. The existing steering fields were present, although its catalog description may be cached. The rule detail changed from 62,926 to 62,968 bytes (62.926 to 62.968 KB), the frequently read rules from 31,410 to 31,415 bytes (31.410 to 31.415 KB) and the canonical definition from 258,059 to 258,143 bytes (258.059 to 258.143 KB). The native prompt and assignment r39 stayed unchanged. The private publisher accepted the Dot notice. Its r116 backup is unchanged and adoption remains unconfirmed.
+
 ## Delayed answer checks on 0.0.284
 
 On 2026-12-23 a five-minute delayed answer accepted a steering update only near completion. The receipt arrived 288 seconds after the follow-up. The available evidence does not identify the exact sleep calls. Grok r128 changed the [wait procedure](invocation-triggers.md#interruptible-waits) in the responder without an MCP restart. Its loader detail grew from 62,201 to 62,926 UTF-8 bytes (62.201 to 62.926 KB). The canonical backup grew from 257,059 to 257,808 bytes (257.059 to 257.808 KB). The global Codex guide grew from 15,897 to 16,001 bytes (15.897 to 16.001 KB) and the project guide from 29,317 to 29,409 bytes (29.317 to 29.409 KB).

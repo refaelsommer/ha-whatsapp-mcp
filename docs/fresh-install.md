@@ -142,6 +142,14 @@ Get the generation stamp from the effective responder's fresh authenticated assi
 - Before switching, verify the incoming task can read current routes and perform a switch-bound acknowledgment. Check native backups and the reviewed pin set. Drain outstanding replies. Only the owner submits **Settings → WhatsApp responder → Switch responder**. Confirm the actual destination.
 - Wait for **Sync complete**, then ask for the earlier SELF phrase without quoting it. Have the new bot answer a new question. Switch back and verify that answer by original bot and time. Repeat a switch to catch one-use restrictions. Verify after a restart. Log only sanitized results. A successful restore alone proves neither hosted recall nor a successful return.
 
+## Signed feedback on an existing account
+
+New paired SELF accounts already enable signed feedback. Audit older native profiles individually, including secondary account owners. Check the account’s own invocation routes and send window, then compare the original worker catalog against the pinned build before changing settings.
+
+For a legacy media worker with no reaction reads, run `TestReviewAccountCatalogUpgrade` with private `WA_PRIVATE_CATALOG_INPUT` matching the original account, ordered media recipients, size, identity and preflight flags and original catalog digest. Use the verified `signed_only` digest for that profile. This variant registers the signed internal operation without reaction history. Never copy another account’s digest or key. Leave unmatched profiles unchanged.
+
+Set `invocation_reactions` to true and provision a unique random 32-byte hex `notice_edit_key`. If voice notice edits were absent, keep `invocation_voice_notices` false. Preserve existing grants and fixtures. Verify that only `set_invocation_reaction` is added to the effective grants, restricted to existing invocation chats and the four status emoji. Keep the operation private. Check for idle queues and transfers before restarting the app. Verify worker health, then compare a fresh source’s reaction receipts with handset display. Do not replay a request or re-pair a working phone.
+
 ## Diagnose the last successful step
 
 | Symptom | Check first | Safe next step |

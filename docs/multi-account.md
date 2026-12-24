@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## Account feedback verification on 2026-12-24
+
+On 0.0.285 a legacy secondary owner profile allowed replies but omitted signed status reactions. Verified its previous catalog and applied [signed feedback](fresh-install.md#signed-feedback-on-an-existing-account) without enabling reaction reads, ordinary reaction writes or voice edits. The queue and transfer view was idle before the app restart. All three accounts returned logged in and the hosted directory listed all three. Grok acknowledged the handoff. No chat was replayed. Fresh handset confirmation remains open.
+
 ## Active steering priority in 0.0.285
 
 On 2026-12-23, [PR 33](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/33) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51309330568). Verified idle queues and transfers before updating. The tested commit and merge share app tree `bb9b62ba0944e810f13534e84dea48d03956fb8f`. Supervisor confirmed started with unchanged settings. All eight changed Python files matched the tested build. The dashboard and three-account directory responded.

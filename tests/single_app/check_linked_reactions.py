@@ -3,6 +3,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
+import hmac
 import json
 import sys
 from tempfile import TemporaryDirectory
@@ -17,7 +18,7 @@ import chat_permissions
 from cloud_catalog import AccountEndpoint, CloudCatalog
 from runtime_config import LEGACY_SLOTS, SLOTS
 from scoped_invocation import bind
-from worker_policy import native_policy, parse_profiles
+from worker_policy import native_policy, parse_profiles, reaction_signing_key
 from worker_signals import InvocationSourceSocket
 
 
@@ -39,6 +40,7 @@ class ReactionFixture(unittest.TestCase):
             pairing=SimpleNamespace(managed=paired, sources=set()))
         self.handlers = {}
         self.visible = []
+        self.keys = {}
         self.fail_eyes = False
         endpoints = []
         for i, ref in enumerate(SLOTS):
@@ -57,9 +59,26 @@ class ReactionFixture(unittest.TestCase):
                            starts_at='2020-01-01T00:00:00Z', expires_at='2099-01-01T00:00:00Z')
                       for tool, field in [('send_message', 'recipient'), ('typing', 'chat_jid'),
                                           ('message_context', 'chat_jid')]]
-            profile.update(token='t'*48, invocation_voice_notices=False,
+            if i:
+                del profile['notice_edit_key']
+                if i % 2:
+                    del profile['invocation_reactions']
+                else:
+                    profile['invocation_reactions'] = False
+            profile.update(token=ref+'t'*48,
                            policy=json.dumps(dict(account=ref, grants=grants)))
-            profile = parse_profiles(json.dumps({ref: profile}))[ref]
+            if not i:
+                profile['invocation_voice_notices'] = False
+            raw = json.dumps({ref: profile})
+            profile = parse_profiles(raw)[ref]
+            self.assertIs(profile['invocation_reactions'], True)
+            self.assertIs(profile['invocation_voice_notices'], False)
+            key = reaction_signing_key(profile)
+            self.assertEqual(key, reaction_signing_key(parse_profiles(raw)[ref]))
+            self.assertNotIn(key, self.keys.values())
+            self.keys[ref] = key
+            if not i:
+                self.assertEqual(key, '00'*32)
             compiled = {g['tool']: g for g in json.loads(native_policy(profile))['grants']}
             self.assertEqual(compiled['set_invocation_reaction'], dict(
                 grants[0], tool='set_invocation_reaction',
@@ -85,6 +104,10 @@ class ReactionFixture(unittest.TestCase):
             value = dict(jid=self.chat, reply_chat_jid=self.chat, reply_id=mid,
                          allow_send=True, recipient_allowed=True)
         elif name == 'set_invocation_reaction':
+            payload = chr(0).join(('invocation-reaction-v1', ref, args['chat_jid'], mid, args['emoji'], str(args['expires'])))
+            proof = hmac.digest(bytes.fromhex(self.keys[ref]), payload.encode(), 'sha256').hex()
+            if not hmac.compare_digest(args['proof'], proof):
+                return dict(isError=True)
             self.visible.append((ref, args['chat_jid'], mid, args['emoji']))
             if self.fail_eyes and args['emoji'] == '👀':
                 raise TimeoutError('ambiguous receipt')

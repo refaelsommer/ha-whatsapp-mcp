@@ -1,3 +1,7 @@
+## 0.0.286
+
+- Enable signed progress reactions on every configured owner invocation route, including legacy profiles with a missing or false flag. Preserve existing keys and chat permissions. Verify the signed worker catalog before migrating unsigned installations.
+
 ## 0.0.285
 
 - Deliver eligible steers to the active request in order across ordinary waiting requests. Preserve queued order, member visibility limits and final dispatch checks.

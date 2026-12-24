@@ -1,5 +1,6 @@
 """Provision the native worker's account-bound MCP policy from private HA options."""
 from datetime import datetime, timedelta, timezone
+import hmac
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,17 @@ from worker_signals import validate_signal
 
 
 MAX_FIXTURE_WINDOW = timedelta(hours=1)
+
+
+def reaction_signing_key(profile):
+    """Return the same account-local key for provisioning and invocation dispatch."""
+    if profile.get('notice_edit_key'):
+        return profile['notice_edit_key']
+    if not profile.get('invocation_routes'):
+        return None
+    # The private worker credential is unique per profile. Keep this derived
+    # key out of notice_edit_key so it cannot opt in to voice or Drive edits.
+    return hmac.digest(profile['token'].encode(), b'whatsapp-mcp/invocation-reactions/v1', 'sha256').hex()
 
 
 def voice_notices_enabled(profile):
@@ -95,6 +107,12 @@ def parse_profiles(raw):
         if 'named_read_grants' in profile:
             from named_chats import validate_grants
             validate_grants(profile['named_read_grants'])
+        # Normalize old opt-out and missing flags after validating their types.
+        # Do not change the reviewed catalog or grant other reaction operations.
+        if profile.get('invocation_routes'):
+            profile['invocation_reactions'] = True
+            if 'notice_edit_key' not in profile:
+                profile['invocation_voice_notices'] = False
         native_policy(profile)
         if 'signal' in profile:
             signal = profile['signal']
@@ -318,7 +336,7 @@ def native_policy(profile):
             grants.append(dict(sends[0], tool='edit_transfer_notice',
                                arguments={'chat_jid': sorted(routes)}))
         if profile.get('invocation_reactions') is True:
-            if not profile.get('notice_edit_key') or any(g['tool'] == 'set_invocation_reaction' for g in grants):
+            if not reaction_signing_key(profile) or any(g['tool'] == 'set_invocation_reaction' for g in grants):
                 raise ValueError('Invocation reactions require an account signing key and a derived grant')
             grants.append(dict(sends[0], tool='set_invocation_reaction',
                                arguments={'chat_jid': sorted(routes), 'emoji': ['👀','🤔','✅','❌']}))
@@ -401,10 +419,13 @@ def provision(profiles, root, ref, uid, env):
         raise OSError('Unable to provision account policy')
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):
         env['HA_DOT_' + flag.upper()] = 'true' if profile.get(flag) is True else 'false'
+    signing_key = reaction_signing_key(profile)
+    if profile.get('invocation_routes') and (profile.get('invocation_reactions') is not True or not signing_key):
+        raise ValueError('Owner reply routes require signed progress reactions')
     if profile.get('invocation_reactions') is True:
         env['HA_DOT_INVOCATION_REACTIONS'] = 'true'
-    if 'notice_edit_key' in profile:
-        env['HA_DOT_NOTICE_EDIT_KEY'] = profile['notice_edit_key']
+    if signing_key:
+        env['HA_DOT_NOTICE_EDIT_KEY'] = signing_key
     if 'self_attachment_fixture' in profile:
         env['HA_DOT_SELF_FIXTURE_JID'] = profile['self_attachment_fixture']['chat_jid']
     chats = profile.get('reaction_chats', [])

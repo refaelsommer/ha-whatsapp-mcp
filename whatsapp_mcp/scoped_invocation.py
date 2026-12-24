@@ -21,7 +21,7 @@ import archive_client
 import live_steer
 import member_context
 from runtime_config import worker_uid
-from worker_policy import invocation_routes
+from worker_policy import invocation_routes, reaction_signing_key
 from responder_context import caller, include_verified_source
 from invocation_identity import fenced_action, invocation_action_key, require_active_owner
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
@@ -115,8 +115,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 or (ref == 'person-b' and (rules['editable'] or not rules['quote_required']))):
             raise ValueError('Invalid invocation route')
     generation = approvals.accounts.generation(ref)
-    session = InvocationSession(library, InvocationProvider(endpoint, reactions=profile.get('invocation_reactions') is True,
-                                                            reaction_key=profile.get('notice_edit_key')))
+    feedback = profile.get('invocation_reactions') is True
+    session = InvocationSession(library, InvocationProvider(
+        endpoint, reactions=feedback, reaction_key=reaction_signing_key(profile) if feedback else profile.get('notice_edit_key')))
     if providers is not None:
         providers[ref] = session.provider
     uid = worker_uid(ref)

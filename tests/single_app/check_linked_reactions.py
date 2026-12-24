@@ -3,6 +3,8 @@ from contextlib import nullcontext
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
+import hmac
+import json
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -16,10 +18,11 @@ import chat_permissions
 from cloud_catalog import AccountEndpoint, CloudCatalog
 from runtime_config import LEGACY_SLOTS, SLOTS
 from scoped_invocation import bind
+from worker_policy import native_policy, parse_profiles, reaction_signing_key
 from worker_signals import InvocationSourceSocket
 
 
-class LinkedReactions(unittest.TestCase):
+class ReactionFixture(unittest.TestCase):
     chat = '15555555001@s.whatsapp.net'
     tools = {'invocation_start', 'invocation_finish', 'message_context', 'typing', 'send_message'}
 
@@ -37,6 +40,7 @@ class LinkedReactions(unittest.TestCase):
             pairing=SimpleNamespace(managed=paired, sources=set()))
         self.handlers = {}
         self.visible = []
+        self.keys = {}
         self.fail_eyes = False
         endpoints = []
         for i, ref in enumerate(SLOTS):
@@ -47,8 +51,39 @@ class LinkedReactions(unittest.TestCase):
             endpoint = AccountEndpoint(ref, self.tools, lambda: [], partial(self.dispatch, ref))
             profile = dict(notice_edit_key=('%02x' % i) * 32, invocation_reactions=True,
                            cloud_write_preflight=True, invocation_source_events=True,
-                           send_recipients=[self.chat], signal={'invocation_names': 'Example'},
+                           send_recipients=[self.chat], signal={'label': ref.upper(), 'invocation_names': 'Example'},
                            invocation_routes={self.chat: dict(automation=key, editable=False, quote_required=True)})
+            # Exercise provisioning too. A reply-capable legacy worker can have
+            # neither reaction reads nor notice edits and still needs signed feedback.
+            grants = [dict(tool=tool, argument_scope='constrained', arguments={field: [self.chat]},
+                           starts_at='2020-01-01T00:00:00Z', expires_at='2099-01-01T00:00:00Z')
+                      for tool, field in [('send_message', 'recipient'), ('typing', 'chat_jid'),
+                                          ('message_context', 'chat_jid')]]
+            if i:
+                del profile['notice_edit_key']
+                if i % 2:
+                    del profile['invocation_reactions']
+                else:
+                    profile['invocation_reactions'] = False
+            profile.update(token=ref+'t'*48,
+                           policy=json.dumps(dict(account=ref, grants=grants)))
+            if not i:
+                profile['invocation_voice_notices'] = False
+            raw = json.dumps({ref: profile})
+            profile = parse_profiles(raw)[ref]
+            self.assertIs(profile['invocation_reactions'], True)
+            self.assertIs(profile['invocation_voice_notices'], False)
+            key = reaction_signing_key(profile)
+            self.assertEqual(key, reaction_signing_key(parse_profiles(raw)[ref]))
+            self.assertNotIn(key, self.keys.values())
+            self.keys[ref] = key
+            if not i:
+                self.assertEqual(key, '00'*32)
+            compiled = {g['tool']: g for g in json.loads(native_policy(profile))['grants']}
+            self.assertEqual(compiled['set_invocation_reaction'], dict(
+                grants[0], tool='set_invocation_reaction',
+                arguments={'chat_jid': [self.chat], 'emoji': ['👀', '🤔', '✅', '❌']}))
+            self.assertFalse({'react', 'message_reactions', 'edit_transfer_notice'} & compiled.keys())
             endpoints.append(bind(endpoint, profile, approvals, library, self.handlers))
         self.catalog = CloudCatalog(endpoints)
         for mock in (patch('scoped_invocation.archive_client.query', side_effect=self.verify),
@@ -57,6 +92,8 @@ class LinkedReactions(unittest.TestCase):
             self.addCleanup(mock.stop)
 
     def verify(self, path, ref, args):
+        if args['operation'] == 'source_deleted':
+            return False
         self.assertEqual(args['operation'], 'verify_invocation')
         self.assertEqual(args['jid'], self.chat)
         return dict(verified=True, later_message=True, source_text='Example hello')
@@ -67,6 +104,10 @@ class LinkedReactions(unittest.TestCase):
             value = dict(jid=self.chat, reply_chat_jid=self.chat, reply_id=mid,
                          allow_send=True, recipient_allowed=True)
         elif name == 'set_invocation_reaction':
+            payload = chr(0).join(('invocation-reaction-v1', ref, args['chat_jid'], mid, args['emoji'], str(args['expires'])))
+            proof = hmac.digest(bytes.fromhex(self.keys[ref]), payload.encode(), 'sha256').hex()
+            if not hmac.compare_digest(args['proof'], proof):
+                return dict(isError=True)
             self.visible.append((ref, args['chat_jid'], mid, args['emoji']))
             if self.fail_eyes and args['emoji'] == '👀':
                 raise TimeoutError('ambiguous receipt')
@@ -82,7 +123,7 @@ class LinkedReactions(unittest.TestCase):
                 dict(id=mid, chat_jid=self.chat, from_me=True, text='Example hello')])
         return dict(structuredContent=value)
 
-    def exercise(self, ref, kind, *, delayed=False, unavailable=False):
+    def exercise(self, ref, kind, *, delayed=False, unavailable=False, cancel=False):
         self.visible.clear()
         # Reuse the source ID and chat across accounts to catch cross-account deduplication.
         mid = 'source-' + kind
@@ -129,10 +170,30 @@ class LinkedReactions(unittest.TestCase):
         drain()
         finish = {k: start[k] for k in ('chat_jid', 'message_id', 'executor_token', 'epoch',
                                        'checkpoint', 'checkpoint_revision')}
+        if cancel:
+            result = self.catalog.call_tool(prefix + 'finish', dict(finish, cancel=True, release_lease=True))['structuredContent']
+            self.assertEqual(result['reactions'], {'❌': 'accepted'})
+            self.assertEqual(self.visible, [(ref, self.chat, mid, phase) for phase in ('👀', '🤔', '❌')])
+            return
         result = self.catalog.call_tool(prefix + 'finish', dict(finish, text='Done', release_lease=True))['structuredContent']
         self.assertEqual(result['reactions'], {'✅': 'accepted'})
         self.assertTrue(result['lease_released'])
         self.assertEqual(self.visible, [(ref, self.chat, mid, phase) for phase in ('👀', '🤔', '✅', 'reply')])
+
+
+class GroupReactions(ReactionFixture):
+    chat = '120363000000000001@g.us'
+
+    def test_secondary_owner_group(self):
+        self.exercise('person-b', 'new')
+        self.exercise('person-b', 'edit', cancel=True)
+
+
+class LinkedReactions(ReactionFixture):
+    def test_owner_terminal_cancel(self):
+        for ref in SLOTS[:3]:
+            with self.subTest(ref=ref):
+                self.exercise(ref, 'new', cancel=True)
 
     def test_all_linked_accounts(self):
         for ref in SLOTS:

@@ -61,7 +61,8 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 	opts := Options{AllowRecipients: cfg.Recipients}
 	policy := MediaAdmissionPolicy{Account: cfg.Account, Approval: "review", Recipients: cfg.Recipients, Starts: 1, Expires: 10000, MaxFileBytes: cfg.MaxBytes, MaxActiveJobs: 1, JobSeconds: 60}
 	hashes := map[string]string{}
-	for _, profile := range []string{"baseline", "reactions", "notices", "both", "invocation"} {
+	previousMatches := map[string]bool{}
+	for _, profile := range []string{"baseline", "reactions", "notices", "both", "invocation", "signed_only"} {
 		server, err := New("review", backend, archive, opts)
 		if err != nil {
 			t.Fatal("catalog initialization failed")
@@ -69,11 +70,11 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		t.Setenv("HA_DOT_REACTION_READ", flag(profile == "reactions" || profile == "both" || profile == "invocation"))
 		RegisterCloudReactionTools(server, backend, archive)
 		key := ""
-		if profile == "notices" || profile == "both" || profile == "invocation" {
+		if profile == "signed_only" || profile == "notices" || profile == "both" || profile == "invocation" {
 			key = strings.Repeat("01", 32)
 		}
 		t.Setenv("HA_DOT_NOTICE_EDIT_KEY", key)
-		t.Setenv("HA_DOT_INVOCATION_REACTIONS", flag(profile == "invocation"))
+		t.Setenv("HA_DOT_INVOCATION_REACTIONS", flag(profile == "invocation" || profile == "signed_only"))
 		if err := registerNoticeEdit(server, backend, archive, opts, cfg.Account); err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +103,7 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 				hasInvocationReaction = true
 			}
 		}
-		if hasInvocationReaction != (profile == "invocation") {
+		if hasInvocationReaction != (profile == "invocation" || profile == "signed_only") {
 			t.Fatal("unexpected signed invocation reaction availability")
 		}
 		digest, err := CloudCatalogDigest(result.Tools)
@@ -116,15 +117,16 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 			}
 		}
 		hashes[profile] = digest
+		previousMatches[profile] = input != "" && matchesPreviousDriveFilenameCatalog(result.Tools, cfg.Baseline)
 	}
 	if input != "" {
 		baselineProfile := cfg.BaselineProfile
 		if baselineProfile == "" {
 			baselineProfile = "baseline"
 		}
-		if hashes[baselineProfile] != cfg.Baseline {
+		if hashes[baselineProfile] != cfg.Baseline && !previousMatches[baselineProfile] {
 			t.Fatal("selected installed profile differs from approved catalog; stop upgrade")
 		}
-		t.Logf("verified catalog digests: baseline=%s reactions=%s notices=%s both=%s invocation=%s", hashes["baseline"], hashes["reactions"], hashes["notices"], hashes["both"], hashes["invocation"])
+		t.Logf("verified catalog digests: baseline=%s reactions=%s notices=%s both=%s invocation=%s signed_only=%s", hashes["baseline"], hashes["reactions"], hashes["notices"], hashes["both"], hashes["invocation"], hashes["signed_only"])
 	}
 }

@@ -7,6 +7,7 @@ on:
       - 'tests/integration/invocation_names_test.go'
       - 'tests/integration/whole*reply_test.go'
       - 'candidates/reactions/cloud-tests/owner_phone_catalog_test.go'
+      - 'candidates/reactions/cloud-tests/upgrade_catalog_test.go'
       - 'docs/fresh-install.md'
       - 'docs/fresh-dot.md'
       - 'clients/context*'
@@ -50,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Check SELF pairing grants against the pinned worker
-        run: python3 tests/integration/run_cloud_read.py --cloud-scope --reactions --test-pattern '^Test(InvocationNames|OwnerPhoneCatalog|WholeNoteReply|WholeMCPReply|MediaAdmissionProviderPythonIntegration|StandingDocumentProvider)$'
+        run: python3 tests/integration/run_cloud_read.py --cloud-scope --reactions --test-pattern '^Test(InvocationNames|OwnerPhoneCatalog|ReviewAccountCatalogUpgrade|WholeNoteReply|WholeMCPReply|MediaAdmissionProviderPythonIntegration|StandingDocumentProvider)$'
   workers:
     runs-on: ubuntu-24.04
     steps:

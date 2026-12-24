@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## Signed owner feedback in 0.0.286
+
+On 2026-12-24, [PR 34](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/34) passed [all five checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51581853350), including the pinned worker catalog and both packaged architectures. The tested and merged app trees matched. Local verification covered 217 Python tests and 30 additional provisioning cases across ten account slots.
+
+After an idle check, Supervisor installed 0.0.286. Verified both changed Python files against the release, all three logged-in accounts and all four signed status markers on exactly the preflight chat sets in each installed policy. The upgrade preserved app settings and assignment r41. Grok confirmed compatibility at r130. Dot’s private publisher accepted the notice and its MCP backup remained r116. Dot acknowledgment and a fresh handset observation are separate checks. No live send or replay. Project instructions grew from 29,480 to 29,730 UTF-8 bytes (29.480 to 29.730 KB).
+
 ## Account feedback verification on 2026-12-24
 
 On 0.0.285 a legacy secondary owner profile allowed replies but omitted signed status reactions. Verified its previous catalog and applied [signed feedback](fresh-install.md#signed-feedback-on-an-existing-account) without enabling reaction reads, ordinary reaction writes or voice edits. The queue and transfer view was idle before the app restart. All three accounts returned logged in and the hosted directory listed all three. Grok acknowledged the handoff. No chat was replayed. Fresh handset confirmation remains open.

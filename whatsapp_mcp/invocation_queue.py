@@ -102,9 +102,6 @@ class QueuePage(NamedTuple):
 
 def _message_snapshot(accounts, through, after, workers):
     """Resolve only the active rows of the displayed queue, up to its snapshot bound."""
-    import chat_permissions
-    import legacy_permissions
-    from chat_alias import alias_for_chat
     with closing(accounts.connect()) as db:
         db.execute('BEGIN')
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -138,18 +135,25 @@ def _message_snapshot(accounts, through, after, workers):
             WHERE q.responder=? AND q.account=? AND q.generation=? AND q.chat=?
                 AND q.seq>? AND q.seq<=? AND {_ACTIVE_QUEUE_ROW}
             GROUP BY q.seq ORDER BY q.seq LIMIT ?""", (*anchor,after,through,QUEUE_PAGE_SIZE+1)).fetchall()
-        # The dashboard can see queue state independently of archive access.
-        worker = getattr(workers,'running',{}).get(ref)
-        token = getattr(workers,'profiles',{}).get(ref,{}).get('token')
-        if (not worker or not token or worker.process.poll() is not None
-                or not {'shared_chat_permissions','revoked_legacy_scopes'} <= tables
-                or legacy_permissions.blocked(db,ref,generation,'message_context','chat_jid',chat)):
-            return rows, None
-        binding = (ref,generation,alias_for_chat(token,ref,generation,chat))
-        if chat_permissions.account_role(db,ref,generation) in ('read','write') or any(
-                chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')):
-            return rows, (ref,generation,chat,worker)
-        return rows, None
+        worker = preview_worker(db, tables, workers, ref, generation, chat)
+        return rows, (ref,generation,chat,worker) if worker else None
+
+
+def preview_worker(db, tables, workers, ref, generation, chat):
+    """Run the same current worker and Read checks before and after dashboard archive access."""
+    import chat_permissions
+    import legacy_permissions
+    from chat_alias import alias_for_chat
+    from accounts import account_is_current
+    worker = getattr(workers,'running',{}).get(ref)
+    token = getattr(workers,'profiles',{}).get(ref,{}).get('token')
+    if (not worker or not token or worker.process.poll() is not None
+            or not {'shared_chat_permissions','revoked_legacy_scopes'} <= tables
+            or not account_is_current(db, ref, generation)
+            or legacy_permissions.blocked(db,ref,generation,'message_context','chat_jid',chat)):
+        return None
+    binding = (ref,generation,alias_for_chat(token,ref,generation,chat))
+    return worker if chat_permissions.standing_grant(db,binding) else None
 
 
 def queue_messages(accounts, through, after=0, *, workers=None):

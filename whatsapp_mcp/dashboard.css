@@ -300,6 +300,21 @@ button[data-remove] {color:var(--danger)}
   .cell-actions {margin-inline-start:auto}
 }
 .cell-body bdi.ref {display:table}
+.history-time {color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.history-exchange {flex:1 0 100%;min-width:0;display:grid;gap:12px;border-block-start:1px solid var(--line);padding-block-start:12px}
+.history-exchange > div {min-width:0}
+.history-exchange dt {font-weight:650;margin-block-end:4px}
+.history-exchange > div:has(dd [dir=auto]:dir(rtl)) dt {text-align:right}
+.history-exchange > div:has(dd [dir=auto]:dir(ltr)) dt {text-align:left}
+.history-exchange dd {font-weight:400}
+.history-exchange [dir=auto] {white-space:pre-wrap;unicode-bidi:plaintext}
+.message-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.message-preview:has(+ details[open]),.message-detail[open] summary span:first-child,
+.message-detail:not([open]) summary span:last-child {display:none}
+.message-detail summary {display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;padding:8px 16px;
+  color:var(--accent);font-size:.9rem;font-weight:600;list-style:none}
+.message-detail summary::after {content:"";margin-inline-start:auto}
+.message-detail[open] summary {margin-block-end:8px}
 .connection-details {border-block:1px solid var(--line);padding-block:4px}
 .connection-details > summary {cursor:pointer;padding:10px 16px;font-weight:600;color:var(--muted)}
 .connection-details[open] {padding-block-end:12px}
@@ -482,10 +497,10 @@ button[data-remove] {color:var(--danger)}
 .snapshot-tools {display:grid;gap:10px;min-width:0;border-block-start:1px solid var(--line);padding-block-start:14px;margin-top:4px}
 .db-slot :is(.snapshot-tools,.alert-tools) form {display:grid;gap:10px;margin:0;min-width:0}
 .db-slot summary {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 16px;color:var(--ink);list-style:none;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-weight:600}
-.db-slot summary::-webkit-details-marker {display:none}
+:is(.db-slot,.message-detail) summary::-webkit-details-marker {display:none}
 .db-slot summary::after {content:""}
-:is(.db-slot,.add-account) summary::after {width:8px;height:8px;flex:none;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-:is(.db-slot details,.add-account)[open]>summary::after {transform:translateY(2px) rotate(225deg)}
+:is(.db-slot,.add-account,.message-detail) summary::after {width:8px;height:8px;flex:none;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+:is(.db-slot details,.add-account,.message-detail)[open]>summary::after {transform:translateY(2px) rotate(225deg)}
 .db-slot summary:hover {background:var(--soft)}
 .alert-tools small {display:block;margin-block:10px}
 .db-slot .alert-tools button {width:100%}

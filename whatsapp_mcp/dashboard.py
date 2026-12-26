@@ -65,7 +65,7 @@ class Dashboard(ThreadingHTTPServer):
         self.catalog = None
         self.accounts = accounts
         self.backups = BackupRepository(accounts)
-        self.action_history = ActionHistoryRepository(accounts)
+        self.action_history = ActionHistoryRepository(accounts, workers)
         self.member_directory = MemberDirectory(accounts)
         self.member_roster = member_roster if member_roster is not None else MemberRoster(workers.storage)
         self.workers = workers

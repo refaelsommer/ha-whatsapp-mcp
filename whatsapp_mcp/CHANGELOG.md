@@ -1,3 +1,7 @@
+## 0.0.290
+
+- Show searchable owner requests and confirmed WhatsApp replies on new Action history cards. Expand longer messages in English or Hebrew. Hide unavailable text and preserve older metadata.
+
 ## 0.0.289
 
 - Distinguish an owner request replaced by a recorded edit from an unverifiable source. Stop the old wake silently and preserve the edit’s independent processing.

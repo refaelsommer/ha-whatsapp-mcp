@@ -1,6 +1,16 @@
 # Single-app WhatsApp MCP migration
 
+## Action history messages
+
+From 0.0.290 open **GrokBot** or **Dot** → **Action history** in Home Assistant. Each new owner invocation can show its exact text under **Request**. A completed action can also show **Reply** after WhatsApp confirms delivery and the archived text matches the outgoing receipt and digest. Expand a long message to read it. Search actions includes both displayed texts. Refresh to see a newly synchronized reply.
+
+History keeps identifiers for the latest 500 state changes and reads the available text from each linked account in a batch. The dashboard stores no additional message bodies. It checks the account generation, running worker, current Read or Write and revocation before and after each read. Deleted, expired, inaccessible, replaced and unverified content stays hidden. A reaction target is not a written request. Older rows without identifiers and actions without a linked owner message retain their status and timestamp. Never match a message by time alone.
+
+Test the migration, receipt matching and permission changes with `tests/single_app/check_action_history.py`. Use `tests/single_app/check_history_browser.mjs` for the English and Hebrew layouts in Chromium and with `BROWSER=webkit`.
+
 **0.0.289 · [Edited owner requests](invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
+
+On 2026-12-27, [PR 37](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/37) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52014541824) and 221 local tests. An extra out-of-order simulation started only the newest edit. Supervisor installed 0.0.289 after an idle check. Two runtime digests matched and options stayed unchanged. Project rules grew from 30,366 to 30,621 bytes (30.366 to 30.621 KB). Grok acknowledged delivery and the Dot publisher accepted the handoff. No replay or live reply test.
 
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
 

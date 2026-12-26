@@ -1,6 +1,7 @@
 """Cold and installed owner routes with real source admission and fake worker IPC."""
 from contextlib import closing
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -112,9 +113,51 @@ class FirstInvocation(unittest.TestCase):
         self.assertTrue(ref)
         return ref
 
-    def start(self, ref):
+    def start_response(self, ref):
         return self.catalog.call_tool('person_a__invocation_start',
-            dict(event_ref=ref, epoch=0, language='en'))['structuredContent']
+            dict(event_ref=ref, epoch=0, language='en'))
+
+    def start(self, ref):
+        return self.start_response(ref)['structuredContent']
+
+    def assert_queued(self, ref, reason):
+        result = self.start_response(ref)
+        self.assertIs(result['isError'], False)
+        value = result['structuredContent']
+        self.assertEqual(json.loads(result['content'][0]['text']), value)
+        self.assertEqual(value['state'], 'queued')
+        self.assertEqual(value['reason_code'], reason)
+        self.assertIs(value['automatic_retry'], False)
+        self.assertNotIn('executor_token', value)
+        return value
+
+    def queued_refs(self):
+        with closing(self.accounts.connect()) as db:
+            return [row[0] for row in db.execute('SELECT event_ref FROM invocation_queue ORDER BY seq')]
+
+    def test_pre_activation_events_join_fifo_once(self):
+        self.bind(False)
+        first = self.admit('new', 'first')
+        second = self.admit('new', 'second')
+        self.assertEqual(self.queued_refs(), [])
+        pending = self.assert_queued(first, 'route_activation')
+        self.assertEqual(pending['operations']['write'], 'approved')
+        self.assertEqual(self.queued_refs(), [first])
+        self.bind(True)
+        for _ in range(2):
+            self.assert_queued(second, 'earlier_invocation')
+            self.assertEqual(self.queued_refs(), [first, second])
+        self.assertEqual(self.start(first)['message_id'], 'first')
+
+    def test_cold_unverified_source_never_queued(self):
+        self.bind(False)
+        self.verified = False
+        result = self.start_response(self.admit('new', 'invalid'))
+        self.assertIs(result['isError'], True)
+        self.assertEqual(result['structuredContent']['error_code'], 'INVOCATION_SOURCE_UNVERIFIED')
+        self.assertEqual(json.loads(result['content'][0]['text']), result['structuredContent'])
+        self.assertEqual(self.queued_refs(), [])
+        self.assertEqual(self.reactions, [])
 
     def exercise(self, kind, known):
         self.bind(known)

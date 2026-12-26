@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
+
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
 
 **0.0.286 · [Owner reactions](invocation-triggers.md#first-chat-receipt).** Every owner reply route uses signed MCP feedback. Check the invoking account’s own worker if markers are missing. Never add a second reaction or replay the request.

@@ -376,6 +376,9 @@ class PairingTests(TestCase):
             start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
             self.assertEqual(start['state'],'preparing')
             self.assertEqual(start.get('trigger_kind'),kind)
+            self.assertEqual(start['owner_name'], 'New phone')
+            self.assertEqual(start['requester_name'], start['owner_name'])
+            self.assertIn('owner_name', start['owner_name_guidance'])
             self.assertEqual(start['generation_stamp'],binding['generation_stamp'])
             self.assertEqual(start['chat_jid'],chat)
             self.assertEqual(start['owner_reply_scope'],'self' if chat==self.phone else 'approved_chat')

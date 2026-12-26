@@ -119,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
             details['tool_error'] = True
             reason = body['result'].get('structuredContent', {}).get('reason')
             category = body['result'].get('structuredContent', {}).get('error_code')
-            if category in ('INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','FINISH_RECONCILIATION_REQUIRED','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE','CHAT_ALIAS_UNRESOLVED','READ_NOT_GRANTED','ATTACHMENT_UNAVAILABLE',
+            if category in ('INVOCATION_SOURCE_UNVERIFIED','INVOCATION_ROUTE_UNAVAILABLE','INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','FINISH_RECONCILIATION_REQUIRED','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE','CHAT_ALIAS_UNRESOLVED','READ_NOT_GRANTED','ATTACHMENT_UNAVAILABLE',
                             'INTERNAL_TOOL_ERROR','INVALID_TOOL_RESPONSE','WORKER_READ_UNAVAILABLE'):
                 details['category'] = category
             if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:

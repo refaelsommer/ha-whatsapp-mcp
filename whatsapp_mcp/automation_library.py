@@ -94,7 +94,7 @@ class AutomationLibrary:
                                   checkpoint_revision=checkpoint_revision))
         return {'content':[{'type':'text','text':json.dumps({'automations':items}, ensure_ascii=False)}]}
 
-    def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch, *, source_event=None):
+    def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch, *, source_event=None, event_ref=None):
         """Internal only. The caller must have verified the source, freshness and scope."""
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -150,6 +150,19 @@ class AutomationLibrary:
                     raise ValueError('Invocation already journaled')
                 first = head(db, key)
             if first and first[3] != action_key:
+                # An event observed before the first chat route went live was
+                # dispatched directly. Preserve it behind the activating request
+                # in this transaction, before claiming a lease or sending anything.
+                if (epoch == 0 and event_ref and source_event and db.execute(
+                        "SELECT 1 FROM invocation_event_refs WHERE ref=? AND account=? AND generation=? "
+                        "AND chat=? AND message_id=? AND kind=? AND source_time=?",
+                        (event_ref,ref,generation,chat,source_id,kind,stamp)).fetchone()
+                        and not db.execute('SELECT 1 FROM automation_actions WHERE action=?',
+                                           (action_key,)).fetchone()):
+                    from invocation_queue import enqueue
+                    deadline = db.execute('SELECT unixepoch(?)', (stamp,)).fetchone()[0] + INVOCATION_WINDOW_SECONDS
+                    enqueue(db,parent,ref,generation,chat,action_key,event_ref,deadline)
+                    return dict(state='queued', reason_code='earlier_invocation')
                 raise ValueError('Earlier invocation queued')
             fence = dict(executor_token=executor_token, epoch=epoch)
             if key != parent and db.execute('SELECT 1 FROM automation_runtime WHERE key!=? AND owner=? AND expires>unixepoch()',

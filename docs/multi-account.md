@@ -2,6 +2,8 @@
 
 ## Action history messages
 
+From 0.0.291 each action shows the authenticated bot that reserved it. Search for **GrokBot** or **Dot**. Both dashboards show the same history. The shared direct responder uses a neutral title. Queued completion, reconciliation, restarts and later assignment changes preserve the original label. For an older owner action, startup can recover the bot only from a unique matching managed request and reply with an exact confirmed delivery receipt. **Bot not recorded** means the evidence was insufficient. Never infer the bot from the title, active tab or current assignment.
+
 From 0.0.290 open **GrokBot** or **Dot** → **Action history** in Home Assistant. Each new owner invocation can show its exact text under **Request**. A completed action can also show **Reply** after WhatsApp confirms delivery and the archived text matches the outgoing receipt and digest. Expand a long message to read it. Search actions includes both displayed texts. Refresh to see a newly synchronized reply.
 
 History keeps identifiers for the latest 500 state changes and reads the available text from each linked account in a batch. The dashboard stores no additional message bodies. It checks the account generation, running worker, current Read or Write and revocation before and after each read. Deleted, expired, inaccessible, replaced and unverified content stays hidden. A reaction target is not a written request. Older rows without identifiers and actions without a linked owner message retain their status and timestamp. Never match a message by time alone.

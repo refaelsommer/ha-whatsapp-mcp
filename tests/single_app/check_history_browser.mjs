@@ -11,19 +11,21 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import json
 from dashboard import THEME
+from action_history import ActionHistoryEntry
 import dashboard_layout, dashboard_responder
 from translation import translate
 
 def render(lang):
     def tr(key, **params):
         return translate(key,lang,**params)
-    def row(request='',reply=''):
-        return SimpleNamespace(name='Reading club', key='reading-club', stamp='2026-01-01 10:00:00 UTC',
+    def row(request='',reply='',executor='',direct=False):
+        return ActionHistoryEntry(name='Legacy Dot title' if direct else 'Reading club',
+            key='personal-whatsapp-assistant' if direct else 'reading-club', executor=executor, stamp='2026-01-01 10:00:00 UTC',
             state='complete' if reply else 'reserved', request=request, reply=reply)
     attack = '<img src=x onerror="window.injected=true"> & <script>window.injected=true</script>'
     long = 'בשעה 15:00 ניפגש בספרייה. ' * 20 + '\n' + 'A' * 300 + '\n' + attack
-    rows = (row('מתי ניפגש?', 'Tomorrow at 15:00.'), row('Where is the next meeting?',long),
-            row(attack),row(),row('Line\n'*6))
+    rows = (row('מתי ניפגש?', 'Tomorrow at 15:00.', 'grok', True), row('Where is the next meeting?',long,'dot'),
+            row(attack),row(direct=True),row('Line\n'*6,executor='grok'))
     server = SimpleNamespace(library=True, action_history=SimpleNamespace(latest_first=lambda: rows))
     with patch('dashboard_responder.connection_metrics', return_value=()):
         doc = dashboard_responder.overview(server,'grok',{},tr,THEME)
@@ -41,6 +43,16 @@ try {
     await page.setContent(pages[lang].html);
     const cards = page.locator('article.list-cell');
     assert.equal(await cards.count(),5);
+    const unknown = lang==='he'?'זהות הבוט לא תועדה':'Bot not recorded';
+    assert.deepEqual(await cards.locator('.history-bot').allTextContents(),['GrokBot','Dot',unknown,unknown,'GrokBot']);
+    for (const index of [0,3]) {
+      assert.equal(await cards.nth(index).locator('strong').textContent(),
+        lang==='he'?'מענה לפניות ישירות בוואטסאפ':'Direct WhatsApp replies');
+    }
+    assert.ok(await cards.locator('.history-identity').evaluateAll(groups=>groups.every(group=>{
+      const [bot,key]=[...group.children].map(el=>el.getBoundingClientRect());
+      return group.scrollWidth<=group.clientWidth+1 && Math.max(bot.left-key.right,key.left-bot.right,key.top-bot.bottom)>=4;
+    })));
     assert.equal(await cards.locator('img,script').count(),0);
     assert.equal(await cards.nth(2).locator('dd').textContent(),pages[lang].attack);
     assert.equal(await cards.nth(3).locator('dl').count(),0);

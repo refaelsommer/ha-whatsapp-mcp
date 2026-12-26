@@ -61,12 +61,19 @@ def _history_exchange(entry, tr):
     return f'<dl class="history-exchange">{request}{reply}</dl>' if request or reply else ''
 
 
+def _history_identity(entry, tr):
+    executor = entry.executor if entry.executor in ('dot', 'grok') else 'unknown'
+    label = tr('dashboard.actions.bot_' + executor)
+    return (f'<div class="history-identity"><bdi class="history-bot" data-bot="{executor}">{escape(label)}</bdi>'
+            f'<bdi class="ref">{escape(entry.key)}</bdi></div>')
+
+
 def history(server, params, tr):
     model = ActionHistoryViewModel.load(server.action_history, bool(getattr(server,'library',None)),
                                         params.get('q',''), tr)
     if not model.show_search:
         return f'<p>{tr(model.message)}</p>'
-    items = ''.join(list_cell(entry.name, details_html=f'<bdi class="ref">{escape(entry.key)}</bdi>',
+    items = ''.join(list_cell(entry.name, details_html=_history_identity(entry, tr),
                               status_html=f'<span class="state">{escape(tr(entry.state))}</span>',
                               actions_html=f'<time class="history-time" dir="ltr">{escape(str(entry.stamp))}</time>',
                               footer_html=_history_exchange(entry, tr))

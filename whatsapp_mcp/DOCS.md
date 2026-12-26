@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.291 · [Action history](../docs/multi-account.md#action-history-messages).** Search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.
+
 **0.0.290 · [Action history messages](../docs/multi-account.md#action-history-messages).** Open Action history on the responder dashboard to search verified requests and confirmed replies. Keep legacy rows metadata-only. Verify current chat access before and after reading the archive.
 
 **0.0.289 · [Edited owner requests](../docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.

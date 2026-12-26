@@ -300,6 +300,10 @@ button[data-remove] {color:var(--danger)}
   .cell-actions {margin-inline-start:auto}
 }
 .cell-body bdi.ref {display:table}
+.history-identity {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin-block-start:6px}
+.history-identity .ref {margin-block-start:0;min-width:0;max-width:100%}
+.history-bot {padding:2px 9px;border-radius:12px;background:var(--soft);color:var(--accent);font-weight:650;font-size:.8rem}
+.history-bot[data-bot=unknown] {background:var(--page);color:var(--muted);font-weight:500}
 .history-time {color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .history-exchange {flex:1 0 100%;min-width:0;display:grid;gap:12px;border-block-start:1px solid var(--line);padding-block-start:12px}
 .history-exchange > div {min-width:0}

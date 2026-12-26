@@ -33,6 +33,38 @@ class Ownership(unittest.TestCase):
                 routes=[],triggers=[],extensions={},intended_enabled=False)))
         self.lease=dict(key=self.shared,executor_token='a'*32,epoch=0,operation='claim')
 
+    def test_action_history_keeps_executor_after_switch(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from check_api_errors import post
+        from action_history import ActionHistoryRepository, ActionHistoryViewModel
+        from responder_context import caller
+        def execute(bot, action):
+            server = SimpleNamespace(server_port=0,dot=bot is self.dot,catalog=bot,
+                extra_principal=None,principals={b'Bearer synthetic':bot})
+            def call(name,args):
+                status,payload,_ = post(server,'tools/call',dict(name=name,arguments=args))
+                self.assertEqual(status,200)
+                self.assertIsNone(caller.get(None))
+                result = payload['result']
+                self.assertFalse(result.get('isError'),result)
+                return json.loads(result['content'][0]['text'])
+            lease = call('automation_lease',self.lease)
+            fence = dict(self.lease,epoch=lease['epoch'])
+            args = dict(fence,operation='reserve',action_key=action,evidence={})
+            self.assertTrue(call('automation_action',args)['may_execute'])
+            self.assertFalse(call('automation_action',args)['may_execute'])
+            call('automation_action',dict(args,operation='complete',evidence={'receipt':'example'}))
+            call('automation_lease',dict(fence,operation='release'))
+        execute(self.dot,'first')
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','example')
+        execute(self.grok,'second')
+        save(self.accounts,'dot','','')
+        repo = ActionHistoryRepository(self.accounts)
+        self.assertEqual([e.executor for e in repo.latest_first()],['grok','grok','dot','dot'])
+        self.assertEqual(len(ActionHistoryViewModel.load(repo,True,'GrokBot',translate).entries),2)
+
     def test_stable_paired_route(self):
         from account_inventory import stamp
         from cloud_catalog import AccountEndpoint

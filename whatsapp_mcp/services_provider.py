@@ -66,6 +66,8 @@ class ServicesProvider:
                                  resolve_self=lambda ref: paired_identity(self.workers.storage,ref))
         if not service.managed:  # Scope validation only for standalone backups.
             return
+        from action_history import recover_receipted_executors
+        recover_receipted_executors(self.accounts, service)
         for bot,listener in [('grok',discovery),('dot',cloud)]:
             if service.owner_reader(bot) or (bot=='grok' and service.grok_mcp_readback):
                 continue

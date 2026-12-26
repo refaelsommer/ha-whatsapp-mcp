@@ -92,9 +92,8 @@ class PairingTests(TestCase):
         self.live.publishers[self.target] = SimpleNamespace(
             stop=SimpleNamespace(is_set=lambda:False),thread=SimpleNamespace(is_alive=lambda:True))
 
-    def activate(self):
+    def empty_catalog(self):
         from invoked_approval import InvokedApprovals
-        from owner_phone_policy import PUBLIC
         self.live.approvals = InvokedApprovals(self.accounts,self.live.storage.parent,self.live.profiles,{})
         self.live.approvals.pairing = self.p
         from cloud_catalog import CloudCatalog
@@ -104,6 +103,11 @@ class PairingTests(TestCase):
         catalog.paired_phones = self.p.managed
         catalog.paired_enrollment = self.p.include_enrolled
         catalog.trigger_edits = True
+        return catalog
+
+    def activate(self):
+        from owner_phone_policy import PUBLIC
+        catalog = self.empty_catalog()
         lifecycle = Mock()
         with patch('scoped_endpoint.configured_catalog',side_effect=OSError('transient')):
             self.p.reconcile(catalog,lifecycle)
@@ -121,6 +125,91 @@ class PairingTests(TestCase):
         lifecycle.monitor.assert_called_once()
         self.publisher()
         return catalog
+
+    def test_dashboard_link_uses_own_settings_and_survives_restart(self):
+        from account_detail import AccountDetail
+        from owner_phone_policy import PUBLIC
+        self.automatic(enrolled=True)
+        (self.live.storage/self.source).mkdir()
+        catalog, lifecycle = self.empty_catalog(), Mock()
+        ref = self.accounts.add('Dashboard phone', 'dashboard')
+        (self.live.storage/ref).mkdir()
+        self.p.sessions.health.return_value = 'Awaiting QR scan'
+        self.p.reconcile(catalog,lifecycle)
+        self.assertNotIn(ref,self.p.managed)
+        self.assertNotIn(ref,catalog.endpoints)
+        self.p.next_dashboard_check = 0
+        self.p.sessions.health.return_value = 'Logged in'
+        self.p.reconcile(catalog,lifecycle)
+        self.p.next_dashboard_check = 0
+        self.p.reconcile(catalog,lifecycle)
+        lifecycle.monitor.assert_called_once()
+        self.assertEqual(catalog.endpoints[ref].allowed_tools,PUBLIC)
+        self.assertEqual(catalog.local_generations[ref],'dashboard')
+        self.assertEqual(self.p.managed,{ref:self.phone})
+        profile = self.live.profiles[ref]
+        self.assertEqual(profile['send_recipients'],[self.phone])
+        self.assertNotIn(self.chat,profile['policy'])
+        self.assertNotEqual(profile['token'],self.live.profiles[self.source]['token'])
+        self.assertTrue(profile['invocation_reactions'])
+        self.assertEqual(set(self.lists.saved_values(ref,'dashboard','names')),set(DEFAULT_NAMES))
+        for kind,value in [('names','עוזרת'),('reactions','⭐')]:
+            model = AccountDetail.load(self.accounts,self.p.sessions,self.lists,ref,kind)
+            self.assertEqual(model.selected,kind)
+            self.lists.edit(ref,'dashboard',kind,value,True)
+            self.assertNotIn(value,self.lists.saved_values(self.source,'gen',kind))
+        self.automatic(enrolled=True)
+        self.assertEqual(self.p.managed,{ref:self.phone})
+        self.assertEqual(self.live.profiles[ref]['token'],profile['token'])
+        self.assertIn('עוזרת',self.lists.saved_values(ref,'dashboard','names'))
+        self.assertIn('⭐',self.lists.saved_values(ref,'dashboard','reactions'))
+        self.endpoint.call_tool.assert_not_called()
+
+    def test_existing_dashboard_link_is_enrolled_without_rescanning(self):
+        self.accounts.reserved_pairing_slot = None
+        ref = self.accounts.add('Existing', 'existing')
+        (self.live.storage/self.source).mkdir()
+        (self.live.storage/ref).mkdir()
+        self.p.sessions.health.return_value = 'Logged in'
+        self.automatic(enrolled=True)
+        self.p.reconcile(self.empty_catalog(),Mock())
+        self.assertEqual(self.p.managed,{ref:self.phone})
+        self.assertEqual(self.accounts.dashboard_identity(ref),('Existing','existing'))
+        self.endpoint.call_tool.assert_not_called()
+
+    def test_dashboard_duplicate_phone_cannot_acquire_another_route(self):
+        self.automatic(enrolled=True)
+        (self.live.storage/self.source).mkdir()
+        ref = self.accounts.add('Duplicate', 'duplicate')
+        (self.live.storage/ref).mkdir()
+        self.identity.side_effect = lambda storage,slot: self.chat
+        self.p.sessions.health.return_value = 'Logged in'
+        lifecycle = Mock()
+        self.p.reconcile(self.empty_catalog(),lifecycle)
+        self.assertNotIn(ref,self.p.managed)
+        self.assertNotIn(ref,self.lists.base)
+        self.assertNotIn(ref,self.live.profiles)
+        lifecycle.monitor.assert_not_called()
+
+    def test_dashboard_link_requires_enrollment_and_stable_identity(self):
+        self.automatic()
+        (self.live.storage/self.source).mkdir()
+        ref = self.accounts.add('Dashboard phone','dashboard')
+        (self.live.storage/ref).mkdir()
+        self.p.sessions.health.return_value = 'Logged in'
+        with patch.object(self.live,'stop_for_policy_reload') as stop:
+            self.p.reconcile(self.empty_catalog(),Mock())
+            stop.assert_not_called()
+            self.assertNotIn(ref,self.p.managed)
+            self.automatic(enrolled=True)
+            stop.side_effect = lambda slot: setattr(self,'phone','100000003@s.whatsapp.net')
+            self.p.reconcile(self.empty_catalog(),Mock())
+            stop.assert_called_once_with(ref)
+        self.assertNotIn(ref,self.live.bound_routes)
+        self.assertNotIn(ref,self.live.profiles)
+        with closing(self.accounts.connect()) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM owner_auto_phones WHERE target=?',(ref,)).fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM dot_automations WHERE key=?',('owner-phone-'+ref,)).fetchone())
 
     def test_automatic_account_discovery(self):
         from owner_pairing import schema

@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+**0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
+
 **Original files on 0.0.280.** Verify the live account-qualified tool contract and [direct file permissions](message-fidelity.md#send-any-file-through-2-gb). Confirm a private streaming client and [safe resume support](message-fidelity.md#resume-a-large-download) before relying on long transfers across execution steps. Tool availability can differ between hosted responders.
 
 **0.0.255.** [Queue messages](multi-account.md#queue-messages) shows the status of each active request. [Video speech](voice-progress.md#video-speech) supports MP4 audio extraction through 45 minutes. Verify the local recognizer and both responder backups. Keep approved background reads separate from owner invocation progress.

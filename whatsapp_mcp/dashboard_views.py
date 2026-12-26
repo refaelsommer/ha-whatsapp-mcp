@@ -64,22 +64,32 @@ def _history_exchange(entry, tr):
 def _history_identity(entry, tr):
     executor = entry.executor if entry.executor in ('dot', 'grok') else 'unknown'
     label = tr('dashboard.actions.bot_' + executor)
-    return (f'<div class="history-identity"><bdi class="history-bot" data-bot="{executor}">{escape(label)}</bdi>'
+    owner = f'<bdi class="history-account">{escape(entry.account_name)}</bdi>' if entry.account_name else ''
+    return (f'<div class="history-identity"><bdi class="history-bot" data-bot="{executor}">{escape(label)}</bdi>{owner}'
             f'<bdi class="ref">{escape(entry.key)}</bdi></div>')
 
 
 def history(server, params, tr):
+    account = params.get('account','')
     model = ActionHistoryViewModel.load(server.action_history, bool(getattr(server,'library',None)),
-                                        params.get('q',''), tr)
+                                        params.get('q',''), tr, account)
     if not model.show_search:
         return f'<p>{tr(model.message)}</p>'
+    choices = [('',tr('dashboard.all_accounts')), *server.accounts.list(),
+               ('unknown',tr('dashboard.actions.account_unknown'))]
+    if account not in dict(choices):
+        choices.append((account,tr('dashboard.actions.account_unavailable')))
+    options = ''.join(f'<option value="{escape(ref)}"{" selected" if account == ref else ""}>{escape(name)}</option>'
+                      for ref,name in choices)
+    selector = (f'<label>{escape(tr("dashboard.actions.account"))}'
+                f'<select name="account">{options}</select></label>')
     items = ''.join(list_cell(entry.name, details_html=_history_identity(entry, tr),
                               status_html=f'<span class="state">{escape(tr(entry.state))}</span>',
                               actions_html=f'<time class="history-time" dir="ltr">{escape(str(entry.stamp))}</time>',
                               footer_html=_history_exchange(entry, tr))
                     for entry in model.entries)
     return (f'<section class="panel"><h2>{tr("dashboard.action_history")}</h2><p>{tr("dashboard.actions.description")}</p>'
-            + search('dashboard.search_actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
+            + search('dashboard.search_actions',params,tr,filters_html=selector) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
 
 def invocation_people(server, params, tr):
     query = params.get('q','')
@@ -271,6 +281,7 @@ LIVE_SEARCH = """
   }
   field.addEventListener('input', event => { if (!event.isComposing) schedule(); });
   field.addEventListener('compositionend', schedule);
+  form.querySelectorAll('select').forEach(control => control.addEventListener('change', schedule));
   form.addEventListener('submit', event => { event.preventDefault(); schedule(); });
 })();
 """

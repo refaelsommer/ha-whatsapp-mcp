@@ -222,6 +222,9 @@ select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px
 .assignment-editor summary {cursor:pointer;color:var(--accent);padding:8px 0;min-height:40px}
 .assignment-editor .assignment-form {margin-block-start:6px}
 .assignment-editor select {max-width:100%;min-width:0}
+.filter select {width:100%;min-width:0;min-height:46px;background-color:var(--page);text-overflow:ellipsis}
+.filter:has(select) label:first-of-type {flex:2 1 210px}
+.history-account {max-width:100%;overflow-wrap:anywhere;font-size:.875rem}
 .assignment-group > p {padding:10px 14px}
 @media(max-width:480px){
   .assignments.panel {padding:12px}

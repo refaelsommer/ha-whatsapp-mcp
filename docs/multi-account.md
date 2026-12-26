@@ -2,6 +2,8 @@
 
 ## Action history messages
 
+From 0.0.292 open **Action history** on either responder dashboard. Choose a WhatsApp account under **Account** to see just its actions. **Search actions** narrows that selection further. Refresh keeps both filters. Select **All accounts** to reset the account filter. Cards show the current name of the verified source account alongside the recorded bot. **Account not recorded** includes older actions, shared jobs without a specific source and records whose original account binding is no longer valid. Reusing an account slot cannot attach its earlier messages to a new account.
+
 From 0.0.291 each action shows the authenticated bot that reserved it. Search for **GrokBot** or **Dot**. Both dashboards show the same history. The shared direct responder uses a neutral title. Queued completion, reconciliation, restarts and later assignment changes preserve the original label. For an older owner action, startup can recover the bot only from a unique matching managed request and reply with an exact confirmed delivery receipt. **Bot not recorded** means the evidence was insufficient. Never infer the bot from the title, active tab or current assignment.
 
 From 0.0.290 open **GrokBot** or **Dot** → **Action history** in Home Assistant. Each new owner invocation can show its exact text under **Request**. A completed action can also show **Reply** after WhatsApp confirms delivery and the archived text matches the outgoing receipt and digest. Expand a long message to read it. Search actions includes both displayed texts. Refresh to see a newly synchronized reply.

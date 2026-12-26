@@ -144,6 +144,29 @@ class History(unittest.TestCase):
         self.assertFalse(self.repo.latest_first()[0].request)
         self.reader.assert_not_called()
 
+    def test_filter_before_archive_and_after_refresh(self):
+        self.reserve()
+        self.complete()
+        other = self.t.accounts.add('Other','new-generation')
+        with self.db as db:
+            db.execute("INSERT INTO automation_actions VALUES('example','unlinked','complete','{}')")
+        for ref in (other,'missing'):
+            self.assertFalse(self.repo.latest_first(ref))
+        self.assertEqual(len(self.repo.latest_first('unknown')),1)
+        self.assertEqual(self.reads,[])
+        ref = self.t.ref
+        model = ActionHistoryViewModel.load(self.repo,True,'answer',str,ref)
+        self.assertEqual([row.account_name for row in model.entries],['Person A'])
+        self.assertEqual(self.reads,[ref])
+        self.assertEqual(len(self.repo.latest_first()),3)
+        def retire_account(storage,account,args):
+            with self.db as db:
+                db.execute("INSERT INTO deleting VALUES (?)",(ref,))
+            return query(self.archive,args)
+        self.reader.side_effect = retire_account
+        self.assertFalse(self.repo.latest_first(ref))
+        self.assertEqual(len(self.repo.latest_first('unknown')),3)
+
     def test_history_cutoff(self):
         self.reserve()
         self.complete()

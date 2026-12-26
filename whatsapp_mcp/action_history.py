@@ -18,6 +18,7 @@ class ActionHistoryEntry:
     request: str = ''
     reply: str = ''
     executor: str = ''
+    account_name: str = ''
 
 
 class ActionHistoryRepository:
@@ -26,28 +27,35 @@ class ActionHistoryRepository:
         self.accounts = accounts
         self.workers = workers
 
-    def _snapshot(self):
+    def _snapshot(self, account):
         entries, targets, access = {}, {}, {}
         with closing(self.accounts.connect()) as db:
             db.execute('BEGIN')
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             rows = db.execute("""SELECT h.id,h.stamp,d.key,h.state,json_extract(d.definition,'$.name'),
                     h.action,s.account,s.generation,s.chat,s.message_id,s.kind,s.source_time,
-                    unixepoch(s.source_time),v.receipt,v.final_hash,x.bot
+                    unixepoch(s.source_time),v.receipt,v.final_hash,x.bot,a.name
                 FROM dashboard_action_history h LEFT JOIN invocation_lanes l ON l.lane=h.key
                 JOIN dot_automations d ON d.key=coalesce(l.responder,h.key)
                 LEFT JOIN action_executors x ON x.key=h.key AND x.action=h.action
                 LEFT JOIN dashboard_action_sources s ON s.key=h.key AND s.action=h.action
                     AND json_extract(d.bindings,'$."' || s.account || '"')=s.generation
+                LEFT JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation
+                    AND NOT EXISTS (SELECT 1 FROM deleting WHERE ref=s.account)
                 LEFT JOIN invocation_delivery v ON v.action=h.action AND v.automation=h.key
                     AND h.state='complete' AND v.state='confirmed'
                 ORDER BY h.id DESC""")
             for row in rows:
                 index = row[0]
-                entries[index] = ActionHistoryEntry(*row[1:5], executor=row[-1] or '')
-                action,ref,generation,chat,mid,kind,stamp,seconds,receipt,digest = row[5:-1]
-                if (not ref or kind not in ('new','edit','reaction') or seconds is None
-                        or invocation_action_key(ref,generation,chat,mid,(kind,stamp)) != action):
+                action,ref,generation,chat,mid,kind,stamp,seconds,receipt,digest,bot,name = row[5:]
+                verified = (name is not None and kind in ('new','edit','reaction') and seconds is not None
+                            and invocation_action_key(ref,generation,chat,mid,(kind,stamp)) == action)
+                # Filter before any archive reads and again on the post-read snapshot.
+                if account and account != (ref if verified else 'unknown'):
+                    continue
+                entries[index] = ActionHistoryEntry(*row[1:5], executor=bot or '',
+                                                    account_name=name if verified else '')
+                if not verified:
                     continue
                 scope = ref,generation,chat
                 if scope not in access:
@@ -56,8 +64,8 @@ class ActionHistoryRepository:
                     targets[index] = (scope,access[scope],action,(index,chat,mid,kind,seconds,receipt,digest))
         return entries, targets
 
-    def latest_first(self):
-        entries, targets = self._snapshot()
+    def latest_first(self, account=''):
+        entries, targets = self._snapshot(account)
         if not targets:
             return tuple(entries.values())
         batches = {}
@@ -76,7 +84,7 @@ class ActionHistoryRepository:
                     if isinstance(pair,list) and len(pair)==2 and all(isinstance(v,str) for v in pair):
                         messages[index] = pair
         # No transaction during worker I/O. Recheck grants, exact rows and worker identity.
-        entries, current = self._snapshot()
+        entries, current = self._snapshot(account)
         for index, (request,reply) in messages.items():
             if (current.get(index)==targets[index] and current[index][1] is targets[index][1]):
                 entries[index] = replace(entries[index], request=request,reply=reply)
@@ -90,11 +98,11 @@ class ActionHistoryViewModel:
     show_search: bool = True
 
     @classmethod
-    def load(cls, repository, enabled, query, translate):
+    def load(cls, repository, enabled, query, translate, account=''):
         if not enabled:
             return cls((), 'dashboard.library_disabled', False)
         try:
-            entries = repository.latest_first()
+            entries = repository.latest_first(account)
         except sqlite3.Error:
             return cls((), 'dashboard.history_unavailable', False)
         from assignments import RESPONDER
@@ -104,10 +112,10 @@ class ActionHistoryViewModel:
         visible = tuple(entry for entry in entries if any(
             term in str(value or '').casefold()
             for value in (entry.stamp, entry.key, entry.state, translate(entry.state), entry.name,
-                          entry.request, entry.reply, entry.executor,
+                          entry.request, entry.reply, entry.executor, entry.account_name,
                           translate('dashboard.actions.bot_' + (entry.executor or 'unknown')))
         ))
-        return cls(visible, 'dashboard.no_matches' if entries else 'dashboard.no_recorded_actions_yet')
+        return cls(visible, 'dashboard.no_matches' if entries or account else 'dashboard.no_recorded_actions_yet')
 
 
 def recover_receipted_executors(accounts, service):

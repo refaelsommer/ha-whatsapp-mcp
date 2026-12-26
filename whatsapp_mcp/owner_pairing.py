@@ -12,6 +12,7 @@ import time
 from accounts import MAX_ACCOUNT_NAME_CHARS, account_is_current
 from archive_client import paired_identity, paired_label
 import owner_phone_policy
+from automation_library import MAX_AUTOMATIONS
 from automation_schema import tool
 from invocation_provider import InvocationProvider
 from member_roster import PERSON, GROUP, ROSTER_TRANSPORT_ERRORS
@@ -71,6 +72,7 @@ class OwnerPairing:
         self.managed = {}
         self.activation = None
         self.retry_activation_at = 0
+        self.next_dashboard_check = 0
         if self.automatic:
             sources = config.get('sources',[config.get('source')])
             required = {'invocation_start','invocation_finish','send_media'}
@@ -79,6 +81,7 @@ class OwnerPairing:
                     not all(isinstance(ref,str) and ref in native for ref in sources)
                     or len(set(sources))!=len(sources)):
                 raise ValueError('Distinct native owner routes required')
+            self.dashboard_template = sources[0]
             self.sources = frozenset(sources)
             self.native_sources = self.sources
             self.target = self.expected = None
@@ -191,6 +194,10 @@ class OwnerPairing:
             now = time.monotonic()
             if self.pending and now >= self.deadline:
                 self._end('expired')
+            if (self.include_enrolled and not self.pending and not self.activation
+                    and now >= self.next_dashboard_check):
+                self.next_dashboard_check = now + POLICY_REFRESH_SECONDS
+                self._enroll_dashboard()
             if not self.activation or now < self.retry_activation_at:
                 return
             ref, generation, profile = self.activation
@@ -456,6 +463,76 @@ class OwnerPairing:
             db.execute("UPDATE owner_pairing_jobs SET state='waiting' WHERE action=?", (self.pending,))
         return dict(state='waiting', **details, expires_in_seconds=max(0,int(self.deadline-time.monotonic())))
 
+    def _save_responder(self, db, ref, generation):
+        # A new generation cannot inherit an existing automation's immutable bindings.
+        definition = dict(schema_version=1, name='Owner phone ' + ref,
+            instructions='Use the current assigned personal responder for verified owner SELF only. '
+                         'Never delegate or broaden scope. Require a receipt for delivery.',
+            accounts=[ref], routes=[dict(account_ref=ref)], triggers=[],
+            dependencies=[], extensions={}, intended_enabled=True)
+        self.library.save(db,'owner-phone-' + ref,dict(revision=0,definition=definition),None,
+                          {ref:generation})
+
+    def _enroll_dashboard(self):
+        """Attach a verified dashboard session to the same SELF policy as QR enrollment."""
+        source = self.dashboard_template
+        stamp = self.accounts.generation(source)
+        excluded = set(self.services.profiles) | {r['ref'] for r in self.routes}
+        labels = {signal['label'] for signal in self.services.signal_lists.base.values()}
+        with closing(self.accounts.connect()) as db:
+            if not account_is_current(db, source, stamp):
+                return
+            if db.execute('SELECT count(*) FROM dot_automations').fetchone()[0] >= MAX_AUTOMATIONS:
+                return
+            enrolled = {row[0] for row in db.execute('SELECT jid FROM owner_auto_phones')}
+            candidates = db.execute("""
+                SELECT ref, request_key FROM accounts
+                WHERE ref NOT IN (SELECT ref FROM deleting)
+                  AND ref NOT IN (SELECT target FROM owner_auto_phones)
+                  AND 'owner-phone-' || ref NOT IN (SELECT key FROM dot_automations)
+                ORDER BY ref""").fetchall()
+        for ref, generation in candidates:
+            if ref in excluded or ref not in self.accounts.allocatable_slots or ref.upper() in labels:
+                continue
+            with self.live.account_locks[ref]:
+                if self.sessions.health(ref) != 'Logged in':
+                    continue
+                jid = paired_identity(self.live.storage, ref)
+                if not jid or jid in enrolled or any(other != ref and (self.live.storage/other).is_dir()
+                                  and paired_identity(self.live.storage, other) == jid
+                                  for other, _ in self.accounts.list()):
+                    continue
+                owner_phone_policy.grant_windows(self.services.profiles[source], active=True)
+                profile = self._profile(source, ref, jid, generation)
+                # Stop only this unconfigured worker. Verify the persisted phone
+                # again after the session writer exits, before binding authority.
+                self.live.stop_for_policy_reload(ref)
+                if paired_identity(self.live.storage, ref) != jid:
+                    continue
+                previous = self.library.routes
+                try:
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('BEGIN IMMEDIATE')
+                        if (not account_is_current(db, ref, generation)
+                                or not account_is_current(db, source, stamp)
+                                or db.execute('SELECT 1 FROM dot_automations WHERE key=?',
+                                              ('owner-phone-' + ref,)).fetchone()
+                                or db.execute('SELECT 1 FROM owner_auto_phones WHERE jid=?', (jid,)).fetchone()):
+                            continue
+                        db.execute('INSERT INTO owner_auto_phones VALUES(?,?,?,?,?)',
+                                   (ref, generation, source, stamp, jid))
+                        self.library.routes = previous | {ref}
+                        self._save_responder(db, ref, generation)
+                except Exception:
+                    self.library.routes = previous
+                    raise
+                self._paths(ref)
+                self.expected = jid
+                self.activated = False
+                self.activation = (ref, generation, profile)
+                self.live.bound_routes.add(ref)
+                return
+
     def _promote(self, action, source, source_generation, generation):
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -471,14 +548,7 @@ class OwnerPairing:
             db.executemany("INSERT INTO signal_edits VALUES(?,?,'names',?,1)",
                            [(self.target,generation,name) for name in DEFAULT_NAMES])
             db.execute("UPDATE owner_pairing_jobs SET state='linked' WHERE action=?", (action,))
-            # A new generation cannot inherit an existing automation's immutable bindings.
-            definition = dict(schema_version=1, name='Owner phone ' + self.target,
-                instructions='Use the current assigned personal responder for verified owner SELF only. '
-                             'Never delegate or broaden scope. Require a receipt for delivery.',
-                accounts=[self.target], routes=[dict(account_ref=self.target)], triggers=[],
-                dependencies=[], extensions={}, intended_enabled=True)
-            self.library.save(db,self.key,dict(revision=0,definition=definition),None,
-                              {self.target:generation})
+            self._save_responder(db, self.target, generation)
             if time.monotonic() >= self.deadline:
                 raise PairingExpired
             self.staged.rename(self.destination)

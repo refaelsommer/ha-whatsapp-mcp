@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.287 · [Dashboard enrollment](docs/owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
+
 **0.0.286 · [Owner reactions](docs/invocation-triggers.md#first-chat-receipt).** Every owner reply route uses signed MCP feedback. Check the invoking account’s own worker if markers are missing. Never add a second reaction or replay the request.
 
 **0.0.285 · [Steer an active request](docs/invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` before finish and about once a minute during long work. Split [intentional waits](docs/invocation-triggers.md#interruptible-waits) at those checks. Drain verified steers in arrival order on the active task, even across waiting requests. Leave ordinary requests in FIFO order. Member workflows refresh their own rules. Never start another run or replay an action. MCP handles 👀 → 🤔 → ✅ on the steering message itself. Never add a bot reaction or extra send.

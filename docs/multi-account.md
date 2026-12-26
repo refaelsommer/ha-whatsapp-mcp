@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
+
 ## Signed owner feedback in 0.0.286
 
 On 2026-12-24, [PR 34](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/34) passed [all five checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51581853350), including the pinned worker catalog and both packaged architectures. The tested and merged app trees matched. Local verification covered 217 Python tests and 30 additional provisioning cases across ten account slots.

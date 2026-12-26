@@ -1,3 +1,7 @@
+## 0.0.287
+
+- Automatically provision eligible dashboard-linked phones with isolated owner invocation settings, including existing unconfigured sessions. Preserve configured routes and require verified identity.
+
 ## 0.0.286
 
 - Enable signed progress reactions on every configured owner invocation route, including legacy profiles with a missing or false flag. Preserve existing keys and chat permissions. Verify the signed worker catalog before migrating unsigned installations.

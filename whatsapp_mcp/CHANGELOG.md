@@ -1,3 +1,7 @@
+## 0.0.291
+
+- Show and search the original bot on Action history cards. Preserve its label across switches and background completion. Mark older entries without verified evidence as “Bot not recorded”.
+
 ## 0.0.290
 
 - Show searchable owner requests and confirmed WhatsApp replies on new Action history cards. Expand longer messages in English or Hebrew. Hide unavailable text and preserve older metadata.

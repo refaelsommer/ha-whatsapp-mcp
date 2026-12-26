@@ -55,6 +55,50 @@ class History(unittest.TestCase):
                        (sha256(text.encode()).hexdigest(),))
             db.execute("UPDATE automation_actions SET state='complete'")
 
+    def test_async_completion_keeps_original_bot(self):
+        from responder_context import caller
+        token = caller.set('dot')
+        try:
+            self.reserve()
+        finally:
+            caller.reset(token)
+        self.complete()
+        self.assertEqual([e.executor for e in self.repo.latest_first()],['dot','dot'])
+
+    def test_recover_only_unique_matching_receipt(self):
+        import context_repository
+        from action_history import recover_receipted_executors
+        from context_service import digest
+        self.reserve()
+        self.complete()
+        with self.db as db:
+            context_repository.install(db)
+        t = self.t
+        path = t.root / 'fixture.db'
+        service = SimpleNamespace(generations={t.ref:t.generation},
+            path=lambda *args:path,selected=lambda *args:path)
+        archive = sqlite3.connect(path)
+        self.addCleanup(archive.close)
+        archive.execute('CREATE TABLE turns(account,chat_id,message_id,event_ref,reply_to_event_ref,role,caller_kind,status,source_bot)')
+        event = '1'*32
+        reply = digest(f'reply:grok:{event}:0')[:32]
+        def check(expected):
+            archive.commit()
+            recover_receipted_executors(t.accounts,service)
+            self.assertEqual([e.executor for e in self.repo.latest_first()],[expected]*2)
+        archive.execute("INSERT INTO turns VALUES(?,?, 'm',?,NULL,'user','owner','ok','grok')",(t.ref,t.chat,event))
+        archive.execute("INSERT INTO turns VALUES(?,?, 'other',?,?,'assistant','owner','ok','grok')",(t.ref,t.chat,reply,event))
+        check('')
+        archive.execute("UPDATE turns SET message_id='sent',chat_id='wrong' WHERE role='assistant'")
+        check('')
+        archive.execute("UPDATE turns SET chat_id=?",(t.chat,))
+        archive.execute("INSERT INTO turns SELECT * FROM turns WHERE role='assistant'")
+        check('')
+        archive.execute("DELETE FROM turns WHERE rowid=3")
+        check('grok')
+        archive.execute("DELETE FROM turns")
+        check('grok')
+
     def test_request_and_receipted_reply_with_one_read(self):
         self.reserve('edit')
         self.complete()

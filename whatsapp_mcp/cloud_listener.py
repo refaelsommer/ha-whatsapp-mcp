@@ -265,7 +265,15 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'tools/call':
                 if not voice_outcome.allowed(params.get('name'), self.server.dot):
                     return tool_result(failure('REQUEST_DENIED', 'Unsupported audio operation on this connection.'))
-                result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                # The shared listener has other principals. Only the authenticated
+                # primary Dot catalog is Dot. GrokRuntime binds its own identity.
+                from responder_context import caller
+                identity = caller.set('dot') if self.server.dot and catalog is self.server.catalog else None
+                try:
+                    result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                finally:
+                    if identity is not None:
+                        caller.reset(identity)
                 if (not isinstance(result, dict) or not isinstance(result.get('content', []), list)
                         or not isinstance(result.get('structuredContent', {}), dict)):
                     return tool_result(failure('INVALID_TOOL_RESPONSE',

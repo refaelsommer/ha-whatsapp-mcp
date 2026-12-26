@@ -35,6 +35,12 @@ class StateStore:
         db.execute('CREATE TABLE IF NOT EXISTS automation_actions '
                    '(key TEXT, action TEXT, state TEXT, evidence TEXT, PRIMARY KEY(key,action))')
 
+        # Keep the original executor across asynchronous finish, reconciliation,
+        # restart and reassignment without changing the portable journal shape.
+        db.execute('''CREATE TABLE IF NOT EXISTS action_executors (
+            key TEXT, action TEXT, bot TEXT NOT NULL CHECK(bot IN ('dot','grok')),
+            PRIMARY KEY(key,action), FOREIGN KEY(key,action)
+            REFERENCES automation_actions(key,action) ON DELETE CASCADE) WITHOUT ROWID''')
         db.execute("CREATE TABLE IF NOT EXISTS invocation_booking_times (key TEXT,action TEXT,created INTEGER,PRIMARY KEY(key,action))")
         db.execute("""CREATE TRIGGER IF NOT EXISTS booking_time_insert AFTER INSERT ON automation_actions
             WHEN NEW.action LIKE 'sub.%' BEGIN
@@ -96,6 +102,11 @@ class StateStore:
             if any(state != 'uncertain' or other not in independent_uncertain for other,state in blockers):
                 raise ValueError('Reconcile outstanding action first')
             db.execute('INSERT INTO automation_actions VALUES (?,?,?,?)',(key,action,'reserved',evidence))
+            from responder_context import caller
+            # Ignore the legacy implicit Dot default for unattributed local work.
+            bot = caller.get(None)
+            if bot in ('dot', 'grok'):
+                db.execute('INSERT INTO action_executors VALUES(?,?,?)',(key,action,bot))
             return dict(may_execute=True,state='reserved')
         if operation not in ('complete','uncertain') or not existing or not args['evidence']:
             raise ValueError('Action and evidence required')

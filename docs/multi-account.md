@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
+
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
 
 On 2026-12-26, [PR 35](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/35) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51992414782) and 106 local tests. A separate synthetic run filled all nine additional slots and verified isolation and restart. Tested and merged app trees matched. Project instructions grew from 29,730 to 30,067 UTF-8 bytes (29.730 to 30.067 KB).

@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
+
 **0.0.286 · [Owner reactions](invocation-triggers.md#first-chat-receipt).** Every owner reply route uses signed MCP feedback. Check the invoking account’s own worker if markers are missing. Never add a second reaction or replay the request.
 
 **0.0.285 · [Steer an active request](invocation-triggers.md#steer-an-active-request).** Check the original owner fence with `invocation_steer` before finish and about once a minute during long work. Split [intentional waits](invocation-triggers.md#interruptible-waits) at those checks. Drain verified steers in arrival order on the active task, even across waiting requests. Leave ordinary requests in FIFO order. Member workflows refresh their own rules. Never start another run or replay an action. MCP handles 👀 → 🤔 → ✅ on the steering message itself. Never add a bot reaction or extra send.

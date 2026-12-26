@@ -1,3 +1,7 @@
+## 0.0.288
+
+- Queue verified requests that arrive during first-chat activation behind existing work. Distinguish an unverified trigger from missing permissions. Include current-account naming guidance on the first and every subsequent accepted owner invocation.
+
 ## 0.0.287
 
 - Automatically provision eligible dashboard-linked phones with isolated owner invocation settings, including existing unconfigured sessions. Preserve configured routes and require verified identity.

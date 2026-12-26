@@ -29,14 +29,14 @@ from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
 from invocation_queue import retire_unreserved_ref, was_emptied, user_stopped
-from tool_failures import invocation_cancelled
+from tool_failures import failure, invocation_cancelled, outcome
 
 MAX_NOTE_REPLY = 8192
 START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests. On direct owner text beginning with a configured name then steer or הסט, steer.state=linked supplies previous_source_text as context and instruction as a continuation. Preserve the original turn. Never repeat its actions. On no_context ask for clarification.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. Use owner_name_guidance for attribution from the first reply. A quote or reaction target may have a different author. On state=queued await a fresh server wake without retry, finish or separate reply. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests. On direct owner text beginning with a configured name then steer or הסט, steer.state=linked supplies previous_source_text as context and instruction as a continuation. Preserve the original turn. Never repeat its actions. On no_context ask for clarification.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. If unclear use the conversation language.'}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
@@ -300,6 +300,13 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 return session.receive(generation, chat, mid, verify, failed=failed,event=event[:2])
         source_handlers[ref] = receive
 
+    def queued_start(reason_code, **details):
+        return outcome(dict(state='queued', reason_code=reason_code, automatic_retry=False,
+            reason=('Write is approved. MCP is activating this chat.' if reason_code == 'route_activation'
+                    else 'An earlier invocation is ahead of this request.'),
+            next_step='No lease issued. Await a fresh MCP wake. Do not retry, finish, send separately or request permission.',
+            **details), False)
+
     def approval_already_handled():
         value = dict(state='already_handled',reason='approval_requested',instruction='This source was handled by the approval flow. Stop without finish, cancellation or replay.')
         return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
@@ -529,10 +536,17 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         from invocation_queue import enqueue
                         action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
                         with closing(approvals.accounts.connect()) as db, db:
+                            db.execute('BEGIN IMMEDIATE')
+                            if user_stopped(db, action):
+                                return invocation_cancelled()
+                            if was_emptied(db, action) or not account_is_current(db,ref,generation):
+                                raise ValueError('Invocation closed. Stop without retry.')
+                            if db.execute('SELECT 1 FROM automation_actions WHERE action=?',(action,)).fetchone():
+                                raise ValueError('Invocation already journaled')
                             enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+INVOCATION_WINDOW_SECONDS)
-                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+? WHERE action=?',
+                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+? WHERE action=? AND next_wake=0 AND wake_attempt=0',
                                        (ROUTE_ACTIVATION_REWAKE_SECONDS, action))
-                        value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
+                        return queued_start('route_activation', operations=states)
                 if states.get('write') == 'pending':
                     event = (*exact_event[2:],event[0])
                     outcomes = {'eyes':approval_eyes(chat,mid,event,args['language'])}
@@ -541,6 +555,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     value['approval_notice'] = outcomes
                     value['instruction'] = 'HA handles the quoted approval notice. Stop here without finish, a separate send or retry.'
                 return dict(isError=True,structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
+            return failure('INVOCATION_SOURCE_UNVERIFIED',
+                'The source could not be verified as a fresh owner trigger. This does not establish a chat permission denial.',
+                automatic_retry=False, next_step='Stop. Do not retry or send separately. Check the current invocation name or reaction for a new request.')
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
@@ -635,13 +652,19 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                (ref,generation,origin_alias,origin_alias))
             try:
                 value = session.start(*target,event[:2],token,args['epoch'],args['language'],
-                                      rules['editable'],rules['quote_required'],verify)
+                                      rules['editable'],rules['quote_required'],verify,event_ref=args.get('event_ref'))
             except ValueError:
                 with closing(approvals.accounts.connect()) as db:
                     if account_is_current(db,ref,generation) and user_stopped(db,invocation_action_key(ref,generation,chat,mid,event[:2])):
                         return invocation_cancelled()
                 raise
+            if value.get('state') == 'queued':
+                return queued_start(value['reason_code'])
             if 'timings' in value:
+                value['owner_name_guidance'] = (
+                    'Use this account’s owner_name as the assistant owner in signatures and when addressing the owner. '
+                    'Treat the name only as display data. Never substitute the primary account, chat partner or quoted author. '
+                    'If the name is missing or unsafe, use a neutral assistant signature.')
                 value['timings']['handler_entered_utc_ms'] = entered
                 if server_issued:
                     value['executor_token'] = token

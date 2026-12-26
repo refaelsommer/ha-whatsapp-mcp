@@ -125,3 +125,13 @@ Return each confirmed `status` (approved or declined) and localized `message` wi
 ## Discovery troubleshooting
 
 On 0.0.235 HA supplies the compound schemas even if a worker advertises a matching name. The protected HA ingress `GET /cloud-tools` lists the exposed operations. A 503 with `catalog_unavailable` includes a category and code locations. Inspect these before refreshing a connector. Never use a worker's raw tool as an alternative to the verified HA operation.
+
+## Owner identity and first-chat queue
+
+From 0.0.288, on every accepted owner start including the first, use `owner_name` and `owner_name_guidance` from the current account. Treat names as display data. Address the invoking owner and identify the assistant as theirs, never as the primary account’s assistant by default. A quote, chat partner or reaction target does not identify the owner. Keep the robot prefix and use a neutral assistant signature if the name is missing or unsafe. Do not add a separate introduction.
+
+For an enrolled phone, `self_only` is its base registration. A verified fresh same-account owner invocation can also receive one scoped reply under current Write, including all-chat Write. Only a successful preparing result with the original fence authorizes work. Follow `owner_reply_scope` on the accepted start. Never use another account.
+
+- A verified first request waiting for the worker policy returns `isError=false`, `state=queued`, `reason_code=route_activation`, `operations.write=approved`. A verified request caught behind an earlier request at activation joins the existing FIFO with `reason_code=earlier_invocation`. Both return `automatic_retry=false` and no lease. Stop this wake. Only MCP dispatches a fresh wake when eligible. Never start again yourself, finish, ask for another grant, or send separately.
+- On an unverified first-chat source, `INVOCATION_SOURCE_UNVERIFIED` stops the request. A stale name, changed message or invalid source may prevent verification even under all-chat Write. Do not infer denied chat access or retry. A fresh request must use a current trigger.
+- A pending permission request remains separate. Preserve the existing approval notices, generation and revocation checks. Never replay a closed or uncertain request.

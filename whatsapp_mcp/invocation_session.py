@@ -88,7 +88,7 @@ class InvocationSession:
         return start_receipt_worker(self.receive_slots, mark)
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
-              editable, quote_required, verify):
+              editable, quote_required, verify, *, event_ref=None):
         if language not in ('en', 'he'):
             raise ValueError('Unsupported invocation language')
         # verify is the trusted account-local scope/archive check, never a tool argument.
@@ -100,7 +100,9 @@ class InvocationSession:
         self.provider.verify_send_scope(chat, source_id)
         timings['scope_verified_utc_ms'] = time.time_ns() // 1_000_000
         result = self.library.reserve_verified_invocation(
-            key, self.ref, generation, chat, source_id, token, epoch, source_event=event)
+            key, self.ref, generation, chat, source_id, token, epoch, source_event=event, event_ref=event_ref)
+        if result.get('state') == 'queued':
+            return result
         timings['action_reserved_utc_ms'] = time.time_ns() // 1_000_000
         action = result['action_key']
         runtime = result['runtime_key']

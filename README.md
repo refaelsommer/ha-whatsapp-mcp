@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.290 · [Action history messages](docs/multi-account.md#action-history-messages).** Open Action history on the responder dashboard to search verified requests and confirmed replies. Keep legacy rows metadata-only. Verify current chat access before and after reading the archive.
+
 **0.0.289 · [Edited owner requests](docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
 
 **0.0.288 · [Owner identity and first-chat queue](docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.

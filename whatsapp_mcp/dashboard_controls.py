@@ -14,12 +14,12 @@ def account_status(state, tr):
     return f'<span class="{style}">{escape(tr(state))}</span>'
 
 
-def list_cell(title, *, leading_html='', details_html='', status_html='', actions_html=''):
+def list_cell(title, *, leading_html='', details_html='', status_html='', actions_html='', footer_html=''):
     """A titled result with optional metadata, state and controls in reading order."""
     body = f'<div class="cell-body"><strong><bdi>{escape(title)}</bdi></strong>{details_html}</div>'
     status = f'<div class="cell-state">{status_html}</div>' if status_html else ''
     actions = f'<div class="cell-actions">{actions_html}</div>' if actions_html else ''
-    return f'<article class="list-cell">{leading_html}{body}{status}{actions}</article>'
+    return f'<article class="list-cell">{leading_html}{body}{status}{actions}{footer_html}</article>'
 
 
 def hidden_input(name, value):

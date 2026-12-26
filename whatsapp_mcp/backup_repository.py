@@ -14,11 +14,23 @@ def install(db):
     db.execute("CREATE TABLE IF NOT EXISTS backup_changes(key TEXT PRIMARY KEY, version TEXT, updated TEXT)")
     db.execute("""CREATE TABLE IF NOT EXISTS dashboard_action_history (
         id INTEGER PRIMARY KEY, key TEXT NOT NULL, state TEXT NOT NULL, stamp TEXT NOT NULL)""")
+    if 'action' not in {c[1] for c in db.execute('PRAGMA table_info(dashboard_action_history)')}:
+        db.execute('ALTER TABLE dashboard_action_history ADD COLUMN action TEXT')
+        for op in ('INSERT', 'UPDATE'):
+            db.execute(f'DROP TRIGGER IF EXISTS dashboard_action_{op}')
+    db.execute('CREATE INDEX IF NOT EXISTS history_action ON dashboard_action_history(key,action)')
+    db.execute("""CREATE TABLE IF NOT EXISTS dashboard_action_sources (
+        key TEXT, action TEXT, account TEXT, generation TEXT, chat TEXT, message_id TEXT,
+        kind TEXT, source_time TEXT, PRIMARY KEY(key,action))""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS dashboard_source_prune AFTER DELETE ON dashboard_action_history
+        WHEN OLD.action IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM dashboard_action_history WHERE key=OLD.key AND action=OLD.action)
+        BEGIN DELETE FROM dashboard_action_sources WHERE key=OLD.key AND action=OLD.action; END""")
     for operation, condition in [('INSERT',''), ('UPDATE','WHEN OLD.state != NEW.state')]:
         db.execute(f"""CREATE TRIGGER IF NOT EXISTS dashboard_action_{operation}
             AFTER {operation} ON automation_actions {condition} BEGIN
-            INSERT INTO dashboard_action_history(key,state,stamp)
-            VALUES(NEW.key,NEW.state,strftime('%Y-%m-%d %H:%M:%S UTC','now'));
+            INSERT INTO dashboard_action_history(key,action,state,stamp)
+            VALUES(NEW.key,NEW.action,NEW.state,strftime('%Y-%m-%d %H:%M:%S UTC','now'));
             DELETE FROM dashboard_action_history WHERE id <= last_insert_rowid()-{ACTION_HISTORY_LIMIT};
             END""")
     for table in ('dot_automations', 'automation_actions', 'automation_runtime'):

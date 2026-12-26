@@ -1,5 +1,6 @@
 """Read a single worker archive as its unprivileged account UID."""
 from difflib import SequenceMatcher
+import hashlib
 import heapq
 import json
 import re
@@ -11,6 +12,7 @@ from contextlib import closing
 
 MAX_PICKER_CHAT_RESULTS = 50
 QUEUE_PREVIEW_CHARS = 160
+ACTION_TEXT_LIMIT = 16384
 
 
 def invocation_word_char(char):
@@ -171,18 +173,35 @@ def query(db, args):
             return dict(error_code='SEARCH_UNAVAILABLE')
     if args['operation'] == 'list_active_chats':
         return active_chats(db, args)
-    if args['operation'] == 'queue_previews':
-        # Only the owner's exact source version. A reaction target is not the request text.
+    if args['operation'] in ('queue_previews', 'action_messages'):
+        # Only the owner's exact source version. Never treat a reaction target as a request.
+        history = args['operation'] == 'action_messages'
         previews = {}
-        for seq,mid,kind,seconds in args['targets']:
+        for target in args['targets']:
+            if history:
+                seq,jid,mid,kind,seconds,receipt,digest = target
+            else:
+                seq,mid,kind,seconds = target
+                jid = args['jid']
             row = db.execute("""SELECT substr(text,1,?) FROM messages
                 WHERE chat_jid=? AND message_id=? AND deleted=0 AND from_me=1 AND forwarded=0
                 AND (expires_at=0 OR expires_at>unixepoch()) AND
                 ((?='new' AND timestamp=? AND edited_at=0) OR (?='edit' AND edited_at=?))""",
-                (QUEUE_PREVIEW_CHARS+1,args['jid'],mid,kind,seconds,kind,seconds)).fetchone()
-            if row and isinstance(row[0],str):
-                text = ' '.join(row[0].split())
-                previews[str(seq)] = text[:QUEUE_PREVIEW_CHARS] + ('…' if len(row[0])>QUEUE_PREVIEW_CHARS else '')
+                (ACTION_TEXT_LIMIT+1 if history else QUEUE_PREVIEW_CHARS+1,jid,mid,kind,seconds,kind,seconds)).fetchone()
+            body = row[0] if row and isinstance(row[0],str) else ''
+            if not history:
+                if body:
+                    text = ' '.join(body.split())
+                    previews[str(seq)] = text[:QUEUE_PREVIEW_CHARS] + ('…' if len(body)>QUEUE_PREVIEW_CHARS else '')
+                continue
+            reply = ''
+            if receipt and digest:
+                sent = db.execute("""SELECT text FROM messages WHERE chat_jid=? AND message_id=?
+                    AND from_me=1 AND deleted=0 AND forwarded=0 AND length(text)<=?
+                    AND (expires_at=0 OR expires_at>unixepoch())""",(jid,receipt,ACTION_TEXT_LIMIT)).fetchone()
+                if sent and isinstance(sent[0],str) and hashlib.sha256(sent[0].encode()).hexdigest()==digest:
+                    reply = sent[0]
+            previews[str(seq)] = [body[:ACTION_TEXT_LIMIT]+('…' if len(body)>ACTION_TEXT_LIMIT else ''),reply]
         return previews
     if args['operation'] == 'attachment_visible':
         row = db.execute("SELECT media_type FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "

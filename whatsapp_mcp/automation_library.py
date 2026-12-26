@@ -181,6 +181,9 @@ class AutomationLibrary:
             if source_event and source_event[0] in ('edit','reaction') and action['may_execute']:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
                            (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))
+            if source_event and action['may_execute']:
+                db.execute('INSERT INTO dashboard_action_sources VALUES(?,?,?,?,?,?,?,?)',
+                           (key,action_key,ref,generation,chat,source_id,*source_event))
             previous = prepare_delivery(db, key, action_key, lease['epoch'], action['may_execute'])
             result = dict(lease=lease, action_key=action_key, runtime_key=key, previous_delivery=previous, **action)
             rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()

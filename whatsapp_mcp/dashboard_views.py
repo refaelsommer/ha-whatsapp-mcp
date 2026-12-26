@@ -37,6 +37,30 @@ def matches(query, *values):
     return any(query.casefold() in str(value or '').casefold() for value in values)
 
 
+HISTORY_PREVIEW_CHARS = 240
+HISTORY_PREVIEW_LINES = 4
+
+
+def _history_message(label, text, expand, tr):
+    if not text.strip():
+        return ''
+    body = f'<div dir="auto">{escape(text)}</div>'
+    if len(text) > HISTORY_PREVIEW_CHARS or len(text.splitlines()) > HISTORY_PREVIEW_LINES:
+        preview = ' '.join(text.split())
+        if len(preview) > HISTORY_PREVIEW_CHARS:
+            preview = preview[:HISTORY_PREVIEW_CHARS].rstrip() + '…'
+        body = (f'<div class="message-preview" dir="auto">{escape(preview)}</div>'
+                f'<details class="message-detail"><summary><span>{escape(expand)}</span>'
+                f'<span>{escape(tr("dashboard.actions.collapse"))}</span></summary>{body}</details>')
+    return f'<div><dt>{escape(label)}</dt><dd>{body}</dd></div>'
+
+
+def _history_exchange(entry, tr):
+    request = _history_message(tr('dashboard.actions.request'), entry.request, tr('dashboard.actions.full_request'), tr)
+    reply = _history_message(tr('dashboard.actions.reply'), entry.reply, tr('dashboard.actions.full_reply'), tr)
+    return f'<dl class="history-exchange">{request}{reply}</dl>' if request or reply else ''
+
+
 def history(server, params, tr):
     model = ActionHistoryViewModel.load(server.action_history, bool(getattr(server,'library',None)),
                                         params.get('q',''), tr)
@@ -44,7 +68,8 @@ def history(server, params, tr):
         return f'<p>{tr(model.message)}</p>'
     items = ''.join(list_cell(entry.name, details_html=f'<bdi class="ref">{escape(entry.key)}</bdi>',
                               status_html=f'<span class="state">{escape(tr(entry.state))}</span>',
-                              actions_html=f'<time dir="ltr">{escape(str(entry.stamp))}</time>')
+                              actions_html=f'<time class="history-time" dir="ltr">{escape(str(entry.stamp))}</time>',
+                              footer_html=_history_exchange(entry, tr))
                     for entry in model.entries)
     return (f'<section class="panel"><h2>{tr("dashboard.action_history")}</h2><p>{tr("dashboard.actions.description")}</p>'
             + search('dashboard.search_actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')

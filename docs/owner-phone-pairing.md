@@ -1,5 +1,7 @@
 # Add another owner WhatsApp account by QR
 
+**0.0.289 · [Edited owner requests](invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
+
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
 
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In automatic enrollment, this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR exclusively to the requesting account’s verified SELF chat. Never replay an earlier request or forward the image. Only `ready` permits the welcome.

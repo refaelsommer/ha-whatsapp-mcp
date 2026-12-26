@@ -36,7 +36,7 @@ START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. Use owner_name_guidance for attribution from the first reply. A quote or reaction target may have a different author. On state=queued await a fresh server wake without retry, finish or separate reply. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests. On direct owner text beginning with a configured name then steer or הסט, steer.state=linked supplies previous_source_text as context and instruction as a continuation. Preserve the original turn. Never repeat its actions. On no_context ask for clarification.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. Use owner_name_guidance for attribution from the first reply. A quote or reaction target may have a different author. On state=superseded an edit replaced this wake. Stop silently without retry, finish or separate reply. On state=queued await a fresh server wake without retry, finish or separate reply. A direct owner video with a transcription caption sets source_media_type=video. Quoted and reaction videos use reply_to.media_type and target_message.media_type. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests. On direct owner text beginning with a configured name then steer or הסט, steer.state=linked supplies previous_source_text as context and instruction as a continuation. Preserve the original turn. Never repeat its actions. On no_context ask for clarification.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he'], 'description':'Language of the owner request excluding the invocation name. If unclear use the conversation language.'}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
@@ -507,6 +507,18 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if 'chat_jid' not in args or 'message_id' not in args:
                 raise ValueError('Exact invocation source required')
             chat,mid = args['chat_jid'],args['message_id']
+        # Check the same authoritative source ordering before cold-route approval
+        # or reservation. Never promote an old wake to the edited request.
+        if exact_event:
+            event, verify = source_verifier(chat, mid, args['event_ref'], owner_context=True)
+            if exact_event[2:] != event[:2]:
+                retire_unreserved_ref(approvals.accounts, ref, generation, args['event_ref'])
+                if event[0] == 'edit' and exact_event[2] in ('new', 'edit'):
+                    return outcome(dict(state='superseded', reason_code='source_edited',
+                        reason='An edit replaced this version of the message.', stop=True, automatic_retry=False,
+                        next_step='Stop silently. No lease issued. Never retry, finish, react or send separately. '
+                                  'Process an edit only through its own authenticated wake.'), False)
+                raise ValueError('Fresh invocation unavailable')
         if exact_event and chat not in scope and profile.get('token'):
             # Only the worker's fresh owner-authored invocation can nominate this chat.
             stamp = exact_event[3]
@@ -626,11 +638,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                        args['checkpoint_revision'],args['checkpoint'],
                                        deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)),release=args.get('release_lease',False))
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None,owner_context=name==START,
-                                        voice_args=args if name==FINISH else None)
-        if exact_event and exact_event[2:] != event[:2]:
-            retire_unreserved_ref(approvals.accounts, ref, generation, args['event_ref'])
-            raise ValueError('Fresh invocation unavailable')
+        if not exact_event:
+            event, verify = source_verifier(chat, mid, owner_context=name==START,
+                                            voice_args=args if name==FINISH else None)
         if name == START:
             token = args.get('executor_token')
             server_issued = token is None

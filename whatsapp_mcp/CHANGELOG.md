@@ -1,3 +1,7 @@
+## 0.0.289
+
+- Distinguish an owner request replaced by a recorded edit from an unverifiable source. Stop the old wake silently and preserve the edit’s independent processing.
+
 ## 0.0.288
 
 - Queue verified requests that arrive during first-chat activation behind existing work. Distinguish an unverified trigger from missing permissions. Include current-account naming guidance on the first and every subsequent accepted owner invocation.

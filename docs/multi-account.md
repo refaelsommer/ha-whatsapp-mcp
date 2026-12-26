@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.289 · [Edited owner requests](invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
+
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
 
 On 2026-12-26, [PR 36](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/36) passed 179 local tests and [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51995101872). The tested and merged app trees matched. Supervisor installed 0.0.288 after an idle check. All four changed runtime file digests matched, options stayed unchanged, four accounts returned logged in with all five settings tabs and the queue was idle. No messages were replayed and no live reply was requested.

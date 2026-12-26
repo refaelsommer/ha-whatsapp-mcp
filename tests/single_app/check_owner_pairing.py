@@ -348,12 +348,23 @@ class PairingTests(TestCase):
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0,?)',
                             (index,chat,mid,text,seconds,seconds if kind=='edit' else 0,
                              'audio' if kind=='reaction' and chat==self.phone else ''))
+            if kind=='edit':
+                sock.recv.return_value = f'SOURCE1 new {stamp_utc} {mid} {chat}'.encode()
+                receiver.recv(256)
+                old = receiver.reference_for([('INVOKE:'+chat).encode()])
+                self.assertTrue(old)
+                receiver.delivery_result([('INVOKE:'+chat).encode()],False)
             sock.recv.return_value = f'SOURCE1 {kind} {stamp_utc} {mid} {chat}'.encode()
             receiver.recv(256)
             batch = [('INVOKE:'+chat).encode()]
             event = receiver.reference_for(batch)
             receiver.delivery_result(batch,False)
             args = dict(binding,event_ref=event,epoch=0,language='en' if kind=='new' else 'he')
+            if kind=='edit':
+                replaced = catalog.call_tool('paired_phone__invocation_start',dict(args,event_ref=old))
+                self.assertIs(replaced['isError'],False)
+                self.assertEqual(replaced['structuredContent']['state'],'superseded')
+                self.assertNotIn('executor_token',replaced['structuredContent'])
             if chat != self.phone:
                 if index == 0:
                     # First encounter creates an exact alias and waits for the policy reload.

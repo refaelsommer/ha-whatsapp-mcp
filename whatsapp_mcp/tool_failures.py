@@ -85,6 +85,10 @@ def classify(operation, exc):
         if operation in LOOKUPS and reason == 'Unavailable automation':
             return outcome(dict(state='not_found', found=False,
                                 reason='No matching automation in the current library view.'), False)
+        if operation.endswith('__invocation_start') and reason == 'Fresh invocation unavailable':
+            return failure('INVOCATION_SOURCE_UNVERIFIED',
+                           'No matching fresh invocation could be verified. This does not establish a chat permission denial.',
+                           automatic_retry=False, next_step='Stop. Never retry, finish or send separately. Only process a fresh authenticated wake.')
         if operation.endswith('__invocation_start') and reason == 'Invocation closed. Stop without retry.':
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
                            next_step='Stop silently. Never restart or send separately, including from a parent agent.')

@@ -1,6 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
 
-**0.0.291 · [Action history](docs/multi-account.md#action-history-messages).** Search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.
+**0.0.292 · [Action history](docs/multi-account.md#action-history-messages).** Filter by WhatsApp account and search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.
 
 **0.0.290 · [Action history messages](docs/multi-account.md#action-history-messages).** Open Action history on the responder dashboard to search verified requests and confirmed replies. Keep legacy rows metadata-only. Verify current chat access before and after reading the archive.
 

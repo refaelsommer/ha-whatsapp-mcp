@@ -1,3 +1,7 @@
+## 0.0.292
+
+- Filter Action history by WhatsApp account alongside text search on both bot dashboards. Show the verified account name on each eligible card.
+
 ## 0.0.291
 
 - Show and search the original bot on Action history cards. Preserve its label across switches and background completion. Mark older entries without verified evidence as “Bot not recorded”.

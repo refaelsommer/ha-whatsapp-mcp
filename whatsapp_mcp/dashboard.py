@@ -89,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
     @property
     def params(self):
         return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
-                if k in ('q','list','tab','view','add','chat')}
+                if k in ('q','list','tab','view','add','chat','account')}
 
     def tr(self, key, **params):
         return translate(key, self.language, **params)

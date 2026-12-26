@@ -52,7 +52,7 @@ def post_button(action, label, fields, *, editor_html='', css_class=''):
             f'{submit_button(label, css_class)}</form>')
 
 
-def search(label, params, tr, *, compact=False):
+def search(label, params, tr, *, compact=False, filters_html=''):
     q = params.get('q','')
     hidden = hidden_inputs({k: params[k] for k in ('tab', 'list', 'view') if k in params})
     caption = escape(tr(label))
@@ -64,7 +64,7 @@ def search(label, params, tr, *, compact=False):
                    'stroke="currentColor" stroke-width="2" stroke-linecap="round">'
                    '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>')
     return (f'<form role="search" class="filter" method="get">{hidden}<label>{caption}'
-            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"{hint}></label></form>')
+            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"{hint}></label>{filters_html}</form>')
 
 
 def segmented_links(entries):

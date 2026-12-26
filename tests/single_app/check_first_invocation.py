@@ -135,6 +135,38 @@ class FirstInvocation(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             return [row[0] for row in db.execute('SELECT event_ref FROM invocation_queue ORDER BY seq')]
 
+    def test_edit_replaces_old_wake_without_claiming_successor(self):
+        for known, mid in ((False, 'cold'), (True, 'active')):
+            with self.subTest(known=known):
+                self.bind(known)
+                old = self.admit('new', mid, deliver=False)
+                latest = self.admit('edit', mid, deliver=False)
+                result = self.start_response(old)
+                value = result['structuredContent']
+                self.assertIs(result['isError'], False)
+                self.assertEqual(json.loads(result['content'][0]['text']), value)
+                self.assertEqual((value['state'], value['reason_code']), ('superseded', 'source_edited'))
+                self.assertIs(value['stop'], True)
+                self.assertIs(value['automatic_retry'], False)
+                self.assertFalse({'source_text', 'executor_token', 'epoch', 'event_ref'} & value.keys())
+                self.assertEqual(self.reactions, [])
+                self.assertEqual(self.queued_refs(), [])
+                if known:
+                    self.assertEqual(self.start(latest)['message_id'], mid)
+
+    def test_missing_ref_is_not_proof_of_edit_or_permission_failure(self):
+        self.bind(True)
+        from tool_failures import classify
+        self.admit('new', 'known', deliver=False)
+        with self.assertRaisesRegex(ValueError, 'Fresh invocation unavailable') as exc:
+            self.start_response('f' * 32)
+        result = classify('person_a__invocation_start', exc.exception)
+        self.assertTrue(result['isError'])
+        value = result['structuredContent']
+        self.assertEqual(value['error_code'], 'INVOCATION_SOURCE_UNVERIFIED')
+        self.assertIs(value['automatic_retry'], False)
+        self.assertEqual(self.queued_refs(), [])
+
     def test_pre_activation_events_join_fifo_once(self):
         self.bind(False)
         first = self.admit('new', 'first')

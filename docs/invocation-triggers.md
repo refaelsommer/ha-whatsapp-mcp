@@ -128,6 +128,8 @@ On 0.0.235 HA supplies the compound schemas even if a worker advertises a matchi
 
 ## Owner identity and first-chat queue
 
+From 0.0.289 an owner start referencing a version replaced by a recorded edit to the same account, generation, chat and message returns `isError=false`, `state=superseded`, `reason_code=source_edited`, `stop=true`, `automatic_retry=false`. This applies to direct and paired starts. There is no new lease or replacement content. End the old wake silently without retry, finish, reaction, alternate send or manual start of the edit. MCP handles the newer version independently. This result cannot establish delivery. Check the newer action’s receipt separately. Missing or expired references alone return `INVOCATION_SOURCE_UNVERIFIED` on the shared tool error path and prove neither an edit nor a permission denial.
+
 From 0.0.288, on every accepted owner start including the first, use `owner_name` and `owner_name_guidance` from the current account. Treat names as display data. Address the invoking owner and identify the assistant as theirs, never as the primary account’s assistant by default. A quote, chat partner or reaction target does not identify the owner. Keep the robot prefix and use a neutral assistant signature if the name is missing or unsafe. Do not add a separate introduction.
 
 For an enrolled phone, `self_only` is its base registration. A verified fresh same-account owner invocation can also receive one scoped reply under current Write, including all-chat Write. Only a successful preparing result with the original fence authorizes work. Follow `owner_reply_scope` on the accepted start. Never use another account.

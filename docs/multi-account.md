@@ -2,6 +2,10 @@
 
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
 
+On 2026-12-26, [PR 35](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/35) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51992414782) and 106 local tests. A separate synthetic run filled all nine additional slots and verified isolation and restart. Tested and merged app trees matched. Project instructions grew from 29,730 to 30,067 UTF-8 bytes (29.730 to 30.067 KB).
+
+After an idle check, Supervisor installed 0.0.287 with unchanged options. Verified the deployed enrollment module digest, four logged-in accounts with five settings tabs each, the new account’s three trigger management forms, isolated SELF directory entry and responder record. The directory advanced from revision 42 to 43 with the same active responder. No chat test, replay or QR rescan. Grok verified the registered SELF route through `paired_phone__route_check` with zero unrouted accounts. Its existing generic guidance applies. The private Dot publisher accepted the notice. Responder backups at verification were Grok r130 and Dot r116.
+
 ## Signed owner feedback in 0.0.286
 
 On 2026-12-24, [PR 34](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/34) passed [all five checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51581853350), including the pinned worker catalog and both packaged architectures. The tested and merged app trees matched. Local verification covered 217 Python tests and 30 additional provisioning cases across ten account slots.

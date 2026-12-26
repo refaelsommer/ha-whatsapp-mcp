@@ -8,9 +8,13 @@ History keeps identifiers for the latest 500 state changes and reads the availab
 
 Test the migration, receipt matching and permission changes with `tests/single_app/check_action_history.py`. Use `tests/single_app/check_history_browser.mjs` for the English and Hebrew layouts in Chromium and with `BROWSER=webkit`.
 
+On 2026-12-27, [PR 38](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/38) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52016007410), 186 local tests, a synthetic archive subprocess → dashboard check, and Chromium/WebKit in Hebrew and English at 360 and 1280 px. Six installed module digests matched the tested and merged tree. Supervisor installed 0.0.290 with unchanged options after the queue cleared. Verified both responder history pages and four logged-in accounts without generating a live message. Grok acknowledged the dashboard notice and the Dot publisher accepted it. No new responder API or grant. Project instructions grew from 30,621 to 30,906 UTF-8 bytes (30.621 to 30.906 KB).
+
 **0.0.289 · [Edited owner requests](invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
 
 On 2026-12-27, [PR 37](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/37) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52014541824) and 221 local tests. An extra out-of-order simulation started only the newest edit. Supervisor installed 0.0.289 after an idle check. Two runtime digests matched and options stayed unchanged. Project rules grew from 30,366 to 30,621 bytes (30.366 to 30.621 KB). Grok acknowledged delivery and the Dot publisher accepted the handoff. No replay or live reply test.
+
+Grok subsequently confirmed discovery and its live superseded-edit rule. Verified MCP revision 132. UTF-8 sizes in bytes (decimal KB): instructions 75,371 → 75,750 (75.371 → 75.750), definition 260,103 → 261,811 (260.103 → 261.811), hot rules 32,148 → 32,527 (32.148 → 32.527), fast core 8,125 → 8,721 (8.125 → 8.721), loader detail 63,017 → 63,332 (63.017 → 63.332), sections 42,717 → 42,757 (42.717 → 42.757), full prompt 17,993 → 18,033 (17.993 → 18.033). Paused Dot adoption remains unverified at backup r116.
 
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
 

@@ -2,6 +2,10 @@
 
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.
 
+On 2026-12-26, [PR 36](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/36) passed 179 local tests and [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51995101872). The tested and merged app trees matched. Supervisor installed 0.0.288 after an idle check. All four changed runtime file digests matched, options stayed unchanged, four accounts returned logged in with all five settings tabs and the queue was idle. No messages were replayed and no live reply was requested.
+
+Grok confirmed live attribution and queue guidance and the MCP r131 readback matched. UTF-8 bytes (decimal KB) changed as follows: project rules 30,067 → 30,366 (30.067 → 30.366), Grok instructions 74,597 → 75,371 (74.597 → 75.371), definition 258,143 → 260,103 (258.143 → 260.103), hot rules 31,415 → 32,148 (31.415 → 32.148), fast core 7,740 → 8,125 (7.740 → 8.125), loader detail 62,968 → 63,017 (62.968 → 63.017). Dot publisher accepted the handoff. Paired adoption remains unverified at backup r116.
+
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
 
 On 2026-12-26, [PR 35](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/35) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/51992414782) and 106 local tests. A separate synthetic run filled all nine additional slots and verified isolation and restart. Tested and merged app trees matched. Project instructions grew from 29,730 to 30,067 UTF-8 bytes (29.730 to 30.067 KB).

@@ -219,7 +219,7 @@ class Removal(unittest.TestCase):
     def test_after_final_claim_does_not_cancel_or_replay(self):
         action = self.publish()
         epoch = self.start()['epoch']
-        with patch('invocation_session.mark_reply_ready', side_effect=lambda *_: self.remove()):
+        with patch('invocation_session.mark_reply_ready', side_effect=lambda *_, **kwargs: self.remove()):
             self.provider.send.return_value = 'receipt'
             self.assertEqual(self.finish(epoch)['receipt'],'receipt')
         self.remove()

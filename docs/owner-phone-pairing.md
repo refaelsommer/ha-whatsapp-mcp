@@ -117,7 +117,7 @@ The service verifies the phone again after stopping only the unconfigured worker
 
 ## Owner request permissions
 
-Open **Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests** for the specific phone. Confirm **Cross-chat requests** (`cross_chat`) and **Scheduled messages** (`schedule`) individually. Repeat only for other intended accounts. No responder tool can change either switch.
+Open **Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests** for the specific phone. Confirm **Cross-chat requests** (`cross_chat`), **Scheduled messages** (`schedule`) and **Image replies in self-chat** (`self_image`) individually. Repeat only for other intended accounts. No responder tool can change these switches.
 
 From 0.0.296, check an enrolled phone without starting a request. The assigned responder reads `automation_list({}).assignment_snapshot`, locates the exact paired account and uses its current stamp and the snapshot revision in the existing read-only tool. Example with placeholders:
 
@@ -130,9 +130,9 @@ paired_phone__route_check({
 })
 ```
 
-A registered result adds `owner_request_permissions` with the current boolean values of `cross_chat` and `schedule`. The flag defaults to false and the old result stays unchanged. This does not start an invocation, inspect messages or grant access. On 0.0.295, unsupported connectors or non-paired routes, check the dashboard or the next fresh accepted owner start. Missing values mean unknown. Never invent an invocation to check. Even after a positive check, use the fresh start flags and actual destination grants for any action. Do not cache the flags across requests or infer them from a directory revision.
+A registered result adds `owner_request_permissions` with the current boolean values of `cross_chat`, `schedule` and, from 0.0.297, `self_image`. The flag defaults to false and the old result stays unchanged. This does not start an invocation, inspect messages or grant access. On 0.0.295, unsupported connectors or non-paired routes, check the dashboard or the next fresh accepted owner start. Missing values mean unknown. Never invent an invocation to check. Even after a positive check, use the fresh start flags and actual destination grants for any action. Do not cache the flags across requests or infer them from a directory revision.
 
-Each linked account has two independent switches. Both start off, including after upgrade or a new account generation. A Write grant alone does not authorize a bot to carry instructions between chats or run later. The ordinary answer still goes through the original finish in the requesting chat.
+Each account generation starts with all three switches off. Upgrades preserve existing choices and leave the new image switch off. A Write grant alone does not authorize a bot to carry instructions between chats or run later. The ordinary answer still goes through the original finish in the requesting chat.
 
 | Explicit owner request | Cross-chat requests | Scheduled messages | Destination grant |
 | --- | --- | --- | --- |
@@ -152,3 +152,13 @@ From 0.0.295, use the shared responder tool `owner_chat_request` only when disco
 MCP checks the current owner, source, executor and destination. A schedule requires a confirmed original finish. Turning off scheduling cancels pending texts. Turning off cross-chat requests cancels only pending texts to other chats. Switching back on never restores them. At delivery MCP rechecks account generation, source, switches and destination permissions. A message more than two minutes overdue expires. A claimed dispatch is never replayed. Pending text and quote are removed at claim or cancellation. Job metadata is eligible for cleanup seven days after the later of creation and due time.
 
 These controls govern owner requests on direct and enrolled phones. They grant no member, cross-account, media, recurring automation or Home Assistant access. Existing independently authorized automations keep their own policies. Never use a separate automation or standing tool to bypass an owner switch.
+
+## Paired SELF image and failure replies
+
+From 0.0.297 an administrator can enable **Image replies in self-chat** under [Owner requests](#owner-request-permissions) for a specific paired phone. This allows one requested generated PNG on the original owner request in that phone’s own chat. It leaves QR pairing, scheduling and all other chats unchanged. The route needs existing standing Write, an enrolled phone with `include_enrolled` and its current constrained SELF PNG worker grant. The switch alone cannot supply missing permissions.
+
+1. Discover the actual paired tools. On a fresh, authenticated owner text request use the existing `paired_phone__invocation_start` with its exact event reference. Check the owner, account generation and destination. The returned `chat_alias` identifies the source only and grants no access.
+2. Require `state=preparing`, `owner_reply_scope=self` and `self_png_reply=true` for an image. If any capability is missing, do not generate or send an image. Enabling the switch later requires a fresh request. MCP rechecks current authorization before sending.
+3. Use one synchronous `paired_phone__invocation_finish` with the same `account_ref`, `generation_stamp`, `chat_jid`, `message_id`, `executor_token`, `epoch`, `checkpoint_revision`, updated `checkpoint` and `release_lease=true`. Provide `text` beginning with 🤖 as the caption and `image_png_base64` as private Base64 PNG data up to 917,504 characters (688,128 bytes decoded). Keep the complete encoded request within 1 MiB. No paths, URLs, queued sends or alternate recipients. Keep image data out of checkpoints and logs.
+4. If preparation fails before dispatch, a paired owner can receive a short 🤖 text explanation via the same finish with `failed=true` and no image. This requests ❌ instead of ✅. For failed preparation without a reply use the existing `cancel=true` alone without text. A deliberate user stop requires silence and no additional finish.
+5. Check the delivery receipt separately from reaction status. Never issue a standalone reaction or retry an uncertain finish. Do not reopen a completed request or promise a follow-up.

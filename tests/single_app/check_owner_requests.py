@@ -58,7 +58,7 @@ class Requests(unittest.TestCase):
 
     def test_defaults_and_independence(self):
         self.setup_account()
-        self.assertEqual(settings(self.db,self.ref,'gen'),dict(cross_chat=False,schedule=False))
+        self.assertEqual(settings(self.db,self.ref,'gen'),dict(cross_chat=False,schedule=False,self_image=False))
         self.assertEqual(self.resolve()['error_code'],'OWNER_REQUEST_DISABLED')
         self.archive.assert_not_called()
         self.assertEqual(self.schedule()['error_code'],'OWNER_REQUEST_DISABLED')
@@ -96,6 +96,9 @@ class Requests(unittest.TestCase):
         alias = self.resolve()['alias']
         self.switch('schedule')
         self.assertEqual(self.schedule(alias=alias)['state'],'scheduled')
+        self.switch('self_image')
+        self.switch('self_image',False)
+        self.assertEqual(self.db.execute('SELECT state FROM owner_request_jobs').fetchone(),('scheduled',))
         self.switch('cross_chat',False)
         self.switch('cross_chat')
         self.due()

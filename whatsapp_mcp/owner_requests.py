@@ -14,7 +14,7 @@ from chat_payloads import MAX_TEXT_LENGTH
 from tool_failures import failure, outcome
 
 NAME = 'owner_chat_request'
-SWITCHES = ('cross_chat', 'schedule')
+SWITCHES = ('cross_chat', 'schedule', 'self_image')
 POLL_SECONDS = 2
 DELIVERY_GRACE_SECONDS = 120
 HISTORY_SECONDS = 7 * 24 * 3600
@@ -26,6 +26,8 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_permissions (
         generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE,
         cross_chat INTEGER NOT NULL DEFAULT 0, schedule INTEGER NOT NULL DEFAULT 0)""")
+    if 'self_image' not in {row[1] for row in db.execute('PRAGMA table_info(owner_request_permissions)')}:
+        db.execute('ALTER TABLE owner_request_permissions ADD COLUMN self_image INTEGER NOT NULL DEFAULT 0')
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_jobs (
         id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
         origin TEXT NOT NULL, parent TEXT NOT NULL, destination TEXT NOT NULL, alias TEXT NOT NULL,
@@ -37,8 +39,8 @@ def install(db):
 def settings(db, ref, generation):
     if not account_is_current(db, ref, generation):
         raise ValueError('Account has changed')
-    row = db.execute('SELECT cross_chat,schedule FROM owner_request_permissions WHERE generation=?',
-                     (generation,)).fetchone() or (0, 0)
+    row = db.execute('SELECT cross_chat,schedule,self_image FROM owner_request_permissions WHERE generation=?',
+                     (generation,)).fetchone() or (0, 0, 0)
     return dict(zip(SWITCHES, map(bool, row)))
 
 
@@ -51,9 +53,9 @@ def set_permission(accounts, ref, generation, key, enabled, *, expected):
         if current[key] != expected:
             raise ValueError('Account permission changed')
         current[key] = enabled
-        db.execute('INSERT OR REPLACE INTO owner_request_permissions VALUES(?,?,?)',
-                   (generation, current['cross_chat'], current['schedule']))
-        if not enabled:
+        db.execute('INSERT OR REPLACE INTO owner_request_permissions (generation,cross_chat,schedule,self_image) VALUES(?,?,?,?)',
+                   (generation, current['cross_chat'], current['schedule'], current['self_image']))
+        if not enabled and key in ('schedule','cross_chat'):
             db.execute("""UPDATE owner_request_jobs SET state='cancelled', body=NULL, quote=NULL
                 WHERE generation=? AND state='scheduled' AND (?='schedule' OR origin<>destination)""",
                        (generation,key))
@@ -65,7 +67,7 @@ def schema():
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
                 operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
-        'message_id, executor_token and epoch. Check owner_request_permissions (both default off). '
+        'message_id, executor_token and epoch. Check owner_request_permissions (all default off). '
         'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
         'Chat permissions → Owner requests. For a paired account use paired_phone__route_check with '
         'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '

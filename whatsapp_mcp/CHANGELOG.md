@@ -1,3 +1,8 @@
+## 0.0.297
+
+- Add a default-off **Image replies in self-chat** switch per account. An eligible paired owner can receive one requested PNG through the original finish.
+- Return the source alias and image eligibility at paired start. Allow a failure explanation with ❌ through the same finish.
+
 ## 0.0.296
 
 - Inspect the two current owner switches with an opt-in paired route check. Keep the original response by default and change settings only through the dashboard.

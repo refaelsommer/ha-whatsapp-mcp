@@ -13,10 +13,10 @@ def mark_thinking(provider, chat, source_id):
     return provider.reaction(chat, source_id, '🤔')
 
 
-def mark_reply_ready(provider, chat, source_id, *, related=(), before_send=True):
+def mark_reply_ready(provider, chat, source_id, *, related=(), before_send=True, emoji="✅"):
     """Space the final text dispatch after the ready reaction for the chat preview."""
     # One shared gap after all markers for the same outgoing message.
-    results = [provider.reaction(chat, mid, '✅') for mid in dict.fromkeys((*related, source_id))]
+    results = [provider.reaction(chat, mid, emoji) for mid in dict.fromkeys((*related, source_id))]
     if before_send and any(result in ('accepted', 'unconfirmed') for result in results):
         # An unconfirmed reaction can still reach WhatsApp. Do not retry it.
         wait_after_reaction()
@@ -73,6 +73,11 @@ class InvocationProvider:
 
     def typing(self, chat, on):
         self._call('typing', {'chat_jid': chat, 'on': on})
+
+    def send_png(self, chat, caption, image):
+        message = self._call('send_media', dict(recipient=chat,kind='image',mime_type='image/png',
+                                                path='',source_url='',data=image,caption=caption))
+        return self._receipt(chat,message)
 
     def send(self, chat, text, quote):
         args = {'recipient': chat, 'text': text}

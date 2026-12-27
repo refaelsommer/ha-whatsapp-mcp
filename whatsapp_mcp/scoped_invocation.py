@@ -315,7 +315,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     extra = [PARTICIPANT_TOOL, STATUS_TOOL]
     enrolled = ref in getattr(pairing, 'managed', {})
     native_audio = not enrolled and workers is not None and bool(profile.get("token"))
-    finish_tool = TOOLS[1]
+    import paired_finish
+    finish_tool = paired_finish.extend(deepcopy(TOOLS[1])) if enrolled else TOOLS[1]
     steer_tool = live_steer.schema(COMMON)
     if native_audio:
         extra.append(steer_tool)
@@ -603,11 +604,27 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     dict(account_ref=row.account, display_name=row.name, granted=row.role!='none',
                          role=row.role, chat_scope=row.chat_scope) for row in rows])
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
+        def image_guard(db):
+            return paired_finish.permitted(db,pairing,ref,generation,chat,profile,endpoint)
+
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
                 raise ValueError('Choose one final response or cancellation')
             if stopped_finish(args):
                 return invocation_cancelled()
+            if 'failed' in args or 'image_png_base64' in args:
+                if (not enrolled or paired_finish.current_binding.get() != (ref,generation)
+                        or 'text' not in args or args.get('queued')
+                        or ('image_png_base64' in args and 'failed' in args)):
+                    return failure('INVALID_ARGUMENT','Use one synchronous paired text finish with failed or image_png_base64.')
+                if 'image_png_base64' in args:
+                    with closing(approvals.accounts.connect()) as db:
+                        if not image_guard(db):
+                            return failure('SELF_IMAGE_UNAVAILABLE','A paired SELF image needs current generation approval and Write.')
+                    try:
+                        paired_finish.validate_image(args['image_png_base64'])
+                    except ValueError:
+                        return failure('INVALID_ARGUMENT','Expected inline PNG bytes encoded as Base64.')
             if len(args.get('text', '')) > MAX_TEXT_LENGTH:
                 if not native_audio or args.get('queued') or caller.get() != 'dot':
                     raise ValueError('Extended reply requires a synchronous Dot note')
@@ -641,6 +658,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if not exact_event:
             event, verify = source_verifier(chat, mid, owner_context=name==START,
                                             voice_args=args if name==FINISH else None)
+        if name == FINISH and 'image_png_base64' in args:
+            if event[0] not in ('new','edit'):
+                return failure('SELF_IMAGE_UNAVAILABLE','Use only an explicit fresh SELF text request.')
+            action = invocation_action_key(ref,generation,chat,mid,event[:2])
+            with closing(approvals.accounts.connect()) as db:
+                if not db.execute('SELECT 1 FROM invocation_delivery WHERE action=? AND self_png=1',
+                                  (action,)).fetchone():
+                    return failure('SELF_IMAGE_UNAVAILABLE','The original start did not authorize an image. Do not retry.')
+            verify_owner_request(endpoint,chat,mid)
         if name == START:
             token = args.get('executor_token')
             server_issued = token is None
@@ -649,7 +675,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     raise ValueError('Existing executor token required')
                 token = secrets.token_urlsafe(32)
             origin_alias = None
-            if 'resolve_chat_by_name' in endpoint.allowed_tools and profile.get('token'):
+            if (enrolled or 'resolve_chat_by_name' in endpoint.allowed_tools) and profile.get('token'):
                 origin_alias = alias_for_chat(profile['token'], ref, generation, chat)
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute('BEGIN IMMEDIATE')
@@ -664,9 +690,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             from account_inventory import stamp
             with closing(approvals.accounts.connect()) as db:
                 permissions = settings(db, ref, generation)
+                image_enabled = bool(enrolled and exact_event and event[0] in ('new','edit') and image_guard(db))
             try:
                 value = session.start(*target,event[:2],token,args['epoch'],args['language'],
-                                      rules['editable'],rules['quote_required'],verify,event_ref=args.get('event_ref'))
+                                      rules['editable'],rules['quote_required'],verify,event_ref=args.get('event_ref'),self_png=image_enabled)
             except ValueError:
                 with closing(approvals.accounts.connect()) as db:
                     if account_is_current(db,ref,generation) and user_stopped(db,invocation_action_key(ref,generation,chat,mid,event[:2])):
@@ -692,6 +719,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     record(chat,mid,args['event_ref'],value.get('source_text'))
                 elif history and event[0]=='reaction' and args.get('event_ref') and value.get('target_message'):
                     record(chat,mid,args['event_ref'],None,reaction=value['target_message'])
+                if enrolled:
+                    value['self_png_reply'] = image_enabled
                 if origin_alias:
                     value['chat_alias'] = origin_alias
                 if exact_event and event[0] == 'new' and not enrolled and caller.get() in ('dot', 'grok'):
@@ -701,7 +730,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         attach_steer(approvals.accounts, history, names, generation, rules['automation'], value, token=token)
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
-                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False),steer_guard=steer_guard)
+                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False),steer_guard=steer_guard,
+                                   failed=args.get('failed',False),image=args.get('image_png_base64'),image_guard=image_guard)
             if history and value.get('receipt') and event[0] in ('new','edit','reaction'):
                 try:
                     with closing(approvals.accounts.connect()) as db:

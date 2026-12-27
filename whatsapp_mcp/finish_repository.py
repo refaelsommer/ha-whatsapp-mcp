@@ -26,6 +26,8 @@ def install(db):
         db.execute('ALTER TABLE invocation_delivery ADD COLUMN language TEXT')
     if 'trigger_changed' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
         db.execute('ALTER TABLE invocation_delivery ADD COLUMN trigger_changed INTEGER NOT NULL DEFAULT 0')
+    if 'self_png' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
+        db.execute('ALTER TABLE invocation_delivery ADD COLUMN self_png INTEGER NOT NULL DEFAULT 0')
     if 'audio_binding' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
         db.execute('ALTER TABLE invocation_delivery ADD COLUMN audio_binding TEXT')
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_outbox (

@@ -103,10 +103,11 @@ def read(db, routes):
 def route_check_schema():
     from automation_schema import tool
     check = tool('paired_phone__route_check',
-        'Check the current paired SELF route locally. No WhatsApp request, lease or delivery.',
+        'Check the paired SELF route locally using automation_list({}).assignment_snapshot revision and paired entry. Optional include_owner_request_permissions=true returns current owner_request_permissions {cross_chat,schedule}, both default off. Read only, no WhatsApp request, lease or delivery. Change only in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. Use fresh accepted start for actual work.',
         dict(account_ref=dict(type='string',pattern='^person-[a-j]$'),
              generation_stamp=dict(type='string',pattern='^[0-9a-f]{64}$'),
              assignment_revision=dict(type='integer',minimum=0)))
+    check['inputSchema']['properties']['include_owner_request_permissions'] = dict(type='boolean', default=False)
     check['annotations'] = {'readOnlyHint':True}
     return check
 
@@ -188,6 +189,9 @@ def dispatch_paired(catalog, name, arguments):
                     or any(catalog.routes.get(catalog.name(ref,key))!=(endpoint,key) for key in required)):
                 raise ValueError('Paired phone route not registered')
             result = dict(arguments,scope='self_only',status='registered')
+            if result.pop('include_owner_request_permissions', False):
+                from owner_requests import settings
+                result['owner_request_permissions'] = settings(db, ref, generation)
             return dict(structuredContent=result,content=[dict(type='text',text=json.dumps(result))])
     if op in ('pair_owner_phone','manage_invocation_trigger','transcribe_message','get_invocation_audio','invocation_audio_progress'):
         # Only the stable dispatcher can reach this private invocation-bound

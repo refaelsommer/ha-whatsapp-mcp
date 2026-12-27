@@ -115,7 +115,16 @@ class Ownership(unittest.TestCase):
                             tools=sorted(ops),invocation_configured=True)
             db.execute('INSERT INTO assignment_accounts VALUES(?,?,?)',(ref,stamp(ref,gen),json.dumps(metadata)))
         self.assertEqual(self.result(self.dot,check,args),dict(args,scope='self_only',status='registered'))
-        for bot,request in [(self.grok,args),(self.dot,dict(args,assignment_revision=rev+1)),
+        from owner_requests import set_permission
+        inspect = dict(args,include_owner_request_permissions=True)
+        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=False))
+        set_permission(self.accounts,ref,gen,'schedule',True,expected=False)
+        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=True))
+        self.assertEqual(self.result(self.dot,check,dict(args,include_owner_request_permissions=False)),
+                         dict(args,scope='self_only',status='registered'))
+        for bot,request in [(self.grok,inspect),(self.dot,dict(inspect,assignment_revision=rev+1)),
+                            (self.dot,dict(inspect,include_owner_request_permissions=1)),
+                            (self.dot,dict(inspect,generation_stamp='b'*64)),(self.grok,args),(self.dot,dict(args,assignment_revision=rev+1)),
                             (self.dot,dict(args,generation_stamp='a'*64)),(self.dot,dict(args,extra=True))]:
             with self.assertRaises(ValueError):
                 bot.call_tool(check,request)

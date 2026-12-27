@@ -1,6 +1,6 @@
 # Install WhatsApp MCP and connect a responder
 
-**0.0.295 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
+**0.0.296 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. Both switches default off. Only the dashboard can change them. To inspect a paired phone, use the current assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. For work, check the fresh start’s `owner_request_permissions` and use only `owner_chat_request`. Scheduling to another chat needs both switches and Write.
 
 **0.0.294 · [Standing text sends](agent-discovery.md#check-permissions-through-the-live-api).** Verify the resolved chat and current Write scope on a supported route. No extra recipient entry is needed for text under standing Write. Preserve the separate limits on paired phones, invocations and legacy grants.
 

@@ -252,6 +252,12 @@ class PairingTests(TestCase):
         self.assertEqual(incoming['accounts'],[entry])
         args['assignment_revision'] = incoming['revision']
         self.assertEqual(grok.call_tool('paired_phone__route_check',args)['structuredContent']['status'],'registered')
+        from owner_requests import set_permission
+        for key in ('cross_chat','schedule'):
+            set_permission(self.accounts,self.target,self.accounts.generation(self.target),key,True,expected=False)
+        checked = grok.call_tool('paired_phone__route_check',dict(args,include_owner_request_permissions=True))
+        self.assertEqual(checked['structuredContent'],json.loads(checked['content'][0]['text']))
+        self.assertEqual(checked['structuredContent']['owner_request_permissions'],dict(cross_chat=True,schedule=True))
         with self.assertRaises(ValueError):
             catalog.call_tool('paired_phone__route_check',args)
         self.p.services.worker_sessions.health_by_account.return_value[self.target] = 'Signed out'
@@ -384,7 +390,15 @@ class PairingTests(TestCase):
                 self.assertTrue(denied['isError'])
                 self.assertNotIn('source_text',denied['structuredContent'])
                 role('write')
+            import owner_requests
+            gen = self.accounts.generation(self.target)
+            for key in owner_requests.SWITCHES:
+                with closing(self.accounts.connect()) as db:
+                    enabled = owner_requests.settings(db,self.target,gen)[key]
+                if not enabled:
+                    owner_requests.set_permission(self.accounts,self.target,gen,key,True,expected=False)
             start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
+            self.assertEqual(start['owner_request_permissions'],dict(cross_chat=True,schedule=True))
             self.assertEqual(start['state'],'preparing')
             self.assertEqual(start.get('trigger_kind'),kind)
             self.assertEqual(start['owner_name'], 'New phone')

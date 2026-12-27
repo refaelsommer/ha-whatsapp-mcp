@@ -146,6 +146,44 @@ class SharedPermissions(unittest.TestCase):
             with closing(accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM revoked_legacy_scopes').fetchone(), (1,))
 
+    def test_wide_write_directory_is_not_a_worker_manifest(self):
+        import json
+        import invocation_queue
+        from runtime_config import MAX_DYNAMIC_OWNER_CHATS
+        from automation_library import AutomationLibrary
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example','generation')
+            grants.initialize(accounts)
+            AutomationLibrary(accounts,[ref])
+            grants.set_account_role(accounts,ref,'generation','write')
+            profile = dict(token='fixture',invocation_source_events=True,invocation_routes={'1@g.us':{}},
+                policy=json.dumps({'grants':[dict(tool=tool,argument_scope='constrained',arguments={field:['1@g.us']})
+                    for tool,field in [('send_message','recipient'),('typing','chat_jid'),('message_context','chat_jid')]]}))
+            chats = [f'{100000000000000000+i}@g.us' for i in range(1000)]
+            def routes():
+                return grants.invocation_write_bindings(accounts,ref,profile)
+            with closing(accounts.connect()) as db, db:
+                invocation_queue.install(db)
+                db.executemany('INSERT INTO named_aliases VALUES(?,?,?,?)',
+                    [(ref,'generation',grants.alias_for_chat('fixture',ref,'generation',jid),jid) for jid in chats])
+            self.assertEqual(routes(),{})
+            with closing(accounts.connect()) as db, db:
+                for i,jid in enumerate(chats[:MAX_DYNAMIC_OWNER_CHATS+2]):
+                    db.execute("INSERT INTO dashboard_action_sources VALUES('key',?,?,?,?,?,?,?)",
+                        (str(i),ref,'generation',jid,'m','new','now'))
+                    db.execute("INSERT INTO dashboard_action_history(key,action,state,stamp) VALUES('key',?,'complete','now')",(str(i),))
+                for index,gen,ttl in [(-1,'generation',300),(-2,'old',300),(-3,'generation',-1)]:
+                    db.execute("""INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
+                        VALUES('key',?,?,?,?,?,unixepoch()+?)""",(ref,gen,chats[index],str(index),'event',ttl))
+            selected = routes()
+            self.assertEqual(len(selected),MAX_DYNAMIC_OWNER_CHATS)
+            self.assertEqual(next(iter(selected)),chats[-1])
+            self.assertFalse(set(chats[-3:-1]+chats[:3]) & selected.keys())
+            self.assertIn(chats[MAX_DYNAMIC_OWNER_CHATS+1],selected)
+            grants.set_account_role(accounts,ref,'generation','read')
+            self.assertEqual(routes(),{})
+
     def test_bootstrap_compound_route_from_exact_write_approval(self):
         import json
         from invoked_approval import InvokedApprovals

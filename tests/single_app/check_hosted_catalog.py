@@ -1440,7 +1440,7 @@ class HostedCatalog(unittest.TestCase):
                 method = body['method']
                 is_first = self.headers['Authorization'] in ('Bearer ' + ref*8, 'Bearer ' + '1'*48)
                 if is_first:
-                    signed.append(bool(self.headers.get('X-HA-Standing-Text')))
+                    signed.append(tuple(k for k in ('Text','Media') if self.headers.get('X-HA-Standing-'+k)))
                     with closing(accounts.connect()) as db, db:
                         db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
                         try:
@@ -1469,7 +1469,9 @@ class HostedCatalog(unittest.TestCase):
             try:
                 with patch.object(NativeScopedClient, 'request', ScopedClient.request), patch.object(
                         NativeScopedClient, 'connection', lambda _: HTTPConnection(*server.server_address, timeout=4)):
-                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE), ('send_message', {'text': 'שלום'})]:
+                    pdf = dict(kind='document',file_name='fixture.pdf',mime_type='application/pdf',data='QUJD'*(210528//3))
+                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE), ('send_message', {'text': 'שלום'}),
+                                       ('send_media',pdf), ('send_media',IMAGE)]:
                         with self.subTest(operation=op):
                             seen.clear()
                             signed.clear()
@@ -1490,7 +1492,8 @@ class HostedCatalog(unittest.TestCase):
                             self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
                             self.assertEqual(seen, [('initialize', 'database is locked'),
                                 ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])
-                            self.assertEqual(signed, [False, False, op == 'send_message'])
+                            expected = {'send_message': ('Text',), 'send_media': ('Media',)}.get(op, ())
+                            self.assertEqual(signed, [(), (), expected])
                             next_call = self.runtime.call_tool('person_a__write_approved_chat', args)
                             self.assertEqual(next_call['structuredContent']['error_code'], 'TEXT_NOT_GRANTED' if op == 'send_message' else 'WRITE_NOT_GRANTED')
                             self.assertEqual(len(seen), 3)

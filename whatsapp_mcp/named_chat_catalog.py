@@ -19,7 +19,7 @@ USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user or cancell
 DOCUMENT_SEND = (
     ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
     'with the verified alias and current standing Write. Staging excludes delegated, member and invocation-only access. Respect operation revocations. No Drive grant, URL or separate recipient enrollment. '
-    'Inline request and player limits are not file limits. Sends one original document. '
+    'Current chat or account-wide Write applies to inline media even in new groups. Sends one original document. '
     'Prefer inline arguments kind=document, data (Base64), file_name, mime_type when the full JSON-RPC fits 1 MiB. Otherwise use kind=document and stage. Choose before sending, never retry on denial or uncertainty. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '
     'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '

@@ -1,3 +1,7 @@
+## 0.0.298
+
+- Fix inline PDF and media sends to newly authorized groups and private chats. The worker checks the current single-use authorization for that exact file and destination. Existing permissions and staged uploads are unchanged.
+
 ## 0.0.297
 
 - Add a default-off **Image replies** switch per account. An owner in any chat with current Write can receive one requested PNG through the original finish.

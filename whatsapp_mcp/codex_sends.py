@@ -1,4 +1,5 @@
 """A separate credential exposes only operator-bound plain-text destinations."""
+import hashlib
 import hmac
 import re
 import secrets
@@ -15,16 +16,25 @@ class WorkerTextClient(NativeScopedClient):
 
     def _call_headers(self, params):
         # Private transport only. The caller cannot supply headers via tool arguments.
-        if not self.standing_text_key or params.get('name') != 'send_message':
+        operation = params.get('name')
+        if not self.standing_text_key or operation not in ('send_message', 'send_media'):
             return {}
         fields = params['arguments']
         stamp, nonce = str(int(time.time())), secrets.token_hex(16)
-        parts = ('send_message', self.ref, stamp, nonce, fields['recipient'],
-                 fields.get('reply_to', ''), fields['text'])
+        parts = (operation, self.ref, stamp, nonce, fields['recipient'])
+        if operation == 'send_message':
+            header = 'X-HA-Standing-Text'
+            parts += (fields.get('reply_to', ''), fields['text'])
+        else:
+            if not fields.get('data') or fields.get('path') or fields.get('source_url') or 'stage' in fields:
+                raise ValueError('Standing inline media requires data alone as its source')
+            header = 'X-HA-Standing-Media'
+            parts += (fields['kind'], fields.get('mime_type', ''), fields.get('file_name', ''),
+                      fields.get('caption', ''), hashlib.sha256(fields['data'].encode('ascii')).hexdigest())
         if any('\0' in value for value in parts[:-1]):
-            raise ValueError('Invalid standing text destination or quote')
+            raise ValueError('Invalid standing write destination or metadata')
         mac = hmac.digest(bytes.fromhex(self.standing_text_key), '\0'.join(parts).encode(), 'sha256')
-        return {'X-HA-Standing-Text': f'{stamp}.{nonce}.{mac.hex()}'}
+        return {header: f'{stamp}.{nonce}.{mac.hex()}'}
 
 
 

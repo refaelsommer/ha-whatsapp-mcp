@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.298 · [Inline files in new groups](docs/message-fidelity.md#inline-files-in-new-groups).** For a fresh authorized send, use `write_approved_chat` with the exact alias, current Write and permitted `send_media`. No separate recipient enrollment is needed. Check the receipt and stop on denial or uncertainty.
+
 **0.0.297 · [Owner requests](docs/owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](docs/owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
 **0.0.294 · [Standing text sends](docs/agent-discovery.md#check-permissions-through-the-live-api).** Chat or account-wide Write covers the verified text destination without separate worker enrollment. Preserve quote and signature rules. Check the receipt and never switch tools to retry.

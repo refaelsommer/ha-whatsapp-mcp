@@ -4,6 +4,14 @@
 
 ## Send any file through 2 GB
 
+### Inline files in new groups
+
+From 0.0.298, a direct inline PDF or other supported media payload can reach a new group or private chat under current chat or account-wide Write. Resolve the exact destination on the sending account. Use the same approved-chat tool and fields below. Text-only permission does not allow a file. All operation revocations, caption rules, owner image settings and request limits still apply. No extra action in the dashboard is required for an already authorized destination.
+
+The registry checks access immediately before handoff and passes the worker a single-use authorization bound to the account, recipient, kind, MIME type, filename, caption and encoded content. It expires after 30 seconds. The worker keeps its existing startup list. Paths, source URLs and staged transfers cannot use this authorization.
+
+A legacy recipient-list refusal on an earlier build can mean the worker only checked the startup list. Check the installed version and current grant before diagnosing. Do not retry an earlier send, change tools, or switch accounts to work around a refusal. Verify the exact receipt before claiming delivery. Reconcile an uncertain response with the original chat.
+
 ### Direct chat authorization from 0.0.280
 
 Resolve the exact account and chat, confirm the user authorized this file and destination, and check the live tool contract. The direct `write_approved_chat` route checks current standing Write and `send_media` at each stage. This replaces older instructions to enroll a separate Drive recipient for direct files. An account-wide Write or a chat-specific Write can qualify. Explicit recipient blocks, including revoked staging, still apply. Read, text-only and invocation-only grants cannot authorize staging. Never borrow another account, member or delegated route.

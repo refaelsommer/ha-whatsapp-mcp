@@ -1,3 +1,7 @@
+## 0.0.294
+
+- Authorize text at handoff for the exact destination under current chat or account-wide Write, including chats outside the bounded invocation list. Remove the misleading worker enrollment warning.
+
 ## 0.0.293
 
 - Keep the owner worker policy bounded as account-wide chat directories grow. Prioritize queued requests and isolate configuration failures to the affected worker.

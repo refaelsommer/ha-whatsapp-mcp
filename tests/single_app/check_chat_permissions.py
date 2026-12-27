@@ -254,6 +254,59 @@ class SharedPermissions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 paired(STATUS,alias=alias)
 
+    def test_standing_text_worker_handoff(self):
+        from codex_sends import WorkerTextClient
+        key = bytes(range(32)).hex()
+        client = WorkerTextClient('person-a', 'fixture')
+        client.standing_text_key = key
+        payload = dict(recipient='123456789@s.whatsapp.net', text='שלום', reply_to='quote')
+        with patch('codex_sends.time.time', return_value=1700000000), patch('codex_sends.secrets.token_hex', return_value='a'*32):
+            header = client._call_headers(dict(name='send_message', arguments=payload))
+            self.assertEqual(header['X-HA-Standing-Text'].split('.')[-1],
+                             'c4e046d5be32166c733618e87b25b895524cc1431759673714b121d906e7c394')
+            self.assertFalse(client._call_headers(dict(name='send_poll', arguments=payload)))
+            self.assertFalse(WorkerTextClient('person-a','fixture')._call_headers(dict(name='send_message', arguments=payload)))
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            accounts = Accounts(root)
+            grants.initialize(accounts)
+            for index in range(4):
+                generation = f'gen{index}'
+                ref = accounts.add(f'Example {index}', generation)
+                native = AccountEndpoint(ref, {RESOLVE, STATUS, 'send_message','list_messages'}, lambda:[], Mock())
+                worker = SimpleNamespace(token='fixture', process=SimpleNamespace(poll=lambda:None), standing_text_key=key)
+                workers = SimpleNamespace(account_locks={ref:RLock()},running={ref:worker})
+                profile = dict(token='fixture', send_recipients=[], policy='{"grants":[]}')
+                call = bind(native,profile,SimpleNamespace(root=root,accounts=accounts),workers).call_tool
+                with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["1@g.us"]')):
+                    alias = call(RESOLVE,dict(name='Group'))['structuredContent']['alias']
+                request = dict(alias=alias,operations=['write'])
+                if index % 2:
+                    call('request_chat_permissions',request)
+                    with closing(accounts.connect()) as db:
+                        row = db.execute("SELECT id FROM shared_chat_permissions WHERE account=? AND operation='write'",(ref,)).fetchone()
+                    grants.decide(accounts,row[0],'approve')
+                else:
+                    grants.set_account_role(accounts,ref,generation,'write')
+                self.assertEqual(call('request_chat_permissions',request)['structuredContent'],
+                                 dict(alias=alias, operations={'write':'approved'}))
+                fields = dict(text='🤖 test', reply_to='quote')
+                with patch.object(WorkerTextClient,'request',autospec=True) as send:
+                    call('send_approved_chat_text',dict(alias=alias,**fields))
+                    call('write_approved_chat',dict(alias=alias,operation='send_message',arguments=fields))
+                    call('send_message',dict(recipient='1@g.us',**fields))
+                    self.assertEqual(send.call_count,3)
+                    for client,method,params in (c.args for c in send.call_args_list):
+                        self.assertEqual((client.ref,client.standing_text_key,method),(ref,key,'tools/call'))
+                        self.assertEqual(params,dict(name='send_message',arguments=dict(recipient='1@g.us',**fields)))
+                    if index % 2:
+                        grants.decide(accounts,row[0],'revoke')
+                    else:
+                        grants.set_account_role(accounts,ref,generation,'read')
+                    with self.assertRaises(ValueError):
+                        call('send_approved_chat_text',dict(alias=alias,**fields))
+                    self.assertEqual(send.call_count,3)
+
     def test_shared_grant_lifecycle(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

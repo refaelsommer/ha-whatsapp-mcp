@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.294 · [Standing text sends](agent-discovery.md#check-permissions-through-the-live-api).** Chat or account-wide Write covers the verified text destination without separate worker enrollment. Preserve quote and signature rules. Check the receipt and never switch tools to retry.
+
 **0.0.293 · [Owner chat activation](invocation-triggers.md#owner-identity-and-first-chat-queue).** An account-wide Write grant supports on-demand activation. For a queued start, wait for MCP to wake the request. Never replay or request a duplicate grant.
 
 **0.0.292 · [Action history](multi-account.md#action-history-messages).** Filter by WhatsApp account and search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.
@@ -1362,7 +1364,7 @@ Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active
 
 The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
 
-A resolved chat can request Write before its worker recipient is configured. Review the returned operations state for the dashboard decision. If worker_recipient_status is NOT_CONFIGURED, the request can still appear in Pending. Actual delivery requires the account’s worker recipient scope as well as dashboard approval.
+Check operations.write on the resolved alias. Pending requests need approval. With standing Write, send through one supported route and verify the receipt. Older workers could report NOT_CONFIGURED even on approved chats. On 0.0.294 report any such mismatch without replay or a new grant.
 
 At app startup, HA provisions a quoted compound reply route for an exact current-generation Write-approved named chat when its account already watches the chat, grants scoped message context, and has one designated responder. From 0.0.114 HA checks for changed Write bindings every five seconds and reloads the affected account worker and responder route. Allow the worker to reconnect. Revoking Write blocks the derived send and preflight on the running server. Use a fresh event reference after activation.
 

@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+**0.0.294 · [Standing text sends](agent-discovery.md#check-permissions-through-the-live-api).** Verify the resolved chat and current Write scope on a supported route. No extra recipient entry is needed for text under standing Write. Preserve the separate limits on paired phones, invocations and legacy grants.
+
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.
 
 **Original files on 0.0.280.** Verify the live account-qualified tool contract and [direct file permissions](message-fidelity.md#send-any-file-through-2-gb). Confirm a private streaming client and [safe resume support](message-fidelity.md#resume-a-large-download) before relying on long transfers across execution steps. Tool availability can differ between hosted responders.

@@ -1,5 +1,8 @@
 """A separate credential exposes only operator-bound plain-text destinations."""
+import hmac
 import re
+import secrets
+import time
 
 from chat_payloads import MAX_TEXT_LENGTH
 from accounts import SLOTS
@@ -8,6 +11,21 @@ from scoped_client import NativeScopedClient
 
 class WorkerTextClient(NativeScopedClient):
     path = '/mcp'
+    standing_text_key = ''
+
+    def _call_headers(self, params):
+        # Private transport only. The caller cannot supply headers via tool arguments.
+        if not self.standing_text_key or params.get('name') != 'send_message':
+            return {}
+        fields = params['arguments']
+        stamp, nonce = str(int(time.time())), secrets.token_hex(16)
+        parts = ('send_message', self.ref, stamp, nonce, fields['recipient'],
+                 fields.get('reply_to', ''), fields['text'])
+        if any('\0' in value for value in parts[:-1]):
+            raise ValueError('Invalid standing text destination or quote')
+        mac = hmac.digest(bytes.fromhex(self.standing_text_key), '\0'.join(parts).encode(), 'sha256')
+        return {'X-HA-Standing-Text': f'{stamp}.{nonce}.{mac.hex()}'}
+
 
 
 class CodexSends:

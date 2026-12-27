@@ -112,9 +112,14 @@ class ScopedClient:
     def connection(self):
         return http.client.HTTPSConnection(self.host, self.port, context=self.context, timeout=REQUEST_TIMEOUT_SECONDS)
 
+    def _call_headers(self, params):
+        return {}
+
     def _exchange(self, method, body, session=None):
         headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type':'application/json',
                    'Accept':'application/json, text/event-stream','MCP-Protocol-Version':PROTOCOL_VERSION}
+        if method == 'POST' and body and body.get('method') == 'tools/call':
+            headers.update(self._call_headers(body['params']))
         if session:
             headers['Mcp-Session-Id'] = session
         conn = self.connection()

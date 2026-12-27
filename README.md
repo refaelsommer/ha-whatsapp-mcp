@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.294 · [Standing text sends](docs/agent-discovery.md#check-permissions-through-the-live-api).** Chat or account-wide Write covers the verified text destination without separate worker enrollment. Preserve quote and signature rules. Check the receipt and never switch tools to retry.
+
 **0.0.293 · [Owner chat activation](docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** An account-wide Write grant supports on-demand activation. For a queued start, wait for MCP to wake the request. Never replay or request a duplicate grant.
 
 **0.0.292 · [Action history](docs/multi-account.md#action-history-messages).** Filter by WhatsApp account and search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.

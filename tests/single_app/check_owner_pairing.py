@@ -257,7 +257,7 @@ class PairingTests(TestCase):
             set_permission(self.accounts,self.target,self.accounts.generation(self.target),key,True,expected=False)
         checked = grok.call_tool('paired_phone__route_check',dict(args,include_owner_request_permissions=True))
         self.assertEqual(checked['structuredContent'],json.loads(checked['content'][0]['text']))
-        self.assertEqual(checked['structuredContent']['owner_request_permissions'],dict(cross_chat=True,schedule=True))
+        self.assertEqual(checked['structuredContent']['owner_request_permissions'],dict(cross_chat=True,schedule=True,image_reply=False))
         with self.assertRaises(ValueError):
             catalog.call_tool('paired_phone__route_check',args)
         self.p.services.worker_sessions.health_by_account.return_value[self.target] = 'Signed out'
@@ -283,7 +283,19 @@ class PairingTests(TestCase):
     def test_enrolled_write_group(self):
         self.exercise_owner_reply('100000000001@g.us')
 
-    def exercise_owner_reply(self,chat):
+    def test_paired_image(self):
+        self.exercise_owner_reply(self.phone,special='image')
+
+    def test_paired_image_group(self):
+        self.exercise_owner_reply('100000000001@g.us',special='image')
+
+    def test_paired_image_private(self):
+        self.exercise_owner_reply('100000003@s.whatsapp.net',special='image')
+
+    def test_paired_failed_reply(self):
+        self.exercise_owner_reply(self.phone,special='failed')
+
+    def exercise_owner_reply(self,chat,special=None):
         import chat_permissions
         chat_permissions.initialize(self.accounts)
         import sqlite3
@@ -292,12 +304,14 @@ class PairingTests(TestCase):
         from named_archive import query
         from worker_signals import InvocationSourceSocket
 
-        self.automatic()
+        self.automatic(enrolled=bool(special))
         self.request('begin')
         self.assertEqual(self.request('status')['state'],'linked')
         catalog = self.activate()
         generation = self.accounts.generation(self.target)
         binding = dict(account_ref=self.target,generation_stamp=stamp(self.target,generation))
+        if special:
+            chat_permissions.set_account_role(self.accounts,self.target,generation,'write')
         if chat != self.phone:
             from scoped_endpoint import configured_catalog
             from run import replace_routes
@@ -333,7 +347,7 @@ class PairingTests(TestCase):
                     if kind=='reaction' and chat==self.phone:
                         row['media_type']='audio'
                 return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
-            if params['name']=='send_message':
+            if params['name'] in ('send_message','send_media'):
                 sent.append(args)
                 return dict(structuredContent=dict(id='reply',chat_jid=chat,from_me=True))
             if params['name']=='check_text_send':
@@ -349,6 +363,8 @@ class PairingTests(TestCase):
             if chat != self.phone and kind != 'reaction':
                 text = ('Botfather transcribe the Hebrew recording' if kind=='edit'
                         else 'Botfather תמלל את ההקלטה באנגלית')
+            if special:
+                text = 'Botfather draw a turtle'
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0,?)',
@@ -393,12 +409,14 @@ class PairingTests(TestCase):
             import owner_requests
             gen = self.accounts.generation(self.target)
             for key in owner_requests.SWITCHES:
+                if key=='image_reply' and special!='image':
+                    continue
                 with closing(self.accounts.connect()) as db:
                     enabled = owner_requests.settings(db,self.target,gen)[key]
                 if not enabled:
                     owner_requests.set_permission(self.accounts,self.target,gen,key,True,expected=False)
             start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
-            self.assertEqual(start['owner_request_permissions'],dict(cross_chat=True,schedule=True))
+            self.assertEqual(start['owner_request_permissions'],dict(cross_chat=True,schedule=True,image_reply=special=='image'))
             self.assertEqual(start['state'],'preparing')
             self.assertEqual(start.get('trigger_kind'),kind)
             self.assertEqual(start['owner_name'], 'New phone')
@@ -416,6 +434,44 @@ class PairingTests(TestCase):
             self.assertEqual(start['reply_to']['text'],'Original question')
             self.assertFalse({'owner_context','source_group_name'} & start.keys())
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+            self.assertRegex(start['chat_alias'],r'^CHAT_[0-9a-f]{32}$')
+            self.assertEqual(start['image_reply_allowed'],special=='image')
+            if special:
+                op = 'paired_phone__invocation_finish'
+                payload = dict(binding,**fields,text='🤖 Example',release_lease=True)
+                png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+X3/Z7wAAAABJRU5ErkJggg=='
+                def finish(**options):
+                    return catalog.call_tool(op,dict(payload,**options))
+                self.assertTrue(finish(queued=True,failed=True)['isError'])
+                self.assertTrue(finish(image_png_base64=png,failed=True)['isError'])
+                self.assertTrue(finish(image_png_base64='YWJj')['isError'])
+                if special=='image':
+                    owner_requests.set_permission(self.accounts,self.target,gen,'image_reply',False,expected=True)
+                    self.assertTrue(finish(image_png_base64=png)['isError'])
+                    owner_requests.set_permission(self.accounts,self.target,gen,'image_reply',True,expected=False)
+                    chat_permissions.set_account_role(self.accounts,self.target,generation,'read')
+                    self.assertTrue(finish(image_png_base64=png)['isError'])
+                    chat_permissions.set_account_role(self.accounts,self.target,generation,'write')
+                    self.assertEqual(sent,[])
+                    result = finish(image_png_base64=png)['structuredContent']
+                    self.assertEqual(sent[0]['data'],png)
+                    self.assertEqual(sent[0]['mime_type'],'image/png')
+                    self.assertEqual(sent[0]['caption'],payload['text'])
+                    self.assertIn('✅',result['reactions'])
+                else:
+                    self.assertTrue(finish(image_png_base64=png)['isError'])
+                    owner_requests.set_permission(self.accounts,self.target,gen,'image_reply',True,expected=False)
+                    self.assertTrue(finish(image_png_base64=png)['isError'])
+                    result = finish(failed=True)['structuredContent']
+                    self.assertEqual(sent[0]['text'],payload['text'])
+                    self.assertIn('❌',result['reactions'])
+                    self.assertNotIn('✅',result['reactions'])
+                self.assertEqual(len(sent),1)
+                self.assertEqual(sent[0]['recipient'],chat)
+                self.assertEqual(result['receipt'],'reply')
+                self.assertTrue(result['lease_released'])
+                return
+
             args = dict(binding,operation='add',kind='name',value='רובי',
                         **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
             voice = 'paired_phone__transcribe_message'

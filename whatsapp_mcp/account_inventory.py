@@ -103,7 +103,7 @@ def read(db, routes):
 def route_check_schema():
     from automation_schema import tool
     check = tool('paired_phone__route_check',
-        'Check the paired SELF route locally using automation_list({}).assignment_snapshot revision and paired entry. Optional include_owner_request_permissions=true returns current owner_request_permissions {cross_chat,schedule}, both default off. Read only, no WhatsApp request, lease or delivery. Change only in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. Use fresh accepted start for actual work.',
+        'Check the paired SELF route locally using automation_list({}).assignment_snapshot revision and paired entry. Optional include_owner_request_permissions=true returns current owner_request_permissions {cross_chat,schedule,image_reply}, all default off. Read only, no WhatsApp request, lease or delivery. Change only in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. Use fresh accepted start for actual work.',
         dict(account_ref=dict(type='string',pattern='^person-[a-j]$'),
              generation_stamp=dict(type='string',pattern='^[0-9a-f]{64}$'),
              assignment_revision=dict(type='integer',minimum=0)))
@@ -127,6 +127,12 @@ def paired_tools(*, enrollment=False, triggers=False):
         templates.append(schema(COMMON, automatic=True))
     for template in templates:
         entry = deepcopy(template)
+        if entry['name']=='invocation_start':
+            entry['description'] += (' chat_alias identifies the chat only. For a requested generated PNG '
+                                     'use paired_phone__invocation_finish image_png_base64 only if image_reply_allowed=true.')
+        if entry['name']=='invocation_finish':
+            from image_finish import extend
+            extend(entry)
         entry['name'] = 'paired_phone__'+entry['name']
         purpose = ('For enrolled owner replies only. A fresh accepted event_ref start returns '
                    'owner_reply_scope self or approved_chat. Reply only to that exact chat. '
@@ -200,4 +206,11 @@ def dispatch_paired(catalog, name, arguments):
         if not endpoint or endpoint.ref!=ref:
             raise ValueError('Paired phone route not registered')
         return endpoint.call_tool(op,args)
+    if op == 'invocation_finish' and ('failed' in args or 'image_png_base64' in args):
+        from image_finish import current_binding
+        marker = current_binding.set((ref,generation))
+        try:
+            return catalog.call_tool(catalog.name(ref,op),args)
+        finally:
+            current_binding.reset(marker)
     return catalog.call_tool(catalog.name(ref,op),args)

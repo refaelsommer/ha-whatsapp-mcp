@@ -81,6 +81,20 @@ class ApprovedChatWrites:
             if operation == 'react':
                 approved_reactions.record((self.ref, self.generation, self.chat_alias(self.generation, jid)))
 
+    def finish_image(self, db, jid, caption, data):
+        """Called only inside the original invocation's serialized final dispatch."""
+        from invocation_provider import InvocationProvider
+        binding = (self.ref, self.generation, self.chat_alias(self.generation, jid))
+        if ('send_media' not in self.operations or not db.in_transaction
+                or not chat_permissions.standing_grant(db,binding,write=True)
+                or (self.caption_prefix and not caption.startswith(self.caption_prefix))):
+            raise ValueError('Current chat Write and required image caption prefix needed')
+        result = self._standing_worker_call(db, 'send_media', jid,
+            dict(kind='image',mime_type='image/png',caption=caption,data=data))
+        if result.get('isError'):
+            raise RuntimeError('Image delivery unconfirmed')
+        return InvocationProvider._receipt(jid,result.get('structuredContent') or {})
+
     def write_native(self, operation, binding, jid, fields):
         with self._authorized_dispatch(binding, operation) as db:
             if chat_permissions.standing_grant(db, binding, self.all_access, write=True):

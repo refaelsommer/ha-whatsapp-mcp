@@ -16,6 +16,7 @@ import (
 )
 
 const standingTextHeader = "X-HA-Standing-Text"
+const standingMediaHeader = "X-HA-Standing-Media"
 const standingTextLifetime = 30
 
 var usedTextProofs = struct {
@@ -37,11 +38,39 @@ func standingTextPolicy(base *policy, req *mcp.CallToolRequest, in SendMessageIn
 }
 
 func verifyStandingText(proof string, in SendMessageIn, now int64) bool {
+	return !strings.ContainsRune(in.ReplyTo, 0) && verifyStanding(proof, now, "send_message", in.Recipient, in.ReplyTo, in.Text)
+}
+
+// Inline data alone is eligible. Staging, URLs and paths have separate permissions.
+func standingMediaPolicy(base *policy, req *mcp.CallToolRequest, in SendMediaIn) (*policy, error) {
+	if req == nil || req.Extra == nil || len(req.Extra.Header.Values(standingMediaHeader)) == 0 {
+		return base, nil
+	}
+	values := req.Extra.Header.Values(standingMediaHeader)
+	if base.readOnly || len(values) != 1 || !verifyStandingMedia(values[0], in, time.Now().Unix()) {
+		return nil, errors.New("standing inline media authorization invalid or expired; stop and verify the account and chat Write permission")
+	}
+	return newPolicy(Options{AllowRecipients: []string{in.Recipient}, Logger: base.log})
+}
+
+func verifyStandingMedia(proof string, in SendMediaIn, now int64) bool {
+	if in.Data == "" || in.Path != "" || in.SourceURL != "" {
+		return false
+	}
+	for _, part := range []string{in.Kind, in.MIMEType, in.FileName, in.Caption} {
+		if strings.ContainsRune(part, 0) {
+			return false
+		}
+	}
+	digest := sha256.Sum256([]byte(in.Data))
+	return verifyStanding(proof, now, "send_media", in.Recipient, in.Kind, in.MIMEType, in.FileName, in.Caption, hex.EncodeToString(digest[:]))
+}
+
+func verifyStanding(proof string, now int64, operation, recipient string, fields ...string) bool {
 	parts := strings.Split(proof, ".")
 	account := os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT")
 	key, err := hex.DecodeString(os.Getenv("HA_STANDING_TEXT_KEY"))
-	if err != nil || len(key) != 32 || account == "" || len(parts) != 3 || !identityJID.MatchString(in.Recipient) ||
-		strings.ContainsRune(in.ReplyTo, 0) || len(parts[1]) != 32 {
+	if err != nil || len(key) != 32 || account == "" || len(parts) != 3 || !identityJID.MatchString(recipient) || len(parts[1]) != 32 {
 		return false
 	}
 	stamp, err := strconv.ParseInt(parts[0], 10, 64)
@@ -50,7 +79,7 @@ func verifyStandingText(proof string, in SendMessageIn, now int64) bool {
 	}
 	sig, err := hex.DecodeString(parts[2])
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(strings.Join([]string{"send_message", account, parts[0], parts[1], in.Recipient, in.ReplyTo, in.Text}, "\x00")))
+	mac.Write([]byte(strings.Join(append([]string{operation, account, parts[0], parts[1], recipient}, fields...), "\x00")))
 	if err != nil || !hmac.Equal(sig, mac.Sum(nil)) {
 		return false
 	}

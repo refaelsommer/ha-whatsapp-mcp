@@ -2,6 +2,12 @@
 
 **0.0.295 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
 
+## Owner request switch rollout
+
+On 2026-12-27, [PR 43](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/43) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52126342606) and 249 local checks. Synthetic requests covered active owner reservations, same-account reads, duplicate sends, revoked grants, cancellation, expiration and restart. The controls and confirmations passed Chromium and WebKit checks in English and Hebrew at 320, 390 and 1280 pixels. The merged app tree matched the tested build. The queue was idle before update. Supervisor reported 0.0.295 started with unchanged options. All four linked accounts were logged in with both controls off. No live grant changes, outgoing messages or scheduled jobs were used to test the release. Project instructions grew from 31,712 to 32,100 UTF-8 bytes (31.712 to 32.100 KB).
+
+Grok acknowledged the private handoff and the Dot publisher accepted it. Hosted adoption and live message delivery require separate confirmation.
+
 ## Standing text delivery
 
 0.0.294 keeps the bounded startup list for owner invocations. For a supported direct text send, the registry checks current chat or account-wide Write and any operation revocation before handoff. A per-worker, single-use proof binds the destination, account, text and optional quote. The worker checks it within 30 seconds and uses the existing recipient checks for just this call. The original startup policy remains unchanged. No extra chat enrollment, worker restart per contact or client-supplied proof. Paired-only accounts retain their published tools and invocation restrictions.

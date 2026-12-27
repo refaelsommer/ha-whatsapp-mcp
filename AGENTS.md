@@ -1,5 +1,7 @@
 # Project rules
 
+**0.0.293 · [Owner chat activation](docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** An account-wide Write grant supports on-demand activation. For a queued start, wait for MCP to wake the request. Never replay or request a duplicate grant.
+
 **0.0.292 · [Action history](docs/multi-account.md#action-history-messages).** Filter by WhatsApp account and search by the recorded bot. A later switch preserves earlier labels. Never infer the executor from a template name or the current assignment.
 
 **0.0.290 · [Action history messages](docs/multi-account.md#action-history-messages).** Open Action history on the responder dashboard to search verified requests and confirmed replies. Keep legacy rows metadata-only. Verify current chat access before and after reading the archive.

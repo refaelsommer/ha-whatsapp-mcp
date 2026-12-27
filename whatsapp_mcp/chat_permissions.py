@@ -199,6 +199,30 @@ def require_invocation_write(accounts, binding, chat):
             raise ValueError('Shared Write permission required')
 
 
+def _owner_route_candidates(db, ref, generation):
+    """Warm the oldest pending work first, then recent owner actions. Never expand a directory scan."""
+    from runtime_config import MAX_DYNAMIC_OWNER_CHATS
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    sources = []
+    if 'invocation_queue' in tables:
+        sources.append("""SELECT chat,0 AS priority,min(seq) AS rank FROM invocation_queue
+            WHERE account=:ref AND generation=:gen AND deadline>unixepoch() GROUP BY chat""")
+    if {'dashboard_action_sources','dashboard_action_history'} <= tables:
+        sources.append("""SELECT s.chat,1 AS priority,-max(h.id) AS rank
+            FROM dashboard_action_history h JOIN dashboard_action_sources s
+              ON s.key=h.key AND s.action=h.action
+            WHERE s.account=:ref AND s.generation=:gen GROUP BY s.chat""")
+    if not sources:
+        return []
+    # Joining by the nominated chat avoids expanding every unrelated registered alias.
+    return db.execute(f"""WITH work AS ({" UNION ALL ".join(sources)})
+        SELECT n.generation,n.alias,n.jid FROM work w JOIN named_aliases n ON n.jid=w.chat
+        WHERE n.account=:ref AND n.generation=:gen
+        GROUP BY n.jid,n.alias ORDER BY min(w.priority),min(CASE WHEN w.priority=0 THEN w.rank END),
+            min(w.rank),n.jid LIMIT :maximum""",
+        dict(ref=ref,gen=generation,maximum=MAX_DYNAMIC_OWNER_CHATS)).fetchall()
+
+
 def invocation_write_bindings(accounts, ref, profile):
     """Snapshot approved Write aliases eligible for the account's existing responder."""
     import hmac
@@ -224,9 +248,7 @@ def invocation_write_bindings(accounts, ref, profile):
               AND a.ref NOT IN (SELECT ref FROM deleting)""",(ref,)).fetchall()
         account = db.execute('SELECT request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
         if account and account_role(db, ref, account[0]) == 'write':
-            generation = account[0]
-            rows.extend(db.execute('SELECT generation,alias,jid FROM named_aliases WHERE account=? AND generation=?',
-                                   (ref,generation)))
+            rows.extend(_owner_route_candidates(db, ref, account[0]))
     bindings = {}
     for generation, alias, jid in rows:
         if jid not in profile.get('invocation_routes',{}):

@@ -1,3 +1,7 @@
+## 0.0.293
+
+- Keep the owner worker policy bounded as account-wide chat directories grow. Prioritize queued requests and isolate configuration failures to the affected worker.
+
 ## 0.0.292
 
 - Filter Action history by WhatsApp account alongside text search on both bot dashboards. Show the verified account name on each eligible card.

@@ -385,6 +385,18 @@ class RuntimeTests(TestCase):
                 self.assertEqual(catalog.endpoints[ref], 'Assistant')
                 self.assertEqual([c.args for c in stop.call_args_list], [(ref,)] * 3)
 
+    def test_bad_worker_policy_does_not_stop_healthy_peers(self):
+        from workers import Workers
+        with TemporaryDirectory() as directory:
+            accounts = SimpleNamespace(worker_inventory=lambda:[('person-a',False),('person-b',False)])
+            workers = Workers(accounts,directory)
+            peer = object()
+            with patch.object(workers,'_start',side_effect=[ValueError('private fixture'),peer]), self.assertLogs() as log:
+                workers.reconcile()
+            self.assertNotIn('private fixture',str(log.output))
+            self.assertEqual(workers.running,{'person-b':peer})
+            self.assertIn('person-a',workers.retry_at)
+
     def test_policy_refresh_rechecks_grants_after_a_write_releases_its_slot(self):
         from accounts import Accounts
         from workers import Workers

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import os
+import logging
 import secrets
 import shutil
 import sqlite3
@@ -289,6 +290,10 @@ class Workers:
         if now >= self.retry_at.get(ref, 0):
             try:
                 self.running[ref] = self._start(ref)
+            except ValueError:
+                # Reject invalid per-account configuration without taking down the listener or peers.
+                logging.error("Worker configuration rejected for %s. Check policy size and bindings.", ref)
+                self._backoff(ref, now)
             except OSError:
                 self._backoff(ref, now)
 

@@ -75,12 +75,24 @@ def segmented_links(entries):
 
 
 def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
+    return (popover_button(popup, label, 'remove' if revoke else 'open') +
+            _scope_dialog(tr, popup, label, account, text, action, fields, revoke))
+
+
+def scope_switch(tr, popup, label, description, account, text, action, fields, enabled):
+    uid = escape(popup, quote=True)
+    return (f'<div class="scope-switch"><div><strong id="{uid}-label">{escape(label)}</strong>'
+            f'<small id="{uid}-hint">{escape(description)}</small></div>'
+            f'<button type="button" role="switch" aria-checked="{str(enabled).lower()}" '
+            f'aria-labelledby="{uid}-label" aria-describedby="{uid}-hint" popovertarget="{uid}"></button>'
+            + _scope_dialog(tr, popup, label, account, text, action, fields, enabled) + '</div>')
+
+
+def _scope_dialog(tr, popup, label, account, text, action, fields, revoke):
     hidden = hidden_inputs(fields)
-    style = 'remove' if revoke else 'open'
     popup_id = escape(popup, quote=True)
-    return (popover_button(popup, label, style) +
-            f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
-            f'<h2 id="{popup_id}-title">{escape(label)}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
+    return (f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
+            f'<h2 id="{popup_id}-title">{escape(label)}</h2><p><bdi>{escape(account)}</bdi> · {escape(tr(text))}</p>'
             f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
             f'{dismiss_button(popup, tr("dashboard.cancel"))}'
             f'{submit_button(tr("dashboard.confirm_revocation" if revoke else "dashboard.confirm_approval"), "remove" if revoke else "")}'

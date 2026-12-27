@@ -132,7 +132,7 @@ class RuntimeTests(TestCase):
             for name in ('DASHBOARD_PORT', 'SHARED_MCP_PORT'):
                 stack.enter_context(patch.object(run, name, 0))
             stack.enter_context(patch.object(run, 'configured_catalog',
-                return_value=SimpleNamespace(endpoints={}, invocation_providers={})))
+                return_value=SimpleNamespace(accounts=services.accounts, endpoints={}, invocation_providers={})))
             stack.enter_context(patch('drive_admin.listen'))
             threads = stack.enter_context(patch('runtime_lifecycle.Thread', wraps=Thread))
             stack.enter_context(patch.object(services.workers, 'reconcile', side_effect=stop.set))

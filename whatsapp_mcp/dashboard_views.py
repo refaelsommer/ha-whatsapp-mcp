@@ -170,7 +170,7 @@ def list_navigation(route, params, nonce):
           if (form.method !== 'post') return;
           const action = new URL(form.action).pathname.split('/').pop();
           if (form.hasAttribute('data-restore-list-scroll') ||
-              ['account-chat-access','chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
+              ['account-chat-access','owner-request-permission','chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
             sessionStorage.setItem(scrollKey, JSON.stringify({{list:listIdentity(),y:window.scrollY}}));
         }});
 

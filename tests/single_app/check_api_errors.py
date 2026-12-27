@@ -98,6 +98,8 @@ class ToolErrors(unittest.TestCase):
                 'person-c', frozenset(t['name'] for t in enrolled), lambda: enrolled,
                 lambda *_: self.fail('unexpected worker dispatch'))
             catalog.library = library
+            from owner_requests import OwnerRequests
+            catalog.owner_requests = OwnerRequests(catalog, case.workers, profiles)
             library.post_policy = {'fixture': {}}
             catalog.paired_phones = {}
             catalog.paired_enrollment = catalog.trigger_edits = True
@@ -110,7 +112,7 @@ class ToolErrors(unittest.TestCase):
         self.assertTrue(set(case.schema) <= grok)
         for names in (dot, grok):
             self.assertTrue({'person_a__search_history','person_b__search_history','person_a__list_messages', 'person_b__list_active_chats',
-                             'paired_phone__invocation_finish', 'checkpoint_get',
+                             'owner_chat_request', 'paired_phone__invocation_finish', 'checkpoint_get',
                              'context_db_search', 'scheduled_post_update', 'person_c__invocation_start',
                              'person_a__drive_begin_with_progress', 'person_a__drive_sync_progress'} <= names)
         print(f'Grok {len(grok)}, Dot {len(dot)}, distinct names {len(dot | grok)}')

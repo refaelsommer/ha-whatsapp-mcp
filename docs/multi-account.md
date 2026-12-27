@@ -1,5 +1,7 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.295 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
+
 ## Standing text delivery
 
 0.0.294 keeps the bounded startup list for owner invocations. For a supported direct text send, the registry checks current chat or account-wide Write and any operation revocation before handoff. A per-worker, single-use proof binds the destination, account, text and optional quote. The worker checks it within 30 seconds and uses the existing recipient checks for just this call. The original startup policy remains unchanged. No extra chat enrollment, worker restart per contact or client-supplied proof. Paired-only accounts retain their published tools and invocation restrictions.

@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.295 · [Owner request permissions](../docs/owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
+
 **0.0.294 · [Standing text sends](../docs/agent-discovery.md#check-permissions-through-the-live-api).** Chat or account-wide Write covers the verified text destination without separate worker enrollment. Preserve quote and signature rules. Check the receipt and never switch tools to retry.
 
 **0.0.293 · [Owner chat activation](../docs/invocation-triggers.md#owner-identity-and-first-chat-queue).** An account-wide Write grant supports on-demand activation. For a queued start, wait for MCP to wake the request. Never replay or request a duplicate grant.

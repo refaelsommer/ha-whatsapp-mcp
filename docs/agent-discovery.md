@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.295 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
+
 **0.0.289 · [Edited owner requests](invocation-triggers.md#owner-identity-and-first-chat-queue).** On `state=superseded`, stop the old wake silently. Only the edit’s own authenticated wake can start it. Never retry or report a permission denial.
 
 **0.0.288 · [Owner identity and first-chat queue](invocation-triggers.md#owner-identity-and-first-chat-queue).** Use the current start’s `owner_name` for assistant attribution. On `state=queued` await a fresh MCP wake. Never retry or infer missing Write from a source verification failure.

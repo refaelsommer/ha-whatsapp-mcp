@@ -388,6 +388,8 @@ class HostedCatalog(unittest.TestCase):
     def start_fixture_reply(self, ref='person-a'):
         HostedCatalog.prepare_fixture_reply(self, ref)
         start = self.invoke(ref.replace('-', '_') + '__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+        self.assertEqual(start['owner_request_permissions'], dict(cross_chat=False, schedule=False))
+        self.assertEqual(len(start['generation_stamp']), 64)
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
         return fields
 

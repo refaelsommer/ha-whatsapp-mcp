@@ -162,7 +162,16 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .scope-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block-start:16px}
 .scope-actions > form {margin:0}
 .scope-actions > button.open {background:var(--surface)}
-.scope-actions .actions {flex-wrap:wrap}
+.scope-actions .actions,.scope-switch .actions {flex-wrap:wrap}
+.scope-switch {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-block-start:16px}
+.scope-switch + .scope-switch {padding-block-start:16px;border-block-start:1px solid var(--line)}
+.scope-switch small {display:block;font-size:.9rem;color:var(--muted);margin-block-start:3px}
+.scope-switch [role=switch] {display:grid;grid-template-columns:48px;padding:0;background:transparent}
+.scope-switch [role=switch]::before,.scope-switch [role=switch]::after {content:"";grid-area:1/1;border-radius:20px}
+.scope-switch [role=switch]::before {height:28px;background:var(--muted)}
+.scope-switch [role=switch]::after {height:22px;width:22px;margin-inline:3px;background:var(--surface);justify-self:start}
+.scope-switch [aria-checked=true]::before {background:var(--accent)}
+.scope-switch [aria-checked=true]::after {justify-self:end}
 
 @media (max-width: 740px) {
   .account-workspace {grid-template-columns:minmax(0,1fr)}

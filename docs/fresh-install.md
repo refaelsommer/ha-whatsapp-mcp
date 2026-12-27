@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+**0.0.295 · [Owner request permissions](owner-phone-pairing.md#owner-request-permissions).** In Chat permissions, cross-chat requests and one-time scheduled texts default off per account. Use only the verified owner start and `owner_chat_request`. Sending later to another chat requires both switches and current Write. Preserve ordinary replies and independent automation grants.
+
 **0.0.294 · [Standing text sends](agent-discovery.md#check-permissions-through-the-live-api).** Verify the resolved chat and current Write scope on a supported route. No extra recipient entry is needed for text under standing Write. Preserve the separate limits on paired phones, invocations and legacy grants.
 
 **0.0.287 · [Dashboard enrollment](owner-phone-pairing.md#dashboard-enrollment).** With automatic enrollment and `include_enrolled`, linked dashboard accounts get their own invocation names and reactions. Refresh the account directory after linking. Verify the generation and SELF scope before use. Preserve existing permissions.

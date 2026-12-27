@@ -50,6 +50,11 @@ class ServicesProvider:
         self.workers.approvals.pairing = pairing
         return pairing
 
+    def bind_owner_requests(self, catalog):
+        from owner_requests import OwnerRequests
+        catalog.owner_requests = OwnerRequests(catalog, self.workers, self.profiles)
+        catalog.owner_requests.recover()
+
     def bind_context_sync(self, catalog):
         """The listener, monitor and dashboard share a single handoff coordinator."""
         from context_sync import Sync

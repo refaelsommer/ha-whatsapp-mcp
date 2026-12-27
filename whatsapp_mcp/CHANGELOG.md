@@ -1,3 +1,7 @@
+## 0.0.295
+
+- Add per-account switches for owner cross-chat reads and texts and for one-time scheduled messages. Both default off. Recheck access on delivery and cancel affected pending texts when disabled.
+
 ## 0.0.294
 
 - Authorize text at handoff for the exact destination under current chat or account-wide Write, including chats outside the bounded invocation list. Remove the misleading worker enrollment warning.

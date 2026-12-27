@@ -34,12 +34,12 @@ def check_owner_switches(request, filters):
         assert 'Revoke all-chat access' in html
         return {form['key']: form for form in fields}
 
-    state = dict(cross_chat='0', schedule='0', self_image='0')
+    state = dict(cross_chat='0', schedule='0', image_reply='0')
     first = reviewed_settings(state)['cross_chat']
     for field, value, code in [('token','wrong',403), ('expected','2',403), ('key','other',403),
                                ('generation','old',409), ('ref','person-d',409)]:
         assert request('POST', path, urlencode({**first, field:value}))[0] == code
-    for key in ('cross_chat', 'schedule', 'self_image', 'cross_chat', 'schedule', 'self_image'):
+    for key in ('cross_chat', 'schedule', 'image_reply', 'cross_chat', 'schedule', 'image_reply'):
         body = urlencode(reviewed_settings(state)[key])
         code, headers, _ = request('POST', path, body)
         assert code == 303 and headers['Location'] == page_path[1:]

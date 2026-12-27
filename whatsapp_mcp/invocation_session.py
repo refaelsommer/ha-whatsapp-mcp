@@ -88,7 +88,7 @@ class InvocationSession:
         return start_receipt_worker(self.receive_slots, mark)
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
-              editable, quote_required, verify, *, event_ref=None, self_png=False):
+              editable, quote_required, verify, *, event_ref=None, image_allowed=False):
         if language not in ('en', 'he'):
             raise ValueError('Unsupported invocation language')
         # verify is the trusted account-local scope/archive check, never a tool argument.
@@ -130,7 +130,7 @@ class InvocationSession:
             with closing(self.library.accounts.connect()) as db, db:
                 if verified.get('audio_binding') and verified.get('voice_locale') in ('en','he'):
                     language = verified['voice_locale']
-                if not db.execute("UPDATE invocation_delivery SET state='preparing',language=?,audio_binding=?,self_png=? WHERE action=? AND state='starting'", (language,verified.get('audio_binding'),self_png,action)).rowcount:
+                if not db.execute("UPDATE invocation_delivery SET state='preparing',language=?,audio_binding=?,image_allowed=? WHERE action=? AND state='starting'", (language,verified.get('audio_binding'),image_allowed,action)).rowcount:
                     raise ValueError("Invocation was closed during start")
             source = {field:verified[field] for field in ('owner_name','source_text','source_group_name','trigger_kind','source_media_type','target_message','reply_to',
                                                           'owner_reply_scope','generation_stamp') if field in verified}
@@ -177,12 +177,12 @@ class InvocationSession:
         return dict(reactions=reactions, **saved)
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
-               checkpoint, verify, *, event=None, release=False, steer_guard=None, failed=False, image=None, image_guard=None):
+               checkpoint, verify, *, event=None, release=False, steer_guard=None, failed=False, image=None, image_guard=None, send_image=None):
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():
             raise ValueError('Expected AI-identified final response')
         timings = {'finish_received_utc_ms': time.time_ns() // 1_000_000}
-        import paired_finish
-        fingerprint = paired_finish.fingerprint(text,failed,image)
+        import image_finish
+        fingerprint = image_finish.fingerprint(text,failed,image)
         # Revalidate the route and executor before reserving the final dispatch.
         verified = verify()
         if not verified['verified'] and not verified.get('deleted'):
@@ -211,10 +211,10 @@ class InvocationSession:
                     raise ValueError('Use checkpoint_revision returned by invocation_start')
             state, ack, _, receipt = row
             if state == 'preparing':
-                if image is not None and (ack or image_guard is None or not image_guard(db)
-                        or not db.execute('SELECT 1 FROM invocation_delivery WHERE action=? AND self_png=1',
+                if image is not None and (ack or send_image is None or image_guard is None or not image_guard(db)
+                        or not db.execute('SELECT 1 FROM invocation_delivery WHERE action=? AND image_allowed=1',
                                           (action,)).fetchone()):
-                    raise ValueError('Paired SELF image unavailable')
+                    raise ValueError('Image reply unavailable')
                 if steer_guard:
                     steer_guard(db)
                 db.execute("UPDATE invocation_delivery SET state='finishing',final_hash=? WHERE action=?",
@@ -230,8 +230,8 @@ class InvocationSession:
                     with closing(self.library.accounts.connect()) as db, db:
                         db.execute('BEGIN IMMEDIATE')
                         if not image_guard(db):
-                            raise ValueError('Paired SELF image unavailable')
-                        receipt = self.provider.send_png(chat,text,image)
+                            raise ValueError('Image reply unavailable')
+                        receipt = send_image(db,text,image)
                 else:
                     receipt = (self.provider.edit(chat,ack,text) if ack else
                                self.provider.send(chat,text,quote))

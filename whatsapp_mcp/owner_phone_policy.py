@@ -74,7 +74,7 @@ def build(source, ref, jid, names, generation, *, pairing=False):
     for op, field in SELF_TOOLS.items():
         manifest['grants'].append(dict(windows[op], tool=op, argument_scope='constrained', arguments={field:[jid]}))
     if pairing:
-        # Pairing and explicitly approved SELF image finishes share the
+        # Only the pairing service can call this worker operation. Inherit the
         # approved validity window but never the template's actual recipients.
         media, = [g for g in base['grants'] if g['tool']=='send_media' and g.get('argument_scope')=='constrained']
         args = dict(recipient=[jid], kind=['image'], mime_type=['image/png'], path=[''], source_url=[''])

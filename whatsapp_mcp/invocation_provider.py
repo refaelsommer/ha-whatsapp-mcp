@@ -74,11 +74,6 @@ class InvocationProvider:
     def typing(self, chat, on):
         self._call('typing', {'chat_jid': chat, 'on': on})
 
-    def send_png(self, chat, caption, image):
-        message = self._call('send_media', dict(recipient=chat,kind='image',mime_type='image/png',
-                                                path='',source_url='',data=image,caption=caption))
-        return self._receipt(chat,message)
-
     def send(self, chat, text, quote):
         args = {'recipient': chat, 'text': text}
         if quote is not None:

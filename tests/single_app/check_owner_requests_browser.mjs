@@ -18,7 +18,7 @@ srv = NS(form_token='fixture', workers=NS(removable=lambda ref:False),
 params = dict(list='permissions',view='approved')
 model = AccountDetail('person-d','Person D','gen','Logged in',SIGNAL_TABS+ACCOUNT_TABS,'permissions')
 fixtures = {}
-with (patch.object(views.owner_requests,'settings',return_value=dict(cross_chat=True,schedule=False,self_image=False)),
+with (patch.object(views.owner_requests,'settings',return_value=dict(cross_chat=True,schedule=False,image_reply=False)),
       patch.object(views,'account_role',return_value='write'),
       patch.object(views.directory,'named_reads',return_value=([],[])),
       patch.object(views.directory,'shared_permissions',return_value=[]),
@@ -51,7 +51,7 @@ try {
       if(process.env.SCREENSHOTS) await page.screenshot({path:process.env.SCREENSHOTS+'/'+lang+width+suffix+'.png'});
     };
     await snap('');
-    for(const [i,key] of ['cross_chat','schedule','self_image'].entries()) {
+    for(const [i,key] of ['cross_chat','schedule','image_reply'].entries()) {
       const button=switches.nth(i);
       assert.equal(await button.getAttribute('aria-checked'),i?'false':'true');
       await button.press('Space');

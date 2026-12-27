@@ -117,9 +117,9 @@ class Ownership(unittest.TestCase):
         self.assertEqual(self.result(self.dot,check,args),dict(args,scope='self_only',status='registered'))
         from owner_requests import set_permission
         inspect = dict(args,include_owner_request_permissions=True)
-        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=False,self_image=False))
+        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=False,image_reply=False))
         set_permission(self.accounts,ref,gen,'schedule',True,expected=False)
-        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=True,self_image=False))
+        self.assertEqual(self.result(self.dot,check,inspect)['owner_request_permissions'],dict(cross_chat=False,schedule=True,image_reply=False))
         self.assertEqual(self.result(self.dot,check,dict(args,include_owner_request_permissions=False)),
                          dict(args,scope='self_only',status='registered'))
         for bot,request in [(self.grok,inspect),(self.dot,dict(inspect,assignment_revision=rev+1)),

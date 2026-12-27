@@ -14,7 +14,7 @@ from chat_payloads import MAX_TEXT_LENGTH
 from tool_failures import failure, outcome
 
 NAME = 'owner_chat_request'
-SWITCHES = ('cross_chat', 'schedule', 'self_image')
+SWITCHES = ('cross_chat', 'schedule', 'image_reply')
 POLL_SECONDS = 2
 DELIVERY_GRACE_SECONDS = 120
 HISTORY_SECONDS = 7 * 24 * 3600
@@ -26,8 +26,8 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_permissions (
         generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE,
         cross_chat INTEGER NOT NULL DEFAULT 0, schedule INTEGER NOT NULL DEFAULT 0)""")
-    if 'self_image' not in {row[1] for row in db.execute('PRAGMA table_info(owner_request_permissions)')}:
-        db.execute('ALTER TABLE owner_request_permissions ADD COLUMN self_image INTEGER NOT NULL DEFAULT 0')
+    if 'image_reply' not in {row[1] for row in db.execute('PRAGMA table_info(owner_request_permissions)')}:
+        db.execute('ALTER TABLE owner_request_permissions ADD COLUMN image_reply INTEGER NOT NULL DEFAULT 0')
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_jobs (
         id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
         origin TEXT NOT NULL, parent TEXT NOT NULL, destination TEXT NOT NULL, alias TEXT NOT NULL,
@@ -39,7 +39,7 @@ def install(db):
 def settings(db, ref, generation):
     if not account_is_current(db, ref, generation):
         raise ValueError('Account has changed')
-    row = db.execute('SELECT cross_chat,schedule,self_image FROM owner_request_permissions WHERE generation=?',
+    row = db.execute('SELECT cross_chat,schedule,image_reply FROM owner_request_permissions WHERE generation=?',
                      (generation,)).fetchone() or (0, 0, 0)
     return dict(zip(SWITCHES, map(bool, row)))
 
@@ -53,8 +53,8 @@ def set_permission(accounts, ref, generation, key, enabled, *, expected):
         if current[key] != expected:
             raise ValueError('Account permission changed')
         current[key] = enabled
-        db.execute('INSERT OR REPLACE INTO owner_request_permissions (generation,cross_chat,schedule,self_image) VALUES(?,?,?,?)',
-                   (generation, current['cross_chat'], current['schedule'], current['self_image']))
+        db.execute('INSERT OR REPLACE INTO owner_request_permissions (generation,cross_chat,schedule,image_reply) VALUES(?,?,?,?)',
+                   (generation, current['cross_chat'], current['schedule'], current['image_reply']))
         if not enabled and key in ('schedule','cross_chat'):
             db.execute("""UPDATE owner_request_jobs SET state='cancelled', body=NULL, quote=NULL
                 WHERE generation=? AND state='scheduled' AND (?='schedule' OR origin<>destination)""",

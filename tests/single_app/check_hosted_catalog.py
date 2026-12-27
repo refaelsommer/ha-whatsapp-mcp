@@ -385,10 +385,29 @@ class HostedCatalog(unittest.TestCase):
             perm, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=?',(ref,)).fetchone()
         chat_permissions.decide(self.accounts,perm,'approve')
 
+    def test_image_with_individual_write(self):
+        self.image_with_write('person-a')
+
+    def test_second_account_image_with_individual_write(self):
+        self.image_with_write('person-b')
+
+    def image_with_write(self,ref):
+        from owner_requests import set_permission
+        self.prepare_fixture_reply(ref)
+        set_permission(self.accounts,ref,self.accounts.generation(ref),'image_reply',True,expected=False)
+        prefix = ref.replace('-', '_') + '__'
+        start = self.invoke(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+        self.assertTrue(start['image_reply_allowed'])
+        fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+        png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+X3/Z7wAAAABJRU5ErkJggg=='
+        result = self.invoke(prefix+'invocation_finish',**fields,text='🤖 Image',image_png_base64=png,release_lease=True)
+        self.assertEqual(result['receipt'],'receipt')
+        self.assertTrue(result['lease_released'])
+
     def start_fixture_reply(self, ref='person-a'):
         HostedCatalog.prepare_fixture_reply(self, ref)
         start = self.invoke(ref.replace('-', '_') + '__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
-        self.assertEqual(start['owner_request_permissions'], dict(cross_chat=False,schedule=False,self_image=False))
+        self.assertEqual(start['owner_request_permissions'], dict(cross_chat=False,schedule=False,image_reply=False))
         self.assertEqual(len(start['generation_stamp']), 64)
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
         return fields

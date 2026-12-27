@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## Bounded owner routes
+
+On 2026-12-27, [PR 41](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/41) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52038243574) and 218 local tests, including a 1,000-alias fixture and isolated worker rejection. A generated all-chat policy exceeding 64 KiB had prevented startup. Verified [on-demand activation](invocation-triggers.md#owner-identity-and-first-chat-queue) sizing against the offline registry before installing 0.0.293 on the stopped app. No active leases or queued sends. Three installed module hashes matched the release. All four accounts logged in, authenticated directory discovery returned four accounts, and expiry reconciliation closed the interrupted preparation before dispatch without replay. Options and grants unchanged. Grok acknowledged the update and the private Dot publisher accepted the notice. These receipts do not verify bot rule changes. Project instructions grew from 31,160 to 31,422 UTF-8 bytes (31.160 to 31.422 KB).
+
 ## Action history messages
 
 From 0.0.292 open **Action history** on either responder dashboard. Choose a WhatsApp account under **Account** to see just its actions. **Search actions** narrows that selection further. Refresh keeps both filters. Select **All accounts** to reset the account filter. Cards show the current name of the verified source account alongside the recorded bot. **Account not recorded** includes older actions, shared jobs without a specific source and records whose original account binding is no longer valid. Reusing an account slot cannot attach its earlier messages to a new account.

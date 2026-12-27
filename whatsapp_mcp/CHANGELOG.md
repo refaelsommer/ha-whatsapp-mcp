@@ -1,3 +1,7 @@
+## 0.0.296
+
+- Inspect the two current owner switches with an opt-in paired route check. Keep the original response by default and change settings only through the dashboard.
+
 ## 0.0.295
 
 - Add per-account switches for owner cross-chat reads and texts and for one-time scheduled messages. Both default off. Recheck access on delivery and cancel affected pending texts when disabled.

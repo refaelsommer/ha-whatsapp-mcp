@@ -65,7 +65,10 @@ def schema():
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
                 operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
-        'message_id, executor_token and epoch. Check owner_request_permissions. For a different chat on this account '
+        'message_id, executor_token and epoch. Check owner_request_permissions (both default off). '
+        'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
+        'Chat permissions → Owner requests. For a paired account use paired_phone__route_check with '
+        'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
         'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
         'invoking chat. Scheduling requires schedule and another chat also requires cross_chat. '

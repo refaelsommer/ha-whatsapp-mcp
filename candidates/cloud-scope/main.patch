@@ -176,3 +176,59 @@
 +		return nil, Message{}, err
 +	}
 +	to, err := recipientPolicy.checkRecipient(ctx, t.wa, in.Recipient)
+--- a/internal/mcpserver/interact.go
++++ b/internal/mcpserver/interact.go
+@@ -34 +34,6 @@
+-func (t *tools) react(ctx context.Context, _ *mcp.CallToolRequest, in ReactIn) (*mcp.CallToolResult, ReactOut, error) {
++func (t *tools) react(ctx context.Context, req *mcp.CallToolRequest, in ReactIn) (*mcp.CallToolResult, ReactOut, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "react", in.ChatJID, in.MessageID, in.Emoji)
++	if scopeErr != nil {
++		return nil, ReactOut{}, scopeErr
++	}
+@@ -92 +97,6 @@
+-func (t *tools) editMessage(ctx context.Context, _ *mcp.CallToolRequest, in EditMessageIn) (*mcp.CallToolResult, Message, error) {
++func (t *tools) editMessage(ctx context.Context, req *mcp.CallToolRequest, in EditMessageIn) (*mcp.CallToolResult, Message, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "edit_message", in.ChatJID, in.MessageID, in.Text)
++	if scopeErr != nil {
++		return nil, Message{}, scopeErr
++	}
+@@ -118 +128,6 @@
+-func (t *tools) deleteMessage(ctx context.Context, _ *mcp.CallToolRequest, in DeleteMessageIn) (*mcp.CallToolResult, DeleteMessageOut, error) {
++func (t *tools) deleteMessage(ctx context.Context, req *mcp.CallToolRequest, in DeleteMessageIn) (*mcp.CallToolResult, DeleteMessageOut, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "delete_message", in.ChatJID, in.MessageID)
++	if scopeErr != nil {
++		return nil, DeleteMessageOut{}, scopeErr
++	}
+--- a/internal/mcpserver/typing.go
++++ b/internal/mcpserver/typing.go
+@@ -23 +23,6 @@
+-func (t *tools) typing(ctx context.Context, _ *mcp.CallToolRequest, in TypingIn) (*mcp.CallToolResult, TypingOut, error) {
++func (t *tools) typing(ctx context.Context, req *mcp.CallToolRequest, in TypingIn) (*mcp.CallToolResult, TypingOut, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "typing", in.ChatJID, standingBool(in.On))
++	if scopeErr != nil {
++		return nil, TypingOut{}, scopeErr
++	}
+--- a/internal/mcpserver/send_poll.go
++++ b/internal/mcpserver/send_poll.go
+@@ -20 +20,6 @@
+-func (t *tools) sendPoll(ctx context.Context, _ *mcp.CallToolRequest, in SendPollIn) (*mcp.CallToolResult, Message, error) {
++func (t *tools) sendPoll(ctx context.Context, req *mcp.CallToolRequest, in SendPollIn) (*mcp.CallToolResult, Message, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "send_poll", in.Recipient, append([]string{in.Question, standingBool(in.Multiple)}, in.Options...)...)
++	if scopeErr != nil {
++		return nil, Message{}, scopeErr
++	}
+--- a/internal/mcpserver/profile.go
++++ b/internal/mcpserver/profile.go
+@@ -45 +45,6 @@
+-func (t *tools) getProfilePicture(ctx context.Context, _ *mcp.CallToolRequest, in GetProfilePictureIn) (*mcp.CallToolResult, any, error) {
++func (t *tools) getProfilePicture(ctx context.Context, req *mcp.CallToolRequest, in GetProfilePictureIn) (*mcp.CallToolResult, any, error) {
++	var scopeErr error
++	t, scopeErr = t.standingAction(req, "get_profile_picture", in.JID, standingBool(in.Preview))
++	if scopeErr != nil {
++		return nil, nil, scopeErr
++	}

@@ -96,3 +96,32 @@ func verifyStanding(proof string, now int64, operation, recipient string, fields
 	usedTextProofs.until[parts[1]] = stamp + standingTextLifetime
 	return true
 }
+
+// standingAction limits a proof to one typed handler call. Keep the original
+// worker untouched, including its status, ownership and archive checks.
+func (t *tools) standingAction(req *mcp.CallToolRequest, op, jid string, fields ...string) (*tools, error) {
+	if req == nil || req.Extra == nil {
+		return t, nil
+	}
+	values := req.Extra.Header.Values("X-HA-Standing-Action")
+	if len(values) == 0 {
+		return t, nil
+	}
+	for _, field := range fields {
+		if strings.ContainsRune(field, 0) {
+			return nil, errors.New("invalid standing action field")
+		}
+	}
+	if (t.policy.readOnly && op != "get_profile_picture") || len(values) != 1 || !verifyStanding(values[0], time.Now().Unix(), op, jid, fields...) {
+		return nil, errors.New("standing action authorization invalid or expired; stop and verify account and chat")
+	}
+	p, err := newPolicy(Options{AllowRecipients: []string{jid}, Logger: t.policy.log})
+	if err != nil {
+		return nil, err
+	}
+	scoped := *t
+	scoped.policy = p
+	return &scoped, nil
+}
+
+func standingBool(value bool) string { return strconv.FormatBool(value) }

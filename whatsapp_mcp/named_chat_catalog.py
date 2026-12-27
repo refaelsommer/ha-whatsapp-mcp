@@ -97,7 +97,7 @@ def shared_schemas(allowed_tools, writes, *, caption_prefix=""):
             ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
             arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
     if 'send_message' in allowed_tools:
-        shared_tools.append(schema(TEXT_SEND, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
+        shared_tools.append(schema(TEXT_SEND, 'Send text under chat or account-wide Write without separate recipient enrollment. Preserve quote and signature rules. Verify the receipt and never retry via another tool.',
             ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=MAX_TEXT_LENGTH),
                                  reply_to=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH))))
 

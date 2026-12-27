@@ -146,3 +146,21 @@
  	case <-ctx.Done():
  	}
  	log.Info("shutting down")
+--- a/internal/mcpserver/messages.go
++++ b/internal/mcpserver/messages.go
+@@ -135,9 +135,13 @@
+ }
+ 
+-func (t *tools) sendMessage(ctx context.Context, _ *mcp.CallToolRequest, in SendMessageIn) (*mcp.CallToolResult, Message, error) {
++func (t *tools) sendMessage(ctx context.Context, req *mcp.CallToolRequest, in SendMessageIn) (*mcp.CallToolResult, Message, error) {
+ 	if strings.TrimSpace(in.Text) == "" {
+ 		return nil, Message{}, errors.New("text is required")
+ 	}
+-	to, err := t.policy.checkRecipient(ctx, t.wa, in.Recipient)
++	recipientPolicy, err := standingTextPolicy(t.policy, req, in)
++	if err != nil {
++		return nil, Message{}, err
++	}
++	to, err := recipientPolicy.checkRecipient(ctx, t.wa, in.Recipient)
+ 	if err != nil {
+ 		return nil, Message{}, err

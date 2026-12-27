@@ -1,6 +1,6 @@
 """Account-local workers for the single-app pairing stage (Linux container)."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import os
 import logging
@@ -39,6 +39,7 @@ class Worker:
     started: float
     media: subprocess.Popen | None = None
     stop_deadline: float | None = None
+    standing_text_key: str = field(default='', repr=False)
 
     def poll_children(self, now):
         """Return true while either child is alive. Drain the survivor without waiting."""
@@ -149,6 +150,8 @@ class Workers:
         media_profile = self.profiles.get(ref, {}).get('media')
         # Standing files use the approved-chat route, never a synthetic
         # legacy recipient grant. Rotate the private key with both children.
+        if env['WHATSAPP_MCP_READ_ONLY'] == 'false':
+            env['HA_STANDING_TEXT_KEY'] = secrets.token_hex(32)
         if ref in self.standing_document_routes and env['WHATSAPP_MCP_READ_ONLY'] == 'false':
             env[STANDING_MEDIA_KEY] = secrets.token_hex(32)
             if media_profile is None:
@@ -166,7 +169,8 @@ class Workers:
         except BaseException:
             self._stop_media(media)
             raise
-        return Worker(process, token, port, time.monotonic(), media)
+        return Worker(process, token, port, time.monotonic(), media,
+                      standing_text_key=env.get('HA_STANDING_TEXT_KEY', ''))
 
     def refresh_reaction_scope(self, ref, path=None):
         from reaction_scope import publish

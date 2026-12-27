@@ -126,8 +126,6 @@ def bind(endpoint, profile, approvals, workers=None):
             if missing:
                 states.update(chat_permissions.request(accounts,binding,label,missing))
             response = dict(alias=alias,operations=states)
-            if any(op in states for op in ('write','send_text')) and jid not in profile.get('send_recipients',[]):
-                response['worker_recipient_status'] = 'NOT_CONFIGURED'
             return result(response)
         if name == catalog.CHAT_WRITE:
             return write_service.write(binding, jid, args)

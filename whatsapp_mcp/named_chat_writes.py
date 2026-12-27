@@ -52,7 +52,7 @@ class ApprovedChatWrites:
         if not (fields.get('reply_to') and isinstance(fields.get('text'), str) and fields['text'].startswith('🤖')):
             raise ValueError('This route requires an AI-identified quoted reply')
 
-    def _dispatch(self, db, operation, payload, *, native):
+    def _dispatch(self, db, operation, payload, *, native, standing=False):
         # Hold the registry writer up to handoff. The account lock still
         # protects the worker lifetime and existing send ordering until return.
         with after_worker_write(self.ref, operation, payload, db.commit):
@@ -61,7 +61,10 @@ class ApprovedChatWrites:
             worker = self.workers.running.get(self.ref)
             if worker is None or worker.process.poll() is not None:
                 raise ValueError('Account unavailable')
-            return WorkerTextClient(self.ref, worker.token).request('tools/call', dict(name=operation, arguments=payload))
+            client = WorkerTextClient(self.ref, worker.token)
+            if standing and operation == 'send_message':
+                client.standing_text_key = getattr(worker, 'standing_text_key', '')
+            return client.request('tools/call', dict(name=operation, arguments=payload))
 
     def _standing_worker_call(self, db, operation, jid, fields):
         target_field = TARGET_FIELDS[operation]
@@ -72,7 +75,7 @@ class ApprovedChatWrites:
             fields = {k: v for k, v in fields.items() if not (k in ('path', 'source_url') and v == '')}
         validate_native_fields(operation, fields)
         try:
-            return self._dispatch(db, operation, {**fields, target_field: jid}, native=True)
+            return self._dispatch(db, operation, {**fields, target_field: jid}, native=True, standing=True)
         finally:
             # An uncertain POST may have reached the provider. Never resend it here.
             if operation == 'react':

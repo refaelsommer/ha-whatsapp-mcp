@@ -1404,6 +1404,8 @@ class HostedCatalog(unittest.TestCase):
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
         accounts = self.accounts
         seen = []
+        signed = []
+        self.workers.running[ref].standing_text_key = '01' * 32
         peer_alias = self.invoke('person_b__resolve_chat_by_name', name='Fixture')['alias']
         chat_permissions.set_account_role(accounts, 'person-b', 'person-b', 'write')
         awaiting_receipt, allow_receipt = Event(), Event()
@@ -1417,6 +1419,7 @@ class HostedCatalog(unittest.TestCase):
                 method = body['method']
                 is_first = self.headers['Authorization'] in ('Bearer ' + ref*8, 'Bearer ' + '1'*48)
                 if is_first:
+                    signed.append(bool(self.headers.get('X-HA-Standing-Text')))
                     with closing(accounts.connect()) as db, db:
                         db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
                         try:
@@ -1445,9 +1448,10 @@ class HostedCatalog(unittest.TestCase):
             try:
                 with patch.object(NativeScopedClient, 'request', ScopedClient.request), patch.object(
                         NativeScopedClient, 'connection', lambda _: HTTPConnection(*server.server_address, timeout=4)):
-                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE)]:
+                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE), ('send_message', {'text': 'שלום'})]:
                         with self.subTest(operation=op):
                             seen.clear()
+                            signed.clear()
                             chat_permissions.set_account_role(accounts, ref, ref, 'write')
                             args = dict(alias=alias, operation=op, arguments=fields)
                             awaiting_receipt.clear()
@@ -1465,8 +1469,9 @@ class HostedCatalog(unittest.TestCase):
                             self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
                             self.assertEqual(seen, [('initialize', 'database is locked'),
                                 ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])
+                            self.assertEqual(signed, [False, False, op == 'send_message'])
                             next_call = self.runtime.call_tool('person_a__write_approved_chat', args)
-                            self.assertEqual(next_call['structuredContent']['error_code'], 'WRITE_NOT_GRANTED')
+                            self.assertEqual(next_call['structuredContent']['error_code'], 'TEXT_NOT_GRANTED' if op == 'send_message' else 'WRITE_NOT_GRANTED')
                             self.assertEqual(len(seen), 3)
             finally:
                 server.shutdown()

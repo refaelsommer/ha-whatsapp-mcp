@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## Standing text delivery
+
+0.0.294 keeps the bounded startup list for owner invocations. For a supported direct text send, the registry checks current chat or account-wide Write and any operation revocation before handoff. A per-worker, single-use proof binds the destination, account, text and optional quote. The worker checks it within 30 seconds and uses the existing recipient checks for just this call. The original startup policy remains unchanged. No extra chat enrollment, worker restart per contact or client-supplied proof. Paired-only accounts retain their published tools and invocation restrictions.
+
 ## Bounded owner routes
 
 On 2026-12-27, [PR 41](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/41) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52038243574) and 218 local tests, including a 1,000-alias fixture and isolated worker rejection. A generated all-chat policy exceeding 64 KiB had prevented startup. Verified [on-demand activation](invocation-triggers.md#owner-identity-and-first-chat-queue) sizing against the offline registry before installing 0.0.293 on the stopped app. No active leases or queued sends. Three installed module hashes matched the release. All four accounts logged in, authenticated directory discovery returned four accounts, and expiry reconciliation closed the interrupted preparation before dispatch without replay. Options and grants unchanged. Grok acknowledged the update and the private Dot publisher accepted the notice. These receipts do not verify bot rule changes. Project instructions grew from 31,160 to 31,422 UTF-8 bytes (31.160 to 31.422 KB).

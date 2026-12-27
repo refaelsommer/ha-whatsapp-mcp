@@ -660,6 +660,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                (ref,generation,origin_alias,chat))
                     db.execute('INSERT OR IGNORE INTO named_read_labels VALUES(?,?,?,?)',
                                (ref,generation,origin_alias,origin_alias))
+            from owner_requests import settings
+            from account_inventory import stamp
+            with closing(approvals.accounts.connect()) as db:
+                permissions = settings(db, ref, generation)
             try:
                 value = session.start(*target,event[:2],token,args['epoch'],args['language'],
                                       rules['editable'],rules['quote_required'],verify,event_ref=args.get('event_ref'))
@@ -679,7 +683,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 if server_issued:
                     value['executor_token'] = token
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
-                value.update(chat_jid=chat,message_id=mid)
+                value.update(chat_jid=chat, message_id=mid, generation_stamp=stamp(ref, generation),
+                             owner_request_permissions=permissions,
+                             owner_request_guidance='For requests to read or write another chat or schedule a message, '
+                             'use only owner_chat_request with this fence and enabled switches. Missing or off means stop. '
+                             'Never substitute another tool, account or scheduler. Use invocation_finish for this reply.')
                 if history and event[0] in ('new','edit') and args.get('event_ref'):
                     record(chat,mid,args['event_ref'],value.get('source_text'))
                 elif history and event[0]=='reaction' and args.get('event_ref') and value.get('target_message'):

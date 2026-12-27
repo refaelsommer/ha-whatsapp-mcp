@@ -40,7 +40,7 @@ import dashboard_snapshots
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | set(dashboard_snapshots.FIELDS) | {
-    '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
+    '/context-backup', '/context-interval', '/context-cancel', '/automation-assignment', '/account-chat-access', '/owner-request-permission', '/responder-revoke', '/responder', '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -282,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         account_ref = query.get('account',[''])[0]
         view = query.get('view',['pending'])[0]
         account_return = None
-        if (path == '/account-chat-access' or path.startswith('/permissions/')) and view in ('pending','approved'):
+        if (path in ('/account-chat-access', '/owner-request-permission') or path.startswith('/permissions/')) and view in ('pending','approved'):
             self.path = path
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
@@ -324,6 +324,8 @@ class Handler(BaseHTTPRequestHandler):
                 return dashboard_queues.update(self, form)
             if self.path in dashboard_members.PATHS:
                 return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
+            if self.path == '/owner-request-permission':
+                return dashboard_permissions.update_owner_request(self, form, query)
             if self.path == '/account-chat-access':
                 return dashboard_permissions.update_account_role(self, form, query)
             if self.path == '/context-backup':

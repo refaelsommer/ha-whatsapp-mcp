@@ -35,7 +35,7 @@ def read_form(path, headers, stream):
     if len(raw) != size:
         raise ValueError('Incomplete form')
     fields = MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS
-    if path == '/account-chat-access' or path.startswith('/permissions/'):
+    if path in ('/account-chat-access', '/owner-request-permission') or path.startswith('/permissions/'):
         fields = MAX_ACCOUNT_ROLE_FIELDS
     elif path in RESPONDER_ROUTES:
         fields = MAX_RESPONDER_FIELDS

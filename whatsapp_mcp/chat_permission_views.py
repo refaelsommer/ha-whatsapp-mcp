@@ -9,17 +9,29 @@ import booking_review
 import dashboard_views as views
 import invocation_queue
 import legacy_permissions
+import owner_requests
 import permission_directory as directory
 from chat_permissions import LABELS, account_role
-from dashboard_controls import post_button, scope_button
+from dashboard_controls import post_button, scope_button, scope_switch
 from dashboard_forms import permission_list_query
 
 
 def account_controls(server, ref, account, generation, tr, params):
     with closing(server.accounts.connect()) as db:
         role = account_role(db,ref,generation)
+        flags = owner_requests.settings(db, ref, generation)
+    filters = permission_list_query(params.get('view'), params.get('q'))
+    request_controls = []
+    for key in owner_requests.SWITCHES:
+        enabled = flags[key]
+        name = 'dashboard.owner_request.' + key
+        request_controls.append(scope_switch(
+            tr, 'owner-request-' + key, tr(name), tr(name + '.hint'), account,
+            name + ('.disable' if enabled else '.enable'), '../owner-request-permission?' + filters,
+            dict(token=server.form_token, ref=ref, generation=generation, key=key, expected=int(enabled)), enabled))
+
     fields = dict(token=server.form_token,ref=ref,generation=generation,expected_role=role)
-    action = '../account-chat-access?' + permission_list_query(params.get('view'), params.get('q'))
+    action = '../account-chat-access?' + filters
     text = 'dashboard.permissions.future_chats'
     controls = []
     for choice,title in [('read','dashboard.grant_read_access_to_all_chats'),('write','dashboard.grant_read_and_write_access_to_all_chats')]:
@@ -31,7 +43,9 @@ def account_controls(server, ref, account, generation, tr, params):
     status = tr({'individual':'dashboard.individual_chats','read':'dashboard.read_all_chats','write':'dashboard.read_and_write_all_chats'}[role])
     return (f'<section class="panel"><h2>{tr("dashboard.account_wide_chat_access")}</h2><p><bdi>{escape(account)}</bdi> · {status}</p>'
             f'<p>{tr("dashboard.permissions.account_scope")}</p>'
-            f'<div class="scope-actions">{"".join(controls)}</div></section>')
+            f'<div class="scope-actions">{"".join(controls)}</div></section>'
+            f'<section class="panel"><h2>{escape(tr("dashboard.owner_request.title"))}</h2>'
+            f'<p>{escape(tr("dashboard.owner_request.scope"))}</p>{"".join(request_controls)}</section>')
 
 
 def queue_and_bell(server, tr):

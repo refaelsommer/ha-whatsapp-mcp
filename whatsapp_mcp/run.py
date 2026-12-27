@@ -162,6 +162,7 @@ def run_services(root, storage, options, services, lifecycle):
                 catalog.paired_enrollment = pairing.include_enrolled
             if library:
                 services.bind_context_sync(catalog)
+                services.bind_owner_requests(catalog)
             workers.member_providers = catalog.invocation_providers
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
@@ -243,6 +244,8 @@ def run_services(root, storage, options, services, lifecycle):
             lifecycle.monitor(accounts.context_sync.monitor, profiles, stop)
             if server.context_alerts.enabled:
                 lifecycle.monitor(server.context_alerts.monitor, stop)
+        if hasattr(catalog, 'owner_requests'):
+            lifecycle.monitor(catalog.owner_requests.monitor, stop)
         start_cloud_monitors(lifecycle, services, catalog, members)
     from drive_admin import listen
     lifecycle.monitor(listen, stop)

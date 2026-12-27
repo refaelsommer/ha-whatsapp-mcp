@@ -117,6 +117,9 @@ jobs:
       - run: python3 tests/single_app/check_codex_sends.py
       - run: python3 tests/single_app/check_slack_rejection.py
       - run: python3 tests/single_app/check_chat_permissions.py
+      - run: python3 tests/single_app/check_owner_requests.py
+      - run: python3 tests/single_app/check_owner_request_guard.py
+      - run: python3 tests/single_app/check_owner_chat_adapter.py
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg

@@ -21,6 +21,33 @@ class TestDashboard(Dashboard):
         return address[0] == '127.0.0.1'
 
 
+def check_owner_switches(request, filters):
+    path = '/owner-request-permission?' + filters
+    page_path = '/setup/person-c?list=permissions&' + filters
+
+    def reviewed_settings(expected):
+        html = request('GET', page_path)[2]
+        forms = re.findall(r'<form[^>]+action="\.\.(/owner-request-permission[^"]*)"[^>]*>(.*?)</form>', html, re.S)
+        assert len(forms) == 2 and all(unescape(action) == path for action, _ in forms)
+        fields = [dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', body)) for _, body in forms]
+        assert {form['key']: form['expected'] for form in fields} == expected
+        assert 'Revoke all-chat access' in html
+        return {form['key']: form for form in fields}
+
+    state = dict(cross_chat='0', schedule='0')
+    first = reviewed_settings(state)['cross_chat']
+    for field, value, code in [('token','wrong',403), ('expected','2',403), ('key','other',403),
+                               ('generation','old',409), ('ref','person-d',409)]:
+        assert request('POST', path, urlencode({**first, field:value}))[0] == code
+    for key in ('cross_chat', 'schedule', 'cross_chat', 'schedule'):
+        body = urlencode(reviewed_settings(state)[key])
+        code, headers, _ = request('POST', path, body)
+        assert code == 303 and headers['Location'] == page_path[1:]
+        assert request('POST', path, body)[0] == 409
+        state[key] = '1' if state[key] == '0' else '0'
+    reviewed_settings(state)
+
+
 with tempfile.TemporaryDirectory() as tmp:
     registry = Accounts(Path(tmp), reserve_legacy=True)
     import chat_permissions
@@ -208,6 +235,7 @@ with tempfile.TemporaryDirectory() as tmp:
             key = db.execute("SELECT id FROM shared_chat_permissions WHERE alias='CHAT_WIDE'").fetchone()[0]
         assert request('POST','/chat-access-approve-all?inbox=1',urlencode(dict(token=server.form_token,grant=key)))[0]==303
         filters = urlencode({'view':'approved','q':'Wide & test'})
+        check_owner_switches(request, filters)
         scoped = request('GET','/setup/person-c?list=permissions&'+filters)[2]
         assert 'Revoke all-chat access' in scoped and 'Confirm revocation' in scoped
         forms = re.findall(r'<form[^>]+action="\.\.(/account-chat-access[^"]*)"[^>]*>(.*?)</form>', scoped, re.S)

@@ -1,6 +1,7 @@
 """Map ingress permission decisions to their account or archive service."""
 import chat_permissions
 import legacy_permissions
+import owner_requests
 import read_requests
 from runtime_config import SLOTS
 from dashboard_forms import permission_list_query
@@ -37,6 +38,21 @@ def apply_decision(server, path, grant):
         legacy_permissions.revoke(server, grant)
     else:
         raise ValueError('Unknown permission decision')
+
+
+def update_owner_request(handler, form, query):
+    if (not handler.valid_form(form, 'ref', 'generation', 'key', 'expected')
+            or form['ref'][0] not in SLOTS or form['key'][0] not in owner_requests.SWITCHES
+            or form['expected'][0] not in ('0', '1')):
+        return handler.reply(403, handler.tr('dashboard.invalid_permission_change'))
+    ref = form['ref'][0]
+    expected = form['expected'][0] == '1'
+    try:
+        owner_requests.set_permission(handler.server.accounts, ref, form['generation'][0],
+                                      form['key'][0], not expected, expected=expected)
+    except ValueError:
+        return handler.reply(409, handler.tr('dashboard.owner_request.stale'))
+    return _return_to_permissions(handler, ref, query)
 
 
 def update_account_role(handler, form, query):

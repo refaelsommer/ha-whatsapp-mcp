@@ -1179,7 +1179,9 @@ class HostedCatalog(unittest.TestCase):
                 self.assertEqual(item['read_receipts']['read_count'],1)
                 self.assertEqual(item['poll_results']['question'],'Q')
                 self.assertNotIn('chat_jid',item)
-            default = call(prefix+'list_messages',chat_jid=alias,limit=1,include_read_receipts=False)['messages'][0]
+            response = call(prefix+'list_messages',chat_jid=alias,limit=1,include_read_receipts=False)
+            self.assertEqual(response['chat_permission'],'allowed')
+            default = response['messages'][0]
             self.assertNotIn('read_receipts',default)
             self.assertNotIn('poll_results',default)
             enriched = call(prefix+'search_history',chats=[alias],thread_id='source',**flags)['rows'][0]
@@ -1355,8 +1357,11 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db, db:
             db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
                        (ref,ref,'send_poll','recipient',CHAT[ref]))
-        with self.assertRaisesRegex(ValueError,'revoked'):
-            submit(args)
+        denied = submit(args)
+        self.assertTrue(denied['isError'])
+        self.assertEqual(denied['structuredContent']['error_code'],'OPERATION_REVOKED')
+        self.assertEqual(denied['structuredContent']['chat_permission'],'denied')
+        self.assertNotIn('tool',denied['structuredContent']['next_step'])
 
     def test_media_read_discards_content_if_access_changes_during_worker_read(self):
         ref = 'person-a'
@@ -1440,7 +1445,7 @@ class HostedCatalog(unittest.TestCase):
                 method = body['method']
                 is_first = self.headers['Authorization'] in ('Bearer ' + ref*8, 'Bearer ' + '1'*48)
                 if is_first:
-                    signed.append(tuple(k for k in ('Text','Media') if self.headers.get('X-HA-Standing-'+k)))
+                    signed.append(tuple(k for k in ('Text','Media','Action') if self.headers.get('X-HA-Standing-'+k)))
                     with closing(accounts.connect()) as db, db:
                         db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
                         try:
@@ -1456,7 +1461,7 @@ class HostedCatalog(unittest.TestCase):
                         awaiting_receipt.set()
                         allow_receipt.wait(5)
                 data = json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {
-                    'structuredContent': {'id': 'fixture-receipt'}}}).encode()
+                    'structuredContent': {'id': 'fixture-receipt', 'status':'sent'}}}).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(data)))
@@ -1490,11 +1495,14 @@ class HostedCatalog(unittest.TestCase):
                                     allow_receipt.set()
                                 reply = first.result(timeout=2)
                             self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
+                            self.assertEqual(reply['structuredContent']['chat_permission'],'allowed')
+                            self.assertEqual(json.loads(reply['content'][0]['text']),reply['structuredContent'])
                             self.assertEqual(seen, [('initialize', 'database is locked'),
                                 ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])
-                            expected = {'send_message': ('Text',), 'send_media': ('Media',)}.get(op, ())
+                            expected = {'send_message': ('Text',), 'send_media': ('Media',), 'send_poll': ('Action',)}.get(op, ())
                             self.assertEqual(signed, [(), (), expected])
                             next_call = self.runtime.call_tool('person_a__write_approved_chat', args)
+                            self.assertEqual(next_call['structuredContent']['chat_permission'],'denied')
                             self.assertEqual(next_call['structuredContent']['error_code'], 'TEXT_NOT_GRANTED' if op == 'send_message' else 'WRITE_NOT_GRANTED')
                             self.assertEqual(len(seen), 3)
             finally:

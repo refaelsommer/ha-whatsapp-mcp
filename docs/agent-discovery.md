@@ -1,6 +1,6 @@
 # Discover an existing WhatsApp MCP installation
 
-**0.0.298 · [Inline files in new groups](message-fidelity.md#inline-files-in-new-groups).** For a fresh authorized send, use `write_approved_chat` with the exact alias, current Write and permitted `send_media`. No separate recipient enrollment is needed. Check the receipt and stop on denial or uncertainty.
+**0.0.298 · [One call for a known chat](#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
@@ -94,7 +94,21 @@ Connect through the owner-authorized shared private plugin. Read its live tool c
 
 ## Check permissions through the live API
 
-From 0.0.294, `send_approved_chat_text`, direct `send_message` with the verified JID and `write_approved_chat(operation=send_message)` share the standing Write handoff. The server checks current account generation, exact chat or account-wide Write, operation restrictions and required attribution or quote. It authorizes only that text, quote and target for one worker call, even outside the startup list. No new client field or recipient setup. `request_chat_permissions` reports `operations.write` without a separate worker status. Pending, read-only, legacy text-only and invocation-scoped access keep their existing restrictions. Approval alone does not confirm delivery. On denial or uncertain delivery stop and reconcile the original request before any further action.
+### One call for a known chat
+
+On 0.0.298, use the verified account prefix and exact account-local alias. If a direct broad `list_chats` result already includes the verified target’s `alias`, reuse it without another lookup. If the identity remains unknown, resolve it first. Never guess from a display name. For an authorized task, call the real operation directly. Skip routine status checks, permission requests and test messages. This saves a round trip on each action.
+
+| Task | Account-qualified operation | What confirms success |
+| --- | --- | --- |
+| Read a page | `list_messages(chat_jid=alias, limit=20)` | A successful page with `messages`. An empty page is valid. |
+| Send a text | `write_approved_chat(alias, operation="send_message", arguments={text})` | A matching outbound message receipt. Include any required quote and signature. |
+| Send a small PDF | `write_approved_chat(alias, operation="send_media", arguments={kind:"document", file_name:"report.pdf", mime_type:"application/pdf", data:privateBase64})` | A matching outbound message receipt in this same result. Apply any required caption. |
+
+These examples use pseudocode. Keep private bytes out of prompts and logs. Choose [inline or staged files](message-fidelity.md#send-any-file-through-2-gb) by the entire encoded request size before sending. Larger documents need several calls for transport. A staged job ID or progress bar cannot confirm delivery.
+
+**Interpret the result once.** Named message pages and direct message receipts include `chat_permission="allowed"` alongside the normal payload. Verify the actual result and target before claiming success. The decision applies only to this call. On `chat_permission="denied"`, stop and use the returned `error_code`, `reason` and `next_step`. Use `request_chat_permissions` only for a needed, supported approval. An explicit `OPERATION_REVOKED` needs owner review. A missing field, validation error, unavailable worker, cancellation or timeout does not prove a missing grant. Preserve the original evidence and reconcile uncertain writes without replay or fallback.
+
+The server checks the current account generation, chat, operation and grant. Account-wide Write covers new and existing groups and direct chats, including reads. Chat-specific Write also covers that chat. Where supported, the worker accepts a single-use proof for text, inline media, polls, reactions, typing, edits, deletes and authorized profile picture reads, even if the destination was absent at startup. No client supplies a proof. Keep independent message ownership, explicit revocations, text-only restrictions, forwarding source, delegation, invocation, staging and approval requirements. An account grant cannot enable unavailable tools.
 
 **Never assume a permission is missing.** For a user-authorized task, verify the account and target, follow the live tool’s required checks, then call the relevant API with the requested scope. If a required status check explicitly denies access, honor that result immediately. A missing entry in an old prompt, a remembered route list, or an untested assumption cannot establish a denial.
 

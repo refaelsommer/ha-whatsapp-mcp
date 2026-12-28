@@ -273,6 +273,28 @@ class SharedPermissions(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     headers(**change)
 
+    def test_typed_action_proofs(self):
+        import hashlib
+        import hmac
+        from codex_sends import WorkerTextClient
+        client = WorkerTextClient('person-a', 'fixture')
+        key = bytes(range(32))
+        client.standing_text_key = key.hex()
+        jid = '120363000123@g.us'
+        for op,target,args,expected in [
+            ('react','chat_jid',dict(message_id='m',emoji='👍'),['m','👍']),
+            ('typing','chat_jid',dict(on=False),['false']),
+            ('get_profile_picture','jid',dict(preview=True),['true']),
+            ('send_poll','recipient',dict(question='מי',options=['א','ב']),['מי','false','א','ב']),
+            ('delete_message','chat_jid',dict(message_id='m'),['m']),
+            ('edit_message','chat_jid',dict(message_id='m',text='new'),['m','new']),
+        ]:
+            with self.subTest(op=op):
+                proof=client._call_headers(dict(name=op,arguments={target:jid,**args}))['X-HA-Standing-Action']
+                stamp,nonce,mac = proof.split('.')
+                data='\0'.join([op,'person-a',stamp,nonce,jid,*expected]).encode()
+                self.assertEqual(mac,hmac.new(key,data,hashlib.sha256).hexdigest())
+
     def test_standing_text_worker_handoff(self):
         from codex_sends import WorkerTextClient
         key = bytes(range(32)).hex()
@@ -283,7 +305,7 @@ class SharedPermissions(unittest.TestCase):
             header = client._call_headers(dict(name='send_message', arguments=payload))
             self.assertEqual(header['X-HA-Standing-Text'].split('.')[-1],
                              'c4e046d5be32166c733618e87b25b895524cc1431759673714b121d906e7c394')
-            self.assertFalse(client._call_headers(dict(name='send_poll', arguments=payload)))
+            self.assertFalse(client._call_headers(dict(name='forward_message', arguments=payload)))
             self.assertFalse(WorkerTextClient('person-a','fixture')._call_headers(dict(name='send_message', arguments=payload)))
         with TemporaryDirectory() as directory:
             root = Path(directory)

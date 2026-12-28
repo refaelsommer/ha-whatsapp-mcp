@@ -17,21 +17,33 @@ class WorkerTextClient(NativeScopedClient):
     def _call_headers(self, params):
         # Private transport only. The caller cannot supply headers via tool arguments.
         operation = params.get('name')
-        if not self.standing_text_key or operation not in ('send_message', 'send_media'):
+        if not self.standing_text_key or operation not in ('send_message', 'send_media', 'send_poll', 'typing',
+                'edit_message', 'delete_message', 'react', 'get_profile_picture'):
             return {}
         fields = params['arguments']
         stamp, nonce = str(int(time.time())), secrets.token_hex(16)
-        parts = (operation, self.ref, stamp, nonce, fields['recipient'])
+        target = ('recipient' if operation in ('send_message', 'send_media', 'send_poll') else
+                  'jid' if operation == 'get_profile_picture' else 'chat_jid')
+        parts = (operation, self.ref, stamp, nonce, fields[target])
+        header = 'X-HA-Standing-Action'
         if operation == 'send_message':
             header = 'X-HA-Standing-Text'
             parts += (fields.get('reply_to', ''), fields['text'])
-        else:
+        elif operation == 'send_media':
             if not fields.get('data') or fields.get('path') or fields.get('source_url') or 'stage' in fields:
                 raise ValueError('Standing inline media requires data alone as its source')
             header = 'X-HA-Standing-Media'
             parts += (fields['kind'], fields.get('mime_type', ''), fields.get('file_name', ''),
                       fields.get('caption', ''), hashlib.sha256(fields['data'].encode('ascii')).hexdigest())
-        if any('\0' in value for value in parts[:-1]):
+        elif operation == 'send_poll':
+            parts += (fields['question'], str(fields.get('multiple', False)).lower(), *fields['options'])
+        elif operation in ('typing', 'get_profile_picture'):
+            parts += (str(fields.get('preview', False) if operation == 'get_profile_picture' else fields['on']).lower(),)
+        else:
+            parts += (fields['message_id'],)
+            if operation != 'delete_message':
+                parts += (fields['emoji' if operation == 'react' else 'text'],)
+        if any(not isinstance(value, str) or '\0' in value for value in parts):
             raise ValueError('Invalid standing write destination or metadata')
         mac = hmac.digest(bytes.fromhex(self.standing_text_key), '\0'.join(parts).encode(), 'sha256')
         return {header: f'{stamp}.{nonce}.{mac.hex()}'}

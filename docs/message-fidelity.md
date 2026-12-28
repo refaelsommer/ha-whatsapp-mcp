@@ -6,7 +6,7 @@
 
 ### Inline files in new groups
 
-From 0.0.298, a direct inline PDF or other supported media payload can reach a new group or private chat under current chat or account-wide Write. Resolve the exact destination on the sending account. Use the same approved-chat tool and fields below. Text-only permission does not allow a file. All operation revocations, caption rules, owner image settings and request limits still apply. No extra action in the dashboard is required for an already authorized destination.
+From 0.0.298, a direct inline PDF or other supported media payload can reach a new group or private chat under current chat or account-wide Write. Follow the [one-call convention](agent-discovery.md#one-call-for-a-known-chat) with the verified alias. Use the same approved-chat tool and fields below. Text-only permission does not allow a file. All operation revocations, caption rules, owner image settings and request limits still apply. No extra action in the dashboard is required for an already authorized destination.
 
 The registry checks access immediately before handoff and passes the worker a single-use authorization bound to the account, recipient, kind, MIME type, filename, caption and encoded content. It expires after 30 seconds. The worker keeps its existing startup list. Paths, source URLs and staged transfers cannot use this authorization.
 

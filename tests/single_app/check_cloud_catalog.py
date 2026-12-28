@@ -271,6 +271,38 @@ class Routing(unittest.TestCase):
             self.assertEqual(entries(), [])
             endpoint.call_tool.assert_not_called()
 
+    def test_single_action_returns_decision_without_a_permission_probe(self):
+        from grok_runtime import GrokRuntime
+        send = Mock()
+        catalog = CloudCatalog([AccountEndpoint('person-a',
+            {'write_approved_chat','request_chat_permissions','list_messages'},lambda:[],send)])
+        alias='CHAT_'+'1'*32
+        args=dict(alias=alias,operation='send_media',arguments=dict(kind='document',data='QUJD'))
+        for runtime in (catalog, GrokRuntime(catalog)):
+            for outcome, expected in [
+                    (dict(id='m',status='sent'), 'allowed'),
+                    (dict(error_code='WRITE_NOT_GRANTED'), 'denied'),
+                    (dict(error_code='INVALID_ARGUMENT'), None),
+                    (dict(error_code='ACCOUNT_SERVICE_UNAVAILABLE'), None),
+                    (dict(id='m',status='unknown'), None),
+                    (dict(state='cancelled',reason_code='cancelled_by_user'), None),
+                    (dict(state='receiving',job='fixture'), None)]:
+                send.reset_mock()
+                send.return_value=dict(isError='error_code' in outcome,structuredContent=outcome)
+                reply=runtime.call_tool('person_a__write_approved_chat',args)
+                send.assert_called_once_with('write_approved_chat',args)
+                data=reply['structuredContent']
+                self.assertEqual(data.get('chat_permission'),expected)
+                if expected:
+                    self.assertEqual(json.loads(reply['content'][0]['text']),data)
+                else:
+                    self.assertEqual(data,outcome)
+            send.reset_mock()
+            send.return_value=dict(structuredContent={'messages':[],'alias':alias})
+            page=runtime.call_tool('person_a__list_messages',dict(chat_jid=alias,limit=1))
+            self.assertEqual(page['structuredContent']['chat_permission'],'allowed')
+            send.assert_called_once_with('list_messages',dict(chat_jid=alias,limit=1))
+
     def test_qualified_discovery_and_calls(self):
         calls = []
         def endpoint(ref, tools):

@@ -68,6 +68,19 @@ class ChatRegistration:
         return (account_is_current(db, self.ref, self.generation)
                 and chat_permissions.account_role(db, self.ref, self.generation) == 'write')
 
+    def saved_aliases(self, rows):
+        """Confirm only exact account-local identities on this page in one query."""
+        candidates = {self.chat_alias(self.generation, jid): jid for row in rows
+                      if isinstance(jid := row.get('chat_jid'), str) and legacy_permissions.CHAT.fullmatch(jid)}
+        if not candidates:
+            return {}
+        with closing(self.accounts.connect()) as db:
+            saved = db.execute(
+                'SELECT alias,jid FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
+                'WHERE account=? AND generation=? AND alias IN (SELECT value FROM json_each(?))',
+                (self.ref, self.generation, json.dumps(list(candidates))))
+            return {jid: alias for alias, jid in saved if candidates.get(alias) == jid}
+
     def ensure_page(self, rows, permitted, operation, field='chat_jid'):
         """Use only returned rows from the authorized worker, never cursor lookahead."""
         if not rows or cross_account_call.get():

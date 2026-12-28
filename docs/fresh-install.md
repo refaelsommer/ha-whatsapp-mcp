@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+**0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
+
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
 **0.0.294 · [Standing text sends](agent-discovery.md#check-permissions-through-the-live-api).** Verify the resolved chat and current Write scope on a supported route. No extra recipient entry is needed for text under standing Write. Preserve the separate limits on paired phones, invocations and legacy grants.

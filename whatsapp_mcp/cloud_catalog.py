@@ -371,6 +371,10 @@ class CloudCatalog:
                 'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',
                 'This route requires an AI-identified quoted reply': 'Supply reply_to and begin the reply text with 🤖.',
             }
+            if str(exc) == 'This account operation was revoked for this chat':
+                from tool_failures import failure
+                return failure('OPERATION_REVOKED', 'This chat operation was explicitly revoked.',
+                               chat_permission='denied', next_step='Stop. Ask the owner to review this exact operation.')
             if str(exc) in diagnostics:
                 value = {'error_code':'INVALID_ARGUMENT','detail':diagnostics[str(exc)]}
                 return {'isError':True,'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
@@ -388,6 +392,20 @@ class CloudCatalog:
         roles = {'READ_NOT_GRANTED':'read','WRITE_NOT_GRANTED':'write','TEXT_NOT_GRANTED':'write'}
         role = roles.get(data.get('error_code'))
         alias = args.get('alias',args.get('chat_jid'))
+        # Annotate the actual direct operation. No extra lookup or reusable authorization.
+        # Keep native schemas, binary blocks and transfer/receipt state machines intact.
+        direct = not paired and (op in ('send_approved_chat_text', 'write_approved_chat') or
+            (op == 'list_messages' and isinstance(alias, str) and alias.startswith('CHAT_')))
+        annotated = False
+        if direct and role:
+            data = dict(data, chat_permission='denied')
+            data.setdefault('reason', 'Current chat access does not permit this '+role+' operation.')
+        elif (direct and data and not reply.get('isError') and not data.get('error_code')
+              and not data.get('state') and data.get('status') in (None, '', 'sent', 'delivered', 'read', 'played')
+              and (isinstance(data.get('messages'),list) or data.get('id') or data.get('message_id')
+                   or (args.get('operation') == 'typing' and type(data.get('on')) is bool))):
+            data = dict(data, chat_permission='allowed')
+            annotated = True
         request_tool = prefix+'request_chat_permissions'
         if role and isinstance(alias,str) and re.fullmatch(r'CHAT_[0-9a-f]{32}',alias) and (
                 request_tool in self.cross_routes if paired else request_tool in self.routes):
@@ -398,6 +416,11 @@ class CloudCatalog:
                          'Wait for the returned state before telling the user a request exists.')
         elif op=='request_chat_permissions' and isinstance(data.get('operations'),dict) and 'pending' in data['operations'].values():
             steps = dict(target_account=target,instruction='Tell the user: Open WhatsApp MCP in Home Assistant, tap the bell, and choose Approve this chat. The owner can instead grant the displayed operation for all current and future chats on the named account. Only the owner chooses that broader scope. Check the grant again after approval.')
+        elif direct and role:
+            steps = 'Stop. Verify the current account, exact chat and operation with the owner.'
+        elif annotated:
+            from chat_payloads import result
+            return {**reply, **result(data)}
         else:
             return reply
         value = dict(data,next_step=steps)

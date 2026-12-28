@@ -201,6 +201,7 @@ class ApprovedChatReads:
             if as_image:
                 response = image_result(response)
         else:
+            client.standing_text_key = getattr(worker, 'standing_text_key', '')
             response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))
 
         allowed = released = False

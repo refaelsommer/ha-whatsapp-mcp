@@ -1,3 +1,10 @@
+## 0.0.298
+
+- Check permission as part of each direct action. Named pages and message receipts include `chat_permission` so assistants can skip a separate permissions call.
+- Apply the same current-grant handoff to supported polls, typing, reactions, edits, deletions and profile picture reads. Preserve message ownership checks.
+
+- Fix inline PDF and media sends to newly authorized groups and private chats. The worker checks the current single-use authorization for that exact file and destination. Existing permissions and staged uploads are unchanged.
+
 ## 0.0.297
 
 - Add a default-off **Image replies** switch per account. An owner in any chat with current Write can receive one requested PNG through the original finish.

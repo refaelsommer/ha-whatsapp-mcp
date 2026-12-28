@@ -114,7 +114,8 @@ class FirstRead(unittest.TestCase):
             return [dict(chat_jid=j, name='New') for j in fixture.JIDS]
         self.archive.side_effect = query
         self.archive.reset_mock()
-        self.endpoint.call_tool('list_chats', {})
+        rows = self.endpoint.call_tool('list_chats', {})['structuredContent']['chats']
+        self.assertEqual([r.get('alias') for r in rows], [self.alias(existing), self.alias(fresh), None])
         self.assertEqual(self.archive.call_count, 2)
         self.assertCountEqual([row[3] for row in self.rows()], [existing, fresh])
         with closing(self.accounts.connect()) as db:
@@ -211,6 +212,41 @@ class FirstRead(unittest.TestCase):
                 self.archive.reset_mock()
                 endpoint.call_tool(STATUS, dict(alias=alias))
                 self.archive.assert_not_called()
+
+    def test_new_group_inline_file_without_preflight(self):
+        from types import SimpleNamespace
+        from threading import RLock
+        from named_chats import bind
+        from cloud_catalog import AccountEndpoint, CloudCatalog
+        from codex_sends import WorkerTextClient
+        from grok_runtime import GrokRuntime
+        from named_chat_catalog import CHAT_WRITE
+        worker = SimpleNamespace(token='fixture', process=SimpleNamespace(poll=lambda:None),
+                                 standing_text_key='12'*32)
+        workers = SimpleNamespace(account_locks={self.ref:RLock()}, running={self.ref:worker})
+        base = AccountEndpoint(self.ref, {RESOLVE,'list_chats','list_messages','send_media','send_message'},list,None)
+        endpoint = bind(base, {'token':'fixture','policy':'{"grants":[]}'}, self.approvals, workers)
+        catalog = CloudCatalog([endpoint])
+        route = catalog.name(self.ref,CHAT_WRITE)
+        jid = fixture.JIDS[0]
+        args = dict(alias=self.alias(jid),operation='send_media',
+                    arguments=dict(kind='document',data='QUJD'*(210528//3),
+                                   mime_type='application/pdf',file_name='test.pdf'))
+        self.assertFalse(self.rows())
+        receipt = dict(structuredContent=dict(id='confirmed',chat_jid=jid,status='sent'))
+        with patch.object(WorkerTextClient,'request',autospec=True,return_value=receipt) as post:
+            reply = GrokRuntime(catalog).call_tool(route,args)
+            self.assertEqual(reply['structuredContent'],dict(receipt['structuredContent'],chat_permission='allowed'))
+            self.assertEqual(self.rows(), [(self.ref,'alpha',args['alias'],jid)])
+            post.assert_called_once()
+            client, method, params = post.call_args.args
+            self.assertEqual(method,'tools/call')
+            self.assertEqual(params,dict(name='send_media',arguments=dict(args['arguments'],recipient=jid)))
+            self.assertIn('X-HA-Standing-Media',client._call_headers(params))
+            self.role('read')
+            refused = catalog.call_tool(route,args)
+            self.assertEqual(refused['structuredContent']['chat_permission'],'denied')
+            post.assert_called_once()
 
     def test_no_cross_account_registration(self):
         from cloud_catalog import cross_account_call

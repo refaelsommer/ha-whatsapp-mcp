@@ -62,7 +62,7 @@ class ApprovedChatWrites:
             if worker is None or worker.process.poll() is not None:
                 raise ValueError('Account unavailable')
             client = WorkerTextClient(self.ref, worker.token)
-            if standing and operation == 'send_message':
+            if standing:
                 client.standing_text_key = getattr(worker, 'standing_text_key', '')
             return client.request('tools/call', dict(name=operation, arguments=payload))
 

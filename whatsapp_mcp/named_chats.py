@@ -26,7 +26,7 @@ import chat_permissions
 
 from chat_payloads import result, MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS
 from chat_alias import ALIAS, alias_for_chat
-from cloud_catalog import AccountEndpoint, all_chats_binding
+from cloud_catalog import AccountEndpoint, all_chats_binding, cross_account_call
 
 STANDING_PAGE_SIZE = 500
 STANDING_READ_WINDOW_SECONDS = 60
@@ -288,14 +288,9 @@ def bind(endpoint, profile, approvals, workers=None):
                     if broad and shared and still_allowed():
                         registration.ensure_page(page['chats'], permitted_chats, name)
                     if broad and catalog.CHAT_MEDIA in shared_names:
-                        with closing(accounts.connect()) as db:
-                            db.execute('BEGIN')
-                            saved = set(db.execute(
-                                'SELECT alias,jid FROM named_aliases JOIN named_read_labels USING(account,generation,alias) '
-                                'WHERE account=? AND generation=? AND alias IN (SELECT value FROM json_each(?))',
-                                (ref, generation, json.dumps([r['alias'] for r in page['chats']]))))
-                            for row in page['chats']:
-                                row['alias_resolved'] = (row['alias'], row['chat_jid']) in saved
+                        saved = registration.saved_aliases(page['chats'])
+                        for row in page['chats']:
+                            row['alias_resolved'] = saved.get(row['chat_jid']) == row['alias']
                     if broad and 'group_info' in endpoint.allowed_tools:
                         with closing(accounts.connect()) as db:
                             blocked = legacy_permissions.revoked_targets(db, ref, generation, 'group_info', 'chat_jid')
@@ -336,6 +331,12 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
             if shared and broad:
                 registration.ensure_page(chats, permitted_chats, name)
+                if not cross_account_call.get() and generation == bound_generation:
+                    saved = registration.saved_aliases(chats)
+                    chats = [dict(row, alias=saved[row['chat_jid']]) if row.get('chat_jid') in saved else row
+                             for row in chats]
+                    if not still_allowed():
+                        return result(dict(error_code='READ_NOT_GRANTED'), True)
             return result(dict(chats=chats))
         if name == RESOLVE:
             display = args.get('name')

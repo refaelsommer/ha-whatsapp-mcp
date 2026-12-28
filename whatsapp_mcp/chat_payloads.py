@@ -74,7 +74,11 @@ def validate_native_fields(op, fields):
                 or any(not isinstance(item, str) or not item.strip() for item in options)
                 or len(set(options)) != len(options) or type(fields.get('multiple', False)) is not bool):
             raise ValueError('Invalid poll')
-    if op == 'delete_message' and (not isinstance(fields.get('message_id'), str)
+    if op == 'typing' and type(fields.get('on')) is not bool:
+        raise ValueError('Invalid typing state')
+    if op == 'edit_message' and (not isinstance(fields.get('text'), str) or not fields['text'].strip()):
+        raise ValueError('Invalid edit text')
+    if op in ('edit_message', 'delete_message') and (not isinstance(fields.get('message_id'), str)
             or not 1 <= len(fields['message_id'].strip()) <= MAX_MESSAGE_ID_LENGTH):
         raise ValueError('An exact outgoing message ID is required')
     if op == 'react' and (not isinstance(fields.get('message_id'), str)

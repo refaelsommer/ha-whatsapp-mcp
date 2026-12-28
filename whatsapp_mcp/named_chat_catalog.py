@@ -19,7 +19,7 @@ USER_CANCEL = (' On state=cancelled and reason_code=cancelled_by_user or cancell
 DOCUMENT_SEND = (
     ' For files of any type including ZIP, PDF and MP4 videos through 2 GB (1–2000000000 bytes), use direct write_approved_chat operation=send_media '
     'with the verified alias and current standing Write. Staging excludes delegated, member and invocation-only access. Respect operation revocations. No Drive grant, URL or separate recipient enrollment. '
-    'Inline request and player limits are not file limits. Sends one original document. '
+    'Current chat or account-wide Write applies to inline media even in new groups. Sends one original document. '
     'Prefer inline arguments kind=document, data (Base64), file_name, mime_type when the full JSON-RPC fits 1 MiB. Otherwise use kind=document and stage. Choose before sending, never retry on denial or uncertainty. begin: request_key (stable), filename (1-128 ASCII letters, digits, dots, underscores or hyphens, no paths), '
     'mime_type (lowercase type/subtype, e.g. application/zip, video/mp4 or application/octet-stream for unknown data), caption, size in bytes and full sha256. Keep job and proof private and include both on all later stages. '
     f'Only while receiving: stage=chunk with offset starting at 0, data_base64 (use begin.chunk_bytes up to {UPLOAD_PAGE_BYTES} raw bytes, smaller for constrained clients), chunk sha256. '
@@ -85,7 +85,7 @@ def shared_schemas(allowed_tools, writes, *, caption_prefix=""):
     shared_tools.append(schema(PROFILE_PICTURE, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
         ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
     shared_tools[-1]['annotations'] = {'readOnlyHint': True}
-    shared_tools.append(schema(PERMISSION_REQUEST, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
+    shared_tools.append(schema(PERMISSION_REQUEST, 'Only request approval when needed, never as a routine preflight. Request standing owner approval for one resolved chat. Existing approvals are reused.',
         ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
             items=dict(type='string',enum=["read","write"])))))
     if writes:
@@ -93,7 +93,7 @@ def shared_schemas(allowed_tools, writes, *, caption_prefix=""):
         if caption_prefix:
             caption_hint = (' Staged caption must start with 🤖.' if caption_prefix == '🤖' else
                             ' Verify the required account caption prefix before staging.')
-        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (DOCUMENT_SEND + caption_hint if 'send_media' in writes else ''),
+        shared_tools.append(schema(CHAT_WRITE,'Call directly for the verified alias. No permission preflight. On chat_permission=allowed verify the receipt, on denied stop and follow next_step. Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.' + (DOCUMENT_SEND + caption_hint if 'send_media' in writes else ''),
             ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
             arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
     if 'send_message' in allowed_tools:
@@ -135,7 +135,7 @@ def discover(endpoint, shared, shared_tools):
         properties = tool.get('inputSchema',{}).get('properties',{})
         if shared and can_rank:
             properties.update(deepcopy(message_options.FIELDS))
-            tool['description'] += (' Optional receipt and poll flags require direct standing access. '
+            tool['description'] += (' Use the authorized alias directly without permission preflight. Optional receipt and poll flags require direct standing access. '
                                     'Use chat_jid (alias or JID), limit 1–50 and before_cursor for these named-format pages.')
         if 'chat_jid' in properties:
             properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
@@ -143,6 +143,7 @@ def discover(endpoint, shared, shared_tools):
         if native:
             named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
                      'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
+                                    'chat_permission':{'type':'string','enum':['allowed']},
                                     'since':{'type':'integer'},'until':{'type':'integer'},'next_cursor':{'type':['string','null']},
                                     'messages': {'type':'array','items': {
                                         'type':'object','additionalProperties':False,
@@ -159,7 +160,7 @@ def discover(endpoint, shared, shared_tools):
             tool['outputSchema'] = {**root, 'type':'object', 'anyOf':[native,named]}
     if 'list_chats' in endpoint.allowed_tools:
         tools = [tool for tool in tools if tool['name'] != 'list_chats']
-        tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
+        tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant. Reuse a verified row alias directly for authorized actions without a second lookup. An alias alone confers no access.',
                             [], dict(query=dict(type='string', maxLength=256),
                                      limit=dict(type='integer', minimum=1, maximum=50))))
     if can_rank:

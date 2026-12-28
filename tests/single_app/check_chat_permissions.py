@@ -254,6 +254,47 @@ class SharedPermissions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 paired(STATUS,alias=alias)
 
+    def test_standing_inline_media_contract(self):
+        from codex_sends import WorkerTextClient
+        client = WorkerTextClient('person-a', 'fixture')
+        media = dict(recipient='120363000123@g.us',kind='document',mime_type='application/pdf',
+                     file_name='fixture.pdf',caption='🤖 שלום',data='JVBERg==')
+        def headers(**changes):
+            return client._call_headers(dict(name='send_media',arguments=dict(media,**changes)))
+        self.assertEqual(headers(),{})
+        client.standing_text_key = bytes(range(32)).hex()
+        with patch('codex_sends.time.time',return_value=1700000000), patch('codex_sends.secrets.token_hex',return_value='a'*32):
+            # The native test consumes exactly this same cross-language fixture.
+            proof = headers()['X-HA-Standing-Media']
+            self.assertEqual(proof, '1700000000.' + 'a'*32 + '.0a184d8f9dd3d364b27d6e132e72040c271bac84771edbc7f0818b30ba34a802')
+            for key in media:
+                self.assertNotEqual(headers(**{key:media[key]+'x'})['X-HA-Standing-Media'],proof)
+            for change in [dict(stage='begin'),dict(source_url='https://example.invalid'),dict(path='a'),dict(data=''),dict(caption='a\0b')]:
+                with self.assertRaises(ValueError):
+                    headers(**change)
+
+    def test_typed_action_proofs(self):
+        import hashlib
+        import hmac
+        from codex_sends import WorkerTextClient
+        client = WorkerTextClient('person-a', 'fixture')
+        key = bytes(range(32))
+        client.standing_text_key = key.hex()
+        jid = '120363000123@g.us'
+        for op,target,args,expected in [
+            ('react','chat_jid',dict(message_id='m',emoji='👍'),['m','👍']),
+            ('typing','chat_jid',dict(on=False),['false']),
+            ('get_profile_picture','jid',dict(preview=True),['true']),
+            ('send_poll','recipient',dict(question='מי',options=['א','ב']),['מי','false','א','ב']),
+            ('delete_message','chat_jid',dict(message_id='m'),['m']),
+            ('edit_message','chat_jid',dict(message_id='m',text='new'),['m','new']),
+        ]:
+            with self.subTest(op=op):
+                proof=client._call_headers(dict(name=op,arguments={target:jid,**args}))['X-HA-Standing-Action']
+                stamp,nonce,mac = proof.split('.')
+                data='\0'.join([op,'person-a',stamp,nonce,jid,*expected]).encode()
+                self.assertEqual(mac,hmac.new(key,data,hashlib.sha256).hexdigest())
+
     def test_standing_text_worker_handoff(self):
         from codex_sends import WorkerTextClient
         key = bytes(range(32)).hex()
@@ -264,7 +305,7 @@ class SharedPermissions(unittest.TestCase):
             header = client._call_headers(dict(name='send_message', arguments=payload))
             self.assertEqual(header['X-HA-Standing-Text'].split('.')[-1],
                              'c4e046d5be32166c733618e87b25b895524cc1431759673714b121d906e7c394')
-            self.assertFalse(client._call_headers(dict(name='send_poll', arguments=payload)))
+            self.assertFalse(client._call_headers(dict(name='forward_message', arguments=payload)))
             self.assertFalse(WorkerTextClient('person-a','fixture')._call_headers(dict(name='send_message', arguments=payload)))
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -273,7 +314,7 @@ class SharedPermissions(unittest.TestCase):
             for index in range(4):
                 generation = f'gen{index}'
                 ref = accounts.add(f'Example {index}', generation)
-                native = AccountEndpoint(ref, {RESOLVE, STATUS, 'send_message','list_messages'}, lambda:[], Mock())
+                native = AccountEndpoint(ref, {RESOLVE, STATUS, 'send_message','send_media','list_messages'}, lambda:[], Mock())
                 worker = SimpleNamespace(token='fixture', process=SimpleNamespace(poll=lambda:None), standing_text_key=key)
                 workers = SimpleNamespace(account_locks={ref:RLock()},running={ref:worker})
                 profile = dict(token='fixture', send_recipients=[], policy='{"grants":[]}')
@@ -299,13 +340,28 @@ class SharedPermissions(unittest.TestCase):
                     for client,method,params in (c.args for c in send.call_args_list):
                         self.assertEqual((client.ref,client.standing_text_key,method),(ref,key,'tools/call'))
                         self.assertEqual(params,dict(name='send_message',arguments=dict(recipient='1@g.us',**fields)))
+                    media = dict(kind='document',file_name='sample.pdf',mime_type='application/pdf',
+                                 caption='🤖 Example',data='QUJD'*(210528//3))
+                    request = dict(alias=alias,operation='send_media',arguments=media)
+                    call('write_approved_chat',request)
+                    call('send_media',dict(media,recipient='1@g.us'))
+                    self.assertEqual(send.call_count,5)
+                    for client,method,params in (c.args for c in send.call_args_list[-2:]):
+                        self.assertEqual((client.ref,client.standing_text_key,method),(ref,key,'tools/call'))
+                        self.assertEqual(params,dict(name='send_media',arguments=dict(media,recipient='1@g.us')))
+                        self.assertIn('X-HA-Standing-Media',client._call_headers(params))
+                    with patch('named_chat_writes.legacy_permissions.blocked',return_value=True):
+                        with self.assertRaises(ValueError):
+                            call('write_approved_chat',request)
                     if index % 2:
                         grants.decide(accounts,row[0],'revoke')
                     else:
                         grants.set_account_role(accounts,ref,generation,'read')
                     with self.assertRaises(ValueError):
                         call('send_approved_chat_text',dict(alias=alias,**fields))
-                    self.assertEqual(send.call_count,3)
+                    with self.assertRaises(ValueError):
+                        call('write_approved_chat',request)
+                    self.assertEqual(send.call_count,5)
 
     def test_shared_grant_lifecycle(self):
         with TemporaryDirectory() as directory:

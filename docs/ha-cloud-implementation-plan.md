@@ -1,5 +1,8 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] 2026-12-28 — Deployed [0.0.298 direct chat permissions](multi-account.md#direct-chat-permissions-in-00298) and verified Grok r136. Existing permissions and assignments remain intact.
+- [ ] Verify Dot’s paired native and MCP update for the one-call procedure after its private handoff returns.
+
 - [x] Deployed [0.0.285 priority steering](multi-account.md#active-steering-priority-in-00285). Verified mixed queues, ordinary FIFO, late steering, revoked scope and the installed reader with synthetic data.
 
 - [x] 0.0.284 — Deployed [shared steering reaction handling](multi-account.md#steering-reaction-verification-for-00284) and verified the running files.

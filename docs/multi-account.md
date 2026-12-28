@@ -4,6 +4,12 @@
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
+## Direct chat permissions in 0.0.298
+
+On 2026-12-28, [PR 46](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/46) passed [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52191069566), [image publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52191808127), [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52192138283) and 222 local checks. The merged app tree matched the tested tree. Home Assistant started the release after the queue and transfer check. Four accounts logged in. Options and the active assignment remained unchanged. The new-group PDF, revocation, single-call and cross-account checks used synthetic data. No live message was sent.
+
+Grok verified the hosted schema, updated its rules and cache, and retained the existing routine prompt. Both MCP r136 hashes matched. Definition size changed from 257,997 to 260,716 UTF-8 bytes (257.997 to 260.716 KB). The Dot publisher accepted the same guidance. Dot adoption is pending at the last verified backup r116. Verify native and MCP parity before claiming adoption. See [the shared procedure](agent-discovery.md#one-call-for-a-known-chat).
+
 ## Image reply rollout
 
 On 2026-12-27, [PR 45](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/45) passed [five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52153252289). Synthetic tests covered paired SELF, private chats and groups, individual Write on both native fixtures, mid-request permission changes and failed replies. English and Hebrew dashboard checks passed at 320, 390 and 1280 px. Supervisor reported 0.0.297 started after an idle queue check with unchanged options. All four linked accounts showed Image replies off. The tested and merged app trees matched. No live image or invocation was sent.

@@ -6,6 +6,12 @@
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
+## Batch group review in 0.0.300
+
+On 2026-12-30, [PR 48](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/48) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52636476300). Local verification included 83 tests and synthetic HTTP calls on both responder interfaces. Each resolved 1,023 names in one batch. Repeating the final call after a confirmed receipt produced only one simulated dispatch. No live group was created. Separate tests covered [fresh owner clarification](owner-phone-pairing.md#resolve-all-names-together), expiry, changed identities and revocation.
+
+The merged app tree matched the tested commit. Home Assistant started 0.0.300 after the queue and transfer check. Four accounts logged in and the configuration was unchanged. Both responder handoffs were submitted separately.
+
 ## Owner group creation in 0.0.299
 
 On 2026-12-30, [PR 47](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/47) passed [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52628844122), [worker publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52629686895) and [all five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52630108795). The tested and merged app trees matched. Home Assistant started 0.0.299 with worker 0.1.67. The queue and transfers were idle before and after deployment. Four accounts logged in and options and assignment remained unchanged.

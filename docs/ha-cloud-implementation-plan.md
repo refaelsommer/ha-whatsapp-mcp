@@ -2,7 +2,8 @@
 
 - [x] 0.0.300 — Document [group creation with contact names](owner-phone-pairing.md#create-a-group-from-an-owner-message), including private chat matching, mixed lists, batch resolution and same-chat draft clarification.
 - [x] Verified synthetic Hebrew and English requests, same-name contacts, ambiguous matches, account isolation and duplicate prevention before release.
-- [ ] Verify the installed release, each responder’s hosted schema, native rules and MCP backup separately.
+- [x] 2026-12-30 — Verified [0.0.300 deployment](multi-account.md#batch-group-review-in-00300) and four linked accounts.
+- [ ] Verify each responder’s hosted schema, native rules and MCP backup separately.
 
 - [x] 0.0.299 — Implement and test [AI-reviewed group creation](owner-phone-pairing.md#create-a-group-from-an-owner-message), including full-message paging, permission checks, 1,023 invitees and durable duplicate prevention.
 - [x] 2026-12-30 — [Verified 0.0.299 on Home Assistant](multi-account.md#owner-group-creation-in-00299) with unchanged configuration. Acceptance used synthetic groups only.

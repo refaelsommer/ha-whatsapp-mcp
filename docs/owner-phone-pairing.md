@@ -117,7 +117,7 @@ The service verifies the phone again after stopping only the unconfigured worker
 
 ## Create a group from an owner message
 
-Use `owner_chat_request` in an accepted owner invocation with **Cross-chat requests** and **Read and write all chats** on that account. Version 0.0.299 supports phone numbers. From 0.0.300, prefer `resolve_group` for requests containing names. Verify that the hosted tool exposes the operation and its inputs. The same owner, account and chat permissions apply throughout. Copy `account_ref`, `generation_stamp`, `chat_jid`, `message_id`, `executor_token` and `epoch` from the current accepted start on every call.
+Use `owner_chat_request` in an accepted owner invocation with **Cross-chat requests** and **Read and write all chats** on that account. Version 0.0.299 supports phone numbers. From 0.0.300, use `resolve_group` for every request containing names. Verify that the hosted tool exposes the operation and its inputs. The same owner, account and chat permissions apply throughout. Copy `account_ref`, `generation_stamp`, `chat_jid`, `message_id`, `executor_token` and `epoch` from the current accepted start on every call.
 
 ### Review the request
 
@@ -179,7 +179,7 @@ owner_chat_request({
 })
 ```
 
-For already unambiguous contacts the advertised one-call shortcut also accepts `create_group` with literal `contact_names` and optional explicit `participants`. Omit empty lists. Prefer the batch workflow for assistant review. If the hosted tool lacks name support, explain the limitation and request a fresh command with complete numbers. Never switch paths to repeat a creation.
+For AI responders, send names and hints only to `resolve_group`. Always pass the full verified number list to `create_group`, even for one familiar person in the current private chat. Keep the direct contact-name shortcut out of the assistant workflow. If the hosted tool lacks name support, explain the limitation and request a fresh command with complete numbers. Never switch paths to repeat a creation.
 
 Require `state=created`, a group `jid` and the exact name. Report `added_count`, `refused_count`, `unknown_count` and any `excluded_count` (duplicates or creator). The one-based `refused_positions` and `unknown_positions` refer to the final deduplicated roster, explicit numbers first, followed by resolved names in order. Keep phone numbers private. Report the summary through the original finish. A created group with missing members is still created. WhatsApp or individual privacy settings may prevent additions.
 

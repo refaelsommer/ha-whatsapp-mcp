@@ -2,7 +2,8 @@
 
 - [x] 0.0.299 — Implement and test [AI-reviewed group creation](owner-phone-pairing.md#create-a-group-from-an-owner-message), including full-message paging, permission checks, 1,023 invitees and durable duplicate prevention.
 - [x] 2026-12-30 — [Verified 0.0.299 on Home Assistant](multi-account.md#owner-group-creation-in-00299) with unchanged configuration. Acceptance used synthetic groups only.
-- [ ] Verify Grok and Dot adoption and backup readback separately from release and hosted discovery.
+- [x] Grok verified hosted group operations and synchronized live rules and MCP r138. Independent readback matched.
+- [ ] Verify Dot adoption, hosted discovery and backup readback following the existing handoff.
 
 - [x] 2026-12-28 — Deployed [0.0.298 direct chat permissions](multi-account.md#direct-chat-permissions-in-00298) and verified Grok r136. Existing permissions and assignments remain intact.
 - [x] 2026-12-28 — Dot verified the paused native one-call rules against MCP r117. Both backup hashes matched independently. Grok remains assigned.

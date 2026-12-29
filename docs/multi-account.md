@@ -12,7 +12,9 @@ On 2026-12-30, [PR 47](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/47) 
 
 Synthetic tests covered [full owner text and roster review](owner-phone-pairing.md#create-a-group-from-an-owner-message), 1,023 invitees, both responder routes, revoked access, partial results and duplicate prevention. No live group was created.
 
-Grok acknowledged the contract and the Dot publisher accepted the handoff. The first post-release checks still showed Grok r136 and Dot r117. Native adoption, matching updated backups and hosted operation availability remain unconfirmed.
+Grok verified both operations on the live shared tool. Its active full rules and hot copy each contain the group rule once. The live loader pin was refreshed and MCP r138 matches the live loader including the edited-source stop. Independent MCP readback confirmed both digests, the pin and the group rules. Instructions grew from 69,083 to 70,044 UTF-8 bytes (69.083 to 70.044 KB), and the backup from 260,716 to 262,123 bytes (260.716 to 262.123 KB). Only 21 bytes remain before the backup limit. Compact before the next change. Assignment r47 remains unchanged.
+
+The Dot handoff reached the test channel. Its last verified backup remains r117. Hosted operation availability and adoption on Dot await a correlated response.
 
 ## Direct chat permissions in 0.0.298
 

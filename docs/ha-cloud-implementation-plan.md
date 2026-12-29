@@ -4,7 +4,8 @@
 - [x] Verified synthetic Hebrew and English requests, same-name contacts, ambiguous matches, account isolation and duplicate prevention before release.
 - [x] 2026-12-30 — Verified [0.0.300 deployment](multi-account.md#batch-group-review-in-00300) and four linked accounts.
 - [x] Grok verified hosted batch resolution and synchronized its live loader and MCP r139. Independent backup readback matched.
-- [ ] Confirm Dot’s 0.0.300 hosted tools and paused native and MCP copies. Last verified backup is r118 for 0.0.299.
+- [x] Dot verified paused native and MCP r119. Independent readback matched. Hosted owner_chat_request remains unavailable on Dot.
+- [x] 2026-12-30 — Verified one automatic Codex → Dot → originating chat round trip through the dedicated Slack connector. The channel, publisher, app and request ID matched. No manual trigger or WhatsApp activity.
 
 - [x] 0.0.299 — Implement and test [AI-reviewed group creation](owner-phone-pairing.md#create-a-group-from-an-owner-message), including full-message paging, permission checks, 1,023 invitees and durable duplicate prevention.
 - [x] 2026-12-30 — [Verified 0.0.299 on Home Assistant](multi-account.md#owner-group-creation-in-00299) with unchanged configuration. Acceptance used synthetic groups only.

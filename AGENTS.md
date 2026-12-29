@@ -175,8 +175,10 @@ Keep the [primary SELF project relay](docs/dot-operating-guide.md#project-questi
 
 Verify each API with one successful live acceptance test on Person A. Count an existing verified pass. After a failure, diagnose and fix the cause, then retry within the approved scope. Before retrying a write with an uncertain outcome, reconcile the original job or message receipt to prevent duplicate actions. Stop live testing that API once it passes. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
 
-Send Dot prompts directly through the configured private Slack test channel using
-the verified publisher, the prefix `CODEX-DOT-TEST`, and a fresh request ID.
+Use the signed-in Codex Slack connector (`slack_send_message`) for the private
+Dot test channel. Verify the account against a confirmed prior relay event.
+Never use HA assignment credentials or a webhook. If unavailable, stop and
+report the blocker. Start with `CODEX-DOT-TEST` and a fresh UUID.
 Dot reports directly to the originating Codex chat. Keep the goal active while
 awaiting its asynchronous reply and continue independent work. Correlate replies
 by request ID and avoid duplicate dispatch. Ask the owner only for decisions or

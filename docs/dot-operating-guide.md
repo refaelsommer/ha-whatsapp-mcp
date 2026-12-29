@@ -1169,11 +1169,23 @@ Test with a harmless schema question and a unique reference. Verify the matching
 
 ### Optional private Slack relay for agent tests
 
+Use the signed-in Codex Slack connector for this relay. Check the current Slack
+profile against a previously confirmed Codex event in the same private channel.
+Send a top-level message with `slack_send_message`, the marker and fresh UUID on
+the first line, then the originating thread and bounded task. Keep the Home
+Assistant assignment publisher exclusively for its own events. If the Codex
+connector is unavailable or the identity differs, stop. Never substitute a bot
+or webhook, broaden the subscriber filter or send the same request again.
+
 Configure a separate event subscription on your private test channel. Verify the
 workspace, channel and publisher from Slack event metadata. Filter on the
 `CODEX-DOT-TEST` prefix and deduplicate using the request ID. Test automatic wake
 with a fresh marker and have the agent return its ID to the originating Codex
 chat. Keep this subscription separate from WhatsApp invocation automations.
+
+Check the posted timestamp and author against Slack history. A successful post
+only proves delivery to Slack. Require an automatic return with the exact UUID
+in the originating chat before recording a successful round trip.
 
 Once verified, Codex sends test prompts directly and the agent returns its result
 asynchronously. Include the request ID, observed outcome, UTC time and exact failing

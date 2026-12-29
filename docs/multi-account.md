@@ -10,7 +10,7 @@
 
 On 2026-12-30, [PR 48](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/48) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52636476300). Local verification included 83 tests and synthetic HTTP calls on both responder interfaces. Each resolved 1,023 names in one batch. Repeating the final call after a confirmed receipt produced only one simulated dispatch. No live group was created. Separate tests covered [fresh owner clarification](owner-phone-pairing.md#resolve-all-names-together), expiry, changed identities and revocation.
 
-The merged app tree matched the tested commit. Home Assistant started 0.0.300 after the queue and transfer check. Four accounts logged in and the configuration was unchanged. Grok confirmed hosted discovery of all three group operations and a live loader matching the r139 backup. Independent MCP readback matched the reported definition and instruction digests. The separate Dot handoff was submitted. Its last verified backup remains r118 for 0.0.299, and its hosted support for this workflow remains unverified.
+The merged app tree matched the tested commit. Home Assistant started 0.0.300 after the queue and transfer check. Four accounts logged in and the configuration was unchanged. Grok confirmed hosted discovery of all three group operations and a live loader matching the r139 backup. Independent MCP readback matched the reported definition and instruction digests. Dot confirmed its paused native rule matched r119. Independent MCP readback matched both digests. Its hosted catalog still lacks `owner_chat_request`, so group creation remains unavailable there. The initial handoff used the HA assignment publisher and required manual intervention. Use the [Codex relay](dot-operating-guide.md#optional-private-slack-relay-for-agent-tests) for future requests.
 
 Rule sizes for this release, in UTF-8 bytes and decimal KB. The Grok backup has one byte of headroom, so compact before adding further rules.
 
@@ -26,6 +26,9 @@ Rule sizes for this release, in UTF-8 bytes and decimal KB. The Grok backup has 
 | Full routine prompt | 18,033 → 17,963 | 18.033 → 17.963 |
 | Native loader | 4,787 → 4,787 | 4.787 → 4.787 |
 | Grok MCP definition | 262,123 → 262,143 | 262.123 → 262.143 |
+| Project AGENTS.md relay correction | 33,187 → 33,324 | 33.187 → 33.324 |
+| Dot instructions | 101,691 → 103,053 | 101.691 → 103.053 |
+| Dot MCP definition | 257,763 → 259,126 | 257.763 → 259.126 |
 
 ## Owner group creation in 0.0.299
 

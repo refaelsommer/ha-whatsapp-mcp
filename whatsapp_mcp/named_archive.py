@@ -319,6 +319,15 @@ def query(db, args):
                 or not matches_invocation_name(folded, args['names'])):
             return {'verified': False}
         result = {'verified': True, 'later_message': bool(later)}
+        if args.get('plain_group') or args.get('include_group_command'):
+            from invocation_text import group_request
+            if (kind=='new' and len(text)<=65536 and group_request(text,args['names'])
+                    and db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? "
+                                   "AND coalesce(reply_to,'')='' AND coalesce(media_type,'')=''",
+                                   (args['jid'],args['message_id'])).fetchone()):
+                result.update(group_source_length=len(text),source_text=text)
+            elif args.get('plain_group'):
+                return {'verified':False}
         if args.get('include_source_text') is True:
             result['source_text'] = text
             if args.get('include_group_name') is True and args['jid'].endswith('@g.us'):

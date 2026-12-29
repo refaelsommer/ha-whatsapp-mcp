@@ -232,3 +232,25 @@
 +	if scopeErr != nil {
 +		return nil, nil, scopeErr
 +	}
+--- a/internal/mcpserver/policy.go
++++ b/internal/mcpserver/policy.go
+@@ -45 +45,2 @@
+-	groupAdmin  bool
++	groupAdmin  bool
++	standingGroup bool // Set only on the one-use signed create policy.
+@@ -174 +175,3 @@
+-	case len(out) > maxGroupMembers:
++	case p.standingGroup && len(out) > maxStandingParticipants:
++		return nil, fmt.Errorf("at most %d signed participants", maxStandingParticipants)
++	case !p.standingGroup && len(out) > maxGroupMembers:
+--- a/internal/mcpserver/groupadmin.go
++++ b/internal/mcpserver/groupadmin.go
+@@ -95 +95,4 @@
+-	names := t.senderNames(ctx, jids)
++	var names map[string]string
++	if !t.policy.standingGroup {
++		names = t.senderNames(ctx, jids)
++	}
+@@ -108 +111 @@
+-	if t.policy.hasAllowlist() {
++	if !t.policy.standingGroup && t.policy.hasAllowlist() {

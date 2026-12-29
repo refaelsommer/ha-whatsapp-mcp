@@ -1,9 +1,9 @@
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.66@sha256:5b94108e961c799caefca05b1f3c129f99f3904e75405ca69a4cb520df7b2ead AS worker
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.67@sha256:3f09b40fc9bfc63d5e9725dde4f2c2ce0da6b0a1f4ff5cf087febf6076c3c741 AS worker
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.56@sha256:74fb085f76b846a9c7b54d33ffe4ef38e865f786b569a6d0e5bd02baaa3c8484
 # Upgrade only the shared native worker. Keep the existing Python provisioning and runtime.
 COPY --from=worker /usr/local/bin/whatsapp-mcp /usr/local/bin/whatsapp-mcp
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5,ee3f31db743b061f83377e258f579438b16e6583,2deae70eb2a872c21b60c151d40abcd8de13bcb4,41b5670785a6ce36ec4e4ad22309aac234ee1dd6,b1543fd4a9a777dad24f2aa6ae7c28075430c19d,6405867e95aeb8eebeede0b35194a07e8538a576:636d0d3dad1394c09ed3c25ff683abc9d80a6fda
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2,d6e0054c3271d23349014d39888eaa096cd8d2f8,bc7a10c803c750e36d6f9a5576d1e1cf5a1fed7c,e36796145040c9fe984cd08ea74a95abe4ff440b,77d03a4d4e1462368af55b62b3f7ea9e2dfc4300,099de2c686587aeeeb90a04c75c16fbdb7dfc5e5,ee3f31db743b061f83377e258f579438b16e6583,2deae70eb2a872c21b60c151d40abcd8de13bcb4,41b5670785a6ce36ec4e4ad22309aac234ee1dd6,b1543fd4a9a777dad24f2aa6ae7c28075430c19d,6405867e95aeb8eebeede0b35194a07e8538a576,636d0d3dad1394c09ed3c25ff683abc9d80a6fda:1e524112c58fd5e247908b42cd483df971960f64
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg
@@ -23,7 +23,7 @@ COPY account_inventory.py context_accounts.py context_sync.py context_repository
      legacy_permissions.py media_restore.py member_admission.py member_context.py member_history.py member_contract.py member_directory.py member_grok.py \
      member_picker.py member_roster.py member_policy.py member_responder.py member_steer.py member_review.py member_runtime.py \
      member_wakes.py active_chats.py archive_search.py search_scope.py search_sql.py history_search.py named_archive.py message_options.py message_insights.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \
-     profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py owner_requests.py image_finish.py owner_chat_adapter.py owner_request_guard.py \
+     profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py owner_requests.py group_creation.py image_finish.py owner_chat_adapter.py owner_request_guard.py \
      responder.py responder_context.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \
      runtime_lifecycle.py schedule_dispatch.py scoped_client.py scoped_endpoint.py scoped_invocation.py \
      scoped_progress.py services_provider.py session_restore.py session_snapshot.py \

@@ -132,7 +132,7 @@ class InvocationSession:
                     language = verified['voice_locale']
                 if not db.execute("UPDATE invocation_delivery SET state='preparing',language=?,audio_binding=?,image_allowed=? WHERE action=? AND state='starting'", (language,verified.get('audio_binding'),image_allowed,action)).rowcount:
                     raise ValueError("Invocation was closed during start")
-            source = {field:verified[field] for field in ('owner_name','source_text','source_group_name','trigger_kind','source_media_type','target_message','reply_to',
+            source = {field:verified[field] for field in ('owner_name','group_source_length','source_text','source_group_name','trigger_kind','source_media_type','target_message','reply_to',
                                                           'owner_reply_scope','generation_stamp') if field in verified}
             from cloud_catalog import requesting_only
             if runtime != key or not requesting_only.get():

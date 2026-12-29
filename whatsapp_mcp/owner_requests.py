@@ -65,19 +65,27 @@ def schema():
     from scoped_invocation import COMMON
     base = dict(**COMMON, account_ref={'type':'string','pattern':'^person-[a-j]$'},
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
-                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel']})
+                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','create_group','group_source']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
         'message_id, executor_token and epoch. Check owner_request_permissions (all default off). '
         'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
         'Chat permissions → Owner requests. For a paired account use paired_phone__route_check with '
         'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
+        'For an explicit new owner group command verify the complete source_text against group_source_length. '
+        'If clipped use group_source(offset=0), follow next_offset. Review every number, ask about ambiguity. '
+        'Use create_group(name,participants) once with the exact title and unique +international numbers '
+        '(convert Israeli 05 to +9725, exclude creator). Requires cross_chat and account-wide Write. '
+        'Check created jid and added/refused/unknown counts. Never retry. '
         'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
         'invoking chat. Scheduling requires schedule and another chat also requires cross_chat. '
         'Only schedule explicitly requested messages. Finish the parent normally to confirm. '
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
     entry['inputSchema']['properties'] = dict(base,
         name={'type':'string','minLength':1,'maxLength':160},
+        participants={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
+                      'items':{'type':'string','pattern':r'^\+[1-9][0-9]{7,14}$','maxLength':16}},
+        offset={'type':'integer','minimum':0,'maximum':65535},
         chat_type={'type':'string','enum':['contact','group']},
         alias={'type':'string','pattern':f'^{ALIAS}$'},
         limit={'type':'integer','minimum':1,'maximum':50},
@@ -90,6 +98,8 @@ def schema():
 
 
 FIELDS = {
+    'create_group': ({'name','participants'}, set()),
+    'group_source': ({'offset'}, set()),
     'resolve': ({'name','chat_type'}, set()),
     'read': ({'alias','limit'}, {'before_cursor'}),
     'send': ({'alias','text'}, {'reply_to'}),
@@ -105,6 +115,10 @@ def valid(args):
     extra = args.keys() - set(spec['required'])
     if not required <= extra <= required | optional or not 1 <= args['epoch'] <= MAX_EPOCH:
         raise ValueError('Invalid operation fields')
+    if args['operation']=='create_group' and (len(args['name']) > 100 or any(
+            not re.fullmatch(spec['properties']['participants']['items']['pattern'], number)
+            for number in args['participants'])):
+        raise ValueError('Invalid group request')
     for key, value in args.items():
         field = spec['properties'][key]
         if 'pattern' in field and not re.fullmatch(field['pattern'], value):
@@ -154,6 +168,9 @@ class OwnerRequests:
         try:
             valid(args)
         except (TypeError, ValueError, KeyError):
+            if isinstance(args,dict) and args.get('operation')=='create_group':
+                return failure('INVALID_ARGUMENT','Use the original owner fence, exact name (1–100 characters) and 1–1023 unique +international participants.',
+                               next_step='Review the full source. Ask the owner about unclear entries. Never split or guess.')
             return failure('INVALID_ARGUMENT','Supply the original owner fence and only the required and optional fields for this operation.')
         try:
             return self._request(args)
@@ -186,6 +203,9 @@ class OwnerRequests:
             require(db,ref,gen,origin,jid,scheduled)
 
         adapter = self.adapter(ref,gen,guard)
+        if op in ('create_group','group_source'):
+            from group_creation import request
+            return request(adapter,parent,args,self.profiles[ref]['signal']['invocation_names'].split(','))
         if op == 'resolve':
             return adapter.resolve(args['name'],args['chat_type'])
         if op == 'read':

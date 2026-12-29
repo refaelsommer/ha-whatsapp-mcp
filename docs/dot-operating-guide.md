@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.299 · [Create a group](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text and every number. Submit the exact name and normalized participants once with `owner_chat_request` → `create_group`. Report partial results. Never repeat an uncertain creation.
+
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
@@ -863,7 +865,7 @@ Group administration requires the original server capability, write access,
 applicable recipient/member rules, an active cloud grant and the owner's exact
 approved action. Discovery of another write tool does not enable group tools.
 
-- `create_group`: exact `name` and `participants` (at most 20). Inspect the new
+- The legacy standalone `create_group` has a 20-person cap. For 0.0.299 owner requests use [the reviewed JSON operation](owner-phone-pairing.md#create-a-group-from-an-owner-message) through 1,023 invitees. Inspect the new
   `jid` and every member result. Creation may succeed while some participants are
   refused. It does not automatically authorize future reads/writes to the new
   group. Repeating creation can create another group.

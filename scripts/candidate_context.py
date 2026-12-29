@@ -26,7 +26,7 @@ CLOUD_SCOPE_GO = (
     'cloud_endpoint.go', 'cloud_manifest.go', 'cloud_progress_edit.go', 'cloud_scope.go',
     'cloud_startup.go', 'maintenance_calls.go', 'maintenance_client.go', 'maintenance_config.go',
     'maintenance_http.go', 'maintenance_legacy.go', 'maintenance_ticket.go', 'operator_health.go',
-    'operator_health_config.go', 'operator_health_server.go', 'standing_text.go',
+    'operator_health_config.go', 'operator_health_server.go', 'standing_text.go', 'standing_group.go',
 )
 
 MEDIA_BRIDGE_GO = (

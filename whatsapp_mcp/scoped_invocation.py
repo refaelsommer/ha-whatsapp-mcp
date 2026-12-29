@@ -190,9 +190,17 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     (ref,generation,chat,mid,*event[:2])).fetchone()
                 if delegated:
                     return {'verified':False}
+                group_source = False
+                if owner_context and event_ref and event[0]=='new':
+                    from owner_requests import settings
+                    from chat_permissions import account_role
+                    group_source = (settings(db,ref,generation)['cross_chat']
+                                    and account_role(db,ref,generation)=='write')
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
+            if group_source:
+                request['include_group_command'] = True
             history = get_history()
             managed_source = (history and owner_context and (caller.get() in history.managed
                               or (caller.get()=='grok' and getattr(history,'managed_return',False)))
@@ -719,7 +727,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat, message_id=mid, generation_stamp=stamp(ref, generation),
                              owner_request_permissions=permissions,
-                             owner_request_guidance='For requests to read or write another chat or schedule a message, '
+                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then create_group with name and participants, requires cross_chat and account-wide Write), or schedule a message, '
                              'use only owner_chat_request with this fence and enabled switches. Missing or off means stop. '
                              'Never substitute another tool, account or scheduler. Use invocation_finish for this reply.')
                 if history and event[0] in ('new','edit') and args.get('event_ref'):

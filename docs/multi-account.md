@@ -6,6 +6,14 @@
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
 
+## Owner group creation in 0.0.299
+
+On 2026-12-30, [PR 47](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/47) passed [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52628844122), [worker publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52629686895) and [all five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52630108795). The tested and merged app trees matched. Home Assistant started 0.0.299 with worker 0.1.67. The queue and transfers were idle before and after deployment. Four accounts logged in and options and assignment remained unchanged.
+
+Synthetic tests covered [full owner text and roster review](owner-phone-pairing.md#create-a-group-from-an-owner-message), 1,023 invitees, both responder routes, revoked access, partial results and duplicate prevention. No live group was created.
+
+Grok acknowledged the contract and the Dot publisher accepted the handoff. The first post-release checks still showed Grok r136 and Dot r117. Native adoption, matching updated backups and hosted operation availability remain unconfirmed.
+
 ## Direct chat permissions in 0.0.298
 
 On 2026-12-28, [PR 46](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/46) passed [native checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52191069566), [image publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52191808127), [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52192138283) and 222 local checks. The merged app tree matched the tested tree. Home Assistant started the release after the queue and transfer check. Four accounts logged in. Options and the active assignment remained unchanged. The new-group PDF, revocation, single-call and cross-account checks used synthetic data. No live message was sent.

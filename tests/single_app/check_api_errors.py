@@ -128,6 +128,8 @@ class ToolErrors(unittest.TestCase):
         self.assertTrue({'group_source','create_group'} <= set(group['operation']['enum']))
         self.assertEqual(group['participants']['maxItems'],1023)
         self.assertTrue(group['participants']['uniqueItems'])
+        self.assertEqual(group['contact_names']['maxItems'],1023)
+        self.assertEqual(group['contact_names']['items']['maxLength'],160)
         self.assertFalse(any(n.endswith('__create_group') for n in names))
         present, missing = entries['automation_revision']['outputSchema']['oneOf']
         self.assertIn('revision', present['required'])

@@ -15,11 +15,11 @@ MAX_NAME = 100
 PAGE = 2048
 # Extract phone evidence independently of the AI's formatting, name labels or order.
 PHONE = re.compile(r'(?<![+0-9])(?:\+|00|972|0)[0-9](?:[ ().-]*[0-9]){6,}(?![0-9])')
-HELP = ('Use a fresh owner text with the requested group name and complete phone numbers. '
+HELP = ('Use a fresh owner text with the requested group name and contact names or complete phone numbers. '
         'Check ambiguous lines with the owner. Never infer a missing digit or create a subset.')
 
 
-def parse(text, name, owner):
+def parse(text, name, owner, *, with_contacts=False):
     if (name != name.strip() or not 1 <= len(name) <= MAX_NAME
             or any(ord(c)<32 or 127<=ord(c)<=159 for c in name) or name not in text):
         raise ValueError
@@ -49,7 +49,7 @@ def parse(text, name, owner):
             excluded += 1
         else:
             participants.add(jid)
-    if not 1 <= len(participants) <= MAX_INVITEES:
+    if len(participants) > MAX_INVITEES or (not participants and not with_contacts):
         raise ValueError
     return participants, excluded
 
@@ -106,9 +106,14 @@ def request(adapter, parent, args, names):
         if not event:
             return failure('INVALID_GROUP_REQUEST',HELP)
         db.commit()
+        contacts = args.get('contact_names', [])
+        owner = archive_client.paired_identity(adapter.workers.storage,ref) if contacts else None
+        if contacts and not owner:
+            return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked account before resolving contacts.')
         source = archive_client.query(adapter.workers.storage,ref,dict(operation='verify_invocation',
             kind='new',source_seconds=event[0],jid=origin,message_id=mid,names=names,
-            include_source_text=True,plain_group=True))
+            include_source_text=True,plain_group=True,group_contacts=contacts,
+            group_title=args.get('name'),group_owner=owner))
         if source.get('verified') is not True or not isinstance(source.get('source_text'),str):
             return failure('INVALID_GROUP_REQUEST',HELP)
         text = source['source_text']
@@ -120,24 +125,44 @@ def request(adapter, parent, args, names):
             end = min(start+PAGE,len(text))
             return outcome(dict(offset=start,source_text=text[start:end],source_length=len(text),
                                 next_offset=end if end < len(text) else None),False)
-        owner = archive_client.paired_identity(adapter.workers.storage,ref)
+        owner = owner or archive_client.paired_identity(adapter.workers.storage,ref)
         worker = adapter.workers.running.get(ref)
         if not owner or not getattr(worker,'standing_text_key','') or worker.process.poll() is not None:
             return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked owner and writable account worker.')
         try:
-            participants, excluded = parse(text,args['name'],owner)
+            participants, excluded = parse(text,args['name'],owner,with_contacts=bool(contacts))
         except ValueError:
             return failure('INVALID_GROUP_REQUEST',HELP)
         # Preserve the AI-reviewed order, but require exact set equality to the
         # normalized owner input. Never let a truncated model result create a subset.
-        submitted = [number[1:]+'@s.whatsapp.net' for number in args['participants']]
+        submitted = [number[1:]+'@s.whatsapp.net' for number in args.get('participants',[])]
         if len(submitted) != len(participants) or set(submitted) != participants:
             return failure('GROUP_ROSTER_MISMATCH','The reviewed phone list differs from the owner message. Nothing created by this call.',
                            next_step='Check all lines. Ask for a fresh corrected command if unclear. Never guess.')
+        identities = set()
+        if contacts:
+            matches = source.get('group_matches')
+            if not isinstance(matches, list) or len(matches) != len(contacts):
+                return failure('INVALID_GROUP_REQUEST',HELP)
+            for index, match in enumerate(matches, 1):
+                if not match:
+                    return failure('GROUP_CONTACT_UNRESOLVED',
+                                   f'Contact {index} could not be identified uniquely. No group created.',
+                                   next_step='Ask for a fresh complete request with a more specific saved name or number for this entry.',
+                                   automatic_retry=False)
+                identities.update(match)
+                if match[0] in participants:
+                    excluded += 1
+                else:
+                    participants.add(match[0])
+                    submitted.append(match[0])
+            if len(submitted) > MAX_INVITEES:
+                return failure('INVALID_GROUP_REQUEST','A group can include up to 1023 invitees plus the creator.')
         payload = dict(name=args['name'],participants=submitted)
 
         def check():
-            if not allowed() or revoked_targets(db,ref,gen,'send_message','recipient').intersection(payload['participants']):
+            if (not allowed() or revoked_targets(db,ref,gen,'send_message','recipient').intersection(participants | identities)
+                    or any(not adapter._readable(db, (ref,gen,adapter.alias(jid)), jid) for jid in identities)):
                 raise ValueError('Current group Write required')
         db.execute('BEGIN IMMEDIATE')
         check()

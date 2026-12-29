@@ -1,3 +1,7 @@
+## 0.0.300
+
+- Create a group with saved contact names, phone numbers or both in one owner request. A matching private chat identifies the intended contact even when another person shares the name. Unresolved names stop creation before dispatch.
+
 ## 0.0.299
 
 - Create a group from a verified owner request after AI review of the full phone list. Support up to 1,023 invitees, report partial additions and prevent duplicate creation.

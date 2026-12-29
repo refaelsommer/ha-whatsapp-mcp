@@ -727,7 +727,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat, message_id=mid, generation_stamp=stamp(ref, generation),
                              owner_request_permissions=permissions,
-                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then create_group with name and participants, requires cross_chat and account-wide Write), or schedule a message, '
+                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then create_group with name and contact_names for owner-mentioned names and/or participants for supplied numbers. Prefer the matching private chat, never require phone numbers for clear names, requires cross_chat and account-wide Write), or schedule a message, '
                              'use only owner_chat_request with this fence and enabled switches. Missing or off means stop. '
                              'Never substitute another tool, account or scheduler. Use invocation_finish for this reply.')
                 if history and event[0] in ('new','edit') and args.get('event_ref'):

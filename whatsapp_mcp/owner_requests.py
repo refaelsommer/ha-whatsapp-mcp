@@ -73,9 +73,12 @@ def schema():
         'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
         'For an explicit new owner group command verify the complete source_text against group_source_length. '
-        'If clipped use group_source(offset=0), follow next_offset. Review every number, ask about ambiguity. '
-        'Use create_group(name,participants) once with the exact title and unique +international numbers '
-        '(convert Israeli 05 to +9725, exclude creator). Requires cross_chat and account-wide Write. '
+        'If clipped use group_source(offset=0), follow next_offset. Review every intended invitee. '
+        'Call create_group once with exact title name and contact_names (literal names from the message) '
+        'and/or participants (explicit +international numbers, convert Israeli 05 to +9725, exclude creator). '
+        'Omit empty arrays. MCP resolves names privately, preferring a matching direct chat, otherwise a unique '
+        'same-account contact. Never guess or require numbers upfront. Ask about unresolved names. '
+        'Requires cross_chat and account-wide Write. '
         'Check created jid and added/refused/unknown counts. Never retry. '
         'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
         'invoking chat. Scheduling requires schedule and another chat also requires cross_chat. '
@@ -83,6 +86,8 @@ def schema():
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
     entry['inputSchema']['properties'] = dict(base,
         name={'type':'string','minLength':1,'maxLength':160},
+        contact_names={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
+                       'items':{'type':'string','minLength':1,'maxLength':160}},
         participants={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
                       'items':{'type':'string','pattern':r'^\+[1-9][0-9]{7,14}$','maxLength':16}},
         offset={'type':'integer','minimum':0,'maximum':65535},
@@ -98,7 +103,7 @@ def schema():
 
 
 FIELDS = {
-    'create_group': ({'name','participants'}, set()),
+    'create_group': ({'name'}, {'participants','contact_names'}),
     'group_source': ({'offset'}, set()),
     'resolve': ({'name','chat_type'}, set()),
     'read': ({'alias','limit'}, {'before_cursor'}),
@@ -115,9 +120,9 @@ def valid(args):
     extra = args.keys() - set(spec['required'])
     if not required <= extra <= required | optional or not 1 <= args['epoch'] <= MAX_EPOCH:
         raise ValueError('Invalid operation fields')
-    if args['operation']=='create_group' and (len(args['name']) > 100 or any(
+    if args['operation']=='create_group' and (len(args['name']) > 100 or not ('participants' in args or 'contact_names' in args) or any(
             not re.fullmatch(spec['properties']['participants']['items']['pattern'], number)
-            for number in args['participants'])):
+            for number in args.get('participants',()))):
         raise ValueError('Invalid group request')
     for key, value in args.items():
         field = spec['properties'][key]
@@ -169,7 +174,7 @@ class OwnerRequests:
             valid(args)
         except (TypeError, ValueError, KeyError):
             if isinstance(args,dict) and args.get('operation')=='create_group':
-                return failure('INVALID_ARGUMENT','Use the original owner fence, exact name (1–100 characters) and 1–1023 unique +international participants.',
+                return failure('INVALID_ARGUMENT','Use the original owner fence, exact name (1–100 characters) and 1–1023 invitees via contact_names and/or +international participants.',
                                next_step='Review the full source. Ask the owner about unclear entries. Never split or guess.')
             return failure('INVALID_ARGUMENT','Supply the original owner fence and only the required and optional fields for this operation.')
         try:

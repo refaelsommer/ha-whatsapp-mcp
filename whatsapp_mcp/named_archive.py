@@ -41,6 +41,124 @@ def name_words(value):
     return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
 
 
+def group_contacts(db, args, text):
+    """Return only requested bindings to the parent process in the verified source snapshot."""
+    from invocation_text import command
+    title = args['group_title']
+    body = command(text, args['names'])
+    if not title or title not in body:
+        return None
+    # Consume non-overlapping mentions. A title or bot name cannot supply a participant.
+    # Mask the title span before checking names, including repeated words in
+    # commands such as "create a group with Ann named Ann Club".
+    marked = re.search(r'(?:בשם|שם|named|called)\s*[:=-]?\s*["״“]?(' + re.escape(title) + ')', body, re.I)
+    start = marked.start(1) if marked else body.index(title)
+    body = body[:start] + '\n' + body[start+len(title):]
+    requested = args['group_contacts']
+    for label in sorted(requested, key=len, reverse=True):
+        if label != label.strip() or not any(c.isalpha() for c in label) or not label.isprintable():
+            return None
+        prefix = 'ו?' if 'א' <= label[0] <= 'ת' else ''
+        body, count = re.subn(r'(?<!\w)' + prefix + re.escape(label) + r'(?!\w)', '\n', body, count=1)
+        if not count:
+            return None
+
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+    phones = {}
+    lids = {}
+    if 'whatsmeow_lid_map' in tables:
+        for lid, pn in db.execute('SELECT lid,pn FROM whatsmeow_lid_map'):
+            if re.fullmatch('[0-9]+', str(lid)) and re.fullmatch('[1-9][0-9]{7,14}', str(pn)):
+                key, value = str(lid)+'@lid', str(pn)+'@s.whatsapp.net'
+                if key in phones or value in lids:
+                    return None
+                phones[key], lids[value] = value, key
+
+    def canonical(jid):
+        return phones.get(jid, jid)
+
+    def labels():
+        if 'whatsmeow_contacts' in tables:
+            device = args['group_owner']
+            if 'whatsmeow_device' in tables:
+                devices = db.execute('SELECT jid FROM whatsmeow_device LIMIT 2').fetchall()
+                if len(devices) != 1 or re.sub(r':\d+@', '@', devices[0][0]) != device:
+                    raise ValueError('Linked device changed')
+                device = devices[0][0]
+            for jid, first, full in db.execute(
+                    'SELECT their_jid,first_name,full_name FROM whatsmeow_contacts WHERE our_jid=?', (device,)):
+                yield jid, first
+                yield jid, full
+        if 'chats' in tables:
+            yield from db.execute('SELECT jid,name FROM chats WHERE name IS NOT NULL')
+
+    # Resolve the entire batch against one account snapshot, never message SQL.
+    hints = args.get('group_hints') or [''] * len(requested)
+    phrases = [tuple(name_words(label)) for label in requested]
+    hinted = [tuple(name_words(label)) if label and not label.startswith('+') else () for label in hints]
+    index = {}
+    for phrase in phrases + hinted:
+        if phrase:
+            index.setdefault(phrase[0], {})[phrase] = set()
+    origin = canonical(args['jid'])
+    directory = {}
+    for jid, label in labels():
+        if not isinstance(label, str) or not re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', jid or ''):
+            continue
+        person = canonical(jid)
+        if person == args['group_owner']:
+            continue
+        words = tuple(name_words(label))
+        directory.setdefault(person,set()).add(label)
+        if person == origin and words and re.fullmatch('[א-ת]{4,}י', words[0]):
+            short = words[0][:-1]
+            if (short,) in index.get(short, {}):
+                index[short][(short,)].add(person)
+        for i, word in enumerate(words):
+            for phrase, hits in index.get(word, {}).items():
+                if words[i:i+len(phrase)] == phrase:
+                    hits.add(person)
+
+    def binding(person):
+        return [person, lids[person]] if person in lids else [person]
+
+    def evidence(person):
+        return hashlib.sha256(json.dumps([binding(person), sorted(directory.get(person,()))]).encode()).hexdigest()
+
+    if args.get('group_review'):
+        return dict(review=[[binding(person), evidence(person)] for person in args['group_review']])
+
+    matches, options, proofs = [], [], []
+    for phrase, hint, other in zip(phrases, hints, hinted):
+        if not phrase:
+            return None
+        hits = index[phrase[0]][phrase]
+        if hint:
+            if hint.startswith('+'):
+                number = hint[1:]+'@s.whatsapp.net'
+                choices = {number} if number in directory or number in args.get('clarified',[]) else set()
+            else:
+                choices = index[other[0]][other] if other else set()
+            # A remembered name can resolve a relationship ("my wife") but
+            # must never contradict a literal name matching known contacts.
+            hits = hits & choices if hits else choices
+        person = origin if origin in hits else next(iter(hits)) if len(hits) == 1 else ''
+        alternatives = []
+        if not re.fullmatch(r'[1-9][0-9]{7,14}@s\.whatsapp\.net', person):
+            matches.append(None)
+            proofs.append(None)
+            for candidate in sorted(hits)[:5]:
+                safe = [s for s in directory[candidate] if s.isprintable() and len(s)<=80
+                        and '@' not in s and not re.search(r'(?:\d[ .()+-]*){6}',s)]
+                if safe:
+                    alternatives.append([binding(candidate),max(safe,key=lambda s:(len(s),s))])
+        else:
+            matches.append(binding(person))
+            proofs.append(evidence(person))
+        options.append(alternatives)
+    return dict(matches=matches, options=options, proofs=proofs)
+
+
 def ranked_names(db, args):
     words = name_words(args['name'])
     key = ' '.join(sorted(words))
@@ -321,11 +439,13 @@ def query(db, args):
         result = {'verified': True, 'later_message': bool(later)}
         if args.get('plain_group') or args.get('include_group_command'):
             from invocation_text import group_request
-            if (kind=='new' and len(text)<=65536 and group_request(text,args['names'])
+            if (kind=='new' and len(text)<=65536 and (args.get('group_followup') or group_request(text,args['names']))
                     and db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? "
                                    "AND coalesce(reply_to,'')='' AND coalesce(media_type,'')=''",
                                    (args['jid'],args['message_id'])).fetchone()):
                 result.update(group_source_length=len(text),source_text=text)
+                if args.get('plain_group') and (args.get('group_contacts') or args.get('group_review')):
+                    result['group_matches'] = group_contacts(db, args, text)
             elif args.get('plain_group'):
                 return {'verified':False}
         if args.get('include_source_text') is True:

@@ -1,3 +1,7 @@
+## 0.0.300
+
+- Create a group with saved contact names, phone numbers or both in one owner request. A matching private chat identifies the intended contact even when another person shares the name. Resolve all names together, ask about unclear entries in one reply and resume the draft from the same owner chat for up to 24 hours. The assistant reviews the full roster before creation.
+
 ## 0.0.299
 
 - Create a group from a verified owner request after AI review of the full phone list. Support up to 1,023 invitees, report partial additions and prevent duplicate creation.

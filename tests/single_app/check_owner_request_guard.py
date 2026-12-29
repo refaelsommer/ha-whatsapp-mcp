@@ -21,19 +21,19 @@ from worker_signals import InvocationSourceSocket
 
 
 class OwnerRequestGuard(unittest.TestCase):
-    def fixture(self, *, paired=False, group=False, kind='new', bot='dot'):
+    def fixture(self, *, paired=False, group=False, kind='new', bot='dot', origin=None):
         root = TemporaryDirectory()
         self.addCleanup(root.cleanup)
         self.registry = accounts = Accounts(root.name)
         gen = 'gen'
         ref = accounts.add('Synthetic',gen)
-        library = AutomationLibrary(accounts,[ref])
+        self.library = library = AutomationLibrary(accounts,[ref])
         chat_permissions.initialize(accounts)
         self.addCleanup(caller.reset, caller.set(bot))
         db = self.db = accounts.connect()
         self.addCleanup(db.close)
         owner = '123@s.whatsapp.net'
-        chat = '100@g.us' if group else owner
+        chat = origin or ('100@g.us' if group else owner)
         key = 'owner-phone-'+ref if paired else RESPONDER
         self.catalog = SimpleNamespace(local_generations={ref:gen}, invocation_providers={ref:object()},
                                        paired_phones={ref:owner} if paired else {})
@@ -46,7 +46,7 @@ class OwnerRequestGuard(unittest.TestCase):
             if paired:
                 db.execute('CREATE TABLE owner_auto_phones(target,generation,jid)')
                 db.execute('INSERT INTO owner_auto_phones VALUES(?,?,?)',(ref,gen,owner))
-            if group:
+            if chat != owner:
                 alias = alias_for_chat(profile['token'],ref,gen,chat)
                 db.execute("INSERT INTO named_aliases VALUES(?,?,?,?)",(ref,gen,alias,chat))
                 db.execute("INSERT INTO account_chat_access VALUES(?,'write')",(gen,))

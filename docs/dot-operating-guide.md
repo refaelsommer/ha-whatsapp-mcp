@@ -1,6 +1,6 @@
 # Dot operating guide — Person A and Person B
 
-**0.0.299 · [Create a group](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text and every number. Submit the exact name and normalized participants once with `owner_chat_request` → `create_group`. Report partial results. Never repeat an uncertain creation.
+**0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.
 
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 
@@ -865,7 +865,7 @@ Group administration requires the original server capability, write access,
 applicable recipient/member rules, an active cloud grant and the owner's exact
 approved action. Discovery of another write tool does not enable group tools.
 
-- The legacy standalone `create_group` has a 20-person cap. For 0.0.299 owner requests use [the reviewed JSON operation](owner-phone-pairing.md#create-a-group-from-an-owner-message) through 1,023 invitees. Inspect the new
+- The legacy standalone `create_group` has a 20-person cap. For owner requests use [the reviewed JSON operation](owner-phone-pairing.md#create-a-group-from-an-owner-message) for up to 1,023 invitees. Version 0.0.299 accepts numbers. For names on 0.0.300, prefer the advertised `resolve_group` operation with `contact_names` and optional verified `contact_hints`. Keep the same draft across clarifications. Require a ready roster before creation. Inspect the new
   `jid` and every member result. Creation may succeed while some participants are
   refused. It does not automatically authorize future reads/writes to the new
   group. Repeating creation can create another group.

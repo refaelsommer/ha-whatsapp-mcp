@@ -1,6 +1,6 @@
 # Single-app WhatsApp MCP migration
 
-**0.0.299 · [Create a group](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text and every number. Submit the exact name and normalized participants once with `owner_chat_request` → `create_group`. Report partial results. Never repeat an uncertain creation.
+**0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.
 
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 
@@ -14,7 +14,7 @@ Synthetic tests covered [full owner text and roster review](owner-phone-pairing.
 
 Grok verified both operations on the live shared tool. Its active full rules and hot copy each contain the group rule once. The live loader pin was refreshed and MCP r138 matches the live loader including the edited-source stop. Independent MCP readback confirmed both digests, the pin and the group rules. Instructions grew from 69,083 to 70,044 UTF-8 bytes (69.083 to 70.044 KB), and the backup from 260,716 to 262,123 bytes (260.716 to 262.123 KB). Only 21 bytes remain before the backup limit. Compact before the next change. Assignment r47 remains unchanged.
 
-The Dot handoff reached the test channel. Its last verified backup remains r117. Hosted operation availability and adoption on Dot await a correlated response.
+Dot confirmed the paused native instructions and matching r118 backup. Independent readback matched both hashes. Instructions grew from 99,385 to 101,691 UTF-8 bytes (99.385 to 101.691 KB). The hosted Dot catalog still lacks the owner tool, so execution remains unavailable there.
 
 ## Direct chat permissions in 0.0.298
 

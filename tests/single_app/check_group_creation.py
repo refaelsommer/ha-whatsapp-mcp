@@ -1,4 +1,5 @@
 """End-to-end owner request and archive checks with a synthetic worker only."""
+from functools import partial
 import hmac
 import json
 import sqlite3
@@ -27,7 +28,9 @@ class GroupCreation(unittest.TestCase):
     receipt = owner.Requests.receipt
     switch = owner.Requests.switch
 
-    def prepare(self, *, paired=True, bot='grok', enabled=True):
+    def prepare(self, *, paired=True, bot='grok', enabled=True, origin=None):
+        if origin:
+            self.fixture = partial(self.fixture, origin=origin)
         self.setup_account(paired, bot)
         self.api.profiles[self.ref]['signal'] = dict(invocation_names='רובי,Ruby')
         identity = patch('archive_client.paired_identity', return_value=SELF)
@@ -37,6 +40,7 @@ class GroupCreation(unittest.TestCase):
             self.switch('cross_chat')
         self.messages = sqlite3.connect(':memory:')
         self.addCleanup(self.messages.close)
+        self.messages.execute('CREATE TABLE chats(jid PRIMARY KEY, name)')
         self.messages.execute("""CREATE TABLE messages(
             chat_jid, message_id, timestamp, text, seq DEFAULT 1, edited_at DEFAULT 0,
             from_me DEFAULT 1, sender_jid, forwarded DEFAULT 0, deleted DEFAULT 0,
@@ -61,10 +65,11 @@ class GroupCreation(unittest.TestCase):
         self.messages.execute('UPDATE messages SET text=?', (text,))
 
     def create(self, **changes):
-        args = dict(self.base, operation='create_group',name=TITLE,
-                    participants=['+972520000001','+972520000002']) | changes
+        args = dict(self.base, operation='create_group',name=TITLE) | changes
         if args['operation']=='group_source':
-            del args['name'],args['participants']
+            del args['name']
+        elif 'contact_names' not in changes and 'participants' not in changes:
+            args['participants'] = ['+972520000001','+972520000002']
         result = CloudCatalog.call_tool(self.catalog, 'owner_chat_request', args)
         data = result['structuredContent']
         self.assertEqual(json.loads(result['content'][0]['text']), data)
@@ -72,6 +77,182 @@ class GroupCreation(unittest.TestCase):
             for key in ('error_code', 'reason', 'next_step'):
                 self.assertTrue(data.get(key))
         return data
+
+    def test_current_hebrew_contact_disambiguates_without_numbers(self):
+        self.prepare(origin=MEMBERS[0])
+        self.messages.executemany('INSERT INTO chats VALUES(?,?)', [
+            (MEMBERS[0], 'יעל חברה יקרה ❤️'), (MEMBERS[1], 'יעל')])
+        text = 'רובי תיצור לי קבוצה עם יעל ותן לה שם: ' + TITLE
+        self.source(text)
+        self.assertIn('contact_names', schema()['inputSchema']['properties'])
+        self.assertEqual(self.create(operation='group_source',offset=0)['source_text'],text)
+        for _ in range(2):
+            data = self.create(contact_names=['יעל'])
+            self.assertEqual(data.get('state'),'created',data)
+            self.assertEqual(data['added_count'],1)
+        self.send.assert_called_once_with('tools/call', dict(name='create_group',
+            arguments=dict(name=TITLE, participants=MEMBERS[:1])))
+        journal = self.db.execute('SELECT * FROM owner_request_jobs').fetchall()
+        for private in ('יעל', MEMBERS[1].split('@')[0], MEMBERS[0].split('@')[0]):
+            self.assertNotIn(private, str(data))
+        # The journal retains the existing originating chat, never a new contact list.
+        self.assertNotIn('יעל', str(journal))
+        self.assertNotIn(MEMBERS[1].split('@')[0], str(journal))
+
+    def test_current_chat_hebrew_affectionate_form_is_local_only(self):
+        self.prepare(origin=MEMBERS[0])
+        self.source('רובי תיצור לי קבוצה עם אפרת ותן לה שם: '+TITLE)
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[1],'אפרתי יקרה'))
+        self.assertEqual(self.create(contact_names=['אפרת'])['error_code'],'GROUP_CONTACT_UNRESOLVED')
+        self.send.assert_not_called()
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'אפרתי יקרה'))
+        self.assertEqual(self.create(contact_names=['אפרת'])['added_count'],1)
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS[:1])
+
+    def test_unique_english_name_and_number_preserve_result_positions(self):
+        self.prepare(paired=False,bot='dot')
+        self.messages.executemany('INSERT INTO chats VALUES(?,?)', [
+            (MEMBERS[0], 'Ann Smith'), (MEMBERS[1], 'Joanne Smith'), (GROUP, 'Ann')])
+        self.source('Ruby create a group named Culture with Ann and +972520000002')
+        self.created('Culture', [MEMBERS[1]])
+        data = self.create(name='Culture',contact_names=['Ann'],participants=['+972520000002'])
+        self.assertEqual(data.get('state'),'created',data)
+        self.assertEqual(data['unknown_positions'],[2])
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS[::-1])
+
+    def test_two_hebrew_names_cannot_be_replaced_with_inferred_numbers(self):
+        self.prepare()
+        self.messages.executemany('INSERT INTO chats VALUES(?,?)', [
+            (MEMBERS[0], 'יעל גפן'), (MEMBERS[1], 'דני')])
+        self.source(COMMAND+' עם יעל גפן ודני')
+        self.assertIn('error_code',self.create(contact_names=['דני'],participants=['+972520000001']))
+        self.send.assert_not_called()
+        data = self.create(contact_names=['יעל גפן','דני'])
+        self.assertEqual(data.get('state'),'created',data)
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS)
+
+    def test_at_least_one_nonempty_roster_required(self):
+        self.prepare()
+        for changes in ({}, {'contact_names':[]}, {'contact_names':[' ']},
+                        {'contact_names':['A']*2}, {'contact_names':['A'],'participants':[]}):
+            with self.subTest(changes=changes):
+                data = owner.Requests.call(self,'create_group',name=TITLE,**changes)
+                self.assertEqual(data['error_code'],'INVALID_ARGUMENT')
+        self.archive.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_contact_and_explicit_number_overlap(self):
+        self.prepare()
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'גל'))
+        self.source(COMMAND+' עם גל, 0520000001')
+        data = self.create(contact_names=['גל'],participants=['+972520000001'])
+        self.assertEqual(data.get('state'),'created',data)
+        self.assertEqual(data['excluded_count'],1)
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS[:1])
+
+    def test_saved_contact_without_chat_is_scoped_to_linked_phone(self):
+        self.prepare()
+        self.messages.execute('CREATE TABLE whatsmeow_contacts(our_jid,their_jid,first_name,full_name)')
+        self.source(COMMAND+' עם אילה')
+        self.messages.execute('INSERT INTO whatsmeow_contacts VALUES(?,?,?,?)',
+                              (MEMBERS[1],MEMBERS[0],'אילה','אילה גפן'))
+        self.assertEqual(self.create(contact_names=['אילה'])['error_code'],'GROUP_CONTACT_UNRESOLVED')
+        self.send.assert_not_called()
+        self.messages.execute('INSERT INTO whatsmeow_contacts VALUES(?,?,?,?)',
+                              (SELF,MEMBERS[1],'אילה','אילה צבר'))
+        data = self.create(contact_names=['אילה'])
+        self.assertEqual(data.get('state'),'created',data)
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS[1:])
+        journal = self.db.execute('SELECT * FROM owner_request_jobs').fetchall()
+        for private in ('אילה', MEMBERS[1].split('@')[0]):
+            self.assertNotIn(private, str(journal))
+            self.assertNotIn(private, str(data))
+
+    def test_lid_requires_verified_phone_mapping(self):
+        lid = '15550000001'
+        self.prepare(origin=lid+'@lid')
+        self.source(COMMAND+' עם סיון')
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(lid+'@lid','סיון'))
+        self.messages.execute('CREATE TABLE whatsmeow_lid_map(lid,pn)')
+        self.assertEqual(self.create(contact_names=['סיון'])['error_code'],'GROUP_CONTACT_UNRESOLVED')
+        self.send.assert_not_called()
+        self.messages.execute('INSERT INTO whatsmeow_lid_map VALUES(?,?)',(lid,MEMBERS[0].split('@')[0]))
+        data = self.create(contact_names=['סיון'])
+        self.assertEqual(data.get('state'),'created',data)
+        self.assertEqual(self.send.call_args.args[1]['arguments']['participants'],MEMBERS[:1])
+
+    def test_revocation_of_linked_lid_blocks_saved_phone(self):
+        self.prepare()
+        self.source(COMMAND+' עם סיון')
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'סיון'))
+        self.messages.execute('CREATE TABLE whatsmeow_lid_map(lid,pn)')
+        self.messages.execute('INSERT INTO whatsmeow_lid_map VALUES(?,?)',('15550000001','972520000001'))
+        with self.db:
+            self.db.execute("""INSERT INTO revoked_legacy_scopes
+                VALUES (?, 'gen', 'send_message', 'recipient', '15550000001@lid')""", (self.ref,))
+        self.assertIn('error_code',self.create(contact_names=['סיון']))
+        self.send.assert_not_called()
+
+    def test_combined_capacity_includes_named_contacts(self):
+        self.prepare()
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'סיון'))
+        numbers = [f'+1555000{i:04d}' for i in range(1023)]
+        self.source(COMMAND+' עם סיון\n'+'\n'.join(numbers))
+        self.assertIn('error_code',self.create(participants=numbers,contact_names=['סיון']))
+        self.send.assert_not_called()
+
+    def test_unknown_or_ambiguous_name_stops_entire_group(self):
+        self.prepare()
+        self.messages.executemany('INSERT INTO chats VALUES(?,?)', [
+            (MEMBERS[0], 'יעל כהן'), (MEMBERS[1], 'יעל לוי'), (GROUP, 'עמית')])
+        for name in ('יעל','ניר','עמית','יע'):
+            with self.subTest(name=name):
+                self.source(COMMAND+' עם '+name+'\n0520000004')
+                data = self.create(contact_names=[name],participants=['+972520000004'])
+                self.assertEqual(data['error_code'],'GROUP_CONTACT_UNRESOLVED')
+                for private in ('כהן','לוי',*(member.split('@')[0] for member in MEMBERS)):
+                    self.assertNotIn(private,str(data))
+        self.send.assert_not_called()
+        self.assertFalse(self.db.execute('SELECT 1 FROM owner_request_jobs').fetchone())
+
+    def test_name_also_in_title_is_bound_to_separate_mention(self):
+        self.prepare()
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'Ann Lee'))
+        self.source('Ruby create a group with Ann named Ann Club')
+        self.created('Ann Club', MEMBERS[:1])
+        self.assertEqual(self.create(name='Ann Club',contact_names=['Ann'])['added_count'],1)
+
+    def test_names_must_be_supplied_outside_title(self):
+        self.prepare()
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'Ann'))
+        for text,title in [('Ruby create a group named Ann Club','Ann Club'),
+                           ('Ruby create a group named Culture with Joanne','Culture'),
+                           ('Ruby create a group named Culture with Sue','Culture')]:
+            with self.subTest(text=text):
+                self.source(text)
+                self.assertEqual(self.create(name=title,contact_names=['Ann'])['error_code'],
+                                 'INVALID_GROUP_REQUEST')
+        self.send.assert_not_called()
+
+    def test_named_contacts_require_current_permissions_and_source(self):
+        self.prepare(enabled=False)
+        self.messages.execute('INSERT INTO chats VALUES(?,?)',(MEMBERS[0],'נועה'))
+        self.source(COMMAND+' עם נועה')
+        args = dict(contact_names=['נועה'])
+        self.assertEqual(self.create(**args)['error_code'],'OWNER_REQUEST_DISABLED')
+        self.switch('cross_chat')
+        self.assertIn('error_code',self.create(**args,generation_stamp='a'*64))
+        self.assertIn('error_code',self.create(**args,account_ref='person-b'))
+        self.assertIn('error_code',self.create(**args,epoch=self.base['epoch']+1))
+        chat_permissions.set_account_role(self.accounts,self.ref,'gen','read')
+        self.assertEqual(self.create(**args)['error_code'],'GROUP_WRITE_REQUIRED')
+        self.archive.assert_not_called()
+        chat_permissions.set_account_role(self.accounts,self.ref,'gen','write')
+        with self.db:
+            self.db.execute("""INSERT INTO revoked_legacy_scopes
+                VALUES (?, 'gen', 'send_message', 'recipient', ?)""", (self.ref, MEMBERS[0]))
+        self.assertIn('error_code',self.create(**args))
+        self.send.assert_not_called()
 
     def test_free_text_and_space_separated_numbers(self):
         self.prepare()

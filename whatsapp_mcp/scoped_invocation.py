@@ -705,6 +705,12 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             from account_inventory import stamp
             with closing(approvals.accounts.connect()) as db:
                 permissions = settings(db, ref, generation)
+                pending_group = None
+                if permissions.get('cross_chat') and exact_event and event[0]=='new':
+                    from group_creation import pending_review
+                    from chat_permissions import account_role
+                    if account_role(db,ref,generation)=='write':
+                        pending_group = pending_review(db,generation,chat)
                 image_enabled = bool((enrolled or caller.get() in ('dot','grok')) and exact_event and event[0] in ('new','edit') and image_guard(db))
             try:
                 value = session.start(*target,event[:2],token,args['epoch'],args['language'],
@@ -727,9 +733,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat, message_id=mid, generation_stamp=stamp(ref, generation),
                              owner_request_permissions=permissions,
-                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then create_group with name and contact_names for owner-mentioned names and/or participants for supplied numbers. Prefer the matching private chat, never require phone numbers for clear names, requires cross_chat and account-wide Write), or schedule a message, '
+                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then batch resolve_group for names using trusted context and matching private chat. Clarify unresolved entries together. Use create_group with the complete reviewed participants and draft_id when ready, requires cross_chat and account-wide Write), or schedule a message, '
                              'use only owner_chat_request with this fence and enabled switches. Missing or off means stop. '
                              'Never substitute another tool, account or scheduler. Use invocation_finish for this reply.')
+                if pending_group:
+                    value['pending_group_draft_id'] = pending_group
+                    value['owner_request_guidance'] += (
+                        ' Only for an explicit reply clarifying the pending group, review its original command via '
+                        'group_source(offset=0,draft_id=pending_group_draft_id), then resolve_group with the same '
+                        'draft_id and updated hints. Never apply an unrelated request or cancellation.')
                 if history and event[0] in ('new','edit') and args.get('event_ref'):
                     record(chat,mid,args['event_ref'],value.get('source_text'))
                 elif history and event[0]=='reaction' and args.get('event_ref') and value.get('target_message'):

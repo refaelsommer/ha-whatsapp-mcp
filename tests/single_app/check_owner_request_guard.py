@@ -27,7 +27,7 @@ class OwnerRequestGuard(unittest.TestCase):
         self.registry = accounts = Accounts(root.name)
         gen = 'gen'
         ref = accounts.add('Synthetic',gen)
-        library = AutomationLibrary(accounts,[ref])
+        self.library = library = AutomationLibrary(accounts,[ref])
         chat_permissions.initialize(accounts)
         self.addCleanup(caller.reset, caller.set(bot))
         db = self.db = accounts.connect()

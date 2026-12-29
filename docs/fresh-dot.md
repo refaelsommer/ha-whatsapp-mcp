@@ -1,6 +1,6 @@
 # Set up Dot for WhatsApp
 
-**0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. When advertised, pass literal invitee names in `contact_names` and explicit numbers in `participants`. Omit empty lists. Submit `owner_chat_request` → `create_group` once. Clarify ambiguous contacts and report partial results. Never repeat an uncertain creation.
+**0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.
 
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 

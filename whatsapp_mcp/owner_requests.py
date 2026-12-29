@@ -28,6 +28,11 @@ def install(db):
         cross_chat INTEGER NOT NULL DEFAULT 0, schedule INTEGER NOT NULL DEFAULT 0)""")
     if 'image_reply' not in {row[1] for row in db.execute('PRAGMA table_info(owner_request_permissions)')}:
         db.execute('ALTER TABLE owner_request_permissions ADD COLUMN image_reply INTEGER NOT NULL DEFAULT 0')
+    db.execute("""CREATE TABLE IF NOT EXISTS group_reviews (
+        generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE,
+        origin TEXT, draft TEXT UNIQUE, mid TEXT, stamp INTEGER, parent TEXT,
+        source_hash TEXT, request_hash TEXT, ready_parent TEXT, roster_hash TEXT,
+        proof TEXT, excluded INTEGER, expires INTEGER, PRIMARY KEY(generation,origin))""")
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_jobs (
         id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
         origin TEXT NOT NULL, parent TEXT NOT NULL, destination TEXT NOT NULL, alias TEXT NOT NULL,
@@ -55,6 +60,8 @@ def set_permission(accounts, ref, generation, key, enabled, *, expected):
         current[key] = enabled
         db.execute('INSERT OR REPLACE INTO owner_request_permissions (generation,cross_chat,schedule,image_reply) VALUES(?,?,?,?)',
                    (generation, current['cross_chat'], current['schedule'], current['image_reply']))
+        if not enabled and key == 'cross_chat':
+            db.execute('DELETE FROM group_reviews WHERE generation=?',(generation,))
         if not enabled and key in ('schedule','cross_chat'):
             db.execute("""UPDATE owner_request_jobs SET state='cancelled', body=NULL, quote=NULL
                 WHERE generation=? AND state='scheduled' AND (?='schedule' OR origin<>destination)""",
@@ -65,7 +72,7 @@ def schema():
     from scoped_invocation import COMMON
     base = dict(**COMMON, account_ref={'type':'string','pattern':'^person-[a-j]$'},
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
-                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','create_group','group_source']})
+                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','resolve_group','create_group','group_source']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
         'message_id, executor_token and epoch. Check owner_request_permissions (all default off). '
         'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
@@ -74,10 +81,13 @@ def schema():
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
         'For an explicit new owner group command verify the complete source_text against group_source_length. '
         'If clipped use group_source(offset=0), follow next_offset. Review every intended invitee. '
-        'Call create_group once with exact title name and contact_names (literal names from the message) '
-        'and/or participants (explicit +international numbers, convert Israeli 05 to +9725, exclude creator). '
-        'Omit empty arrays. MCP resolves names privately, preferring a matching direct chat, otherwise a unique '
-        'same-account contact. Never guess or require numbers upfront. Ask about unresolved names. '
+        'For names use resolve_group(name,contact_names,contact_hints?,draft_id?) in one batch. Use literal '
+        'owner mentions and optional aligned trusted saved names or +numbers (empty string for no hint). '
+        'Use owner context including spouse and the matching direct chat. Never require numbers upfront. '
+        'On needs_clarification ask all unresolved entries together without exposing private options. '
+        'Continue same chat with fresh owner fence, same title, names, draft_id and clarified hints within 24h. '
+        'When ready review all participants then call create_group(name,participants,draft_id) once. '
+        'For typed numbers alone omit draft_id, normalize Israeli 05 to +9725 and exclude creator. '
         'Requires cross_chat and account-wide Write. '
         'Check created jid and added/refused/unknown counts. Never retry. '
         'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
@@ -86,6 +96,9 @@ def schema():
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
     entry['inputSchema']['properties'] = dict(base,
         name={'type':'string','minLength':1,'maxLength':160},
+        draft_id={'type':'string','pattern':'^[a-f0-9]{64}$'},
+        contact_hints={'type':'array','minItems':1,'maxItems':1023,
+                       'items':{'type':'string','maxLength':160}},
         contact_names={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
                        'items':{'type':'string','minLength':1,'maxLength':160}},
         participants={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
@@ -103,8 +116,9 @@ def schema():
 
 
 FIELDS = {
-    'create_group': ({'name'}, {'participants','contact_names'}),
-    'group_source': ({'offset'}, set()),
+    'resolve_group': ({'name','contact_names'}, {'contact_hints','draft_id'}),
+    'create_group': ({'name'}, {'participants','contact_names','draft_id'}),
+    'group_source': ({'offset'}, {'draft_id'}),
     'resolve': ({'name','chat_type'}, set()),
     'read': ({'alias','limit'}, {'before_cursor'}),
     'send': ({'alias','text'}, {'reply_to'}),
@@ -120,6 +134,11 @@ def valid(args):
     extra = args.keys() - set(spec['required'])
     if not required <= extra <= required | optional or not 1 <= args['epoch'] <= MAX_EPOCH:
         raise ValueError('Invalid operation fields')
+    if args['operation']=='resolve_group' and (len(args['name']) > 100
+            or len(args.get('contact_hints',args['contact_names'])) != len(args['contact_names'])):
+        raise ValueError('Invalid name batch')
+    if args['operation']=='create_group' and 'draft_id' in args and 'contact_names' in args:
+        raise ValueError('Use complete reviewed numbers for a draft')
     if args['operation']=='create_group' and (len(args['name']) > 100 or not ('participants' in args or 'contact_names' in args) or any(
             not re.fullmatch(spec['properties']['participants']['items']['pattern'], number)
             for number in args.get('participants',()))):
@@ -173,6 +192,10 @@ class OwnerRequests:
         try:
             valid(args)
         except (TypeError, ValueError, KeyError):
+            if isinstance(args,dict) and args.get('operation')=='resolve_group':
+                return failure('INVALID_ARGUMENT','Use the original owner fence, exact title and literal contact_names. '
+                               'Supply one contact_hints entry per name if used, with empty strings for unknowns.',
+                               next_step='Review the complete owner request and preserve the original order.')
             if isinstance(args,dict) and args.get('operation')=='create_group':
                 return failure('INVALID_ARGUMENT','Use the original owner fence, exact name (1–100 characters) and 1–1023 invitees via contact_names and/or +international participants.',
                                next_step='Review the full source. Ask the owner about unclear entries. Never split or guess.')
@@ -208,7 +231,7 @@ class OwnerRequests:
             require(db,ref,gen,origin,jid,scheduled)
 
         adapter = self.adapter(ref,gen,guard)
-        if op in ('create_group','group_source'):
+        if op in ('resolve_group','create_group','group_source'):
             from group_creation import request
             return request(adapter,parent,args,self.profiles[ref]['signal']['invocation_names'].split(','))
         if op == 'resolve':
@@ -325,6 +348,7 @@ class OwnerRequests:
                 now = int(time.time())
                 if now >= cleanup:
                     with closing(self.accounts.connect()) as db, db:
+                        db.execute('DELETE FROM group_reviews WHERE expires<=?',(now,))
                         db.execute("""DELETE FROM owner_request_jobs WHERE state NOT IN ('dispatching','scheduled')
                             AND max(created,due) < ?""", (now-HISTORY_SECONDS,))
                     cleanup = now + 3600

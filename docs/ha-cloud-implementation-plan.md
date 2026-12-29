@@ -1,6 +1,6 @@
 # Goal and implementation plan — Person A and Person B
 
-- [x] 0.0.300 — Document [group creation with contact names](owner-phone-pairing.md#create-a-group-from-an-owner-message), including private chat matching, mixed lists and clarification.
+- [x] 0.0.300 — Document [group creation with contact names](owner-phone-pairing.md#create-a-group-from-an-owner-message), including private chat matching, mixed lists, batch resolution and same-chat draft clarification.
 - [x] Verified synthetic Hebrew and English requests, same-name contacts, ambiguous matches, account isolation and duplicate prevention before release.
 - [ ] Verify the installed release, each responder’s hosted schema, native rules and MCP backup separately.
 

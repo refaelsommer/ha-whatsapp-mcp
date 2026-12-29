@@ -124,6 +124,11 @@ class ToolErrors(unittest.TestCase):
         self.assertEqual(status, 200)
         entries = {entry['name']:entry for entry in reply['result']['tools']}
         names = set(entries)
+        group = entries['owner_chat_request']['inputSchema']['properties']
+        self.assertTrue({'group_source','create_group'} <= set(group['operation']['enum']))
+        self.assertEqual(group['participants']['maxItems'],1023)
+        self.assertTrue(group['participants']['uniqueItems'])
+        self.assertFalse(any(n.endswith('__create_group') for n in names))
         present, missing = entries['automation_revision']['outputSchema']['oneOf']
         self.assertIn('revision', present['required'])
         self.assertEqual(missing['properties']['state']['const'], 'not_found')

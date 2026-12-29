@@ -62,6 +62,9 @@ class FirstInvocation(unittest.TestCase):
         self.assertEqual(args['operation'], 'verify_invocation')
         self.assertEqual(args['jid'], self.chat)
         self.assertEqual(args['source_seconds'], self.seconds)
+        if args.get('include_group_command') and hasattr(self,'group_text'):
+            return dict(verified=True,later_message=False,source_text=self.group_text,
+                        group_source_length=len(self.group_text))
         return dict(verified=self.verified, later_message=False)
 
     def dispatch(self, name, args):
@@ -207,6 +210,17 @@ class FirstInvocation(unittest.TestCase):
         self.assertEqual(self.reactions, [expected, ('provider', '🤔', self.chat, 'first')])
         self.admit(kind, 'second')
         self.assertEqual(self.reactions[2:], [('provider', '👀', self.chat, 'second')])
+
+    def test_owner_start_preserves_full_group_source(self):
+        from owner_requests import set_permission
+        set_permission(self.accounts,self.ref,self.generation,'cross_chat',True,expected=False)
+        self.bind(True)
+        self.group_text = 'Example create a group named Culture\n' + '\n'.join(
+            f'+1555000{i:04d}' for i in range(1023))
+        result = self.start_response(self.admit('new','first'))
+        for value in (result['structuredContent'],json.loads(result['content'][0]['text'])):
+            self.assertEqual(value['source_text'],self.group_text)
+            self.assertEqual(value['group_source_length'],len(self.group_text))
 
     def test_first_named(self):
         self.exercise('new', False)

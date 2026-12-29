@@ -1,3 +1,7 @@
+## 0.0.299
+
+- Create a group from a verified owner request after AI review of the full phone list. Support up to 1,023 invitees, report partial additions and prevent duplicate creation.
+
 ## 0.0.298
 
 - Check permission as part of each direct action. Named pages and message receipts include `chat_permission` so assistants can skip a separate permissions call.

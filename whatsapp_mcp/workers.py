@@ -152,6 +152,7 @@ class Workers:
         # legacy recipient grant. Rotate the private key with both children.
         if env['WHATSAPP_MCP_READ_ONLY'] == 'false':
             env['HA_STANDING_TEXT_KEY'] = secrets.token_hex(32)
+            env['HA_STANDING_GROUP_CREATE'] = 'true'
         if ref in self.standing_document_routes and env['WHATSAPP_MCP_READ_ONLY'] == 'false':
             env[STANDING_MEDIA_KEY] = secrets.token_hex(32)
             if media_profile is None:

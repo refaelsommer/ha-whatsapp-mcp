@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import check_group_members as groups
-from check_group_creation import COMMAND as CREATE, NUMBERS as TEXT, quote_source
+from check_group_creation import COMMAND as CREATE, NUMBERS as TEXT, SELF, quote_source
 from check_group_members import COMMAND, GROUP, MEMBERS, NUMBERS, TITLE
 from check_api_errors import post
 from named_archive import query
@@ -73,6 +73,8 @@ class ResumeRequest(unittest.TestCase):
 
     def resume(self, *, server=None, **changes):
         args = dict(request_id=self.request_id, participants=NUMBERS) | changes
+        if changes.get('status_only') and 'participants' not in changes:
+            del args['participants']
         status, response, log = post(server or self.server, 'tools/call',
                                      dict(name='resume_request', arguments=args))
         self.assertEqual(status, 200)
@@ -96,11 +98,117 @@ class ResumeRequest(unittest.TestCase):
         self.issued(data)
         self.finish()
 
+    def legacy(self, failed=True):
+        from image_finish import fingerprint
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'כל המספרים בקובץ', 'document')
+        self.finish()
+        self.messages.execute("INSERT INTO messages(chat_jid,message_id,timestamp,text,from_me) VALUES(?,'r',1,'failure',1)",(self.base['chat_jid'],))
+        with self.db:
+            self.db.execute('DELETE FROM request_intake')
+            self.db.execute('UPDATE invocation_delivery SET final_hash=?',(fingerprint('failure',failed,None),))
+        return self.db.execute('SELECT ref FROM invocation_event_refs').fetchone()[0]
+
+    def test_admin_legacy_document_recovery(self):
+        from request_resume import approve_document, resume
+        event = self.legacy()
+        args = dict(event_ref=event,status_only=True)
+        self.assertTrue(resume(self.api,args)['isError'])
+        self.assertFalse(approve_document(self.api,self.ref,event,'Other'))
+        self.assertTrue(approve_document(self.api,self.ref,event,TITLE))
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+        self.request_id = resume(self.api,args)['structuredContent']['request_id']
+        self.assertEqual(self.resume()['added_count'],2)
+        self.assertTrue(resume(self.api,args)['isError'])
+        self.dispatch_once(MEMBERS)
+
+    def test_admin_never_reopens_success(self):
+        from request_resume import approve_document
+        event = self.legacy(False)
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+
+    def test_admin_never_reopens_prior_job(self):
+        from request_resume import approve_document
+        event = self.legacy()
+        with self.db:
+            self.db.execute("""INSERT INTO owner_request_jobs SELECT 'j','gen','chat',action,'','',0,NULL,NULL,'uncertain',NULL,0 FROM invocation_delivery""")
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+
+    def record_start(self):
+        self.request_id = self.start_recovery['request_id']
+        self.assertNotIn(self.request_id,str(self.db.execute('SELECT * FROM request_intake').fetchall()))
+        self.assertFalse(self.resume(status_only=True)['eligible'])
+
+    def test_intake_survives_mcp_validation_failure_and_restart(self):
+        self.prepare()
+        self.record_start()
+        quote_source(self.messages, COMMAND + 'כל המספרים בקובץ', 'document')
+        with patch('group_creation.explicit_numbers',side_effect=ValueError):
+            data = self.call()
+        self.assertEqual(data['error_code'],'INVALID_GROUP_REQUEST')
+        self.assertEqual(data['request_id'],self.request_id)
+        self.issued(data)
+        self.assertFalse(self.resume(status_only=True)['eligible'])
+        self.deny()
+        self.finish()
+        self.api.recover()
+        for _ in range(2):
+            self.assertTrue(self.resume(status_only=True)['eligible'])
+        self.deny(participants=NUMBERS[::-1])
+        self.assertEqual(self.resume()['added_count'],2)
+        self.assertFalse(self.resume(status_only=True)['eligible'])
+        self.dispatch_once(MEMBERS)
+
+    def test_intake_survives_internal_error_before_dispatch(self):
+        self.prepare()
+        self.record_start()
+        with patch('group_creation.explicit_numbers',side_effect=RuntimeError):
+            self.assertIn('error_code',self.call())
+        self.finish()
+        self.assertTrue(self.resume(status_only=True)['eligible'])
+        self.assertEqual(self.resume()['added_count'],2)
+        self.dispatch_once(MEMBERS)
+
+    def test_intake_never_allows_uncertain_dispatch(self):
+        self.prepare()
+        self.record_start()
+        self.send.side_effect = TimeoutError
+        self.assertEqual(self.call()['error_code'],'GROUP_ADDITION_UNCERTAIN')
+        self.finish()
+        self.assertFalse(self.resume(status_only=True)['eligible'])
+        self.assertIn('error_code', self.resume())
+        self.dispatch_once(MEMBERS)
+
+    def test_intake_without_operation_has_no_replay_authority(self):
+        self.prepare()
+        self.record_start()
+        self.finish()
+        self.assertFalse(self.resume(status_only=True)['eligible'])
+        self.deny()
+        self.deny(status_only=True,participants=NUMBERS)
+
     def test_defer_quoted_document_then_resume(self):
         self.prepare()
         quote_source(self.messages, COMMAND + 'כל המספרים בקובץ', 'document')
         self.defer(group_name=TITLE)
         self.assertEqual(self.resume().get('added_count'), 2)
+        self.dispatch_once(MEMBERS)
+
+    def test_worker_recovery_binds_original_document_including_self(self):
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'כל המספרים בקובץ', 'document')
+        original = ['+' + SELF.split('@')[0], *NUMBERS]
+        worker = self.api.workers.running[self.ref]
+        with patch.object(worker.process, 'poll', return_value=1):
+            self.issued(self.call(participants=original))
+        self.finish()
+        self.deny(participants=NUMBERS)
+        result = self.resume(participants=original)
+        self.assertEqual(result['excluded_positions'], [1])
+        self.assertEqual(result['added_positions'], [2, 3])
         self.dispatch_once(MEMBERS)
 
     def test_defer_creation_then_resume(self):

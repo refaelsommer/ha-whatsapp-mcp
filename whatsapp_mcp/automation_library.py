@@ -186,6 +186,9 @@ class AutomationLibrary:
                            (key,action_key,ref,generation,chat,source_id,*source_event))
             previous = prepare_delivery(db, key, action_key, lease['epoch'], action['may_execute'])
             result = dict(lease=lease, action_key=action_key, runtime_key=key, previous_delivery=previous, **action)
+            if source_event and action['may_execute']:
+                from request_resume import intake
+                result['recovery'] = intake(db,action_key,generation,executor_token,source_event[1])
             rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
             result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
             return result

@@ -219,6 +219,8 @@ class FirstInvocation(unittest.TestCase):
             f'+1555000{i:04d}' for i in range(1023))
         result = self.start_response(self.admit('new','first'))
         for value in (result['structuredContent'],json.loads(result['content'][0]['text'])):
+            self.assertRegex(value['request_id'],r'^[a-f0-9]{64}$')
+            self.assertGreater(value['resume_until'],0)
             self.assertEqual(value['source_text'],self.group_text)
             self.assertEqual(value['group_source_length'],len(self.group_text))
 

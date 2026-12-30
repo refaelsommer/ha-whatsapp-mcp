@@ -400,6 +400,30 @@ class GroupCreation(unittest.TestCase):
         self.send.assert_called_once_with('tools/call', dict(name='create_group',
             arguments=dict(name=TITLE, participants=MEMBERS)))
 
+    def test_document_creation_omits_linked_owner_and_keeps_receipt_positions(self):
+        self.prepare(paired=False, bot='dot')
+        quote_source(self.messages, 'רובי תיצור קבוצה עם כל המספרים מהקובץ בשם: ' + TITLE, 'document')
+        phones = ['+' + jid.split('@')[0] for jid in [SELF, *MEMBERS]]
+        self.send.return_value['structuredContent']['members'] = [
+            dict(jid=MEMBERS[0], added=False, error='refused')]
+        result = self.create(participants=phones)
+        self.assertEqual(result.get('state'), 'created', result)
+        self.assertEqual(result['excluded_count'], 1)
+        self.assertEqual(result['excluded_positions'], [1])
+        self.assertEqual(result['refused_positions'], [2])
+        self.assertEqual(result['unknown_positions'], [3])
+        self.assertNotIn(SELF.split('@')[0], str(result))
+        self.api.recover()
+        self.assertEqual(self.create(participants=phones), result)
+        self.send.assert_called_once_with('tools/call', dict(name='create_group',
+            arguments=dict(name=TITLE, participants=MEMBERS)))
+
+    def test_document_self_only_never_creates(self):
+        self.prepare()
+        quote_source(self.messages, 'רובי תיצור קבוצה עם כל המספרים מהקובץ בשם: ' + TITLE, 'document')
+        self.assertIn('error_code', self.create(participants=['+' + SELF.split('@')[0]]))
+        self.send.assert_not_called()
+
     def test_create_from_text_quote_checks_entire_roster(self):
         self.prepare()
         quote_source(self.messages, COMMAND + ' עם כל המספרים בהודעה המצוטטת', None, NUMBERS)

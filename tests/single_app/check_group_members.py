@@ -6,7 +6,7 @@ from functools import partial
 from types import SimpleNamespace
 
 import check_group_resolution as review
-from check_group_creation import GROUP, TITLE, MEMBERS, NUMBERS as SOURCE_NUMBERS, quote_source
+from check_group_creation import GROUP, TITLE, MEMBERS, SELF, NUMBERS as SOURCE_NUMBERS, quote_source
 from check_group_resolution import NUMBERS
 import chat_permissions
 from check_api_errors import post
@@ -341,6 +341,36 @@ class GroupMembers(unittest.TestCase):
         self.api.recover()
         self.assertEqual(self.call(group_name=TITLE, participants=phones), result)
         self.dispatch_once(roster)
+
+    def test_document_179_including_owner_preserves_original_positions(self):
+        self.prepare()
+        phones = [f'+1555000{i:04d}' for i in range(178)]
+        roster = [phone[1:] + '@s.whatsapp.net' for phone in phones]
+        phones.insert(88, '+' + SELF.split('@')[0])
+        command = 'רובי, תוסיף את כל 179 המספרים שיש בקובץ לקבוצה קיימת בשם:\n' + TITLE
+        quote_source(self.messages, command, 'document')
+        statuses = {87: 'existing', 88: 'refused', 177: 'unknown'}
+        self.send.return_value['structuredContent']['members'] = [
+            dict(jid=jid, status=statuses.get(i, 'added')) for i, jid in enumerate(roster)]
+        result = self.call(group_name=TITLE, participants=phones)
+        self.assertEqual(result.get('state'), 'processed', result)
+        self.assertEqual(result['excluded_count'], 1)
+        self.assertEqual(result['excluded_positions'], [89])
+        self.assertEqual(result['added_count'], 175)
+        self.assertEqual(result['added_positions'], list(range(1, 88)) + list(range(91, 179)))
+        self.assertEqual(result['existing_positions'], [88])
+        self.assertEqual(result['refused_positions'], [90])
+        self.assertEqual(result['unknown_positions'], [179])
+        self.assertNotIn(SELF.split('@')[0], str(result))
+        self.api.recover()
+        self.assertEqual(self.call(group_name=TITLE, participants=phones), result)
+        self.dispatch_once(roster)
+
+    def test_document_self_only_never_adds(self):
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'כל המספרים מהקובץ', 'document')
+        self.assertIn('error_code', self.call(participants=['+' + SELF.split('@')[0]]))
+        self.send.assert_not_called()
 
     def test_contact_reply_is_roster_data(self):
         self.prepare()

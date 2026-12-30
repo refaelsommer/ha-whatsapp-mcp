@@ -14,6 +14,30 @@ On 2026-12-30 [worker validation](https://github.com/refaelsommer/ha-whatsapp-mc
 
 [Worker publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52643682443) and [all five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52644175851) passed. The merged app tree matched the tested commit. Home Assistant started 0.0.301 with worker 0.1.68 after the idle queue and transfer check. All four accounts logged in. Configuration and responder assignments were unchanged.
 
+### Discovery fix in 0.0.302
+
+On 2026-12-30 Grok reported an authentication prompt after the 0.0.301 deployment. Listener logs showed accepted authentication but JSON-RPC error `-32603` for `tools/list`. The admin catalog reported a worker initialization failure. The app had retained the previous policy revision while shipping worker 0.1.68. Login status alone missed the failure.
+
+[All five patch checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52646148066) passed. Both platform builds checked the target revision against the worker binary. Home Assistant started 0.0.302 on an idle queue with unchanged options and all four accounts logged in. Admin `GET /cloud-tools` listed 131 tools including `owner_chat_request`. The Grok listener returned HTTP 200 for authenticated discovery without a protocol error. No permission or credential changes were needed. Project AGENTS.md grew from 33,783 to 34,149 UTF-8 bytes (33.783 to 34.149 KB).
+
+Dot automatically received both private handoffs and verified paused native instructions and corresponding MCP revisions 120 and 121. Independent MCP readback matched the reported hashes. Its hosted account check succeeded but `owner_chat_request` was absent. Group actions remain conditional on actual discovery there.
+
+Grok confirmed live discovery of the existing-group operation and its inputs. It verified the enabled native loader against MCP revision 140. Independent readback matched the reported definition and instructions hashes and confirmed the group fields. Use recent creation and pending draft hints only when actually returned by the verified start. Assignment, pins and access remained unchanged. No live membership test or replay was performed. Person A live acceptance remains unverified. Person B live acceptance is waived.
+
+| Responder field | UTF-8 bytes | Decimal KB |
+| --- | ---: | ---: |
+| Dot instructions | 103,053 → 105,081 → 105,149 | 103.053 → 105.081 → 105.149 |
+| Dot MCP definition | 259,126 → 261,155 → 261,223 | 259.126 → 261.155 → 261.223 |
+| Grok instructions | 69,534 → 68,797 | 69.534 → 68.797 |
+| Grok owner hot file | 36,278 → 37,328 | 36.278 → 37.328 |
+| Grok owner sections | 42,855 → 42,855 | 42.855 → 42.855 |
+| Grok loader detail | 66,182 → 66,182 | 66.182 → 66.182 |
+| Grok owner fast core | 8,721 → 8,721 | 8.721 → 8.721 |
+| Grok routine detail | 10,962 → 9,892 | 10.962 → 9.892 |
+| Grok full routine prompt | 17,963 → 17,963 | 17.963 → 17.963 |
+| Grok native loader | 4,787 → 4,787 | 4.787 → 4.787 |
+| Grok MCP definition | 262,143 → 261,413 | 262.143 → 261.413 |
+
 ## Batch group review in 0.0.300
 
 On 2026-12-30, [PR 48](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/48) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52636476300). Local verification included 83 tests and synthetic HTTP calls on both responder interfaces. Each resolved 1,023 names in one batch. Repeating the final call after a confirmed receipt produced only one simulated dispatch. No live group was created. Separate tests covered [fresh owner clarification](owner-phone-pairing.md#resolve-all-names-together), expiry, changed identities and revocation.

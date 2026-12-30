@@ -3,7 +3,7 @@
 - [x] 0.0.301 — Document [adding participants by name or number](owner-phone-pairing.md#add-people-to-an-existing-group) with the existing owner tool and contact review.
 - [x] Test group selection, drafts, current admin checks, capacity, existing members, partial results, revoked access and duplicate prevention with synthetic data.
 - [x] Verified the worker and app release, idle queue and transfers, deployment and all four account logins on 2026-12-30.
-- [ ] Confirm Grok and Dot discovery, instructions and matching MCP backups individually. Preserve existing permissions and assignments.
+- [x] Verified [0.0.302 discovery and responder backups](multi-account.md#discovery-fix-in-00302) after the worker revision fix. Grok r140 supports the operation. Dot r121 is paused and awaits hosted group tools. Assignment and permissions unchanged.
 
 - [x] 0.0.300 — Document [group creation with contact names](owner-phone-pairing.md#create-a-group-from-an-owner-message), including private chat matching, mixed lists, batch resolution and same-chat draft clarification.
 - [x] Verified synthetic Hebrew and English requests, same-name contacts, ambiguous matches, account isolation and duplicate prevention before release.

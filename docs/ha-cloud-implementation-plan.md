@@ -1,7 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
 - [x] 0.0.305 — Document [one-time group recovery](#recovery-after-a-pre-dispatch-failure) and its eligibility checks.
-- [ ] Verify recovery tests, deployment, hosted discovery and both responder backup readbacks.
+- [x] Verify recovery tests, deployment, hosted discovery and both responder backup readbacks. Grok exposes both operations. Dot awaits a hosted catalog refresh.
 
 - [x] 0.0.304 — Document [group requests in replies](owner-phone-pairing.md#group-requests-in-replies), including quoted data boundaries and roster checks.
 - [x] Verify quoted creation and additions, negative cases, deployment, hosted discovery and responder readbacks.

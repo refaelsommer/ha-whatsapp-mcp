@@ -1,4 +1,17 @@
 # Single-app WhatsApp MCP migration
+### 2026-12-30 · One-time group recovery
+
+0.0.305 started after an idle check. Four accounts reconnected and the server advertised [resume_request](owner-phone-pairing.md#resume-a-group-request). All five CI jobs passed, including 35 synthetic recovery tests. No live group change was made. A pre-.305 refusal has no recovery ID. New requests can be deferred before dispatch for AI-side technical failures. The original 30-minute deadline still applies.
+
+The active Grok loader and paused Dot instructions matched the respective MCP backup revisions. Assignment r47 and its pins stayed unchanged. Grok confirmed both resume_request and defer_request in its hosted catalog. Dot's hosted catalog still lacks both operations, so its rule remains conditional.
+
+| Record | Before, UTF-8 bytes (decimal KB) | After, UTF-8 bytes (decimal KB) |
+|---|---:|---:|
+| Grok r142 → r143 instructions | 68,874 (68.874) | 67,706 (67.706) |
+| Grok definition | 262,097 (262.097) | 262,098 (262.098) |
+| Dot r123 → r124 instructions | 106,038 (106.038) | 106,032 (106.032) |
+| Dot definition | 262,113 (262.113) | 262,108 (262.108) |
+| Project AGENTS.md | 34,860 (34.860) | 35,454 (35.454) |
 
 ### 2026-12-30 · Group requests in replies
 

@@ -294,7 +294,8 @@ class CloudCatalog:
             result.append(schema)
         if hasattr(self,'owner_requests'):
             from owner_requests import schema
-            result.append(schema())
+            import request_resume
+            result.extend((schema(),request_resume.schema()))
         if hasattr(self,'paired_phones'):
             from account_inventory import paired_tools
             result.extend(paired_tools(enrollment=getattr(self,'paired_enrollment',False), triggers=getattr(self,'trigger_edits',False)))
@@ -313,6 +314,9 @@ class CloudCatalog:
         return result
 
     def call_tool(self, name, arguments):
+        if name == 'resume_request' and hasattr(self,'owner_requests'):
+            import request_resume
+            return request_resume.resume(self.owner_requests,arguments)
         if name == 'owner_chat_request' and hasattr(self,'owner_requests'):
             return self.owner_requests.call(arguments)
         if isinstance(name,str) and hasattr(self,'paired_phones') and name.startswith('paired_phone__'):

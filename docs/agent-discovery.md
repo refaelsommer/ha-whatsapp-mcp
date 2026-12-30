@@ -1,5 +1,7 @@
 # Discover an existing WhatsApp MCP installation
 
+**0.0.305 · [Resume a group request](owner-phone-pairing.md#resume-a-group-request).** For an AI-side failure before dispatch, use `owner_chat_request` with `operation=defer_request`, the active owner fence and exact target only. Require `state=deferred` or an eligible pre-dispatch error with both `request_id` and `resume_until`. After confirmed original finish and a verified fix, the same assigned bot can call the advertised `resume_request` once with that ID and the complete verified roster. Stop on cancellation, expiry, denial or uncertainty. Never replay the original command.
+
 **0.0.304 · [Group requests in replies](owner-phone-pairing.md#group-requests-in-replies).** Take the command and target only from the verified owner’s own text. Use the exact visible same-chat quote only for phone numbers. Verify the full list, clarify unexplained count differences and never replay a group change.
 
 A message marked `text_truncated` is a preview. Use supported authorized exact-message search where available. For `RECORD_TOO_LARGE`, measure serialized UTF-8 before saving (262144 bytes for a definition or checkpoint, 2048 for evidence). Preserve guards and verify revision before editing.

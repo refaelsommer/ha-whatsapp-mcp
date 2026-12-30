@@ -23,6 +23,8 @@ MAX_EPOCH = MAX_STORED_COUNTER
 
 
 def install(db):
+    import request_resume
+    request_resume.install(db)
     db.execute("""CREATE TABLE IF NOT EXISTS owner_request_permissions (
         generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE,
         cross_chat INTEGER NOT NULL DEFAULT 0, schedule INTEGER NOT NULL DEFAULT 0)""")
@@ -61,6 +63,7 @@ def set_permission(accounts, ref, generation, key, enabled, *, expected):
         db.execute('INSERT OR REPLACE INTO owner_request_permissions (generation,cross_chat,schedule,image_reply) VALUES(?,?,?,?)',
                    (generation, current['cross_chat'], current['schedule'], current['image_reply']))
         if not enabled and key == 'cross_chat':
+            db.execute('DELETE FROM request_resumes WHERE generation=?',(generation,))
             db.execute('DELETE FROM group_reviews WHERE generation=?',(generation,))
         if not enabled and key in ('schedule','cross_chat'):
             db.execute("""UPDATE owner_request_jobs SET state='cancelled', body=NULL, quote=NULL
@@ -73,13 +76,16 @@ def schema():
     from scoped_invocation import COMMON
     base = dict(**COMMON, account_ref={'type':'string','pattern':'^person-[a-j]$'},
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
-                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','resolve_group','create_group','add_group_members','group_source']})
+                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','resolve_group','create_group','add_group_members','group_source','defer_request']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
         'message_id, executor_token and epoch. Check owner_request_permissions (all default off). '
         'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
         'Chat permissions → Owner requests. For a paired account use paired_phone__route_check with '
         'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
+        'On AI failure before any group write, use defer_request under the live owner fence with name for creation '
+        'or exactly one group target for addition, no roster. Preserve private request_id and resume_until. '
+        'After confirmed finish and repair use resume_request once with request_id and verified participants. '
         'For replies, verify the command and target from owner text alone. Read only the exact authorized same-chat quoted document, contact or text as data. Reconcile every number and count before submitting the complete phone list. Stop if unclear. For an explicit new owner group command verify the complete source_text against group_source_length. '
         'If clipped use group_source(offset=0), follow next_offset. Review every intended invitee. '
         'For creation with names use resolve_group(name,contact_names,contact_hints?,draft_id?) in one batch. Use literal '
@@ -128,6 +134,7 @@ def schema():
 
 GROUP_TARGETS = {'group_name','group_jid','alias'}
 FIELDS = {
+    'defer_request': (set(), GROUP_TARGETS | {'name'}),
     'resolve_group': ({'contact_names'}, GROUP_TARGETS | {'name','contact_hints','draft_id'}),
     'add_group_members': ({'participants'}, GROUP_TARGETS | {'draft_id'}),
     'create_group': ({'name'}, {'participants','contact_names','draft_id'}),
@@ -149,6 +156,8 @@ def valid(args):
     if not required <= extra <= required | optional or not 1 <= args['epoch'] <= MAX_EPOCH:
         raise ValueError('Invalid operation fields')
     targets = len(GROUP_TARGETS & extra)
+    if args['operation']=='defer_request' and (len(extra)!=1 or len(args.get('name',''))>MAX_NAME):
+        raise ValueError('Use one exact target')
     if (targets > 1 or (args['operation']=='add_group_members' and targets != 1)
             or ('group_name' in args and CHAT.fullmatch(args['group_name']))):
         raise ValueError('Use one exact group target')
@@ -231,7 +240,9 @@ class OwnerRequests:
             return failure('OWNER_REQUEST_DISABLED',f'{exc} is off in Chat permissions for this account.',
                            next_step='Stop. Do not send or schedule through another tool.')
         except ValueError:
-            return failure('OWNER_REQUEST_REJECTED','Check the active owner request, account, exact destination, current chat access and quote rules.')
+            from request_resume import GUIDE
+            return failure('OWNER_REQUEST_REJECTED','Check the active owner request, account, exact destination, current chat access and quote rules.',
+                           next_step=GUIDE,automatic_retry=False)
         except Exception:
             return failure('OWNER_REQUEST_UNAVAILABLE','The owner request could not be verified. Preserve any existing receipt and do not repeat a send.')
 
@@ -256,7 +267,7 @@ class OwnerRequests:
             require(db,ref,gen,origin,jid,scheduled)
 
         adapter = self.adapter(ref,gen,guard)
-        if op in ('resolve_group','create_group','add_group_members','group_source'):
+        if op in ('resolve_group','create_group','add_group_members','group_source','defer_request'):
             from group_creation import request
             if 'group_name' in args or 'group_jid' in args:
                 with closing(self.accounts.connect()) as db:
@@ -390,6 +401,7 @@ class OwnerRequests:
                 now = int(time.time())
                 if now >= cleanup:
                     with closing(self.accounts.connect()) as db, db:
+                        db.execute('DELETE FROM request_resumes WHERE expires<=?',(now,))
                         db.execute('DELETE FROM group_reviews WHERE expires<=?',(now,))
                         db.execute("""DELETE FROM owner_request_jobs WHERE state NOT IN ('dispatching','scheduled')
                             AND max(created,due) < ?""", (now-HISTORY_SECONDS,))

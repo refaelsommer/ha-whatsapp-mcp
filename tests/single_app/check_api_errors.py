@@ -55,6 +55,7 @@ class ToolErrors(unittest.TestCase):
                            'Stale finish reservation or checkpoint', 'Expired or stale executor'):
                 details = classify(name,ValueError(reason))['structuredContent']
                 self.assertEqual(details['reason'],reason)
+                self.assertIn('resume_request',details['next_step'])
                 self.assertFalse(details['automatic_retry'])
             self.assertNotIn('private-message',str(classify(name,ValueError('private-message'))))
 
@@ -264,7 +265,11 @@ class ToolErrors(unittest.TestCase):
         self.assertEqual(audio_transfer.PAGE_BYTES,video_upload.PAGE_BYTES)
         self.assertEqual(video_upload.MAX_REQUEST,4*((video_upload.PAGE_BYTES+2)//3)+video_upload.ENVELOPE_BYTES)
         group = entries['owner_chat_request']['inputSchema']['properties']
-        self.assertTrue({'group_source','create_group','resolve_group','add_group_members'} <= set(group['operation']['enum']))
+        self.assertIn('resume_request',entries)
+        resume = entries['resume_request']['inputSchema']['properties']
+        self.assertEqual(set(resume),{'participants','request_id'})
+        self.assertEqual(group['participants'],resume['participants'])
+        self.assertTrue({'defer_request','group_source','create_group','resolve_group','add_group_members'} <= set(group['operation']['enum']))
         self.assertTrue({'alias', 'group_jid', 'group_name'} <= group.keys())
         self.assertEqual(group['participants']['maxItems'],1023)
         self.assertTrue(group['participants']['uniqueItems'])

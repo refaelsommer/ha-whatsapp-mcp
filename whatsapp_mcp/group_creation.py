@@ -165,7 +165,9 @@ def pending_review(db, gen, origin):
     return row[0] if row else None
 
 
-def request(adapter, parent, args, names):
+def request(adapter, parent, args, names, *, recovery=None):
+    import request_resume
+    deferred = args['operation']=='defer_request'
     ref, gen = adapter.ref, adapter.generation
     origin, mid = args['chat_jid'], args['message_id']
     if args['operation']=='group_source' and args.get('draft_id') and 'alias' not in args:
@@ -215,6 +217,8 @@ def request(adapter, parent, args, names):
         event = db.execute("""SELECT unixepoch(e.source_time) FROM invocation_queue q
             JOIN invocation_event_refs e ON e.ref=q.event_ref WHERE q.action=? AND e.kind='new'""",
             (parent,)).fetchone()
+        if recovery:
+            event = (recovery[0],)
         if not event:
             return failure('INVALID_GROUP_REQUEST',help_text)
         stamp = event[0]
@@ -257,9 +261,11 @@ def request(adapter, parent, args, names):
         source = archive_client.query(adapter.workers.storage,ref,dict(operation='verify_invocation',
             kind='new',source_seconds=stamp,jid=origin,message_id=mid,names=names,
             include_source_text=True,plain_group=True,group_contacts=contacts,group_hints=args.get('contact_hints'),
+            review_unparsed=not recovery and args['operation']==ADD and not draft,
             addition_jid=target,addition_title=args.get('group_name'),recent_group=recent,source_only=args['operation']=='group_source',
             group_title=args.get('name'),group_owner=owner,clarified=list(clarified),group_review=submitted if final else None))
-        if source.get('verified') is not True or not isinstance(source.get('source_text'),str):
+        unparsed = source.get('unparsed_target') is True and not recovery and args['operation']==ADD and not draft
+        if (source.get('verified') is not True and not unparsed) or not isinstance(source.get('source_text'),str):
             if adding:
                 return failure('GROUP_TARGET_REQUIRED','Could not verify an explicit add request for this group.',
                                next_step='Ask for a fresh owner add command with the exact group title or inside the group.')
@@ -285,8 +291,24 @@ def request(adapter, parent, args, names):
                                 next_offset=end if end < len(text) else None),False)
         owner = owner or archive_client.paired_identity(adapter.workers.storage,ref)
         worker = adapter.workers.running.get(ref)
-        if not owner or not getattr(worker,'standing_text_key','') or worker.process.poll() is not None:
+        if not owner:
             return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked owner and writable account worker.')
+        proof = request_resume.fingerprint(owner,source,target)
+        if recovery and proof != recovery[1]:
+            return request_resume.unavailable()
+        if deferred or unparsed:
+            if not adding:
+                from invocation_text import command
+                body = command(text,names)
+                if (args['name'] not in body or not args['name'].strip()
+                        or not re.match(r'(?:(?:can you|could you|please|בבקשה|נא|תוכל|תוכלי)[, ]+){0,2}'
+                                        r'(?:create|make|start|open|צור|צרי|תיצור|תיצרי|ליצור|פתח|תפתח|תפתחי|לפתוח)\b',body,re.I)):
+                    return failure('INVALID_GROUP_REQUEST',HELP)
+            db.execute('BEGIN IMMEDIATE')
+            if (not allowed() or (quoted and not can_read_quote()) or prior and prior[0]==job or
+                    revoked_targets(db,ref,gen,'send_message','recipient').intersection(submitted)):
+                return request_resume.unavailable()
+            return request_resume.issue(db,adapter,parent,args,stamp,proof,'GROUP_TARGET_REQUIRED' if unparsed else None)
         try:
             if quoted:
                 # The bot reads the attachment under separate media authority. Never
@@ -380,10 +402,16 @@ def request(adapter, parent, args, names):
         payload_hash = digest(payload)
         row = db.execute('SELECT receipt,alias FROM owner_request_jobs WHERE id=?',(job,)).fetchone()
         if row:
+            if recovery:
+                return request_resume.unavailable()
             if resolving or not row[0] or row[1]!=payload_hash:
                 return uncertain(adding)
             saved = json.loads(row[0])
             return outcome(saved,'error_code' in saved)
+        if not getattr(worker,'standing_text_key','') or worker.process.poll() is not None:
+            if not recovery and not resolving and not draft and not contacts:
+                return request_resume.issue(db,adapter,parent,args,stamp,proof,'GROUP_WORKER_UNAVAILABLE')
+            return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked owner and writable account worker.')
         if resolving:
             if prior != review():
                 return stale(adding)

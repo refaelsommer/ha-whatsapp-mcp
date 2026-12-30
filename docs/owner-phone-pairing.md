@@ -278,10 +278,58 @@ owner_chat_request({
 
 On `state=processed`, check the returned `jid` and verify `added_count`, `existing_count`, `refused_count` and `unknown_count` against the reviewed roster. The corresponding `*_positions` arrays use one-based positions in the final reviewed list. `excluded_count` tracks excluded duplicates and the linked phone. Report the outcome through the original finish without exposing phone numbers. An existing member already belongs to the group. A refusal may reflect WhatsApp privacy settings. A missing confirmation leaves the outcome unknown.
 
-- On `GROUP_TARGET_REQUIRED`, request a fresh explicit add command with the exact unique group title or ask the owner to send it inside the intended group.
+- On `GROUP_TARGET_REQUIRED` check [recovery eligibility](#resume-a-group-request) first. Without a recovery reference, request a fresh explicit add command with the exact unique group title or ask the owner to send it inside the intended group.
 - `GROUP_ADMIN_REQUIRED` means the linked phone needs group admin rights. `GROUP_ADMIN_UNVERIFIED` means MCP could not confirm its role. Keep the two explanations distinct.
 - On `GROUP_CAPACITY_EXCEEDED` explain that the requested additions exceed available places. Never split the list or choose a smaller subset automatically.
 - On a changed target, stale review, revoked grant or denial, stop. For `GROUP_ADDITION_UNCERTAIN`, a lost receipt, timeout or unknown member result, reconcile only through authorized evidence. Never retry, switch tools, create a group or send separate invitations to compensate.
+
+## Resume a group request
+
+From 0.0.305, the assigned responder can complete a single verified group change after a fix without asking the owner to post again. This leaves the original invocation and its reply closed. The dashboard’s **Resend trigger** still applies only to unclaimed queue entries.
+
+**Eligibility.** Only an explicit owner request for `create_group` or `add_group_members` with an exact target and a verifiable phone list can qualify. This includes numbers verified from [a reply](#group-requests-in-replies). Drafts, contact-name resolution, member or delegated calls, sends and schedules are outside this flow. Failures before 0.0.305 have no recovery proof.
+
+### Defer an active group request
+
+If the assistant hits a technical problem before submitting the change, such as a file reader failure, check that the live `owner_chat_request` schema offers `defer_request`. While the original request is active, call it once with the original owner fields and exactly one target. For additions use `group_name`, `group_jid` or `alias`. For creation use `name` instead. Omit `participants`, contact names, hints and drafts. For example, an owner may explicitly ask to add every number in a quoted document to Garden Club.
+
+```js
+owner_chat_request({
+  account_ref, generation_stamp, chat_jid, message_id, executor_token, epoch,
+  operation: "defer_request",
+  group_name: "Garden Club"
+})
+```
+
+Require `state=deferred`, `request_id` and `resume_until`. Deferral neither dispatches a group change nor extends the deadline. It grants no new file access. Never defer an ambiguous request, a denial or a possible prior dispatch. An inactive invocation cannot create a new recovery ID. A hint pointing to `resume_request` applies only if a valid ID already exists.
+
+### Recognize an eligible group error
+
+When the original group tool itself reports a qualifying error with a recovery ID, use that ID directly. Do not call `defer_request` afterward. Two failure types can qualify.
+
+- `GROUP_WORKER_UNAVAILABLE` when the worker could not accept the verified operation.
+- `GROUP_TARGET_REQUIRED` only when the owner’s own explicit add command contains the exact title, MCP uniquely resolved that approved group and the parser rejected the wording. A missing, ambiguous or unauthorized target never qualifies. After a parser fix the same command must pass full validation.
+
+### Complete the deferred or failed step
+
+1. Require `dispatched=false`, `automatic_retry=false`, a private `request_id` (64 lowercase hexadecimal characters) and `resume_until` from the authenticated deferral or eligible error. Never substitute a message ID. An error code alone or a missing receipt cannot establish that the change never ran. Keep the recovery ID and original ordered participants private. Never put them in the WhatsApp reply, public logs or bot instructions.
+2. Complete the original owner invocation normally, reporting that the change did not run. Require a confirmed finish receipt. Stop if the owner cancelled, issued a newer command, or the source, permissions or assignment changed.
+3. After verifying the specific fix or worker recovery, check that the same assigned responder’s live catalog advertises the standalone `resume_request` tool. Call it **once** before `resume_until`, within 30 minutes of the original WhatsApp message (the deadline is in Unix seconds). Supply only the returned ID and 1–1,023 distinct verified international numbers starting with `+`, in the original order. Never reconstruct the list from memory.
+
+   - For a deferral, match every number to the original inline or quoted text. For a quoted file, use only the exact original, independently authorized document. Verify the complete file and reconcile every entry and the stated count. Stop on any unknown, incomplete source or unexplained discrepancy.
+   - For a failed group call, preserve the exact original `participants` list in the same order.
+
+   ```js
+   resume_request({
+     request_id: recovery.request_id,
+     participants: verifiedParticipants
+   })
+   ```
+
+   MCP binds the operation and target to the original request. It rechecks the account, source and quote, current authority and complete roster. Normal admin and capacity checks still apply. Do not supply a new command, destination, executor token or WhatsApp event.
+
+4. Check the original operation’s result. For creation verify `state=created`, the group identity and member outcomes. For additions verify `state=processed` and [all counts](#report-the-result). A partial result does not authorize another attempt. Recovery sends no second WhatsApp reply and requires no second finish.
+5. On `RESUME_UNAVAILABLE`, `INVALID_ARGUMENT`, refusal, cancellation, expiry, an unavailable tool, timeout, lost response or uncertainty, stop. Reconcile only existing authorized evidence. Never repeat the resume call, resubmit the original group operation or switch responders. If a new command is necessary, first rule out prior dispatch.
 
 ## Owner request permissions
 

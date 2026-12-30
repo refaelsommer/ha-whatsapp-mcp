@@ -8,13 +8,23 @@ import booking_review
 import invocation_queue
 
 
-PATHS = frozenset(('/cancel-transfer', '/close-booking', '/close-uncertain-invocation', '/resend-trigger', '/empty-queue', '/reset-queue'))
+PATHS = frozenset(('/approve-failed-document', '/cancel-transfer', '/close-booking', '/close-uncertain-invocation', '/resend-trigger', '/empty-queue', '/reset-queue'))
 QUEUE_NUMBER = re.compile(r'[0-9]{1,18}')
 
 
 def update(handler, form):
     server = handler.server
     path = handler.path
+    if path == '/approve-failed-document':
+        if not handler.valid_form(form, 'account','event_ref','group_name'):
+            return handler.reply(403, handler.tr('dashboard.invalid_recovery_request'))
+        from request_resume import approve_document
+        try:
+            approved = approve_document(server.catalog.owner_requests, form['account'][0],
+                                        form['event_ref'][0], form['group_name'][0])
+        except Exception:
+            approved = False
+        return handler.reply(200 if approved else 409,json.dumps(dict(approved=approved)), 'application/json')
     if path == '/cancel-transfer':
         if (not handler.valid_form(form, 'transfer', 'confirm') or form['confirm'] != ['yes']
                 or not re.fullmatch('[a-f0-9]{32}', form['transfer'][0])):

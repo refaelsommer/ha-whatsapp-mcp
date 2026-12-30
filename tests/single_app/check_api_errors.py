@@ -267,7 +267,7 @@ class ToolErrors(unittest.TestCase):
         group = entries['owner_chat_request']['inputSchema']['properties']
         self.assertIn('resume_request',entries)
         resume = entries['resume_request']['inputSchema']['properties']
-        self.assertEqual(set(resume),{'participants','request_id','status_only'})
+        self.assertEqual(set(resume),{'participants','request_id','status_only','event_ref'})
         self.assertEqual(group['participants'],resume['participants'])
         self.assertTrue({'defer_request','group_source','create_group','resolve_group','add_group_members'} <= set(group['operation']['enum']))
         self.assertTrue({'alias', 'group_jid', 'group_name'} <= group.keys())

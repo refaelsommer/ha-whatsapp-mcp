@@ -98,6 +98,45 @@ class ResumeRequest(unittest.TestCase):
         self.issued(data)
         self.finish()
 
+    def legacy(self, failed=True):
+        from image_finish import fingerprint
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'כל המספרים בקובץ', 'document')
+        self.finish()
+        self.messages.execute("INSERT INTO messages(chat_jid,message_id,timestamp,text,from_me) VALUES(?,'r',1,'failure',1)",(self.base['chat_jid'],))
+        with self.db:
+            self.db.execute('DELETE FROM request_intake')
+            self.db.execute('UPDATE invocation_delivery SET final_hash=?',(fingerprint('failure',failed,None),))
+        return self.db.execute('SELECT ref FROM invocation_event_refs').fetchone()[0]
+
+    def test_admin_legacy_document_recovery(self):
+        from request_resume import approve_document, resume
+        event = self.legacy()
+        args = dict(event_ref=event,status_only=True)
+        self.assertTrue(resume(self.api,args)['isError'])
+        self.assertFalse(approve_document(self.api,self.ref,event,'Other'))
+        self.assertTrue(approve_document(self.api,self.ref,event,TITLE))
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+        self.request_id = resume(self.api,args)['structuredContent']['request_id']
+        self.assertEqual(self.resume()['added_count'],2)
+        self.assertTrue(resume(self.api,args)['isError'])
+        self.dispatch_once(MEMBERS)
+
+    def test_admin_never_reopens_success(self):
+        from request_resume import approve_document
+        event = self.legacy(False)
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+
+    def test_admin_never_reopens_prior_job(self):
+        from request_resume import approve_document
+        event = self.legacy()
+        with self.db:
+            self.db.execute("""INSERT INTO owner_request_jobs SELECT 'j','gen','chat',action,'','',0,NULL,NULL,'uncertain',NULL,0 FROM invocation_delivery""")
+        self.assertFalse(approve_document(self.api,self.ref,event,TITLE))
+        self.send.assert_not_called()
+
     def record_start(self):
         self.request_id = self.start_recovery['request_id']
         self.assertNotIn(self.request_id,str(self.db.execute('SELECT * FROM request_intake').fetchall()))

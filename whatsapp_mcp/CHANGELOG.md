@@ -1,5 +1,7 @@
 ## 0.0.306
 
+- Allow administrator review of a verified legacy failed document addition within the original deadline. No direct dispatch from admin approval.
+
 - Record private IDs when accepting owner invocations. Save verified numbers-only group work before roster processing. Inspect eligibility with `resume_request` and `status_only=true` without consuming the attempt.
 
 - Exclude the verified linked phone from quoted documents for group creation and additions. Preserve original positions, check the remaining participants and stop on an empty roster.

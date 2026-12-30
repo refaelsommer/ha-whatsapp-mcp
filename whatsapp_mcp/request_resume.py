@@ -33,7 +33,10 @@ def schema():
                 dict(request_id=dict(type='string',pattern='^[a-f0-9]{64}$'),
                      status_only=dict(type='boolean'),participants=owner_schema()['inputSchema']['properties']['participants']))
 
-    spec['inputSchema']['required'] = ['request_id']
+    spec['description'] += (' Only after explicit administrator approval of one legacy failed document addition, '
+                            'use event_ref with status_only=true alone to retrieve its private request_id.')
+    spec['inputSchema']['properties']['event_ref'] = dict(type='string',pattern='^[a-f0-9]{32}$')
+    spec['inputSchema']['required'] = []
     return spec
 
 
@@ -110,12 +113,109 @@ def unavailable():
                    next_step=STOP,automatic_retry=False)
 
 
+def legacy_source(db, ref, event):
+    # A confirmed failed owner reply, no previous recovery, no claimed side effect.
+    return db.execute("""SELECT s.action,s.account,s.generation,s.chat,s.message_id,unixepoch(s.source_time),
+            x.bot,d.receipt,d.final_hash,w.revision
+        FROM invocation_event_refs e JOIN dashboard_action_sources s ON e.account=s.account
+            AND e.generation=s.generation AND e.chat=s.chat AND e.message_id=s.message_id
+            AND s.kind=e.kind AND s.source_time=e.source_time
+        JOIN action_executors x ON x.key=s.key AND x.action=s.action
+        JOIN assignment_wakes w ON w.bot=x.bot
+        JOIN invocation_delivery d ON d.action=s.action AND d.automation=s.key
+        JOIN automation_actions a ON a.key=s.key AND a.action=s.action
+        WHERE e.ref=? AND e.account=? AND e.kind='new' AND d.state='confirmed'
+            AND length(d.receipt)>0 AND a.state='complete'
+            AND unixepoch(e.source_time) BETWEEN unixepoch()-? AND unixepoch()
+            AND NOT EXISTS (SELECT 1 FROM request_intake WHERE parent=s.action)
+            AND NOT EXISTS (SELECT 1 FROM owner_request_jobs WHERE parent=s.action)
+            AND NOT EXISTS (SELECT 1 FROM participant_sources WHERE generation=e.generation
+                AND chat=e.chat AND message_id=e.message_id)
+            AND NOT EXISTS (SELECT 1 FROM invocation_queue WHERE generation=e.generation AND chat=e.chat)
+            AND NOT EXISTS (SELECT 1 FROM invocation_sources WHERE generation=e.generation
+                AND chat=e.chat AND julianday(source_time)>julianday(e.source_time))""",
+        (event,ref,INVOCATION_WINDOW_SECONDS)).fetchone()
+
+
+def legacy_id(event, row):
+    return digest(['approved-document',event,*row])
+
+
+def approve_document(service, ref, event, title):
+    """Admin only. Bind one pre-intake failed document addition, never dispatch."""
+    import archive_client
+    from chat_registration import blocked_read
+    from chat_permissions import account_role
+    from owner_requests import require
+    from invocation_identity import invocation_action_key
+    if not re.fullmatch('[a-f0-9]{32}',event) or not title.strip() or len(title)>100:
+        return False
+    with closing(service.accounts.connect()) as db, db:
+        row = legacy_source(db,ref,event)
+        if not row:
+            return False
+        parent,_,gen,origin,mid,stamp,bot,receipt,final,revision = row
+        if parent != invocation_action_key(ref,gen,origin,mid):
+            return False
+        adapter = service.adapter(ref,gen,None)
+        def check():
+            check_origin(service.catalog,db,ref,gen,origin)
+            require(db,ref,gen,origin,None,False)
+            binding = adapter._binding(adapter.alias(origin))
+            return (account_role(db,ref,gen)=='write' and adapter._readable(db,binding,origin)
+                    and not blocked_read(db,binding,origin,'get_media')
+                    and not awaiting_activation(db) and not was_emptied(db,parent) and not user_stopped(db,parent)
+                    and effective_owner(db,RESPONDER,default_responder(db))==bot)
+        if not check():
+            return False
+        storage = service.workers.storage
+        def read(op, **fields):
+            return archive_client.query(storage,ref,dict(operation=op,**fields))
+        if read('verify_failed_finish',jid=origin,receipt=receipt,digest=final) is not True:
+            return False
+        groups = read('resolve',name=title,chat_type='group')
+        if len(groups)!=1 or not groups[0].endswith('@g.us'):
+            return False
+        target = groups[0]
+        alias = adapter.alias(target)
+        if adapter.target(alias)!=target:
+            return False
+        owner = archive_client.paired_identity(storage,ref)
+        source = read('verify_invocation',kind='new',source_seconds=stamp,jid=origin,message_id=mid,
+                      names=service.profiles[ref]['signal']['invocation_names'].split(','),
+                      include_source_text=True,plain_group=True,addition_jid=target,addition_title=title)
+        if (not owner or not source.get('verified') or source.get('quoted_roster')!='document'
+                or not source.get('roster_id') or not source.get('addition_body') or title not in source['source_text']):
+            return False
+        db.execute('BEGIN IMMEDIATE')
+        if legacy_source(db,ref,event)!=row or not check() or adapter._lookup(db,alias)!=target:
+            return False
+        return bool(db.execute("""INSERT OR IGNORE INTO request_resumes
+            (ticket,parent,account,generation,origin,mid,stamp,bot,revision,target,evidence,expires)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (digest(legacy_id(event,row)),parent,ref,gen,origin,mid,stamp,bot,revision,
+             json.dumps(dict(alias=alias,group_name=title)),fingerprint(owner,source,target),
+             stamp+INVOCATION_WINDOW_SECONDS)).rowcount)
+
+
 def resume(service, args):
     from group_creation import request
     from owner_requests import require
     try:
         spec = schema()['inputSchema']
         validate(args,spec,NAME)
+        approved = None
+        if 'event_ref' in args:
+            if set(args)!={'event_ref','status_only'} or args['status_only'] is not True:
+                return unavailable()
+            with closing(service.accounts.connect()) as db:
+                event = args['event_ref']
+                account = db.execute('SELECT account FROM invocation_event_refs WHERE ref=?',(event,)).fetchone()
+                row = legacy_source(db,account[0],event) if account else None
+                if not row or row[6]!=caller.get(None):
+                    return unavailable()
+                approved = legacy_id(event,row)
+                args = dict(request_id=approved,status_only=True)
         inspecting = args.get('status_only') is True
         if inspecting == ('participants' in args) or ('status_only' in args and not inspecting):
             raise ValueError
@@ -180,7 +280,7 @@ def resume(service, args):
             if inspecting:
                 return outcome(dict(state='eligible',eligible=True,automatic_retry=False,dispatched=False,
                                     resume_until=stamp+INVOCATION_WINDOW_SECONDS,
-                                    next_step=GUIDE),False)
+                                    **(dict(request_id=approved) if approved else {}),next_step=GUIDE),False)
             if db.execute('UPDATE request_resumes SET used=1 WHERE ticket=? AND used=0',(ticket,)).rowcount!=1:
                 return unavailable()
         adapter = service.adapter(ref,gen,guard)

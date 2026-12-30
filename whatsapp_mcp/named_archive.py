@@ -355,6 +355,13 @@ def query(db, args):
             return dict(error_code='SEARCH_UNAVAILABLE')
     if args['operation'] == 'list_active_chats':
         return active_chats(db, args)
+    if args['operation'] == 'verify_failed_finish':
+        # Match image_finish.fingerprint(text, True, None) without disclosing text.
+        row = db.execute('''SELECT text FROM messages WHERE chat_jid=? AND message_id=?
+            AND from_me=1 AND deleted=0 AND forwarded=0 AND edited_at=0
+            AND (expires_at=0 OR expires_at>unixepoch())''',(args['jid'],args['receipt'])).fetchone()
+        return bool(row and isinstance(row[0],str) and hashlib.sha256(json.dumps(
+            [row[0],True,None],separators=(',',':')).encode()).hexdigest()==args['digest'])
     if args['operation'] in ('queue_previews', 'action_messages'):
         # Only the owner's exact source version. Never treat a reaction target as a request.
         history = args['operation'] == 'action_messages'

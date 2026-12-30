@@ -132,7 +132,7 @@ Use `owner_chat_request` in an accepted owner invocation with **Cross-chat reque
 
 From 0.0.306, for a new document request, omit the verified linked account’s own number. If the submitted list includes it, MCP removes it before either group operation. A list containing only that number stops without dispatch. For example, 179 distinct valid numbers including the linked phone leave 178 candidates. Existing members are reported separately for additions. The worker still checks admin rights and capacity.
 
-On successful processing, `excluded_count` includes the linked phone and `excluded_positions` identifies its one-based position when removed from the submitted array. All other position arrays still refer to the original submission. Distinguish omissions made by the assistant before submission from exclusions reported by MCP. For an issued recovery ID bound to an already submitted list, preserve that exact list and order, including any linked phone. A prior rejection without a recovery ID stays closed.
+On successful processing, `excluded_count` includes the linked phone and `excluded_positions` identifies its one-based position when removed from the submitted array. All other position arrays still refer to the original submission. Distinguish omissions made by the assistant before submission from exclusions reported by MCP. For an issued recovery ID bound to an already submitted list, preserve that exact list and order, including any linked phone. A prior rejection without a recovery ID stays closed unless it meets the narrow administrator review conditions below.
 
 From 0.0.304 the owner can reply directly to a visible message, contact card or document containing phone numbers in the requesting chat. For example, an owner replying to a list can write
 
@@ -289,6 +289,8 @@ On `state=processed`, check the returned `jid` and verify `added_count`, `existi
 
 ## Resume a group request
 
+**Administrator review of a legacy failed document addition.** Within the same original 30 minutes, an authorized administrator can submit the authenticated ingress form `POST /approve-failed-document` with `token`, `account`, `event_ref` and exact `group_name` for an explicit legacy owner command. This requires an archived confirmed failure reply, a visible same-chat quoted document, one exact group and no prior job, intake ID, cancellation or later command. Approval cannot change membership. Only the original assigned responder may then inspect `resume_request({event_ref,status_only:true})` to receive a private ID. Independently reverify the original document and complete list as for deferral. Use the standard one-time redemption below. Stop if any proof fails. There is no general reopening of old invocations.
+
 **0.0.306 intake and inspection.** Keep the private `request_id` and `resume_until` from each accepted owner start. MCP saves a digest in the original reservation transaction. For a numbers-only group write it binds the exact verified target, source and ordered roster before participant processing. An MCP validation or internal failure at this point can be recoverable even if the error response is lost. The dispatch claim invalidates the recovery in the same transaction. Earlier failures without a verified target still require active deferral or a new request.
 
 Use the same assigned responder’s advertised `resume_request({"request_id":"<private start ID>","status_only":true})` without participants to inspect without consuming the attempt. This never starts work. A recorded start alone, an error code or a missing receipt cannot authorize a retry. Only `eligible=true` with `dispatched=false` and `automatic_retry=false` after confirmed finish permits proceeding to the checks below. Recheck permissions, source and exact original numbers. Do not change the roster to get around a validation failure. Other owner requests receive tracking IDs but cannot replay unrelated operations. Never resume an uncertain dispatch or a cancelled request.
@@ -309,7 +311,7 @@ owner_chat_request({
 })
 ```
 
-Require `state=deferred`, `request_id` and `resume_until`. Deferral neither dispatches a group change nor extends the deadline. It grants no new file access. Never defer an ambiguous request, a denial or a possible prior dispatch. An inactive invocation cannot create a new recovery ID. A hint pointing to `resume_request` applies only if a valid ID already exists.
+Require `state=deferred`, `request_id` and `resume_until`. Deferral neither dispatches a group change nor extends the deadline. It grants no new file access. Never defer an ambiguous request, a denial or a possible prior dispatch. An inactive invocation cannot issue its own recovery ID. A hint pointing to `resume_request` applies only if a valid ID already exists.
 
 ### Recognize an eligible group error
 

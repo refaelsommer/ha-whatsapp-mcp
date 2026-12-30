@@ -118,6 +118,7 @@ jobs:
       - run: python3 tests/single_app/check_slack_rejection.py
       - run: python3 tests/single_app/check_chat_permissions.py
       - run: python3 tests/single_app/check_owner_requests.py
+      - run: python3 tests/single_app/check_resume_request.py
       - run: python3 tests/single_app/check_group_creation.py
       - run: python3 tests/single_app/check_group_resolution.py
       - run: python3 tests/single_app/check_group_members.py

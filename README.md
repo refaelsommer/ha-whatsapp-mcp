@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.305 · [Resume a group request](docs/owner-phone-pairing.md#resume-a-group-request).** If a technical issue blocks group creation or additions before dispatch, the assistant can use an eligible recovery ID. For issues on its side it must request deferral while the original command is active. The same assistant can finish that verified step within 30 minutes of the original WhatsApp message without another post. Older failures and uncertain deliveries remain closed.
+
 **0.0.304 · [Group requests in replies](docs/owner-phone-pairing.md#group-requests-in-replies).** Reply to a visible file, message or contact card in the same chat. In your reply, ask the assistant to create a group or add people and give the exact group title. Existing permissions and admin checks apply.
 
 **0.0.303 · [Choosing a transfer mode](docs/message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.

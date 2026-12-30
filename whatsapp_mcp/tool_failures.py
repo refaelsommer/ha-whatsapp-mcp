@@ -15,6 +15,10 @@ FINISH_VALIDATION_ERRORS = frozenset({
     'Missing whole note recognition receipt', 'Missing voice window',
 })
 
+CLOSED_GUIDE = (' Only a separate pre-dispatch group recovery request_id can be used with '
+                'resume_request after verified repair and confirmed original finish. Never resume '
+                'cancelled work or an uncertain action.')
+
 FINISH_STOPS = frozenset({
     'Invocation closed. Stop without retry.', 'Invocation delivery unavailable',
     'Stale finish reservation or checkpoint', 'Invocation cannot be cancelled without reconciliation',
@@ -121,15 +125,16 @@ def classify(operation, exc):
                            automatic_retry=False, next_step='Stop. Never retry, finish or send separately. Only process a fresh authenticated wake.')
         if operation.endswith('__invocation_start') and reason == 'Invocation closed. Stop without retry.':
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
-                           next_step='Stop silently. Never restart or send separately, including from a parent agent.')
+                           next_step='Stop silently. Never restart or send separately, including from a parent agent.'+CLOSED_GUIDE)
         if operation.endswith('__invocation_finish') and reason in FINISH_VALIDATION_ERRORS:
             return failure('FINISH_INPUT_INVALID', reason)
         if operation.endswith('__invocation_finish') and reason in FINISH_STOPS:
             return failure('FINISH_RECONCILIATION_REQUIRED', reason, automatic_retry=False,
-                           next_step='Stop. Reconcile the exact action and receipt. Never repeat the reply or claim a new lease.')
+                           next_step='Stop. Reconcile the exact action and receipt. Never repeat the reply or claim a new lease.'+CLOSED_GUIDE)
         if reason == 'Expired or stale executor' and (operation.endswith('__invocation_finish') or operation == 'automation_lease'):
+            from request_resume import GUIDE
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
-                           next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action.')
+                           next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action. '+GUIDE)
         if operation.endswith('__invocation_steer'):
             return failure('STEER_UNAVAILABLE', 'The original owner lease, queued instruction or acknowledgment could not be verified.',
                            automatic_retry=False, next_step='Stop. Reconcile only the original request. Never repeat a status answer or send separately.')

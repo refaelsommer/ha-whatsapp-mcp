@@ -517,6 +517,11 @@ def query(db, args):
                             return {'verified':False}
                         addition = addition_body(db,args,text)
                         if addition is None:
+                            title = args.get('addition_title')
+                            if (args.get('review_unparsed') and title and title in text
+                                    and query(db,dict(operation='chat_label',jid=args['addition_jid']))==title
+                                    and query(db,dict(operation='resolve',name=title,chat_type='group'))==[args['addition_jid']]):
+                                return dict(result,verified=False,unparsed_target=True)
                             return {'verified':False}
                         result['addition_body'] = addition
                     elif add_request(text,args['names']) and not args.get('source_only'):

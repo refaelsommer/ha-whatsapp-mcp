@@ -1,3 +1,8 @@
+## 0.0.305
+
+- Add `owner_chat_request` operation `defer_request` for an assistant-side problem during an active owner group request. Preserve the exact target without dispatching or adding permissions.
+- Add `resume_request` for deferred group changes and for verified group creation and participant additions when the worker was unavailable before dispatch or the parser rejected an explicit addition to a uniquely resolved group. The assigned responder can use a short-lived recovery ID once with the exact original list. Existing permissions and duplicate protection apply.
+
 ## 0.0.304
 
 - Owners can reply to a visible file, message or contact card with a group creation or addition command. The reply supplies the command and target. The quoted source supplies numbers only. Existing permissions, admin and capacity checks still apply.

@@ -181,11 +181,91 @@ owner_chat_request({
 
 For AI responders, send names and hints only to `resolve_group`. Always pass the full verified number list to `create_group`, even for one familiar person in the current private chat. Keep the direct contact-name shortcut out of the assistant workflow. If the hosted tool lacks name support, explain the limitation and request a fresh command with complete numbers. Never switch paths to repeat a creation.
 
-Require `state=created`, a group `jid` and the exact name. Report `added_count`, `refused_count`, `unknown_count` and any `excluded_count` (duplicates or creator). The one-based `refused_positions` and `unknown_positions` refer to the final deduplicated roster, explicit numbers first, followed by resolved names in order. Keep phone numbers private. Report the summary through the original finish. A created group with missing members is still created. WhatsApp or individual privacy settings may prevent additions.
+Require `state=created`, a group `jid` and the exact name. From 0.0.301 retain its verified `alias` privately for [follow-up additions](#add-people-to-an-existing-group). Report `added_count`, `refused_count`, `unknown_count` and any `excluded_count` (duplicates or creator). The one-based `refused_positions` and `unknown_positions` refer to the final deduplicated roster, explicit numbers first, followed by resolved names in order. Keep phone numbers private. Report the summary through the original finish. A created group with missing members is still created. WhatsApp or individual privacy settings may prevent additions.
 
 On `GROUP_REVIEW_STALE`, stop and check for an existing group before asking for a new command. On `GROUP_CONTACT_UNRESOLVED` from the shortcut, the reason identifies the one-based entry in `contact_names`. Ask for a fresh complete request with a more specific saved name or a full number for that entry. Do not list possible contacts or create a subset. On `INVALID_GROUP_REQUEST` (including a missing source mention) or `GROUP_ROSTER_MISMATCH`, clarify the original request. On disabled or missing access, explain the applicable setting.
 
 For `GROUP_CREATION_UNCERTAIN`, timeout or a lost receipt, reconcile existing evidence in WhatsApp. Never retry automatically, switch routes or send separate invitations. The same original message cannot dispatch twice. A new message can create another group even with an identical name.
+
+## Add people to an existing group
+
+From 0.0.301 use the advertised `owner_chat_request` operation `add_group_members` for an explicit request by the linked phone’s owner. The account needs [Cross-chat requests and Read and write all chats](#owner-request-permissions), even for a request inside the group. The worker verifies the linked phone’s current WhatsApp admin role for the exact group before adding anyone. This operation cannot remove members, change roles, issue invitations or create a replacement group.
+
+### Identify the target
+
+Require a fresh, plain, unquoted owner message starting with a configured invocation name followed by an add verb such as `add` or `תוסיף`. Include “group”, “קבוצה” or the exact group ID. Verify the [full source](#review-the-request) against `group_source_length`. Preserve the current `account_ref`, `generation_stamp`, `chat_jid`, `message_id`, `executor_token` and `epoch` on every call. In particular, `chat_jid` stays the **requesting chat**.
+
+For additions supply **exactly one** target field on `resolve_group` and `add_group_members`. For a clipped request use `group_source` with `offset=0` and follow each `next_offset`. That operation accepts an optional single target. Reserve `name` for creating groups in this workflow.
+
+- `group_name` takes the exact unique title from the request. Pass it directly to skip a separate lookup. If several groups share a title, ask the owner to issue the request inside the intended group.
+- `group_jid` takes a verified WhatsApp group ID ending in `@g.us`. For “this group” inside the group, use the accepted start’s exact group `chat_jid` here.
+- `alias` takes the verified account-local group alias, such as the current group’s `chat_alias` from the accepted start.
+
+**Resolve before asking.** Read the complete request and use trusted owner context. Start with an explicitly supplied title or ID. For “this group” check the current group. For a clear recent private follow-up, check the start’s optional `recent_group_jid` and the confirmed creation receipt. For example, `רובי תוסיף לקבוצה גם את דני` can identify both the group and a saved contact without asking for either ID. A missing alias is no reason to refuse. Use a full title or ID directly. Distinguish an ambiguous target from a missing permission. Never claim an admin refusal without the worker result.
+
+The optional `recent_group_jid` requires a single confirmed creation on the same account in the same private chat within 24 hours. If the user explicitly names another group, follow the named target. If the reference remains ambiguous, ask which group. Never choose by proximity, search SQL or guess an ID.
+
+### Add by phone number
+
+For **numbers only**, skip contact resolution and omit `draft_id`. Submit 1–1,023 unique international numbers, excluding the linked phone. The worker skips existing members and checks whether the remaining additions fit the group. Each example below is a separate request. Send exactly one call per request.
+
+For “Ruby add +1 202-555-0101 to the Garden Club group” use the exact title directly.
+
+```js
+owner_chat_request({
+  account_ref, generation_stamp, chat_jid, message_id, executor_token, epoch,
+  operation: "add_group_members",
+  group_name: "Garden Club",
+  participants: ["+12025550101"]
+})
+```
+
+For “Ruby add +1 202-555-0102 to this group” inside the verified group, use its exact ID. The ID below is fictional.
+
+```js
+owner_chat_request({
+  account_ref, generation_stamp, chat_jid, message_id, executor_token, epoch,
+  operation: "add_group_members",
+  group_jid: "120000000000001@g.us",
+  participants: ["+12025550102"]
+})
+```
+
+### Review names and add once
+
+For `רובי תוסיף לקבוצה ועדת תרבות את נועה ואת דנה`, reuse [batch contact resolution](#resolve-all-names-together) with literal mentions in order and optional aligned `contact_hints`. MCP also reads explicit numbers from mixed requests.
+
+```js
+owner_chat_request({
+  account_ref, generation_stamp, chat_jid, message_id, executor_token, epoch,
+  operation: "resolve_group",
+  group_name: "ועדת תרבות",
+  contact_names: ["נועה", "דנה"]
+})
+```
+
+Check all literal names against saved contacts in one batch. Supply trusted hints for nicknames and relationships, including the verified direct chat when relevant. Never demand numbers upfront. For `needs_clarification`, ask about all unclear entries together through the original finish. Keep contact options private outside the verified owner’s self chat. Resume the same draft within 24 hours after a fresh owner clarification in the same chat. If needed, recover the bound `group_jid` and original text via `group_source(offset=0,draft_id=pending_group_draft_id)`. Use the new start’s six fields, the same target and `draft_id` with `group_source` for any needed pages and `resolve_group` for the revised hints. Never add a subset, change the target or reuse an old lease.
+
+For `state=ready`, verify the target, complete ordered roster and draft against the request. Use the returned `group_jid` to keep the same group through dispatch. Submit exactly once.
+
+```js
+owner_chat_request({
+  account_ref, generation_stamp, chat_jid, message_id, executor_token, epoch,
+  operation: "add_group_members",
+  group_jid: ready.group_jid,
+  participants: ready.participants,
+  draft_id: ready.draft_id
+})
+```
+
+### Report the result
+
+On `state=processed`, check the returned `jid` and verify `added_count`, `existing_count`, `refused_count` and `unknown_count` against the reviewed roster. The corresponding `*_positions` arrays use one-based positions in the final reviewed list. `excluded_count` tracks excluded duplicates and the linked phone. Report the outcome through the original finish without exposing phone numbers. An existing member already belongs to the group. A refusal may reflect WhatsApp privacy settings. A missing confirmation leaves the outcome unknown.
+
+- On `GROUP_TARGET_REQUIRED`, request a fresh unquoted add command with the exact unique group title or ask the owner to send it inside the intended group.
+- `GROUP_ADMIN_REQUIRED` means the linked phone needs group admin rights. `GROUP_ADMIN_UNVERIFIED` means MCP could not confirm its role. Keep the two explanations distinct.
+- On `GROUP_CAPACITY_EXCEEDED` explain that the requested additions exceed available places. Never split the list or choose a smaller subset automatically.
+- On a changed target, stale review, revoked grant or denial, stop. For `GROUP_ADDITION_UNCERTAIN`, a lost receipt, timeout or unknown member result, reconcile only through authorized evidence. Never retry, switch tools, create a group or send separate invitations to compensate.
 
 ## Owner request permissions
 
@@ -212,6 +292,8 @@ Each account generation starts with all three switches off. Upgrades preserve ex
 | Send a text to another chat now | On | Either | Write |
 | Send one text later in this chat | Either | On | Write |
 | Send one text later in another chat | On | On | Write |
+| Create a group | On | Either | Account-wide Write |
+| Add people to an existing group | On | Either | Account-wide Write and group admin |
 
 From 0.0.295, use the shared responder tool `owner_chat_request` only when discovered on the active owner route. Check `owner_request_permissions.cross_chat` and `.schedule` in the accepted start. For every call, copy `account_ref`, `generation_stamp`, `chat_jid`, `message_id`, `executor_token` and `epoch` from that same live invocation. Always leave the original chat and message in the fence. Add one operation and its fields.
 

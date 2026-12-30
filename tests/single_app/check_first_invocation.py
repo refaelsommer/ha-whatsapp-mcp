@@ -222,6 +222,18 @@ class FirstInvocation(unittest.TestCase):
             self.assertEqual(value['source_text'],self.group_text)
             self.assertEqual(value['group_source_length'],len(self.group_text))
 
+    def test_add_start_can_identify_the_one_recent_group(self):
+        from owner_requests import set_permission
+        self.chat = '123456789@s.whatsapp.net'
+        set_permission(self.accounts,self.ref,self.generation,'cross_chat',True,expected=False)
+        self.bind(True)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""INSERT INTO owner_request_jobs VALUES('a',?,?,'parent','123@g.us','hash',
+                        0,NULL,NULL,'created','{}',?)""",(self.generation,self.chat,self.seconds-10))
+        self.group_text = 'Example תוסיף לקבוצה גם את דני'
+        result = self.start(self.admit('new','first'))
+        self.assertEqual(result.get('recent_group_jid'),'123@g.us',result)
+
     def test_first_named(self):
         self.exercise('new', False)
 

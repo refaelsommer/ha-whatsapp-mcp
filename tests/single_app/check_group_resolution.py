@@ -199,7 +199,7 @@ class GroupResolution(unittest.TestCase):
         self.send.assert_not_called()
 
 
-    def followup(self, body):
+    def followup(self, body, *, expect_draft=True):
         from datetime import datetime, timezone
         from unittest.mock import Mock
         from worker_signals import InvocationSourceSocket
@@ -212,7 +212,7 @@ class GroupResolution(unittest.TestCase):
         library.finish_invocation_action(key,self.ref,'gen',chat,'mid',self.base['executor_token'],
                                          self.base['epoch'],dict(receipt='fixture'),0,{},release=True)
         draft = pending_review(self.db,'gen',chat)
-        self.assertTrue(draft)
+        self.assertEqual(bool(draft), expect_draft)
         sock = Mock()
         recv = InvocationSourceSocket(sock,self.accounts,self.ref,'gen',queue_routes={chat:key})
         now = datetime.now(timezone.utc)

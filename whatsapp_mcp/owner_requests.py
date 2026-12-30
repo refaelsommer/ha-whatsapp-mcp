@@ -9,7 +9,7 @@ import time
 from accounts import account_is_current
 from account_inventory import stamp
 from automation_schema import tool, validate
-from chat_alias import ALIAS
+from chat_alias import ALIAS, CHAT
 from chat_payloads import MAX_TEXT_LENGTH
 from tool_failures import failure, outcome
 
@@ -72,7 +72,7 @@ def schema():
     from scoped_invocation import COMMON
     base = dict(**COMMON, account_ref={'type':'string','pattern':'^person-[a-j]$'},
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
-                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','resolve_group','create_group','group_source']})
+                operation={'type':'string','enum':['resolve','read','send','schedule','status','cancel','resolve_group','create_group','add_group_members','group_source']})
     entry = tool(NAME, 'During a verified owner invocation use the original account, generation_stamp, chat_jid, '
         'message_id, executor_token and epoch. Check owner_request_permissions (all default off). '
         'Only an admin can change them in Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → '
@@ -81,14 +81,20 @@ def schema():
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
         'For an explicit new owner group command verify the complete source_text against group_source_length. '
         'If clipped use group_source(offset=0), follow next_offset. Review every intended invitee. '
-        'For names use resolve_group(name,contact_names,contact_hints?,draft_id?) in one batch. Use literal '
+        'For creation with names use resolve_group(name,contact_names,contact_hints?,draft_id?) in one batch. Use literal '
         'owner mentions and optional aligned trusted saved names or +numbers (empty string for no hint). '
         'Use owner context including spouse and the matching direct chat. Never require numbers upfront. '
         'On needs_clarification ask all unresolved entries together without exposing private options. '
         'Continue same chat with fresh owner fence, same title, names, draft_id and clarified hints within 24h. '
         'When ready review all participants then call create_group(name,participants,draft_id) once. '
         'For typed numbers alone omit draft_id, normalize Israeli 05 to +9725 and exclude creator. '
-        'Requires cross_chat and account-wide Write. '
+        'To add to an existing group, identify exactly one target: unique full group_name, exact group_jid '
+        'or verified alias. Use chat_alias in the current group or recent_group_jid from a verified creation receipt for a clear '
+        'same-chat follow-up within 24h. For names or mixed lists use resolve_group(target fields instead of name, '
+        'contact_names,contact_hints?,draft_id?) then check ready group_jid and complete participants. '
+        'Call add_group_members(group_name OR group_jid OR alias,participants,draft_id?) once with numbers only. '
+        'Linked phone must be admin. Check processed added/existing/refused/unknown counts. Never create a replacement. '
+        'Resolve known details before asking. Use trusted contact hints in either workflow. Both require cross_chat and account-wide Write. '
         'Check created jid and added/refused/unknown counts. Never retry. '
         'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
         'invoking chat. Scheduling requires schedule and another chat also requires cross_chat. '
@@ -96,6 +102,8 @@ def schema():
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
     entry['inputSchema']['properties'] = dict(base,
         name={'type':'string','minLength':1,'maxLength':160},
+        group_name={'type':'string','minLength':1,'maxLength':160},
+        group_jid={'type':'string','pattern':r'^[0-9]+(?:-[0-9]+)?@g\.us$','maxLength':128},
         draft_id={'type':'string','pattern':'^[a-f0-9]{64}$'},
         contact_hints={'type':'array','minItems':1,'maxItems':1023,
                        'items':{'type':'string','maxLength':160}},
@@ -115,10 +123,12 @@ def schema():
     return entry
 
 
+GROUP_TARGETS = {'group_name','group_jid','alias'}
 FIELDS = {
-    'resolve_group': ({'name','contact_names'}, {'contact_hints','draft_id'}),
+    'resolve_group': ({'contact_names'}, GROUP_TARGETS | {'name','contact_hints','draft_id'}),
+    'add_group_members': ({'participants'}, GROUP_TARGETS | {'draft_id'}),
     'create_group': ({'name'}, {'participants','contact_names','draft_id'}),
-    'group_source': ({'offset'}, {'draft_id'}),
+    'group_source': ({'offset'}, GROUP_TARGETS | {'draft_id'}),
     'resolve': ({'name','chat_type'}, set()),
     'read': ({'alias','limit'}, {'before_cursor'}),
     'send': ({'alias','text'}, {'reply_to'}),
@@ -134,9 +144,17 @@ def valid(args):
     extra = args.keys() - set(spec['required'])
     if not required <= extra <= required | optional or not 1 <= args['epoch'] <= MAX_EPOCH:
         raise ValueError('Invalid operation fields')
-    if args['operation']=='resolve_group' and (len(args['name']) > 100
+    targets = len(GROUP_TARGETS & extra)
+    if (targets > 1 or (args['operation']=='add_group_members' and targets != 1)
+            or ('group_name' in args and CHAT.fullmatch(args['group_name']))):
+        raise ValueError('Use one exact group target')
+    if args['operation']=='resolve_group' and (targets + int('name' in args) != 1 or len(args.get('name','')) > 100
             or len(args.get('contact_hints',args['contact_names'])) != len(args['contact_names'])):
         raise ValueError('Invalid name batch')
+    if args['operation']=='add_group_members' and any(
+            not re.fullmatch(spec['properties']['participants']['items']['pattern'], number)
+            for number in args['participants']):
+        raise ValueError('Invalid group member')
     if args['operation']=='create_group' and 'draft_id' in args and 'contact_names' in args:
         raise ValueError('Use complete reviewed numbers for a draft')
     if args['operation']=='create_group' and (len(args['name']) > 100 or not ('participants' in args or 'contact_names' in args) or any(
@@ -193,9 +211,12 @@ class OwnerRequests:
             valid(args)
         except (TypeError, ValueError, KeyError):
             if isinstance(args,dict) and args.get('operation')=='resolve_group':
-                return failure('INVALID_ARGUMENT','Use the original owner fence, exact title and literal contact_names. '
+                return failure('INVALID_ARGUMENT','Use the original owner fence, exact title for creation or group_name/group_jid/alias for additions and literal contact_names. '
                                'Supply one contact_hints entry per name if used, with empty strings for unknowns.',
                                next_step='Review the complete owner request and preserve the original order.')
+            if isinstance(args,dict) and args.get('operation')=='add_group_members':
+                return failure('INVALID_ARGUMENT','Use the owner fence, exactly one of group_name/group_jid/alias and full distinct +international participants.',
+                               next_step='For names first use resolve_group with the same target and include its ready draft_id.')
             if isinstance(args,dict) and args.get('operation')=='create_group':
                 return failure('INVALID_ARGUMENT','Use the original owner fence, exact name (1–100 characters) and 1–1023 invitees via contact_names and/or +international participants.',
                                next_step='Review the full source. Ask the owner about unclear entries. Never split or guess.')
@@ -231,8 +252,25 @@ class OwnerRequests:
             require(db,ref,gen,origin,jid,scheduled)
 
         adapter = self.adapter(ref,gen,guard)
-        if op in ('resolve_group','create_group','group_source'):
+        if op in ('resolve_group','create_group','add_group_members','group_source'):
             from group_creation import request
+            if 'group_name' in args or 'group_jid' in args:
+                with closing(self.accounts.connect()) as db:
+                    from chat_permissions import account_role
+                    if account_role(db,ref,gen) != 'write':
+                        return failure('GROUP_WRITE_REQUIRED','Group changes require account-wide Write.')
+                    # A newly created group can have a receipt before archive synchronization.
+                    jid = args.get('group_jid')
+                    known = jid and db.execute('SELECT 1 FROM named_aliases WHERE account=? AND generation=? '
+                        'AND alias=? AND jid=?',(ref,gen,adapter.alias(jid),jid)).fetchone()
+                if known:
+                    args = dict(args,alias=adapter.alias(jid))
+                else:
+                    resolved = adapter.resolve(jid or args['group_name'],'group')
+                    if resolved.get('isError'):
+                        return failure('GROUP_TARGET_REQUIRED','No unique approved group matched.',
+                                       next_step='Check the full group name or ask from inside the intended group.')
+                    args = dict(args,alias=resolved['structuredContent']['alias'])
             return request(adapter,parent,args,self.profiles[ref]['signal']['invocation_names'].split(','))
         if op == 'resolve':
             return adapter.resolve(args['name'],args['chat_type'])

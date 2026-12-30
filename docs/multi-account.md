@@ -1,10 +1,16 @@
 # Single-app WhatsApp MCP migration
 
+**0.0.301 · [Add people to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions.
+
 **0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.
 
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
 
 **0.0.297 · [Owner requests](owner-phone-pairing.md#owner-request-permissions).** Home Assistant → WhatsApp MCP → WhatsApp accounts → View account → Chat permissions → Owner requests. All three switches default off. Only the dashboard can change them. Inspect with the current paired assignment and `paired_phone__route_check` with `include_owner_request_permissions=true` when advertised. Check fresh start permissions for `owner_chat_request`. Scheduling to another chat requires cross-chat, scheduling and Write. For [image and failure replies](owner-phone-pairing.md#image-and-failure-replies), use only the original synchronous finish. Require `image_reply_allowed=true` for a PNG.
+
+## Existing group additions in 0.0.301
+
+On 2026-12-30 [worker validation](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52642814104) passed on Linux amd64 and arm64. The signed worker exposes only the add action for membership changes. Across 15 local suites, 277 tests passed, including synthetic requests through both responder interfaces, 1,023 entries, Hebrew follow-ups, ambiguous contacts, group identity, stale drafts, cancellation, revocation, partial results and duplicate suppression. No live group changed. Project AGENTS.md grew from 33,324 to 33,783 UTF-8 bytes (33.324 to 33.783 KB).
 
 ## Batch group review in 0.0.300
 

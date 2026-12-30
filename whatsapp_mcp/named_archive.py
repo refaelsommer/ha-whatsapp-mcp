@@ -41,19 +41,59 @@ def name_words(value):
     return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
 
 
-def group_contacts(db, args, text):
+def addition_body(db, args, text):
+    """Check the target against the same snapshot as the owner source and contacts."""
+    from invocation_text import command
+    jid = args['addition_jid']
+    body = command(text, args['names'])
+    label = query(db, dict(operation='chat_label', jid=jid))
+    if args.get('addition_title') and args['addition_title'] != label:
+        return None
+    # Mask the entire target, so neither a phone-like group ID nor a title supplies an invitee.
+    # Match complete group references only. "Garden" must not select "Garden Club".
+    ids = re.findall(r'(?<![\d-])\d+(?:-\d+)?@g\.us\b', body)
+    if ids and ids != [jid]:
+        return None
+    title = jid if ids else label
+    if isinstance(title,str) and title.strip():
+        quoted = r'["״“‘\x27]?' + re.escape(title) + r'["״”’\x27]?'
+        prefix = r'(?i:\b(?:to\s+)?(?:the\s+)?group(?:\s+(?:named|called))?|(?:ל|ב)קבוצ[הת](?:\s+בשם)?)'
+        suffix = r'(?=$|[.!?]$|[,:\n]|\s+(?:את|גם|בבקשה|please|too|also)\b|\s+\+?\d)'
+        match = re.search(prefix + r'[\s:–-]+' + quoted + suffix, body)
+        if not match:
+            match = re.search(r'(?i:\bto\s+(?:the\s+)?)' + quoted + r'(?i:\s+group\b)', body)
+        if not match and ids:
+            match = re.search(r'(?i:\bto\s+|ל)' + quoted + suffix,body)
+        if match:
+            if not ids and query(db,dict(operation='resolve',name=label,chat_type='group')) != [jid]:
+                return None
+            return body[:match.start()]+'\n'+body[match.end():]
+    # With no title, require the current group or a single recent creation in this chat.
+    if ids or (jid != args['jid'] and not args.get('recent_group')):
+        return None
+    implicit = re.search(r'(?:\b(?:this|the|that) group|(?:ל|ב)קבוצה(?: הזו| הזאת)?)'
+                         r'(?=$|[.!?]$|\s+(?:גם|את|בבקשה|please|too|also)\b)', body, re.I)
+    if not implicit:
+        return None
+    return body[:implicit.start()]+'\n'+body[implicit.end():]
+
+
+def group_contacts(db, args, text, addition=None):
     """Return only requested bindings to the parent process in the verified source snapshot."""
     from invocation_text import command
-    title = args['group_title']
-    body = command(text, args['names'])
-    if not title or title not in body:
-        return None
-    # Consume non-overlapping mentions. A title or bot name cannot supply a participant.
-    # Mask the title span before checking names, including repeated words in
-    # commands such as "create a group with Ann named Ann Club".
-    marked = re.search(r'(?:בשם|שם|named|called)\s*[:=-]?\s*["״“]?(' + re.escape(title) + ')', body, re.I)
-    start = marked.start(1) if marked else body.index(title)
-    body = body[:start] + '\n' + body[start+len(title):]
+    if addition is not None:
+        body = addition
+    else:
+        title = args['group_title']
+        body = command(text, args['names'])
+        if not title or title not in body:
+            return None
+        # Consume non-overlapping mentions. A title or bot name cannot supply a participant.
+        # Mask the title span before checking names, including repeated words in
+        # commands such as "create a group with Ann named Ann Club".
+        marked = re.search(r'(?:בשם|שם|named|called)\s*[:=-]?\s*["״“]?(' + re.escape(title) + ')', body, re.I)
+        start = marked.start(1) if marked else body.index(title)
+        body = body[:start] + '\n' + body[start+len(title):]
     requested = args['group_contacts']
     for label in sorted(requested, key=len, reverse=True):
         if label != label.strip() or not any(c.isalpha() for c in label) or not label.isprintable():
@@ -438,14 +478,25 @@ def query(db, args):
             return {'verified': False}
         result = {'verified': True, 'later_message': bool(later)}
         if args.get('plain_group') or args.get('include_group_command'):
-            from invocation_text import group_request
+            from invocation_text import group_request, add_request
             if (kind=='new' and len(text)<=65536 and (args.get('group_followup') or group_request(text,args['names']))
                     and db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? "
                                    "AND coalesce(reply_to,'')='' AND coalesce(media_type,'')=''",
                                    (args['jid'],args['message_id'])).fetchone()):
                 result.update(group_source_length=len(text),source_text=text)
+                addition = None
+                if args.get('plain_group') and not args.get('group_followup'):
+                    if args.get('addition_jid'):
+                        if not add_request(text,args['names']):
+                            return {'verified':False}
+                        addition = addition_body(db,args,text)
+                        if addition is None:
+                            return {'verified':False}
+                        result['addition_body'] = addition
+                    elif add_request(text,args['names']) and not args.get('source_only'):
+                        return {'verified':False}
                 if args.get('plain_group') and (args.get('group_contacts') or args.get('group_review')):
-                    result['group_matches'] = group_contacts(db, args, text)
+                    result['group_matches'] = group_contacts(db, args, text, addition)
             elif args.get('plain_group'):
                 return {'verified':False}
         if args.get('include_source_text') is True:

@@ -1,3 +1,7 @@
+## 0.0.301
+
+- A group admin can ask the assistant to add people by name, phone number or both. The worker checks the linked phone’s admin role and available places, skips existing members and reports individual outcomes. The owner can refer to a group created in the same private conversation within 24 hours when the target is clear.
+
 ## 0.0.300
 
 - Create a group with saved contact names, phone numbers or both in one owner request. A matching private chat identifies the intended contact even when another person shares the name. Resolve all names together, ask about unclear entries in one reply and resume the draft from the same owner chat for up to 24 hours. The assistant reviews the full roster before creation.

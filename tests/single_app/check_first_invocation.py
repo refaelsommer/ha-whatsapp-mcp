@@ -211,7 +211,7 @@ class FirstInvocation(unittest.TestCase):
         self.admit(kind, 'second')
         self.assertEqual(self.reactions[2:], [('provider', '👀', self.chat, 'second')])
 
-    def test_owner_start_preserves_full_group_source(self):
+    def test_disabled_group_start_omits_roster_and_recovery(self):
         from owner_requests import set_permission
         set_permission(self.accounts,self.ref,self.generation,'cross_chat',True,expected=False)
         self.bind(True)
@@ -219,12 +219,13 @@ class FirstInvocation(unittest.TestCase):
             f'+1555000{i:04d}' for i in range(1023))
         result = self.start_response(self.admit('new','first'))
         for value in (result['structuredContent'],json.loads(result['content'][0]['text'])):
-            self.assertRegex(value['request_id'],r'^[a-f0-9]{64}$')
-            self.assertGreater(value['resume_until'],0)
-            self.assertEqual(value['source_text'],self.group_text)
-            self.assertEqual(value['group_source_length'],len(self.group_text))
+            self.assertFalse({'request_id','resume_until','recovery_guidance','group_source_length',
+                              'pending_group_draft_id'} & value.keys())
+            self.assertIn('disabled',value['owner_request_guidance'])
+            self.assertNotIn('create_group', value['owner_request_guidance'])
+            self.assertTrue(value['owner_request_permissions']['cross_chat'])
 
-    def test_add_start_can_identify_the_one_recent_group(self):
+    def test_disabled_add_start_omits_recent_group(self):
         from owner_requests import set_permission
         self.chat = '123456789@s.whatsapp.net'
         set_permission(self.accounts,self.ref,self.generation,'cross_chat',True,expected=False)
@@ -234,7 +235,7 @@ class FirstInvocation(unittest.TestCase):
                         0,NULL,NULL,'created','{}',?)""",(self.generation,self.chat,self.seconds-10))
         self.group_text = 'Example תוסיף לקבוצה גם את דני'
         result = self.start(self.admit('new','first'))
-        self.assertEqual(result.get('recent_group_jid'),'123@g.us',result)
+        self.assertNotIn('recent_group_jid',result)
 
     def test_first_named(self):
         self.exercise('new', False)

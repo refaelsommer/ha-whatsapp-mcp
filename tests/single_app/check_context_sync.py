@@ -9,6 +9,7 @@ from unittest.mock import patch
 import sqlite3
 import sys
 import unittest
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from translation import translate
@@ -95,7 +96,15 @@ class Handoff(unittest.TestCase):
             conn.request(ticket['method'],ticket['path'],data,{'Authorization':'Bearer '+ticket['bearer']})
             reply = conn.getresponse()
             self.assertEqual(reply.status,status)
-            return reply.read()
+            body = reply.read()
+        # The last GET byte can arrive before the handler commits its digest.
+        # Observe that transaction before simulating the restore acknowledgment.
+        if ticket['method']=='GET' and status==200:
+            deadline = time.monotonic()+4
+            while self.db.execute('SELECT transferred FROM context_switch').fetchone()==(-1,):
+                self.assertLess(time.monotonic(),deadline,'transfer did not settle')
+                time.sleep(.01)
+        return body
 
     def upload(self,source=None):
         source = source or self.grok

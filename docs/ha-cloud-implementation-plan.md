@@ -1,12 +1,16 @@
 # Goal and implementation plan — Person A and Person B
+
+**0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
+
 **0.0.308 · Installed version.** Check the release under the WhatsApp accounts or Settings heading. For tool support, also check the connected client’s current catalog.
 
 
 - [x] 0.0.307 — Isolate missing managed identities on startup.
-- [ ] Verify production recovery and responder readbacks.
+- [x] Verify production recovery and responder readbacks. Three verified phones connected.
+- [ ] Revalidate the unavailable phone after restrictions lift and the original phone is linked again. Reconcile group membership without replay.
 
 - [x] 0.0.306 — Exclude the linked phone in documents, save owner recovery metadata on acceptance and [inspect group recovery](owner-phone-pairing.md#resume-a-group-request) without consuming it.
-- [ ] Verify 0.0.306 release and both responder catalogs and backup revisions.
+- [x] Verify 0.0.306 release and both responder catalogs and backup revisions.
 
 - [x] 0.0.305 — Document [one-time group recovery](#recovery-after-a-pre-dispatch-failure) and its eligibility checks.
 - [x] Verify recovery tests, deployment, hosted discovery and both responder backup readbacks. Grok exposes both operations. Dot awaits a hosted catalog refresh.

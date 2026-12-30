@@ -1,4 +1,22 @@
 # Single-app WhatsApp MCP migration
+### 2026-12-30 · Managed startup and release visibility
+
+0.0.307 restored dashboard and connector access with three healthy phones and one unverified identity isolated. All five CI jobs and 102 local checks passed. [Managed history](context-handoff.md#unavailable-linked-identity) keeps the original bindings. Relink the same phone in the existing account and revalidate on an idle restart. A missing identity previously prevented all accounts from starting. The cause of the initial logout remains unconfirmed.
+
+The 0.0.308 version label uses the same release reader as the MCP listener. English and Hebrew headers were checked at mobile and desktop widths. Neither maintenance change adds a tool or a new permission.
+
+### 2026-12-30 · Document group recovery
+
+0.0.306 passed five CI jobs and started with four phones. One approved recovery reached the worker without a confirmed result. Reconcile membership before further action. No retry was issued. Assignment r48 matched r47 except for the revision. Grok remained active and Dot paused. MCP revisions matched both responders’ reported digests. Grok verified its live loader and both recovery operations. Dot verified its saved native copy but still lacks both operations in hosted discovery.
+
+| Record | Before, UTF-8 bytes (decimal KB) | After, UTF-8 bytes (decimal KB) |
+|---|---:|---:|
+| Grok r143 → r144 instructions | 67,706 (67.706) | 66,554 (66.554) |
+| Grok definition | 262,098 (262.098) | 262,115 (262.115) |
+| Dot r124 → r125 instructions | 106,032 (106.032) | 106,061 (106.061) |
+| Dot definition | 262,108 (262.108) | 262,137 (262.137) |
+| Project AGENTS.md | 35,454 (35.454) | 36,040 (36.040) |
+
 ### 2026-12-30 · One-time group recovery
 
 0.0.305 started after an idle check. Four accounts reconnected and the server advertised [resume_request](owner-phone-pairing.md#resume-a-group-request). All five CI jobs passed, including 35 synthetic recovery tests. No live group change was made. A pre-.305 refusal has no recovery ID. New requests can be deferred before dispatch for AI-side technical failures. The original 30-minute deadline still applies.

@@ -16,6 +16,11 @@ from named_archive import query
 
 
 class ResumeRequest(unittest.TestCase):
+    def setUp(self):
+        # Retain historical protocol tests with mocked workers only.
+        from unittest.mock import patch
+        self.enterContext(patch('runtime_config.GROUP_WRITES_ENABLED', True))
+
     fixture = groups.GroupMembers.fixture
     setup_account = groups.GroupMembers.setup_account
     receipt = groups.GroupMembers.receipt

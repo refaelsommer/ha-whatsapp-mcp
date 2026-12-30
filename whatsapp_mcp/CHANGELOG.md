@@ -1,3 +1,7 @@
+## 0.0.309
+
+- Disable group creation, participant additions, related roster workflows and recovery across all accounts. Preserve regular group reads and chat permissions.
+
 ## 0.0.308
 
 - Show the running MCP version under the main dashboard and Settings headings.

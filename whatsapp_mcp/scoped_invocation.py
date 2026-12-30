@@ -1,4 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
+import runtime_config
 from copy import deepcopy
 from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
@@ -191,7 +192,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 if delegated:
                     return {'verified':False}
                 group_source = False
-                if owner_context and event_ref and event[0]=='new':
+                if runtime_config.GROUP_WRITES_ENABLED and owner_context and event_ref and event[0]=='new':
                     from owner_requests import settings
                     from chat_permissions import account_role
                     group_source = (settings(db,ref,generation)['cross_chat']
@@ -721,7 +722,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             with closing(approvals.accounts.connect()) as db:
                 permissions = settings(db, ref, generation)
                 pending_group = None
-                if permissions.get('cross_chat') and exact_event and event[0]=='new':
+                if runtime_config.GROUP_WRITES_ENABLED and permissions.get('cross_chat') and exact_event and event[0]=='new':
                     from group_creation import pending_review
                     from chat_permissions import account_role
                     if account_role(db,ref,generation)=='write':
@@ -762,6 +763,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                  'Use add_group_members once with the verified group and full reviewed participants. '
                                  'For either write include the ready draft_id for names, omit for numbers alone. '
                                  'Never substitute another operation, tool, account or scheduler.'))
+                if not runtime_config.GROUP_WRITES_ENABLED:
+                    value['owner_request_guidance'] = ('For authorized chat and scheduling operations use owner_chat_request '
+                                                       'with this fence and enabled switches. ' + runtime_config.GROUP_STOP)
                 if pending_group:
                     value['pending_group_draft_id'] = pending_group
                     value['owner_request_guidance'] += (

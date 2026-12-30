@@ -1,4 +1,5 @@
 """Account-generation permissions and durable one-time owner text requests."""
+import runtime_config
 from contextlib import closing
 import hashlib
 import json
@@ -84,6 +85,7 @@ def schema():
         'Chat permissions → Owner requests. For a paired account use paired_phone__route_check with '
         'include_owner_request_permissions=true for read-only status when supported. For a different chat on this account '
         'use resolve(name,chat_type), read(alias,limit,before_cursor?), send(alias,text,reply_to?). '
+        + (runtime_config.GROUP_STOP + ' ' if not runtime_config.GROUP_WRITES_ENABLED else
         'On AI failure before any group write, use defer_request under the live owner fence with name for creation '
         'or exactly one group target for addition, no roster. Preserve private request_id and resume_until. '
         'After confirmed finish and repair use resume_request once with request_id and verified participants. '
@@ -103,8 +105,8 @@ def schema():
         'Call add_group_members(group_name OR group_jid OR alias,participants,draft_id?) once with numbers only. '
         'Linked phone must be admin. Check processed added/existing/refused/unknown counts. Never create a replacement. '
         'Resolve known details before asking. Use trusted contact hints in either workflow. Both require cross_chat and account-wide Write. '
-        'Check created jid and added/refused/unknown counts. Never retry. '
-        'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
+        'Check created jid and added/refused/unknown counts. Never retry. ')
+        + 'Schedule one text with schedule(text,send_at,alias?,reply_to?) using Unix seconds. Omit alias for the '
         'invoking chat. Scheduling requires schedule and another chat also requires cross_chat. '
         'Only schedule explicitly requested messages. Finish the parent normally to confirm. '
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
@@ -130,6 +132,12 @@ def schema():
         reply_to={'type':'string','minLength':1,'maxLength':128},
         send_at={'type':'integer','minimum':1,'maximum':MAX_EPOCH},
         job_id={'type':'string','pattern':'^[a-f0-9]{64}$'})
+    if not runtime_config.GROUP_WRITES_ENABLED:
+        props = entry['inputSchema']['properties']
+        props['operation']['enum'] = [op for op in props['operation']['enum'] if op not in runtime_config.GROUP_WRITE_OPS]
+        for key in ('participants','draft_id','contact_hints','contact_names','offset','group_name','group_jid'):
+            props.pop(key)
+        props['name']['description'] = 'Lookup name for resolve.'
     return entry
 
 
@@ -221,6 +229,9 @@ class OwnerRequests:
         return OwnerChatAdapter(self.accounts,self.workers,ref,generation,self.profiles[ref],guard)
 
     def call(self, args):
+        if (not runtime_config.GROUP_WRITES_ENABLED and isinstance(args,dict)
+                and args.get('operation') in runtime_config.GROUP_WRITE_OPS):
+            return runtime_config.group_writes_disabled()
         try:
             valid(args)
         except (TypeError, ValueError, KeyError):
@@ -241,9 +252,9 @@ class OwnerRequests:
             return failure('OWNER_REQUEST_DISABLED',f'{exc} is off in Chat permissions for this account.',
                            next_step='Stop. Do not send or schedule through another tool.')
         except ValueError:
-            from request_resume import GUIDE
+            from request_resume import guidance
             return failure('OWNER_REQUEST_REJECTED','Check the active owner request, account, exact destination, current chat access and quote rules.',
-                           next_step=GUIDE,automatic_retry=False)
+                           next_step=guidance(),automatic_retry=False)
         except Exception:
             return failure('OWNER_REQUEST_UNAVAILABLE','The owner request could not be verified. Preserve any existing receipt and do not repeat a send.')
 

@@ -9,6 +9,17 @@ def installed_version():
     return re.search(r'^version: "(\d+\.\d+\.\d+)"$', manifest, re.MULTILINE).group(1)
 
 
+# Release policy. No dashboard, environment or caller override.
+GROUP_WRITES_ENABLED = False
+GROUP_WRITE_OPS = ('create_group', 'add_group_members', 'defer_request', 'resolve_group', 'group_source')
+GROUP_STOP = 'Group creation and participant additions are disabled for every account. Do not retry, resume or use another route.'
+
+
+def group_writes_disabled():
+    from tool_failures import failure
+    return failure('GROUP_WRITES_DISABLED', GROUP_STOP, next_step=GROUP_STOP, automatic_retry=False)
+
+
 DASHBOARD_PORT = 8100
 SHARED_MCP_PORT = 18120
 CODEX_MCP_PORT = 18121

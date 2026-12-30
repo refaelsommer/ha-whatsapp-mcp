@@ -22,6 +22,11 @@ ADD = 'add_group_members'
 
 
 class GroupMembers(unittest.TestCase):
+    def setUp(self):
+        # Retain historical protocol tests with mocked workers only.
+        from unittest.mock import patch
+        self.enterContext(patch('runtime_config.GROUP_WRITES_ENABLED', True))
+
     fixture = review.GroupResolution.fixture
     setup_account = review.GroupResolution.setup_account
     receipt = review.GroupResolution.receipt

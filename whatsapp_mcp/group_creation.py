@@ -1,4 +1,5 @@
 """One reviewed owner command authorizes one creation or membership addition."""
+import runtime_config
 from contextlib import closing
 import hashlib
 import json
@@ -166,6 +167,8 @@ def pending_review(db, gen, origin):
 
 
 def request(adapter, parent, args, names, *, recovery=None):
+    if not runtime_config.GROUP_WRITES_ENABLED:
+        return runtime_config.group_writes_disabled()
     import request_resume
     deferred = args['operation']=='defer_request'
     ref, gen = adapter.ref, adapter.generation

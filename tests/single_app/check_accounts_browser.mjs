@@ -81,6 +81,10 @@ async function run(lang, width, colorScheme) {
     await version.waitFor({state:'visible'});
     assert.match(await version.innerText(), /^v\d+\.\d+\.\d+$/);
     assert(await version.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert(await version.evaluate(el => {
+      const edge = document.dir === "rtl" ? "right" : "left";
+      return Math.abs(el.getBoundingClientRect()[edge] - el.parentElement.getBoundingClientRect()[edge]) <= 1;
+    }));
     assert.deepEqual(await page.evaluate(geometry), [], tag+' '+mode);
     await capture(mode);
   };

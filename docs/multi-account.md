@@ -12,6 +12,8 @@
 
 On 2026-12-30 [worker validation](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52642814104) passed on Linux amd64 and arm64. The signed worker exposes only the add action for membership changes. Across 15 local suites, 277 tests passed, including synthetic requests through both responder interfaces, 1,023 entries, Hebrew follow-ups, ambiguous contacts, group identity, stale drafts, cancellation, revocation, partial results and duplicate suppression. No live group changed. Project AGENTS.md grew from 33,324 to 33,783 UTF-8 bytes (33.324 to 33.783 KB).
 
+[Worker publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52643682443) and [all five app checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52644175851) passed. The merged app tree matched the tested commit. Home Assistant started 0.0.301 with worker 0.1.68 after the idle queue and transfer check. All four accounts logged in. Configuration and responder assignments were unchanged.
+
 ## Batch group review in 0.0.300
 
 On 2026-12-30, [PR 48](https://github.com/refaelsommer/ha-whatsapp-mcp/pull/48) passed [all five release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/52636476300). Local verification included 83 tests and synthetic HTTP calls on both responder interfaces. Each resolved 1,023 names in one batch. Repeating the final call after a confirmed receipt produced only one simulated dispatch. No live group was created. Separate tests covered [fresh owner clarification](owner-phone-pairing.md#resolve-all-names-together), expiry, changed identities and revocation.

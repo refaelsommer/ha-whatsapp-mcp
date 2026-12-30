@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**0.0.302 · Worker discovery.** Use this patch or later for the [existing group operations](docs/owner-phone-pairing.md#add-people-to-an-existing-group). After each worker upgrade verify admin `GET /cloud-tools` and fresh responder discovery. If authenticated discovery fails, check the packaged worker revision before changing credentials. Keep grants unchanged.
+
 **0.0.301 · [Add people to an existing group](docs/owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions.
 
 **0.0.300 · [Create a group by name or number](docs/owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.

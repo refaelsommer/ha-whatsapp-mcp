@@ -1,3 +1,7 @@
+## 0.0.302
+
+- Restore tool discovery after upgrading the native worker. Verify that the packaged policy targets the embedded worker revision during each image build. The existing group operations and permissions are unchanged.
+
 ## 0.0.301
 
 - A group admin can ask the assistant to add people by name, phone number or both. The worker checks the linked phone’s admin role and available places, skips existing members and reports individual outcomes. The owner can refer to a group created in the same private conversation within 24 hours when the target is clear.

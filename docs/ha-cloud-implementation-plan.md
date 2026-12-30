@@ -1,4 +1,6 @@
 # Goal and implementation plan — Person A and Person B
+**0.0.308 · Installed version.** Check the release under the WhatsApp accounts or Settings heading. For tool support, also check the connected client’s current catalog.
+
 
 - [x] 0.0.307 — Isolate missing managed identities on startup.
 - [ ] Verify production recovery and responder readbacks.

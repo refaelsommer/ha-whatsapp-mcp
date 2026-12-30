@@ -1,3 +1,7 @@
+## 0.0.308
+
+- Show the running MCP version under the main dashboard and Settings headings.
+
 ## 0.0.307
 
 - Keep verified accounts available when a managed phone has no linked identity at startup. Preserve history and existing identity checks.

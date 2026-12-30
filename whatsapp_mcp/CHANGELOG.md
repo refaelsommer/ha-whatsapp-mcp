@@ -1,3 +1,9 @@
+## 0.0.306
+
+- Record private IDs when accepting owner invocations. Save verified numbers-only group work before roster processing. Inspect eligibility with `resume_request` and `status_only=true` without consuming the attempt.
+
+- Exclude the verified linked phone from quoted documents for group creation and additions. Preserve original positions, check the remaining participants and stop on an empty roster.
+
 ## 0.0.305
 
 - Add `owner_chat_request` operation `defer_request` for an assistant-side problem during an active owner group request. Preserve the exact target without dispatching or adding permissions.

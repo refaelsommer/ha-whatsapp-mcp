@@ -19,6 +19,7 @@ GUIDE = ('Stop using the old invocation. Only with a saved, unexpired recovery r
          'verified pre-dispatch group failure or defer_request, after the fix and confirmed original '
          'finish, call resume_request once with request_id and the complete verified participants in original '
          'order. Never use a message ID, restart cancelled work or repeat uncertain delivery. '
+         'Check a saved start ID with resume_request(request_id,status_only=true) before resuming. '
          'Without a recovery ID, reconcile and require a fresh owner command.')
 STOP = ('Stop. resume_request requires an unused, unexpired recovery ID and unchanged authorized request. '
         'Do not replay. Reconcile any uncertain outcome before asking for fresh owner input.')
@@ -26,20 +27,53 @@ STOP = ('Stop. resume_request requires an unused, unexpired recovery ID and unch
 
 def schema():
     from owner_requests import schema as owner_schema
-    return tool(NAME, 'Resume one deferred owner group creation or addition after correcting the fault. '
+    spec = tool(NAME, 'Use status_only=true with only request_id to inspect a saved start without consuming it. Resume one deferred owner group creation or addition after correcting the fault. '
                 'Use the private request_id returned before dispatch and exact verified participants. '
                 'No replacement target or old executor token. Check the group receipt. '+GUIDE,
                 dict(request_id=dict(type='string',pattern='^[a-f0-9]{64}$'),
-                     participants=owner_schema()['inputSchema']['properties']['participants']))
+                     status_only=dict(type='boolean'),participants=owner_schema()['inputSchema']['properties']['participants']))
+
+    spec['inputSchema']['required'] = ['request_id']
+    return spec
 
 
 def install(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS request_intake (
+        ticket TEXT PRIMARY KEY, parent TEXT UNIQUE NOT NULL,
+        generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
+        bot TEXT NOT NULL, revision INTEGER NOT NULL, expires INTEGER NOT NULL)''')
+    db.execute('CREATE INDEX IF NOT EXISTS intake_expiry ON request_intake(expires)')
     db.execute("""CREATE TABLE IF NOT EXISTS request_resumes (
         ticket TEXT PRIMARY KEY, parent TEXT UNIQUE NOT NULL, account TEXT NOT NULL,
         generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
         origin TEXT NOT NULL, mid TEXT NOT NULL, stamp INTEGER NOT NULL, bot TEXT NOT NULL,
         revision INTEGER NOT NULL, target TEXT NOT NULL, evidence TEXT NOT NULL,
         roster TEXT, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)""")
+
+
+def intake(db, parent, generation, executor, stamp):
+    """Index the durable queue source at owner acceptance, before any tool work."""
+    bot = caller.get()
+    if bot not in ('grok','dot'):
+        return {}
+    token = digest([NAME,parent,executor])
+    expires, revision = db.execute("""SELECT unixepoch(?)+?,revision
+        FROM assignment_wakes WHERE bot=?""",(stamp,INVOCATION_WINDOW_SECONDS,bot)).fetchone()
+    db.execute('DELETE FROM request_intake WHERE expires<=unixepoch()')
+    if not db.execute('INSERT OR IGNORE INTO request_intake VALUES(?,?,?,?,?,?)',
+                      (digest(token),parent,generation,bot,revision,expires)).rowcount:
+        return {}
+    return dict(request_id=token,resume_until=expires,
+                recovery_guidance='Keep private. ID alone never allows replay. After a failure use resume_request '
+                'with request_id and status_only=true. Only an eligible verified group step can be resumed once.')
+
+
+def recorded(db, parent, args):
+    token = digest([NAME,parent,args['executor_token']])
+    row = db.execute("""SELECT 1 FROM request_intake i JOIN assignment_wakes w
+        ON w.bot=i.bot AND i.revision=w.revision WHERE i.ticket=? AND i.parent=?
+        AND i.bot=? AND i.expires>unixepoch()""",(digest(token),parent,caller.get(None))).fetchone()
+    return token if row else None
 
 
 def fingerprint(owner, source, target):
@@ -49,7 +83,7 @@ def fingerprint(owner, source, target):
 def issue(db, adapter, parent, args, stamp, proof, code=None):
     """Called under the original live guard and writer transaction before a job exists."""
     ref, gen, bot = adapter.ref, adapter.generation, caller.get()
-    token = secrets.token_hex(32)
+    token = recorded(db,parent,args) or secrets.token_hex(32)
     expires = stamp + INVOCATION_WINDOW_SECONDS
     target = {k:args[k] for k in ('alias','group_name','group_jid','name') if k in args}
     revision, = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',(bot,)).fetchone()
@@ -62,6 +96,8 @@ def issue(db, adapter, parent, args, stamp, proof, code=None):
          json.dumps(target),proof,roster,expires,expires,parent)).rowcount:
         return failure('RESUME_UNAVAILABLE','No new recovery reference was issued.',next_step=STOP,automatic_retry=False)
     fields = dict(request_id=token,resume_until=expires,automatic_retry=False,dispatched=False,next_step=GUIDE)
+    if code == 'prepared':
+        return fields
     if code:
         reason = ('Group wording could not be verified.' if code=='GROUP_TARGET_REQUIRED' else
                   'The linked group worker is unavailable.')
@@ -80,25 +116,34 @@ def resume(service, args):
     try:
         spec = schema()['inputSchema']
         validate(args,spec,NAME)
-        phones = args['participants']
+        inspecting = args.get('status_only') is True
+        if inspecting == ('participants' in args) or ('status_only' in args and not inspecting):
+            raise ValueError
+        phones = args.get('participants',[])
         if (not re.fullmatch('[a-f0-9]{64}',args['request_id']) or len(set(phones))!=len(phones)
                 or not all(re.fullmatch(spec['properties']['participants']['items']['pattern'],n) for n in phones)):
             raise ValueError
     except (TypeError,KeyError,ValueError):
-        return failure('INVALID_ARGUMENT','Use only request_id and 1–1023 distinct +international participants.',
+        return failure('INVALID_ARGUMENT','Use request_id with either status_only=true or 1–1023 distinct +international participants.',
                        next_step=STOP,automatic_retry=False)
     ticket = digest(args['request_id'])
     bot = caller.get(None)
     try:
         with closing(service.accounts.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE')
+            db.execute('BEGIN' if inspecting else 'BEGIN IMMEDIATE')
             row = db.execute("""SELECT parent,account,generation,origin,mid,stamp,revision,target,evidence,roster
                 FROM request_resumes WHERE ticket=? AND bot=? AND expires>unixepoch() AND used=0""",
                 (ticket,bot)).fetchone()
-            if not row:
+            if not row or (inspecting and db.execute(
+                    'SELECT 1 FROM invocation_queue WHERE action=?',(row[0],)).fetchone()):
+                if inspecting and db.execute('''SELECT 1 FROM request_intake i
+                        JOIN assignment_wakes w ON w.bot=i.bot AND w.revision=i.revision
+                        WHERE i.ticket=? AND i.bot=? AND i.expires>unixepoch()''',(ticket,bot)).fetchone():
+                    return outcome(dict(state='recorded',eligible=False,automatic_retry=False,
+                                        next_step='No available verified recovery step. Do not replay.'),False)
                 return unavailable()
             parent,ref,gen,origin,mid,stamp,revision,target,proof,roster = row
-            if roster and roster != digest(phones):
+            if not inspecting and roster and roster != digest(phones):
                 return unavailable()
             fields = json.loads(target)
             operation = 'add_group_members' if 'alias' in fields else 'create_group'
@@ -132,6 +177,10 @@ def resume(service, args):
             guard(db,None,operation)
             if db.execute('SELECT 1 FROM owner_request_jobs WHERE parent=?',(parent,)).fetchone():
                 return unavailable()
+            if inspecting:
+                return outcome(dict(state='eligible',eligible=True,automatic_retry=False,dispatched=False,
+                                    resume_until=stamp+INVOCATION_WINDOW_SECONDS,
+                                    next_step=GUIDE),False)
             if db.execute('UPDATE request_resumes SET used=1 WHERE ticket=? AND used=0',(ticket,)).rowcount!=1:
                 return unavailable()
         adapter = service.adapter(ref,gen,guard)

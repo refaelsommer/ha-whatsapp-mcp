@@ -59,6 +59,7 @@ class OwnerRequestGuard(unittest.TestCase):
         token = 't'*48
         result = library.reserve_verified_invocation(key,ref,gen,chat,'mid',token,0,
                                                      source_event=(kind,stamp),event_ref=event)
+        self.start_recovery = result.get('recovery',{})
         self.args = dict(chat_jid=chat,message_id='mid',executor_token=token,epoch=result['lease']['epoch'])
         with db:
             db.execute("UPDATE invocation_delivery SET state='preparing'")

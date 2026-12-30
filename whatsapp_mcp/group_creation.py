@@ -309,6 +309,21 @@ def request(adapter, parent, args, names, *, recovery=None):
                     revoked_targets(db,ref,gen,'send_message','recipient').intersection(submitted)):
                 return request_resume.unavailable()
             return request_resume.issue(db,adapter,parent,args,stamp,proof,'GROUP_TARGET_REQUIRED' if unparsed else None)
+        # Save source, target and ordered roster before parsing the participant
+        # list. Commit separately so a later processing exception cannot lose it.
+        prepared = None
+        if (not recovery and not draft and not contacts and not resolving and submitted
+                and request_resume.recorded(db,parent,args)):
+            db.execute('BEGIN IMMEDIATE')
+            if (not allowed() or (quoted and not can_read_quote())
+                    or revoked_targets(db,ref,gen,'send_message','recipient').intersection(submitted)):
+                return request_resume.unavailable()
+            prepared = request_resume.issue(db,adapter,parent,args,stamp,proof,'prepared')
+            if 'request_id' not in prepared:
+                prepared = None
+            db.commit()
+
+        self_position = None
         try:
             if quoted:
                 # The bot reads the attachment under separate media authority. Never
@@ -327,7 +342,20 @@ def request(adapter, parent, args, names, *, recovery=None):
                     raise ValueError
                 numbers, excluded = explicit_numbers(body,owner,True)
                 if quoted == 'document':
-                    if not set(numbers).issubset(submitted) or owner in submitted:
+                    # Documents can include the linked phone. Keep args intact for
+                    # one-time recovery and map receipts back to the submitted order.
+                    if owner in submitted:
+                        self_position = submitted.index(owner) + 1
+                        submitted.remove(owner)
+                        excluded += 1
+                        if not submitted:
+                            if prepared:
+                                db.execute('DELETE FROM request_resumes WHERE parent=?',(parent,))
+                            return failure('INVALID_GROUP_REQUEST',
+                                           'Only the linked account was supplied. No group change was dispatched.',
+                                           dispatched=False, automatic_retry=False,
+                                           next_step='Ask for at least one other verified participant. Do not retry.')
+                    if not set(numbers).issubset(submitted):
                         raise ValueError
                     reviewed, _ = explicit_numbers('\n'.join('+'+phone.split('@')[0] for phone in submitted),owner,False)
                     if list(reviewed) != submitted:
@@ -342,7 +370,7 @@ def request(adapter, parent, args, names, *, recovery=None):
             else:
                 numbers, excluded = parse(text,args['name'],owner,with_contacts=bool(contacts or final))
         except ValueError:
-            return failure('INVALID_GROUP_REQUEST',help_text)
+            return failure('INVALID_GROUP_REQUEST',help_text,**(prepared or {}))
         participants = set(numbers)
         if resolving:
             submitted = list(numbers)
@@ -399,7 +427,8 @@ def request(adapter, parent, args, names, *, recovery=None):
 
         db.execute('BEGIN IMMEDIATE')
         check()
-        payload_hash = digest(payload)
+        # A cached receipt is valid only for the same input positions.
+        payload_hash = digest([payload,self_position] if self_position else payload)
         row = db.execute('SELECT receipt,alias FROM owner_request_jobs WHERE id=?',(job,)).fetchone()
         if row:
             if recovery:
@@ -409,6 +438,8 @@ def request(adapter, parent, args, names, *, recovery=None):
             saved = json.loads(row[0])
             return outcome(saved,'error_code' in saved)
         if not getattr(worker,'standing_text_key','') or worker.process.poll() is not None:
+            if prepared:
+                return failure('GROUP_WORKER_UNAVAILABLE','The linked group worker is unavailable.',**prepared)
             if not recovery and not resolving and not draft and not contacts:
                 return request_resume.issue(db,adapter,parent,args,stamp,proof,'GROUP_WORKER_UNAVAILABLE')
             return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked owner and writable account worker.')
@@ -436,6 +467,9 @@ def request(adapter, parent, args, names, *, recovery=None):
             return outcome(dict(**target_fields,state='ready',draft_id=job,
                                 participants=['+'+jid.split('@')[0] for jid in submitted],
                                 excluded_count=excluded),False)
+        # The claim and invalidation must commit together before transport.
+        if not recovery:
+            db.execute('DELETE FROM request_resumes WHERE parent=?',(parent,))
         # Persist the claim before transport. No raw numbers in the journal.
         db.execute("""INSERT INTO owner_request_jobs VALUES(?,?,?,?,?,?,0,NULL,NULL,'dispatching',NULL,?)""",
                    (job,gen,origin,parent,'',payload_hash,int(time.time())))
@@ -445,6 +479,11 @@ def request(adapter, parent, args, names, *, recovery=None):
             check()
             reply = adapter.writer._dispatch(db,operation,payload,native=True,standing=True)
             result = (addition_receipt if adding else receipt)(reply,payload,excluded)
+            if self_position and 'error_code' not in result:
+                for key in ('added_positions','existing_positions','refused_positions','unknown_positions'):
+                    if key in result:
+                        result[key] = [i + 1 if i >= self_position else i for i in result[key]]
+                result['excluded_positions'] = [self_position]
             if not db.in_transaction:
                 db.execute('BEGIN IMMEDIATE')
             if not adding:

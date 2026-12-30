@@ -1,5 +1,8 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] 0.0.306 — Exclude the linked phone in documents, save owner recovery metadata on acceptance and [inspect group recovery](owner-phone-pairing.md#resume-a-group-request) without consuming it.
+- [ ] Verify 0.0.306 release and both responder catalogs and backup revisions.
+
 - [x] 0.0.305 — Document [one-time group recovery](#recovery-after-a-pre-dispatch-failure) and its eligibility checks.
 - [x] Verify recovery tests, deployment, hosted discovery and both responder backup readbacks. Grok exposes both operations. Dot awaits a hosted catalog refresh.
 

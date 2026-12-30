@@ -2,6 +2,28 @@
 
 **0.0.303 · [Choosing a transfer mode](message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
 
+### 2026-12-30 · Transfer limit verification
+
+Home Assistant started 0.0.303 after its scheduled backup and an empty queue check. All four linked accounts reconnected, options matched, and discovery recovered after startup. The merged add-on matched the tested build. Five CI jobs passed. The 312 focused tests covered synthetic catalog boundaries (132 Grok and 124 Dot tools), original document paging across the inline limit and a text-only older client. Separate synthetic 2,000,000,000-byte transfer tests passed both ways. These used simulated endpoints, with no real file delivery.
+
+Both responders reported current direct original-file fields on Person A and Person B. Codex also saw the current offset range in a refreshed catalog. Previously opened clients may still expose an older schema. Check each client before choosing a mode. No live private file was retrieved for acceptance.
+
+Native readbacks were reported by each responder. Independent MCP revision and digest checks matched. Grok remained active and Dot paused. Sizes below are UTF-8 bytes followed by decimal KB.
+
+| Record | Before | After |
+|---|---:|---:|
+| Grok instructions r140 → r141 | 68,797 (68.797) | 68,382 (68.382) |
+| Grok definition | 261,413 (261.413) | 261,111 (261.111) |
+| Grok native loader | 4,787 (4.787) | 4,787 (4.787) |
+| Grok hot rules | 37,328 (37.328) | 37,191 (37.191) |
+| Grok owner sections | 42,855 (42.855) | 42,518 (42.518) |
+| Grok loader detail | 66,182 (66.182) | 66,793 (66.793) |
+| Dot instructions r121 → r122 | 105,149 (105.149) | 105,576 (105.576) |
+| Dot definition | 261,223 (261.223) | 261,650 (261.650) |
+| Project AGENTS.md | 34,149 (34.149) | 34,534 (34.534) |
+
+Allow for only 1,033 and 494 bytes of definition headroom respectively. Compact existing sections before further additions and verify all reader pins.
+
 **0.0.301 · [Add people to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions.
 
 **0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.

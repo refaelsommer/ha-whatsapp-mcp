@@ -1,7 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
 - [x] 0.0.303 — Test [limit recovery and older document readers](message-fidelity.md#choosing-a-transfer-mode) across synthetic responder catalogs.
-- [ ] Verify release, responder adoption and hosted availability separately.
+- [x] 0.0.303 — [Verify release, responder adoption and hosted discovery](multi-account.md#2026-12-30--transfer-limit-verification). Synthetic transfers only.
 
 - [x] 0.0.301 — Document [adding participants by name or number](owner-phone-pairing.md#add-people-to-an-existing-group) with the existing owner tool and contact review.
 - [x] Test group selection, drafts, current admin checks, capacity, existing members, partial results, revoked access and duplicate prevention with synthetic data.

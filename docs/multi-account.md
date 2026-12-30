@@ -1,5 +1,21 @@
 # Single-app WhatsApp MCP migration
 
+### 2026-12-30 · Group requests in replies
+
+0.0.304 started after an idle check. Four accounts reconnected and owner tool discovery recovered. Five CI jobs and 125 focused tests passed, including synthetic group creation, a 178-person addition, negative cases and dispatch deduplication. Both responders confirmed live group tool discovery. No live group mutation was tested. See [owner instructions](owner-phone-pairing.md#group-requests-in-replies). Completed requests still require fresh owner input.
+
+Grok active r142 verified compatible without another change. Dot paused r123 verified. Assignment r47 unchanged. Reported native pins matched independent MCP revision checks. UTF-8 sizes in bytes (decimal KB) for this rollout follow.
+
+| Record | Before | After |
+|---|---:|---:|
+| Grok definition revision | r141 | r142 |
+| Grok definition | 261,111 (261.111) | 262,097 (262.097) |
+| Dot instructions r122 → r123 | 105,576 (105.576) | 106,038 (106.038) |
+| Dot definition | 261,650 (261.650) | 262,113 (262.113) |
+| Project AGENTS.md | 34,534 (34.534) | 34,860 (34.860) |
+
+Compact before any further additions. Grok has 47 bytes free and Dot has 31.
+
 **0.0.303 · [Choosing a transfer mode](message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
 
 ### 2026-12-30 · Transfer limit verification

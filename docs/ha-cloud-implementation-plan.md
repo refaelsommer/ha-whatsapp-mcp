@@ -1,7 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
 - [x] 0.0.304 — Document [group requests in replies](owner-phone-pairing.md#group-requests-in-replies), including quoted data boundaries and roster checks.
-- [ ] Verify quoted creation and additions, negative cases, deployment, hosted discovery and responder readbacks.
+- [x] Verify quoted creation and additions, negative cases, deployment, hosted discovery and responder readbacks.
+
+- [ ] Proposed only — allow the assigned responder to resume a verified failed operation without another WhatsApp post. See [recovery design](#recovery-after-a-pre-dispatch-failure).
 
 - [x] 0.0.303 — Test [limit recovery and older document readers](message-fidelity.md#choosing-a-transfer-mode) across synthetic responder catalogs.
 - [x] 0.0.303 — [Verify release, responder adoption and hosted discovery](multi-account.md#2026-12-30--transfer-limit-verification). Synthetic transfers only.
@@ -9341,3 +9343,13 @@ The account-qualified request API, owner dashboard, generation-bound grants and 
 ### 2026-12-13 · Automatic phone enrollment candidate
 
 See [owner phone pairing](owner-phone-pairing.md). Source-only provisioning requires a verified owner text invocation. HA sends the QR only to the invoking account’s verified SELF. Every other origin gets a notice after confirmed delivery. Scan identity, new profile and both default names are server-managed. No production opt-in, hosted pairing discovery or scan acceptance claimed.
+
+## Recovery after a pre-dispatch failure
+
+Design proposal only. Version 0.0.304 cannot reopen completed requests. Existing dashboard resend applies only to unclaimed queue entries.
+
+* Record a short-lived recovery reference when the server can prove a specific authorized step failed before dispatch. Bind it to the original owner, account generation, source, quote, operation, target, request digest and assigned responder. Keep the original action history intact.
+* Let the assigned responder redeem that reference once through a proposed `resume_request` operation. Accept no arbitrary new command, recipients or replacement source. Revalidate the original command, visible data, current assignment, switches, grants, admin rights and capacity. Reconcile any roster discrepancy before dispatch.
+* Atomically reserve one linked continuation with a fresh lease and the same operation identity. Preserve cancellation and idempotency through concurrent calls and restarts. Issue no extra WhatsApp trigger or duplicate reply.
+* Reject completed side effects, ambiguous delivery, deliberate cancellation, stale or edited sources, revoked access, expired references and superseding commands. Never derive authority solely from an error string or absence of a receipt. Older failures with no recorded proof require fresh owner input.
+* Verify one successful synthetic recovery plus rejection of each unsafe case, duplicate redemption, cross-account use, changed targets and simultaneous owner resubmission before enabling this behavior.

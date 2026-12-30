@@ -6,7 +6,7 @@ from functools import partial
 from types import SimpleNamespace
 
 import check_group_resolution as review
-from check_group_creation import GROUP, TITLE, MEMBERS, NUMBERS as SOURCE_NUMBERS
+from check_group_creation import GROUP, TITLE, MEMBERS, NUMBERS as SOURCE_NUMBERS, quote_source
 from check_group_resolution import NUMBERS
 import chat_permissions
 from check_api_errors import post
@@ -327,7 +327,52 @@ class GroupMembers(unittest.TestCase):
                 self.assertIn('error_code', self.call(**fields))
         self.send.assert_not_called()
 
-    def test_only_plain_new_owner_invocation_can_add(self):
+    def test_document_reply_adds_reviewed_batch_once_by_full_hebrew_title(self):
+        self.prepare()
+        phones = [f'+1555000{i:04d}' for i in range(178)]
+        roster = [phone[1:] + '@s.whatsapp.net' for phone in phones]
+        command = 'רובי, תוסיף את כל 178 המספרים שיש בקובץ לקבוצה קיימת בשם:\n' + TITLE
+        quote_source(self.messages, command, 'document', 'Ruby add to group Other')
+        self.assertIn('error_code', self.call(group_name='Other', participants=phones))
+        self.send.assert_not_called()
+        self.send.return_value['structuredContent']['members'] = [dict(jid=jid, status='added') for jid in roster]
+        result = self.call(group_name=TITLE, participants=phones)
+        self.assertEqual(result.get('added_count'), 178, result)
+        self.api.recover()
+        self.assertEqual(self.call(group_name=TITLE, participants=phones), result)
+        self.dispatch_once(roster)
+
+    def test_contact_reply_is_roster_data(self):
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'אנשי הקשר המצורפים', 'contact', SOURCE_NUMBERS)
+        result = self.call()
+        self.assertEqual(result.get('added_count'), 2, result)
+        self.dispatch_once(MEMBERS)
+
+    def test_document_requires_origin_media_access_and_explicit_reference(self):
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'דני', 'document')
+        self.assertIn('error_code', self.call())
+        self.messages.execute("UPDATE messages SET text=? WHERE reply_to='roster'", (COMMAND+'כל המספרים בקובץ',))
+        with self.db:
+            self.db.execute("INSERT INTO revoked_legacy_scopes VALUES (?, 'gen', 'get_media', 'chat_jid', ?)",
+                            (self.ref, self.base['chat_jid']))
+        self.assertIn('error_code', self.call())
+        self.send.assert_not_called()
+
+    def test_quoted_roster_must_remain_visible_in_same_chat(self):
+        self.prepare()
+        quote_source(self.messages, COMMAND + 'כל המספרים מהקובץ', 'document')
+        for change in ("chat_jid='elsewhere@g.us'", 'deleted=1', 'expires_at=1'):
+            with self.subTest(change=change):
+                self.messages.execute('SAVEPOINT roster')
+                self.messages.execute("UPDATE messages SET " + change + " WHERE message_id='roster'")
+                self.assertIn('error_code', self.call())
+                self.messages.execute('ROLLBACK TO roster')
+                self.messages.execute('RELEASE roster')
+        self.send.assert_not_called()
+
+    def test_only_new_owner_invocation_can_add(self):
         self.prepare()
         for change in ("reply_to='other'", "media_type='image'", 'forwarded=1', 'deleted=1',
                        'from_me=0', 'expires_at=1', 'edited_at=timestamp+1', 'timestamp=timestamp+1'):

@@ -1,5 +1,8 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] 0.0.304 — Document [group requests in replies](owner-phone-pairing.md#group-requests-in-replies), including quoted data boundaries and roster checks.
+- [ ] Verify quoted creation and additions, negative cases, deployment, hosted discovery and responder readbacks.
+
 - [x] 0.0.303 — Test [limit recovery and older document readers](message-fidelity.md#choosing-a-transfer-mode) across synthetic responder catalogs.
 - [x] 0.0.303 — [Verify release, responder adoption and hosted discovery](multi-account.md#2026-12-30--transfer-limit-verification). Synthetic transfers only.
 

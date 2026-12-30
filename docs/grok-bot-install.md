@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.304 · [Group requests in replies](owner-phone-pairing.md#group-requests-in-replies).** Take the command and target only from the verified owner’s own text. Use the exact visible same-chat quote only for phone numbers. Verify the full list, clarify unexplained count differences and never replay a group change.
+
 **0.0.303 · [Choosing a transfer mode](message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
 
 **0.0.302 · Worker discovery.** Use this patch or later for the [existing group operations](owner-phone-pairing.md#add-people-to-an-existing-group). After each worker upgrade verify admin `GET /cloud-tools` and fresh responder discovery. If authenticated discovery fails, check the packaged worker revision before changing credentials. Keep grants unchanged.

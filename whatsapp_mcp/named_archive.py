@@ -41,6 +41,30 @@ def name_words(value):
     return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
 
 
+def group_quote(db, args, text):
+    """The new owner text alone authorizes the operation. Only dereference its exact reply."""
+    from invocation_text import command, add_request
+    row = db.execute("""SELECT coalesce(reply_to,'') FROM messages WHERE chat_jid=? AND message_id=?
+                        AND coalesce(media_type,'')=''""", (args['jid'],args['message_id'])).fetchone()
+    if not row or not row[0]:
+        return {} if row else None
+    body = command(text,args['names'])
+    if (args.get('group_followup') or row[0] == args['message_id'] or
+            not (add_request(text,args['names']) or re.match(
+                r'(?:(?:can you|could you|please|בבקשה|נא|תוכל|תוכלי)[, ]+){0,2}'
+                r'(?:create|make|start|open|צור|צרי|תיצור|תיצרי|ליצור|פתח|תפתח|תפתחי|לפתוח)\b',body,re.I))):
+        return None
+    rows = db.execute("""SELECT coalesce(media_type,''), coalesce(text,'') FROM messages
+        WHERE chat_jid=? AND message_id=? AND deleted=0 AND (expires_at=0 OR expires_at>unixepoch())
+        AND timestamp<=? AND coalesce(edited_at,0)=0 LIMIT 2""",
+        (args['jid'],row[0],args['source_seconds'])).fetchall()
+    if len(rows)!=1 or rows[0][0] not in ('','document','contact','contacts','vcard'):
+        return None
+    media, content = rows[0]
+    return dict(quoted_roster=media or 'text', roster_id=row[0],
+                roster_text='' if media=='document' else content)
+
+
 def addition_body(db, args, text):
     """Check the target against the same snapshot as the owner source and contacts."""
     from invocation_text import command
@@ -57,7 +81,7 @@ def addition_body(db, args, text):
     title = jid if ids else label
     if isinstance(title,str) and title.strip():
         quoted = r'["״“‘\x27]?' + re.escape(title) + r'["״”’\x27]?'
-        prefix = r'(?i:\b(?:to\s+)?(?:the\s+)?group(?:\s+(?:named|called))?|(?:ל|ב)קבוצ[הת](?:\s+בשם)?)'
+        prefix = r'(?i:\b(?:to\s+)?(?:the\s+)?(?:existing\s+)?group(?:\s+(?:named|called))?|(?:ל|ב)קבוצ[הת](?:\s+קיימת)?(?:\s+בשם)?)'
         suffix = r'(?=$|[.!?]$|[,:\n]|\s+(?:את|גם|בבקשה|please|too|also)\b|\s+\+?\d)'
         match = re.search(prefix + r'[\s:–-]+' + quoted + suffix, body)
         if not match:
@@ -479,10 +503,12 @@ def query(db, args):
         result = {'verified': True, 'later_message': bool(later)}
         if args.get('plain_group') or args.get('include_group_command'):
             from invocation_text import group_request, add_request
-            if (kind=='new' and len(text)<=65536 and (args.get('group_followup') or group_request(text,args['names']))
-                    and db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? "
-                                   "AND coalesce(reply_to,'')='' AND coalesce(media_type,'')=''",
-                                   (args['jid'],args['message_id'])).fetchone()):
+            quote = None
+            if kind=='new' and len(text)<=65536 and (args.get('group_followup') or group_request(text,args['names'])):
+                quote = group_quote(db,args,text)
+            if quote is not None:
+                if args.get('plain_group'):
+                    result.update(quote)
                 result.update(group_source_length=len(text),source_text=text)
                 addition = None
                 if args.get('plain_group') and not args.get('group_followup'):

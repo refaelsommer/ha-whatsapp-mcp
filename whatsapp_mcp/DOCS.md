@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**0.0.304 · [Group requests in replies](../docs/owner-phone-pairing.md#group-requests-in-replies).** Reply to a visible file, message or contact card in the same chat. In your reply, ask the assistant to create a group or add people and give the exact group title. Existing permissions and admin checks apply.
+
 **0.0.303 · [Choosing a transfer mode](../docs/message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
 
 **0.0.302 · Worker discovery.** Use this patch or later for the [existing group operations](../docs/owner-phone-pairing.md#add-people-to-an-existing-group). After each worker upgrade verify admin `GET /cloud-tools` and fresh responder discovery. If authenticated discovery fails, check the packaged worker revision before changing credentials. Keep grants unchanged.

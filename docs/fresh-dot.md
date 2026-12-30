@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+**0.0.303 · [Choosing a transfer mode](message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
+
 **0.0.301 · [Add people to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions.
 
 **0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.

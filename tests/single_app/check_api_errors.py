@@ -6,12 +6,17 @@ enabled. No socket, external account, or real provider call is needed.
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import json
+import base64
+import hashlib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import check_hosted_catalog as fixture
 import audio_transfer
+import video_upload
+import cloud_listener
+import chat_permissions
 from cloud_catalog import AccountEndpoint
 from cloud_listener import Handler
 from grok_runtime import GrokRuntime
@@ -67,6 +72,132 @@ class ToolErrors(unittest.TestCase):
             self.assertEqual(reply['result']['structuredContent']['error_code'], 'INVALID_TOOL_RESPONSE')
             self.assertIn('INVALID_TOOL_RESPONSE', log)
         self.assertEqual(catalog.call_tool.call_count, 4)
+
+    def test_direct_document_legacy_and_modern_http(self):
+        case = fixture.HostedCatalog()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        # A real encoded page exceeds the private inline response limit.
+        data = bytes(range(256)) * 20480 + b'last'
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original, progress=None):
+            self.assertTrue(original)
+            self.assertEqual(kind, 'FILE')
+            metadata['mime'] = 'application/pdf'
+            source.write(data)
+            return len(data), hashlib.sha256(data).hexdigest()
+        with patch('audio_transfer.download', side_effect=download) as worker:
+            for ref in ('person-a','person-b'):
+                case.archives[ref].execute("UPDATE messages SET media_type='document' WHERE message_id='source'")
+                case.archives[ref].commit()
+                chat_permissions.set_account_role(case.accounts, ref, ref, 'read')
+                prefix = ref.replace('-','_')+'__'
+                alias = case.invoke(prefix+'resolve_chat_by_name', name='Fixture')['alias']
+                for dot in (False, True):
+                    catalog = case.runtime.catalog if dot else case.runtime
+                    server = SimpleNamespace(server_port=0, dot=dot, catalog=catalog, extra_principal=None,
+                                             principals={b'Bearer synthetic':catalog})
+                    for extra in ({}, dict(file_output='original',transfer_key='1'*64)):
+                        digest = hashlib.sha256()
+                        for pos in (0, 5242880):
+                            args = dict(alias=alias, message_id='source', byte_offset=pos, byte_limit=5242880, **extra)
+                            status, reply, log = post(server, 'tools/call', dict(
+                                name=prefix+'get_approved_chat_media', arguments=args))
+                            self.assertEqual(status, 200)
+                            info = reply['result']['structuredContent']
+                            self.assertNotIn('error_code',info)
+                            self.assertNotIn(alias,log)
+                            self.assertNotIn('1'*64,log)
+                            raw = base64.b64decode(info['base64'], validate=True)
+                            self.assertEqual((info['byte_offset'],info['byte_count']),(pos,len(raw)))
+                            self.assertEqual(info['chunk_sha256'],hashlib.sha256(raw).hexdigest())
+                            self.assertEqual(info.get('next_byte_offset'),None if pos else 5242880)
+                            digest.update(raw)
+                        self.assertTrue(info['complete'])
+                        self.assertEqual(info['bytes'],len(data))
+                        self.assertEqual(info['sha256'],digest.hexdigest())
+            self.assertEqual(worker.call_count,8)
+
+    def test_legacy_text_only_client_document(self):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'clients'))
+        self.addCleanup(sys.path.pop,0)
+        from video_document_client import download_document
+        case = fixture.HostedCatalog()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        ref = 'person-a'
+        data = bytes(range(256)) * 8193
+        def download(client, jid, mid, source, kind, mimes, *, metadata, original, progress=None):
+            self.assertTrue(original)
+            metadata['mime']='application/pdf'
+            source.write(data)
+            return len(data),hashlib.sha256(data).hexdigest()
+        case.archives[ref].execute("UPDATE messages SET media_type='document' WHERE message_id='source'")
+        case.archives[ref].commit()
+        fixture.chat_permissions.set_account_role(case.accounts,ref,ref,'read')
+        alias=case.invoke('person_a__resolve_chat_by_name',name='Fixture')['alias']
+        catalog=case.runtime.catalog
+        server=SimpleNamespace(server_port=0,dot=True,catalog=catalog,extra_principal=None,
+                               principals={b'Bearer synthetic':catalog})
+        def call(**args):
+            self.assertEqual(set(args),{'alias','message_id','byte_offset','byte_limit'})
+            status,reply,log=post(server,'tools/call',dict(name='person_a__get_approved_chat_media',arguments=args))
+            self.assertEqual(status,200)
+            self.assertNotIn(alias,log)
+            return dict(content=reply['result']['content'])
+        with patch('audio_transfer.download',side_effect=download) as worker:
+            with download_document(call,alias,'source',client_limit=196608,legacy_document_offset_max=838860799) as f:
+                self.assertEqual(f.read(),data)
+            worker.assert_called_once()
+        for option in (dict(parallel=True),dict(transfer_key='a'*64)):
+            with self.assertRaises(ValueError):
+                download_document(call,alias,'source',legacy_document_offset_max=838860799,**option)
+
+    def test_large_inline_is_diagnostic_only(self):
+        from unittest.mock import Mock
+        catalog = Mock()
+        server = SimpleNamespace(server_port=0, dot=False, catalog=catalog, extra_principal=None,
+                                 principals={b'Bearer synthetic':catalog})
+        args = dict(alias='private-alias',operation='send_media',arguments=dict(
+            kind='document',data='A' * cloud_listener.NORMAL_REQUEST_BYTES))
+        params = dict(name='person_a__write_approved_chat',arguments=args)
+        status, reply, log = post(server,'tools/call',params)
+        self.assertEqual(status,200)
+        info = reply['result']['structuredContent']
+        self.assertTrue(reply['result']['isError'])
+        self.assertEqual(info['error_code'],'INLINE_UPLOAD_TOO_LARGE')
+        self.assertEqual(info['limit_bytes'],1048576)
+        self.assertEqual(info['max_file_bytes'],2_000_000_000)
+        self.assertIn('stage=begin',info['next_step'])
+        self.assertFalse(info['dispatched'])
+        self.assertNotIn('private-alias',str(reply)+log)
+        self.assertEqual(json.loads(reply['result']['content'][0]['text']),info)
+        args['arguments']['data']='A'*video_upload.MAX_REQUEST
+        status, reply, log=post(server,'tools/call',params)
+        self.assertEqual(status,413)
+        self.assertFalse(reply['dispatched'])
+        self.assertIn('chunk_bytes',reply['next_step'])
+        self.assertNotIn('private-alias',str(reply)+log)
+        catalog.call_tool.assert_not_called()
+
+    def test_worker_limit_and_record_limit(self):
+        from scoped_client import WorkerResponseTooLarge
+        from automation_schema import RecordLimitError
+        from tool_failures import classify
+        for operation, hint in [('list_messages','pages'), ('write_approved_chat','Never replay'),
+                                ('get_media','file_output=original')]:
+            info=classify('person_a__'+operation, WorkerResponseTooLarge('private-data'))['structuredContent']
+            self.assertEqual(info['limit_bytes'],2097152)
+            self.assertIn(hint,info['next_step'])
+            self.assertNotIn('private-data',str(info))
+        info=classify('person_a__get_media',ValueError('Base64 audio exceeds 192 KiB'))['structuredContent']
+        self.assertEqual(info['limit_bytes'],196608)
+        self.assertIn('get_approved_chat_media', info['next_step'])
+        info=classify('automation_save',RecordLimitError(262144,262145))['structuredContent']
+        self.assertEqual(info['error_code'],'RECORD_TOO_LARGE')
+        self.assertEqual(info['actual_bytes'],262145)
+        self.assertFalse(info['automatic_retry'])
 
     def test_hosted_tools(self):
         case = fixture.HostedCatalog()
@@ -124,6 +255,14 @@ class ToolErrors(unittest.TestCase):
         self.assertEqual(status, 200)
         entries = {entry['name']:entry for entry in reply['result']['tools']}
         names = set(entries)
+        print('Auditing',len(names),'Dot' if dot else 'Grok','tool schemas and request boundaries')
+        for prefix in ('person_a__','person_b__'):
+            props = entries[prefix+'get_approved_chat_media']['inputSchema']['properties']
+            self.assertEqual(props['file_output']['enum'],['original'])
+            self.assertEqual(props['byte_offset']['maximum'],1_999_999_999)
+            self.assertEqual(props['byte_limit']['maximum'],5*1024**2)
+        self.assertEqual(audio_transfer.PAGE_BYTES,video_upload.PAGE_BYTES)
+        self.assertEqual(video_upload.MAX_REQUEST,4*((video_upload.PAGE_BYTES+2)//3)+video_upload.ENVELOPE_BYTES)
         group = entries['owner_chat_request']['inputSchema']['properties']
         self.assertTrue({'group_source','create_group','resolve_group','add_group_members'} <= set(group['operation']['enum']))
         self.assertTrue({'alias', 'group_jid', 'group_name'} <= group.keys())
@@ -153,6 +292,17 @@ class ToolErrors(unittest.TestCase):
             if dot and name == audio_transfer.PROBE['name']:
                 target, attr = audio_transfer, 'probe'
             params = dict(name=name, arguments={'private-input': 'synthetic'})
+            with self.subTest(dot=dot, name=name, envelope_limit=True):
+                # Scale only the normal limit so every route exercises the same ingress guard cheaply.
+                with patch.object(target, attr) as dispatch, patch.object(cloud_listener,'NORMAL_REQUEST_BYTES',64):
+                    status, body, log = post(server, 'tools/call', params)
+                    self.assertEqual(status,413)
+                    self.assertEqual(body['error_code'],'REQUEST_SIZE_LIMIT')
+                    self.assertFalse(body['dispatched'])
+                    self.assertFalse(body['automatic_retry'])
+                    self.assertIn('next_step',body)
+                    self.assertNotIn('private-input',str(body)+log)
+                    dispatch.assert_not_called()
             with self.subTest(dot=dot, name=name, malformed_arguments=True):
                 with patch.object(target, attr) as dispatch:
                     status, reply, log = post(server, 'tools/call', dict(name=name, arguments=['private-input']))

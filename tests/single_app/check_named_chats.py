@@ -189,6 +189,10 @@ class NamedChatTest(unittest.TestCase):
                 listed = next(tool for tool in routes if tool['name']==catalog.name(ref,'list_messages'))
                 self.assertIn('$defs',listed['outputSchema'])
                 self.assertEqual(listed['outputSchema']['anyOf'][1]['required'],['alias','messages'])
+                fields = listed['outputSchema']['anyOf'][1]['properties']['messages']['items']['properties']
+                self.assertEqual(fields['text']['maxLength'],4096)
+                self.assertEqual(fields['text_truncated']['type'],'boolean')
+                self.assertIn('search_history',listed['description'])
             self.assertNotIn('anyOf',native['outputSchema'])
             def call(index,name,args):
                 return catalog.call_tool(catalog.name(refs[index],name),args)['structuredContent']
@@ -229,6 +233,11 @@ class NamedChatTest(unittest.TestCase):
                 archive.execute("UPDATE messages SET from_me=0,sender_jid='5@lid'")
                 self.assertEqual(call(0,'list_messages',read)['messages'],[
                     dict(timestamp=20,text='address',from_me=False,sender_name='Unrelated')])
+                preview = 'א🤖' * 2048
+                for value, expected in ((preview,{}), (preview+'ב',{'text_truncated':True})):
+                    archive.execute('UPDATE messages SET text=? WHERE timestamp=20',(value,))
+                    self.assertEqual(call(0,'list_messages',read)['messages'],[
+                        dict(timestamp=20,text=preview,from_me=False,sender_name='Unrelated',**expected)])
                 self.assertEqual(call(0,'list_messages',dict(read,limit=2))['error_code'],'LIMIT_EXCEEDED')
                 self.assertNotEqual(call(1,RESOLVE,dict(**args,chat_type='group'))['alias'],alias)
                 profiles[1]['named_read_grants'][alias]=profiles[0]['named_read_grants'][alias]

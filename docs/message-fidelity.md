@@ -1,5 +1,21 @@
 # Message fidelity for Dot
 
+## Choosing a transfer mode
+
+From 0.0.303 check the failure's `reason`, `limit_scope` when present, and `next_step`. A 2 MiB `MEDIA_INLINE_TOO_LARGE` describes the encoded worker response. An authorized original may be as large as 2,000,000,000 bytes. Select paging up front when size is unknown. Use only an exact visible message under current standing Read or Write on the same direct account. Preserve all invocation and lease checks.
+
+1. Prefer the live account’s `get_approved_chat_media` with `file_output=original`, a private random 64-character lowercase hexadecimal `transfer_key` from page zero, and no other output selector. Pages are at most 5 MiB decoded. Verify the connector can carry structured data privately.
+2. **Older catalog, WhatsApp document only.** If original mode is missing but both byte fields exist on a verified .303+ direct route, send exactly these four fields to that same tool. Omit even `audio_output`. No paired, member, delegated or cross-account access.
+
+   ```json
+   {"alias":"CHAT_0123456789abcdef0123456789abcdef","message_id":"EXAMPLE_ID","byte_offset":0,"byte_limit":196608}
+   ```
+
+   This sequential mode mirrors Base64 into JSON text through 192 KiB per request for text-only clients. Larger pages require structured results. Keep data in a private streaming adapter. Dashboard cancellation remains available. No keyed bot cancellation, parallel mode or alternate reader. With `clients/video_document_client.py`, opt in via `legacy_document_offset_max` using the actual advertised maximum (e.g. 838860799) and `client_limit=196608` for text-only transport. If a required page start exceeds that maximum, stop and refresh discovery before a future transfer. The current schema is needed for the full 2 GB range.
+3. Preserve IDs and page size, follow only returned `next_byte_offset`, check offsets, decoded `byte_count`, `chunk_sha256`, total size and whole SHA-256 before use. Follow documented preparation waits only. On cancellation, denial, missing bytes, uncertainty or changed access, stop and discard partials. Never expose Base64 or transfer keys in chat.
+
+For sends, measure the entire encoded JSON-RPC request against 1 MiB. Choose authorized document staging in advance when needed (up to 5 MiB decoded per chunk, 2 GB total). An HTTP 413 may occur before a connector can display a tool hint. Never retry an uncertain write or change routes on denial. Preview and transcription limits still apply to those operations.
+
 <a id="original-mp4-through-800-mib"></a>
 
 ## Send any file through 2 GB

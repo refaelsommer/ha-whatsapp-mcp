@@ -144,7 +144,7 @@ def _write_page(output, encoded, count, expected, whole):
         raise ValueError('Invalid document page')
 
 
-def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False, transfer_key=None):
+def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocation=None, parallel=False, transfer_key=None, legacy_document_offset_max=None):
     """Return a private seekable temporary file only after full verification. Caller closes it. User cancellation returns the terminal result dict."""
     import tempfile
     if type(client_limit) is not int or not 1 <= client_limit <= MAX_PAGE:
@@ -153,6 +153,11 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
         raise ValueError('Choose a supported download mode')
     if transfer_key is not None and (not isinstance(transfer_key,str) or not re.fullmatch('[0-9a-f]{64}',transfer_key)):
         raise ValueError('Use a private random 32-byte hex key')
+    # Opt in only for a verified .303+ direct document on a stale catalog.
+    legacy = legacy_document_offset_max is not None
+    if legacy and (type(legacy_document_offset_max) is not int or not 0 <= legacy_document_offset_max < LIMIT
+                   or parallel or transfer_key is not None):
+        raise ValueError('Legacy documents require sequential paging and a verified client offset limit')
     window_id = None
 
     def fetch(start):
@@ -161,6 +166,11 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
             options['transfer_key'] = transfer_key
         if start and parallel:
             options['window_id'] = window_id
+        if legacy:
+            response = call(alias=alias, message_id=message_id, byte_offset=start, byte_limit=client_limit)
+            if response.get('structuredContent') is None and not response.get('isError'):
+                response = dict(response, structuredContent=json.loads(response['content'][0]['text']))
+            return response
         return call(alias=alias, message_id=message_id, file_output='original',
                     byte_offset=start, byte_limit=client_limit, **options)
 
@@ -181,9 +191,9 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                         stop = min(identity[0], offset + MAX_WINDOW * client_limit)
                         pending = [pool.submit(fetch, pos) for pos in range(offset, stop, client_limit)]
                 reply = pending.pop(0).result() if pending else fetch(offset)
-                page = reply['structuredContent']
                 if reply.get('isError'):
                     raise RuntimeError('Document download denied or unavailable')
+                page = reply['structuredContent']
                 if _cancelled(page):
                     output.close()
                     return page
@@ -210,6 +220,8 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                         or type(page['byte_offset']) is not int or page['byte_offset'] != offset
                         or type(page['byte_count']) is not int):
                     raise ValueError('Invalid or changed file metadata')
+                if legacy and (size-1)//client_limit*client_limit > legacy_document_offset_max:
+                    raise ValueError('Original requires offsets outside this client schema. Stop and refresh discovery.')
                 identity = current
                 count = page['byte_count']
                 end = offset + count
@@ -219,6 +231,8 @@ def download_document(call, alias, message_id, *, client_limit=MAX_PAGE, invocat
                         or (end == size and 'next_byte_offset' in page)
                         or (end < size and (type(page.get('next_byte_offset')) is not int or page['next_byte_offset'] != end))):
                     raise ValueError('Invalid document page')
+                if legacy and end < size and end > legacy_document_offset_max:
+                    raise ValueError('Client offset limit exceeded')
                 _write_page(output, page['base64'], count, page['chunk_sha256'], digest)
                 # Drop the entire envelope before scheduling or waiting for more.
                 del page, reply

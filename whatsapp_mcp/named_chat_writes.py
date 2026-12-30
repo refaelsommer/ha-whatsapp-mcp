@@ -3,7 +3,7 @@ from contextlib import closing, contextmanager
 import json
 
 from accounts import account_is_current
-from chat_payloads import NATIVE_FIELDS, validate_native_fields
+from chat_payloads import MAX_INLINE_BASE64_LENGTH, NATIVE_FIELDS, result, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
@@ -73,6 +73,15 @@ class ApprovedChatWrites:
         if operation == 'send_media':
             # Older SDK clients send both unused source selectors as empty strings.
             fields = {k: v for k, v in fields.items() if not (k in ('path', 'source_url') and v == '')}
+            if (fields.get('kind') == 'document' and isinstance(fields.get('data'), str)
+                    and len(fields['data']) > MAX_INLINE_BASE64_LENGTH):
+                import video_document
+                from video_upload import INLINE_UPLOAD_HINT
+                blocked = video_document.unavailable_reason(self, db, jid)
+                return result(dict(error_code='INLINE_UPLOAD_TOO_LARGE', automatic_retry=False,
+                                   reason='Inline document exceeds the request size limit. No write was dispatched.',
+                                   limit_scope='inline_request', limit_bytes=MAX_INLINE_BASE64_LENGTH,
+                                   next_step='Stop. ' + blocked if blocked else INLINE_UPLOAD_HINT), True)
         validate_native_fields(operation, fields)
         try:
             return self._dispatch(db, operation, {**fields, target_field: jid}, native=True, standing=True)

@@ -8,16 +8,51 @@ from chat_alias import ALIAS
 from chat_registration import blocked_read
 from chat_payloads import MAX_MESSAGE_ID_LENGTH, image_result, result, validate_native_fields
 import chat_permissions
+from cloud_catalog import all_chats_binding, cross_account_call, requesting_only
 from codex_sends import WorkerTextClient
 import legacy_permissions
 from audio_transfer import AudioTransfer, PAGE_BYTES
 from responder_context import caller
 import hashlib
 from drive_jobs import MAX_DOCUMENT_BYTES
-from named_chat_catalog import CHAT_MEDIA, REACTIONS
+from named_chat_catalog import CHAT_MEDIA, DOCUMENT_COMPAT, REACTIONS
 from video_preview import VideoJobs
-from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES, ReadInitializationError
+from scoped_client import InlineMediaTooLarge, MAX_INLINE_AUDIO_BYTES, MAX_RESPONSE_BYTES, ReadInitializationError
 from runtime_config import WORKER_POLL_SECONDS
+
+
+def _direct_reader():
+    return (caller.get() in ('dot', 'grok') and not cross_account_call.get()
+            and not requesting_only.get() and all_chats_binding.get() is None)
+
+
+def _media_limit(detail, kind, preview):
+    """Return only scope-appropriate guidance after the final visibility check."""
+    code = detail['error_code']
+    inline = code == 'MEDIA_INLINE_TOO_LARGE'
+    scope = 'inline_worker_response' if inline else 'video_preview' if preview else 'original_file'
+    reason = ('The encoded worker response exceeded the inline attachment limit.' if inline else
+              'This clip exceeds the video preview limit.' if preview else
+              'The original file exceeds the total file limit.')
+    step = 'Stop. Request a smaller file. Paging cannot increase the total file limit.'
+    if inline or preview:
+        step = 'Stop. Check the current reader scope and supported fields. Do not switch routes.'
+        if not inline and detail.get('bytes', 0) > MAX_DOCUMENT_BYTES:
+            step = 'Stop. This clip also exceeds the original file limit. Request a smaller file.'
+        elif _direct_reader() and kind in ('document', 'audio', 'image', 'video'):
+            step = (f'For an authorized original up to {MAX_DOCUMENT_BYTES} bytes, check the live schema of the '
+                    f'same account’s {CHAT_MEDIA}. Keep the same alias and message_id. When supported, use '
+                    'file_output=original alone and a private random 64-lowercase-hex transfer_key from the first '
+                    'page onward. ')
+            if kind == 'document':
+                step += DOCUMENT_COMPAT + ' '
+            elif kind == 'audio':
+                step += 'For an authorized audio read, audio_output=base64 alone with paging also supports audio. '
+            step += (f'Start at byte_offset=0 with byte_limit={PAGE_BYTES} or smaller. Follow next_byte_offset, '
+                     'verify chunk_sha256, bytes and sha256. Stop on unsupported fields, denial, cancellation '
+                     'or uncertainty. Never repeat the failed inline or preview request.')
+    return result(dict(detail, reason=reason, next_step=step, automatic_retry=False,
+                       limit_scope=scope, max_file_bytes=MAX_DOCUMENT_BYTES, max_page_bytes=PAGE_BYTES), True)
 
 
 class ApprovedChatReads:
@@ -124,6 +159,10 @@ class ApprovedChatReads:
                     raise ValueError('Invalid attachment request')
                 owner = (caller.get(), binding, hashlib.sha256(secret.encode()).digest())
             raw_file = 'file_output' in args
+            # Old connectors expose both paging fields but lack file_output.
+            # Never infer a document request from an inline read or an audio mode.
+            document_pages = (set(args) == {'alias', 'message_id', 'byte_offset', 'byte_limit'}
+                              and _direct_reader())
             parallel = args.get('parallel', False)
             window_id = args.get('window_id')
             if ('parallel' in args or 'window_id' in args) and (
@@ -141,7 +180,7 @@ class ApprovedChatReads:
                 raise ValueError('Invalid attachment request')
             if (type(offset) is not int or not 0 <= offset < MAX_DOCUMENT_BYTES
                     or type(limit) is not int or not 1 <= limit <= PAGE_BYTES
-                    or (not legacy and not original and not raw_file and output == 'native')
+                    or (not legacy and not original and not raw_file and not document_pages and output == 'native')
                     or set(args) - {'alias', 'message_id', 'audio_output', 'image_output', 'video_output', 'file_output', 'transfer_key', 'cancel', 'parallel', 'window_id', 'byte_offset', 'byte_limit'} or not isinstance(mid, str)
                     or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64', 'video_audio')):
                 raise ValueError('Invalid attachment request')
@@ -165,6 +204,15 @@ class ApprovedChatReads:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
             if cancel:
                 return self.audio.cancel_requested(worker, jid, mid, owner)
+            if document_pages:
+                if kind != 'document':
+                    return result(dict(error_code='INVALID_ARGUMENT', automatic_retry=False,
+                                       reason='Paging without an output mode is for WhatsApp documents only.',
+                                       next_step='Stop. Check this account’s media schema and the attachment type.'), True)
+                # Keep these pages separate from unkeyed or keyed explicit downloads,
+                # and never let another responder continue the same transfer.
+                owner = (caller.get(), binding, 'document_pages')
+                raw_file = True
             if image_only and kind != 'image':
                 return result(dict(error_code='IMAGE_FORMAT_UNSUPPORTED',
                                    reason='The selected attachment is not an image. Check the quoted message ID.'), True)
@@ -226,6 +274,17 @@ class ApprovedChatReads:
             if not reservation:
                 return result(dict(error_code=code), True)
             return result(dict(error_code=code, reason='File access or visibility changed. Discard partial output.'), True)
+        if attachment and response.get('isError'):
+            detail = response.get('structuredContent', {})
+            if detail.get('error_code') in ('MEDIA_INLINE_TOO_LARGE', 'VIDEO_TOO_LARGE', 'FILE_TOO_LARGE', 'AUDIO_TOO_LARGE'):
+                preview = kind == 'video' and not raw_file and not original and output == 'native'
+                if output != 'video_audio':
+                    return _media_limit(detail, kind, preview)
+        # Some older clients preserve only the text block. Bound duplication to
+        # the existing small inline block size and never echo a modern page.
+        if (attachment and document_pages and limit <= MAX_INLINE_AUDIO_BYTES
+                and 'base64' in response.get('structuredContent', {})):
+            response = result(response['structuredContent'])
         # Only count pages released by the final visibility and access checks.
         for key, end, size in observations:
             self.audio.observe(key, 'reading', end, size)

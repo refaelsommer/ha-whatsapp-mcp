@@ -1,3 +1,7 @@
+## 0.0.303
+
+- Explain inline, page and total limits. Support sequential original document reads on older direct clients. Flag truncated message previews and align record and owner request validation with discovery.
+
 ## 0.0.302
 
 - Restore tool discovery after upgrading the native worker. Verify that the packaged policy targets the embedded worker revision during each image build. The existing group operations and permissions are unchanged.

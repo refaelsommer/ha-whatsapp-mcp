@@ -78,6 +78,21 @@ class GroupCreation(unittest.TestCase):
                 self.assertTrue(data.get(key))
         return data
 
+    def test_discovery_distinguishes_group_title_from_lookup_name(self):
+        self.prepare()
+        field = schema()['inputSchema']['properties']['name']
+        self.assertEqual(field['maxLength'], 160)
+        self.assertIn('100 characters', field['description'])
+        for op in ('resolve_group', 'create_group'):
+            data = self.create(operation=op, contact_names=['דני'], name='א'*101)
+            self.assertEqual(data.get('error_code'), 'INVALID_ARGUMENT')
+            self.assertIn('100', data['reason'])
+        self.send.assert_not_called()
+        title = 'א'*100
+        self.source('רובי תיצור לי קבוצה חדשה בשם: ' + title + '\n' + NUMBERS)
+        self.created(title, MEMBERS)
+        self.assertEqual(self.create(name=title)['state'], 'created')
+
     def test_current_hebrew_contact_disambiguates_without_numbers(self):
         self.prepare(origin=MEMBERS[0])
         self.messages.executemany('INSERT INTO chats VALUES(?,?)', [

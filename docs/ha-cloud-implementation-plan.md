@@ -1,5 +1,7 @@
 # Goal and implementation plan — Person A and Person B
 
+- [x] 2026-12-30 · Verified 0.0.309 running, installed version on both dashboards, recovery removed from admin discovery and both responder backups synchronized. See [deployment evidence](multi-account.md#2026-12-30--group-operations-disabled).
+
 **0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
 
 **0.0.308 · Installed version.** Check the release under the WhatsApp accounts or Settings heading. For tool support, also check the connected client’s current catalog.

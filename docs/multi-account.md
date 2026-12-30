@@ -1,4 +1,16 @@
 # Single-app WhatsApp MCP migration
+
+### 2026-12-30 · Group operations disabled
+
+Home Assistant started 0.0.309 after an idle check. Both dashboard headers showed the installed release. Admin discovery retained owner_chat_request and omitted resume_request. Five CI jobs and 167 local checks passed. No live group operation was used to test enforcement.
+
+Both responders verified their saved stop rules and matching backups. Grok remains active and Dot paused. Instruction and canonical definition sizes in decimal KB (1 KB = 1,000 UTF-8 bytes) changed as follows.
+
+| Responder | Instructions | Definition |
+| --- | --- | --- |
+| Grok r144 → r145 | 66.554 → 61.183 | 262.115 → 251.769 |
+| Dot r125 → r126 | 106.061 → 101.001 | 262.137 → 257.073 |
+
 ### 2026-12-30 · Managed startup and release visibility
 
 0.0.307 restored dashboard and connector access with three healthy phones and one unverified identity isolated. All five CI jobs and 102 local checks passed. [Managed history](context-handoff.md#unavailable-linked-identity) keeps the original bindings. Relink the same phone in the existing account and revalidate on an idle restart. A missing identity previously prevented all accounts from starting. The cause of the initial logout remains unconfirmed.

@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from dashboard import THEME
 import dashboard_layout
+from dashboard_controls import page_heading
 import dashboard_snapshots as ui
 from responder_settings_views import responder_panel
 from sync_views import health_panel
@@ -28,7 +29,7 @@ def fixture(lang):
         current_messages=1248,snapshot_messages=1112,current_chats=24,snapshot_chats=21,
         added=1,removed=137),'test','choice',tr)
     body = responder_panel(status, None, 'test', tr, None, None, True, True, {}, slot, 24, True, snapshots=controls)
-    doc = dashboard_layout.document('Settings', THEME, body, 'chat-permissions')
+    doc = dashboard_layout.document('Settings', THEME, page_heading(tr("dashboard.settings"), show_version=True) + body, 'chat-permissions')
     page = dashboard_layout.render(doc, '/settings', {}, lang, tr, True, 'test')[0]
     report = dict(state='ok', bytes=638976, chats=24, users=658, replies=590, messages=1248,
                   recent=73, latest=1797386723, checked=1797386770, elapsed_ms=3.85, bot='grok')

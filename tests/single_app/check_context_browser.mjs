@@ -23,6 +23,10 @@ try {
       return route.fulfill({status:204});
     });
     await page.goto('https://fixture.invalid/settings');
+    const version = page.locator('header h1 .installed-version');
+    await version.waitFor({state:'visible'});
+    assert.match(await version.innerText(), /^v\d+\.\d+\.\d+$/);
+    assert(await version.evaluate(el => el.scrollWidth <= el.clientWidth));
     const card=page.locator('.db-slot');
     await card.locator('.db-metrics').waitFor({timeout:4000});
     assert.equal(await card.locator('dd').count(),6);

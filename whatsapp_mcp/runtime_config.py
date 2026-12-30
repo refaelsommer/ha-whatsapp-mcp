@@ -1,5 +1,14 @@
 """Process, routing and timing configuration for the single-app runtime."""
 
+from pathlib import Path
+import re
+
+
+def installed_version():
+    manifest = Path(__file__).with_name("config.yaml").read_text(encoding="utf-8")
+    return re.search(r'^version: "(\d+\.\d+\.\d+)"$', manifest, re.MULTILINE).group(1)
+
+
 DASHBOARD_PORT = 8100
 SHARED_MCP_PORT = 18120
 CODEX_MCP_PORT = 18121

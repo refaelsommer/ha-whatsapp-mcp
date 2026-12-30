@@ -59,8 +59,8 @@ class CloudServer(ThreadingHTTPServer):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.extra_principal = None
-        manifest = Path(__file__).with_name("config.yaml").read_text()
-        self.release = re.search(r'^version: "(\d+\.\d+\.\d+)"$', manifest, re.MULTILINE).group(1)
+        from runtime_config import installed_version
+        self.release = installed_version()
         self.catalog = catalog
         from cloud_catalog import RequestingAccountCatalog
         self.principals = {self.authorization:catalog}

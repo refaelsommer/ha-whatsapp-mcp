@@ -217,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
             panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
             title = tr("dashboard.settings")
-            return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
+            return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title, show_version=True) + panels, 'chat-permissions'))
         if path in ('/dot', '/grok'):
             return self.reply(200, dashboard_responder.overview(self.server, path[1:], self.params, tr, THEME))
         if path == '/':

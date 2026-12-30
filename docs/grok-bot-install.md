@@ -1,4 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
+**0.0.308 · Installed version.** Check the release under the WhatsApp accounts or Settings heading. For tool support, also check the connected client’s current catalog.
+
 **0.0.307 · [Unavailable linked identity](context-handoff.md#unavailable-linked-identity).** Managed history stays available for verified accounts. Stop work on an unverified account. Never change accounts or repeat an uncertain action after reconnection.
 
 **0.0.306 · [Document participant lists](owner-phone-pairing.md#group-requests-in-replies).** Omit the linked phone when preparing a new list. MCP also removes it from quoted documents and reports its original position. Verify the receipt. Keep the private owner start ID for [read-only recovery checks](owner-phone-pairing.md#resume-a-group-request) with `resume_request` and `status_only=true`. An ID alone never authorizes a retry. Only on explicit admin approval of a verified legacy failed document addition may the original bot check its event reference as documented.

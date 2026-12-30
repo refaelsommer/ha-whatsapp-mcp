@@ -1,11 +1,15 @@
 """Shared accessible HTML controls for ingress pages."""
 from html import escape
 
+from runtime_config import installed_version
 
-def page_heading(title, *, home=False):
+
+def page_heading(title, *, home=False, show_version=False):
     style = 'accounts-heading' if home else 'page-heading'
     logo = '<img src="icon.png" alt="" width="48" height="48">' if home else ''
-    return (f'<header class="{style}">{logo}<h1>{escape(title)}</h1><!--page-controls--></header>'
+    version = (f'<bdi class="installed-version" dir="ltr">v{installed_version()}</bdi>'
+               if home or show_version else '')
+    return (f'<header class="{style}">{logo}<h1>{escape(title)}{version}</h1><!--page-controls--></header>'
             + ('' if home else '<!--page-toolbar-->'))
 
 

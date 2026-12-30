@@ -1,4 +1,6 @@
 # WhatsApp MCP for Home Assistant OS
+**0.0.307 · [Unavailable linked identity](docs/context-handoff.md#unavailable-linked-identity).** Managed history stays available for verified accounts. Stop work on an unverified account. Never change accounts or repeat an uncertain action after reconnection.
+
 **0.0.306 · [Document participant lists](docs/owner-phone-pairing.md#group-requests-in-replies).** Omit the linked phone when preparing a new list. MCP also removes it from quoted documents and reports its original position. Verify the receipt. Keep the private owner start ID for [read-only recovery checks](docs/owner-phone-pairing.md#resume-a-group-request) with `resume_request` and `status_only=true`. An ID alone never authorizes a retry. Only on explicit admin approval of a verified legacy failed document addition may the original bot check its event reference as documented.
 
 **0.0.305 · [Resume a group request](docs/owner-phone-pairing.md#resume-a-group-request).** If a technical issue blocks group creation or additions before dispatch, the assistant can use an eligible recovery ID. For issues on its side it must request deferral while the original command is active. The same assistant can finish that verified step within 30 minutes of the original WhatsApp message without another post. Older failures and uncertain deliveries remain closed.

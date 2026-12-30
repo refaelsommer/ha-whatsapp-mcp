@@ -450,6 +450,43 @@ class Handoff(unittest.TestCase):
             with self.assertRaises(ValueError):
                 active.call_tool('context_db_search',search|change)
 
+    def test_missing_identity_isolated_on_managed_restart(self):
+        _,paired,owners,create = self._linked_migration()
+        service = create()
+        before = self.db.execute('SELECT * FROM context_account_bindings ORDER BY ref').fetchall()
+        for missing,healthy in ((self.ref,paired),(paired,self.ref)):
+            saved = owners[missing]
+            owners[missing] = None
+            degraded = create()
+            self.assertEqual(degraded.policy, service.policy)
+            self.assertEqual(degraded.scopes.unavailable, {missing})
+            self.assertNotIn(missing, degraded.generations)
+            self.assertNotIn((missing,saved), degraded.scopes)
+            with self.assertRaises(ValueError):
+                degraded.selected(self.db,'grok',missing,saved)
+            self.assertEqual(degraded.selected(self.db,'grok',healthy,owners[healthy]),
+                             service.path(self.db,'grok'))
+            self.assertEqual(self.db.execute('SELECT * FROM context_account_bindings ORDER BY ref').fetchall(),before)
+            owners[missing] = '999@s.whatsapp.net'
+            with self.assertRaises(ValueError):
+                create()
+            owners[missing] = saved
+            self.assertIn((missing,saved),create().scopes)
+        owners.update(dict.fromkeys(owners))
+        self.assertEqual(create().generations, {})
+
+    def test_missing_identity_blocks_migration_and_standalone_backup(self):
+        from context_accounts import LinkedChats
+        from account_inventory import stamp
+        previous,paired,owners,create = self._linked_migration()
+        owners[self.ref] = None
+        with self.assertRaisesRegex(ValueError, 'migration'):
+            create()
+        self.assertEqual(self.db.execute('SELECT DISTINCT policy FROM context_active').fetchall(),[(previous.policy,)])
+        entry = dict(account=self.ref,generation_stamp=stamp(self.ref,'example-generation'),self_only=False)
+        with self.assertRaisesRegex(ValueError, 'Missing linked identity'):
+            LinkedChats.selected([entry],self.accounts,self.dot,owners.get)
+
     def test_auto_linked_migration_waits_for_activation(self):
         from context_repository import awaiting_activation
         service,create = self._managed_stage()

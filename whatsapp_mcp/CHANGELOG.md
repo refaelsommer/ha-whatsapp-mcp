@@ -1,3 +1,7 @@
+## 0.0.307
+
+- Keep verified accounts available when a managed phone has no linked identity at startup. Preserve history and existing identity checks.
+
 ## 0.0.306
 
 - Allow administrator review of a verified legacy failed document addition within the original deadline. No direct dispatch from admin approval.

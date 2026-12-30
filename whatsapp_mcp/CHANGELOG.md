@@ -1,3 +1,7 @@
+## 0.0.304
+
+- Owners can reply to a visible file, message or contact card with a group creation or addition command. The reply supplies the command and target. The quoted source supplies numbers only. Existing permissions, admin and capacity checks still apply.
+
 ## 0.0.303
 
 - Explain inline, page and total limits. Support sequential original document reads on older direct clients. Flag truncated message previews and align record and owner request validation with discovery.

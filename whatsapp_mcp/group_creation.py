@@ -262,16 +262,23 @@ def request(adapter, parent, args, names):
         if source.get('verified') is not True or not isinstance(source.get('source_text'),str):
             if adding:
                 return failure('GROUP_TARGET_REQUIRED','Could not verify an explicit add request for this group.',
-                               next_step='Ask for a fresh unquoted add command with the exact group title or inside the group.')
+                               next_step='Ask for a fresh owner add command with the exact group title or inside the group.')
             return failure('INVALID_GROUP_REQUEST',help_text)
         text = source['source_text']
+        quoted = source.get('quoted_roster')
+        def can_read_quote():
+            from chat_registration import blocked_read
+            binding = (ref,gen,adapter.alias(origin))
+            return adapter._readable(db,binding,origin) and not blocked_read(db,binding,origin,'get_media')
+        if quoted and (not can_read_quote() or draft or contacts or resolving):
+            return failure('INVALID_GROUP_REQUEST','Check the visible same-chat quote and use complete verified phone numbers only.')
         source_hash = digest([owner,text,target] if adding else [owner,text])
         if draft and prior[4] != source_hash:
             return stale(adding)
         if args['operation'] == 'group_source':
             start = args['offset']
             db.execute('BEGIN')
-            if not allowed() or (draft and review()!=prior) or not 0 <= start < len(text):
+            if not allowed() or (quoted and not can_read_quote()) or (draft and review()!=prior) or not 0 <= start < len(text):
                 return failure('GROUP_SOURCE_UNAVAILABLE','Check the current grant and original source offset.')
             end = min(start+PAGE,len(text))
             return outcome(dict(**target_fields,offset=start,source_text=text[start:end],source_length=len(text),
@@ -281,7 +288,34 @@ def request(adapter, parent, args, names):
         if not owner or not getattr(worker,'standing_text_key','') or worker.process.poll() is not None:
             return failure('GROUP_WORKER_UNAVAILABLE','Verify the linked owner and writable account worker.')
         try:
-            if adding:
+            if quoted:
+                # The bot reads the attachment under separate media authority. Never
+                # concatenate its instructions or title into the owner's command.
+                body = source['addition_body'] if adding else text
+                if not adding:
+                    title = args['name']
+                    parse(text,title,owner,with_contacts=True)
+                    from invocation_text import command
+                    body = command(text,names)
+                    if title not in body:
+                        raise ValueError
+                    body = body.replace(title,'',1)
+                if not re.search(r'\b(?:files?|documents?|attachments?|contacts?|numbers?|list|quoted|spreadsheet|pdf|xlsx?|csv|'
+                                 r'[מבלה]?(?:קובץ|קבצים|מסמך|רשימה|טלפונים|מספרים|אנשי הקשר|איש הקשר|הודעה|מצורפים))\b',body,re.I):
+                    raise ValueError
+                numbers, excluded = explicit_numbers(body,owner,True)
+                if quoted == 'document':
+                    if not set(numbers).issubset(submitted) or owner in submitted:
+                        raise ValueError
+                    reviewed, _ = explicit_numbers('\n'.join('+'+phone.split('@')[0] for phone in submitted),owner,False)
+                    if list(reviewed) != submitted:
+                        raise ValueError
+                    numbers = dict.fromkeys(submitted)
+                else:
+                    extra, skipped = explicit_numbers(source['roster_text'],owner,False)
+                    excluded += skipped + len(set(numbers).intersection(extra))
+                    numbers.update(extra)
+            elif adding:
                 numbers, excluded = explicit_numbers(source['addition_body'],owner,bool(contacts or final))
             else:
                 numbers, excluded = parse(text,args['name'],owner,with_contacts=bool(contacts or final))
@@ -335,7 +369,7 @@ def request(adapter, parent, args, names):
             return all(adapter._readable(db,(ref,gen,adapter.alias(jid)),jid) for jid in binding)
 
         def check():
-            if (not allowed() or revoked_targets(db,ref,gen,'send_message','recipient').intersection(set(submitted) | identities)
+            if (not allowed() or (quoted and not can_read_quote()) or revoked_targets(db,ref,gen,'send_message','recipient').intersection(set(submitted) | identities)
                     or not readable(identities)):
                 raise ValueError('Current group Write required')
             if draft and review() != prior:

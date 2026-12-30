@@ -314,3 +314,9 @@ The synthetic `test_managed_dot_external_grok_tls` uses a temporary loopback TLS
 ### 2026-12-13 · Hosted readiness
 
 The 0.0.219 readback verified backup-only mode. Installing 0.0.220 alone leaves that configuration unchanged. A manual snapshot succeeded. The next scheduled run, the new-account route and the two-way managed switch require live evidence. The prior external-reader checks and synthetic transfers do not establish those results. See [dated deployment evidence](multi-account.md) before any cutover.
+
+## Unavailable linked identity
+
+From 0.0.307, managed account selection skips a phone whose linked identity cannot be read at startup. An aggregate warning reports the count. Other verified phones keep their existing scope. The skipped account has no managed history reader or writer, including through automatic enrollment. Existing data and identity bindings stay in place. A different verified identity or generation still fails validation.
+
+Check the phone's Linked Devices screen and the dashboard before relinking. Preserve the existing account and its storage. After the same phone is linked again, restart when idle to revalidate the original binding. Verify history availability before resuming work. Standalone backups and migration to automatic enrollment still require the complete selected scope. Reconcile uncertain group changes against current membership without retrying the operation.

@@ -17,9 +17,10 @@ class LinkedChats:
         self.owners = {}
         self.self_only = set()
         self.automatic = False
+        self.unavailable = set()
 
     @classmethod
-    def selected(cls, entries, accounts, catalog, resolve_self):
+    def selected(cls, entries, accounts, catalog, resolve_self, *, isolate_missing=False):
         """Accept new chats without enrolling future or replacement phones."""
         if not isinstance(entries, list) or not entries:
             raise ValueError('Missing selected accounts')
@@ -38,23 +39,31 @@ class LinkedChats:
             selected[ref] = generation, entry['self_only']
         policy = cls(accounts)
         for ref, (generation, self_only) in selected.items():
-            policy.register(ref, generation, resolve_self(ref), self_only=self_only)
+            owner = resolve_self(ref)
+            if isolate_missing and owner is None:
+                policy.unavailable.add(ref)
+                continue
+            policy.register(ref, generation, owner, self_only=self_only)
         return policy
 
     def include_linked(self, catalog, resolve_self):
         """Only configured local routes qualify. Persist the SELF ceiling across rebuilds."""
         self.automatic = True
         for ref, generation in catalog.local_generations.items():
-            if not generation or ref in self.generations:
+            if not generation or ref in self.generations or ref in self.unavailable:
                 continue
             paired = ref in getattr(catalog, 'paired_phones', {})
             if not paired and ref not in catalog.invocation_providers:
                 continue
             restricted = paired or ref in getattr(catalog, 'self_only_routes', ())
-            self.register(ref, generation, resolve_self(ref), self_only=restricted)
+            owner = resolve_self(ref)
+            if owner is None:
+                self.unavailable.add(ref)
+                continue
+            self.register(ref, generation, owner, self_only=restricted)
 
     def register(self, ref, generation, owner, *, self_only=False):
-        if not owner or not PERSON.fullmatch(owner):
+        if ref in self.unavailable or not owner or not PERSON.fullmatch(owner):
             raise ValueError('Missing linked identity')
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')

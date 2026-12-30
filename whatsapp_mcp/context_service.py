@@ -183,7 +183,7 @@ class ContextService:
             if standalone or self.all_linked or 'scopes' in config or not self.dot_start_context:
                 raise ValueError('Selected managed accounts require managed Dot owner context only')
             entries = config['managed_accounts']
-            self.scopes = LinkedChats.selected(entries,self.accounts,catalog,resolve_self)
+            self.scopes = LinkedChats.selected(entries,self.accounts,catalog,resolve_self, isolate_missing=True)
             self.generations = self.scopes.generations
             bindings = sorted(entries,key=lambda item:item['account'])
             mode = 'managed-both-v1' if self.managed_return else 'managed-accounts-v1'
@@ -218,6 +218,8 @@ class ContextService:
             self.validate = scope_validator(self.scopes.permits)
         else:
             self._fixed_scopes(config,resolve_self)
+        if getattr(self.scopes, 'unavailable', None):
+            print(f'Managed history isolated {len(self.scopes.unavailable)} account(s) without verified linked identity', flush=True)
         with closing(self.accounts.connect()) as db:
             for bot, in db.execute('SELECT bot FROM context_host_selection'):
                 from context_repository import activation_reference
@@ -250,6 +252,8 @@ class ContextService:
             if anchors != {bot:sid for bot,sid,_ in rows}:
                 raise ValueError('Missing managed selection')
             if any(policy != expanded for _,_,policy in rows):
+                if self.scopes.unavailable:
+                    raise ValueError('All linked identities required for history migration')
                 if busy(db) or awaiting_activation(db):
                     raise ValueError('Finish pending handoff before migrating history')
                 for bot,_,_ in rows:

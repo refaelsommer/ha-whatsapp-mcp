@@ -1,4 +1,5 @@
 """One-use recovery of a specific owner group operation, never of a chat session."""
+import runtime_config
 from contextlib import closing
 import json
 import re
@@ -23,6 +24,10 @@ GUIDE = ('Stop using the old invocation. Only with a saved, unexpired recovery r
          'Without a recovery ID, reconcile and require a fresh owner command.')
 STOP = ('Stop. resume_request requires an unused, unexpired recovery ID and unchanged authorized request. '
         'Do not replay. Reconcile any uncertain outcome before asking for fresh owner input.')
+
+
+def guidance():
+    return GUIDE if runtime_config.GROUP_WRITES_ENABLED else runtime_config.GROUP_STOP
 
 
 def schema():
@@ -56,6 +61,8 @@ def install(db):
 
 def intake(db, parent, generation, executor, stamp):
     """Index the durable queue source at owner acceptance, before any tool work."""
+    if not runtime_config.GROUP_WRITES_ENABLED:
+        return {}
     bot = caller.get()
     if bot not in ('grok','dot'):
         return {}
@@ -143,6 +150,8 @@ def legacy_id(event, row):
 
 def approve_document(service, ref, event, title):
     """Admin only. Bind one pre-intake failed document addition, never dispatch."""
+    if not runtime_config.GROUP_WRITES_ENABLED:
+        return False
     import archive_client
     from chat_registration import blocked_read
     from chat_permissions import account_role
@@ -199,6 +208,8 @@ def approve_document(service, ref, event, title):
 
 
 def resume(service, args):
+    if not runtime_config.GROUP_WRITES_ENABLED:
+        return runtime_config.group_writes_disabled()
     from group_creation import request
     from owner_requests import require
     try:

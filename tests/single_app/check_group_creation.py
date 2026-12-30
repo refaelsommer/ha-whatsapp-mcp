@@ -30,6 +30,11 @@ def quote_source(db, command, media_type, text=''):
 
 
 class GroupCreation(unittest.TestCase):
+    def setUp(self):
+        # Retain historical protocol tests with mocked workers only.
+        from unittest.mock import patch
+        self.enterContext(patch('runtime_config.GROUP_WRITES_ENABLED', True))
+
     fixture = owner.Requests.fixture
     setup_account = owner.Requests.setup_account
     receipt = owner.Requests.receipt

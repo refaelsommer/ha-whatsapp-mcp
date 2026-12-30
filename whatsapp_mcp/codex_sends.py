@@ -1,4 +1,5 @@
 """A separate credential exposes only operator-bound plain-text destinations."""
+import runtime_config
 import hashlib
 import hmac
 import re
@@ -17,6 +18,8 @@ class WorkerTextClient(NativeScopedClient):
     def _call_headers(self, params):
         # Private transport only. The caller cannot supply headers via tool arguments.
         operation = params.get('name')
+        if not runtime_config.GROUP_WRITES_ENABLED and operation in runtime_config.GROUP_WRITE_OPS:
+            raise ValueError(runtime_config.GROUP_STOP)
         if not self.standing_text_key or operation not in ('send_message', 'send_media', 'send_poll', 'typing',
                 'edit_message', 'delete_message', 'react', 'get_profile_picture', 'create_group', 'add_group_members'):
             return {}

@@ -48,6 +48,26 @@ def post(server, method, params, token='synthetic'):
 
 
 class ToolErrors(unittest.TestCase):
+    def test_disabled_membership_for_every_account(self):
+        import group_creation
+        import request_resume
+        import runtime_config
+        from owner_requests import OwnerRequests
+        from codex_sends import WorkerTextClient
+        self.assertFalse(runtime_config.GROUP_WRITES_ENABLED)
+        for account in runtime_config.SLOTS:
+            for operation in ('create_group','add_group_members','defer_request','resolve_group','group_source'):
+                args = dict(operation=operation,account_ref=account)
+                for result in (OwnerRequests.call(None,args),group_creation.request(None,None,args,None),
+                               request_resume.resume(None,args)):
+                    self.assertTrue(result['isError'])
+                    self.assertEqual(result['structuredContent']['error_code'],'GROUP_WRITES_DISABLED')
+                    self.assertFalse(result['structuredContent']['automatic_retry'])
+                with self.assertRaises(ValueError):
+                    WorkerTextClient(account,'fixture')._call_headers(dict(name=operation))
+        self.assertFalse(request_resume.approve_document(None,None,None,None))
+        self.assertEqual(request_resume.intake(None,None,None,None,None),{})
+
     def test_finish_stop_reasons(self):
         from tool_failures import classify
         for name in ('person_a__invocation_finish','person_b__invocation_finish'):
@@ -55,7 +75,7 @@ class ToolErrors(unittest.TestCase):
                            'Stale finish reservation or checkpoint', 'Expired or stale executor'):
                 details = classify(name,ValueError(reason))['structuredContent']
                 self.assertEqual(details['reason'],reason)
-                self.assertIn('resume_request',details['next_step'])
+                self.assertNotIn('resume_request',details['next_step'])
                 self.assertFalse(details['automatic_retry'])
             self.assertNotIn('private-message',str(classify(name,ValueError('private-message'))))
 
@@ -265,16 +285,10 @@ class ToolErrors(unittest.TestCase):
         self.assertEqual(audio_transfer.PAGE_BYTES,video_upload.PAGE_BYTES)
         self.assertEqual(video_upload.MAX_REQUEST,4*((video_upload.PAGE_BYTES+2)//3)+video_upload.ENVELOPE_BYTES)
         group = entries['owner_chat_request']['inputSchema']['properties']
-        self.assertIn('resume_request',entries)
-        resume = entries['resume_request']['inputSchema']['properties']
-        self.assertEqual(set(resume),{'participants','request_id','status_only','event_ref'})
-        self.assertEqual(group['participants'],resume['participants'])
-        self.assertTrue({'defer_request','group_source','create_group','resolve_group','add_group_members'} <= set(group['operation']['enum']))
-        self.assertTrue({'alias', 'group_jid', 'group_name'} <= group.keys())
-        self.assertEqual(group['participants']['maxItems'],1023)
-        self.assertTrue(group['participants']['uniqueItems'])
-        self.assertEqual(group['contact_names']['maxItems'],1023)
-        self.assertEqual(group['contact_names']['items']['maxLength'],160)
+        self.assertNotIn('resume_request',entries)
+        self.assertEqual(set(group['operation']['enum']), {'resolve','read','send','schedule','status','cancel'})
+        self.assertFalse({'participants','contact_names','draft_id'} & group.keys())
+        self.assertIn('disabled',entries['owner_chat_request']['description'])
         self.assertFalse(any(n.split('__')[-1] in ('create_group', 'add_group_members', 'update_group_members') for n in names))
         present, missing = entries['automation_revision']['outputSchema']['oneOf']
         self.assertIn('revision', present['required'])

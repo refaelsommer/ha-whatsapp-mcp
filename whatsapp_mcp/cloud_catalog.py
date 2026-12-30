@@ -1,4 +1,5 @@
 """Expose explicitly bound account tools through a single MCP catalog."""
+import runtime_config
 from contextvars import ContextVar
 from contextlib import closing
 from copy import deepcopy
@@ -295,7 +296,9 @@ class CloudCatalog:
         if hasattr(self,'owner_requests'):
             from owner_requests import schema
             import request_resume
-            result.extend((schema(),request_resume.schema()))
+            result.append(schema())
+            if runtime_config.GROUP_WRITES_ENABLED:
+                result.append(request_resume.schema())
         if hasattr(self,'paired_phones'):
             from account_inventory import paired_tools
             result.extend(paired_tools(enrollment=getattr(self,'paired_enrollment',False), triggers=getattr(self,'trigger_edits',False)))

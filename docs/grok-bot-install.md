@@ -1,4 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
+
+**0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
+
 **0.0.308 · Installed version.** Check the release under the WhatsApp accounts or Settings heading. For tool support, also check the connected client’s current catalog.
 
 **0.0.307 · [Unavailable linked identity](context-handoff.md#unavailable-linked-identity).** Managed history stays available for verified accounts. Stop work on an unverified account. Never change accounts or repeat an uncertain action after reconnection.

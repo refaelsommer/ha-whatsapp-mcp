@@ -11,6 +11,11 @@ NUMBERS = ['+' + jid.split('@')[0] for jid in MEMBERS]
 
 
 class GroupResolution(unittest.TestCase):
+    def setUp(self):
+        # Retain historical protocol tests with mocked workers only.
+        from unittest.mock import patch
+        self.enterContext(patch('runtime_config.GROUP_WRITES_ENABLED', True))
+
     fixture = creation.GroupCreation.fixture
     setup_account = creation.GroupCreation.setup_account
     receipt = creation.GroupCreation.receipt

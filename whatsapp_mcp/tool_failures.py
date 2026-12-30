@@ -1,4 +1,5 @@
 """Authenticated tool outcomes. Never echo request values or raw provider errors."""
+import runtime_config
 import json
 import sqlite3
 
@@ -125,16 +126,16 @@ def classify(operation, exc):
                            automatic_retry=False, next_step='Stop. Never retry, finish or send separately. Only process a fresh authenticated wake.')
         if operation.endswith('__invocation_start') and reason == 'Invocation closed. Stop without retry.':
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
-                           next_step='Stop silently. Never restart or send separately, including from a parent agent.'+CLOSED_GUIDE)
+                           next_step='Stop silently. Never restart or send separately, including from a parent agent.'+(CLOSED_GUIDE if runtime_config.GROUP_WRITES_ENABLED else ""))
         if operation.endswith('__invocation_finish') and reason in FINISH_VALIDATION_ERRORS:
             return failure('FINISH_INPUT_INVALID', reason)
         if operation.endswith('__invocation_finish') and reason in FINISH_STOPS:
             return failure('FINISH_RECONCILIATION_REQUIRED', reason, automatic_retry=False,
-                           next_step='Stop. Reconcile the exact action and receipt. Never repeat the reply or claim a new lease.'+CLOSED_GUIDE)
+                           next_step='Stop. Reconcile the exact action and receipt. Never repeat the reply or claim a new lease.'+(CLOSED_GUIDE if runtime_config.GROUP_WRITES_ENABLED else ""))
         if reason == 'Expired or stale executor' and (operation.endswith('__invocation_finish') or operation == 'automation_lease'):
-            from request_resume import GUIDE
+            from request_resume import guidance
             return failure('REQUEST_DENIED', reason, automatic_retry=False,
-                           next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action. '+GUIDE)
+                           next_step='Stop all work on this lease. Do not finish, send separately or restart. Reconcile the original action. '+guidance())
         if operation.endswith('__invocation_steer'):
             return failure('STEER_UNAVAILABLE', 'The original owner lease, queued instruction or acknowledgment could not be verified.',
                            automatic_retry=False, next_step='Stop. Reconcile only the original request. Never repeat a status answer or send separately.')

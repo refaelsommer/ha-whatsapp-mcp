@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -50,11 +52,12 @@ func TestStandingGroupCatalog(t *testing.T) {
 		}
 		var got []string
 		for _, tool := range list.Tools {
-			if slices.Contains(groupAdminTools, tool.Name) {
+			if tool.Name == "add_group_members" || slices.Contains(groupAdminTools, tool.Name) {
 				got = append(got, tool.Name)
 			}
 		}
-		if (mode == "enabled" && !slices.Equal(got, []string{"create_group"})) || (mode != "enabled" && len(got) != 0) {
+		slices.Sort(got)
+		if (mode == "enabled" && !slices.Equal(got, []string{"add_group_members", "create_group"})) || (mode != "enabled" && len(got) != 0) {
 			t.Fatalf("unexpected group tools %s: %v", mode, got)
 		}
 	}
@@ -122,4 +125,109 @@ func TestStandingGroupCreate(t *testing.T) {
 	}
 	big.Participants = append(big.Participants, gaAlice)
 	denied(sign(big), big)
+}
+
+func TestStandingGroupAdd(t *testing.T) {
+	ctx := context.Background()
+	key := make([]byte, 32)
+	key[0] = 3
+	t.Setenv("HA_STANDING_TEXT_KEY", fmt.Sprintf("%x", key))
+	t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-a")
+	const selfLID = "222@lid"
+	const bob = "31600000002@s.whatsapp.net"
+	const dan = "31600000004@s.whatsapp.net"
+	fake := &fakeWA{
+		groups:        map[string]wa.Group{},
+		lids:          map[string]string{selfLID: gaSelf, gaAliceLID: gaAlice},
+		refuseMembers: map[string]string{gaCarol: "privacy", dan: "WhatsApp did not report this member"},
+	}
+	base, err := newPolicy(Options{AllowRecipients: []string{gaListed, gaAlice, bob, gaCarol, dan}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := &tools{wa: fake, store: storetest.New(t), policy: base}
+	count := 0
+	sign := func(in standingAddIn) *mcp.CallToolRequest {
+		count++
+		stamp, nonce := fmt.Sprint(time.Now().Unix()), fmt.Sprintf("cd%030x", count)
+		mac := hmac.New(sha256.New, key)
+		mac.Write([]byte(strings.Join(append([]string{"add_group_members", "person-a", stamp, nonce, in.ChatJID}, in.Participants...), "\x00")))
+		req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{}}}
+		req.Extra.Header.Set("X-HA-Standing-Action", fmt.Sprintf("%s.%s.%x", stamp, nonce, mac.Sum(nil)))
+		return req
+	}
+	denied := func(req *mcp.CallToolRequest, in standingAddIn) {
+		t.Helper()
+		sent, reads := len(fake.sent), len(fake.groupCalls)
+		if _, _, err := worker.standingAddGroupMembers(ctx, req, in); err == nil || len(fake.sent) != sent || len(fake.groupCalls) != reads {
+			t.Fatal("unauthorized request reached provider")
+		}
+	}
+	in := standingAddIn{gaListed, []string{gaAlice, bob, gaCarol, dan}}
+	req := sign(in)
+	denied(nil, in)
+	denied(req, standingAddIn{gaUnlisted, in.Participants})
+	denied(req, standingAddIn{gaListed, []string{bob, gaAlice, gaCarol, dan}})
+	for _, bad := range []standingAddIn{
+		{gaAlice, in.Participants}, {gaListed, nil}, {gaListed, []string{gaSelf}}, {gaListed, []string{gaAliceLID}},
+		{gaListed, []string{bob, bob}}, {gaListed, []string{gaUnlisted}},
+	} {
+		denied(sign(bad), bad)
+	}
+	t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-b")
+	denied(req, in)
+	t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-a")
+	base.readOnly = true
+	denied(req, in)
+	base.readOnly = false
+	roster := []wa.GroupMember{{JID: selfLID, Role: "admin"}, {JID: gaAliceLID, Role: "member"}}
+	for _, test := range []struct {
+		group wa.Group
+		want  string
+	}{
+		{wa.Group{}, "admin_unverified"},
+		{wa.Group{JID: gaUnlisted, Members: roster}, "admin_unverified"},
+		{wa.Group{JID: gaListed, Members: roster[1:]}, "admin_unverified"},
+		{wa.Group{JID: gaListed, Members: append(slices.Clone(roster), wa.GroupMember{JID: gaSelf, Role: "member"})}, "admin_unverified"},
+		{wa.Group{JID: gaListed, Members: []wa.GroupMember{{JID: gaSelf, Role: "member"}}}, "not_admin"},
+	} {
+		fake.groups[gaListed] = test.group
+		_, out, err := worker.standingAddGroupMembers(ctx, sign(in), in)
+		if err != nil || out.State != test.want || len(fake.sent) != 0 || len(out.Members) != 0 {
+			t.Fatalf("bad admin decision %+v %v", out, err)
+		}
+	}
+	fake.groups[gaListed] = wa.Group{JID: gaListed, Members: roster}
+	_, out, err := worker.standingAddGroupMembers(ctx, req, in)
+	want := []standingMember{{gaAlice, "existing"}, {bob, "added"}, {gaCarol, "refused"}, {dan, "unknown"}}
+	if err != nil || out.State != "processed" || out.JID != gaListed || !slices.Equal(out.Members, want) || !slices.Equal(fake.sent, []string{fmt.Sprintf("add %s [%s %s %s]", gaListed, bob, gaCarol, dan)}) || base.standingGroup || base.groupAdmin {
+		t.Fatalf("bad add result %+v %v or wrong provider call %v", out, err, fake.sent)
+	}
+	denied(req, in)
+	onlyExisting := standingAddIn{gaListed, []string{gaAlice}}
+	_, out, err = worker.standingAddGroupMembers(ctx, sign(onlyExisting), onlyExisting)
+	if err != nil || !slices.Equal(out.Members, want[:1]) || len(fake.sent) != 1 {
+		t.Fatal("existing participant was resent")
+	}
+	big := standingAddIn{ChatJID: gaListed}
+	for i := 0; i < 1023; i++ {
+		big.Participants = append(big.Participants, fmt.Sprintf("1555%07d@s.whatsapp.net", i))
+	}
+	_, out, err = worker.standingAddGroupMembers(ctx, sign(big), big)
+	if err != nil || out.State != "capacity_exceeded" || len(fake.sent) != 1 {
+		t.Fatal("overflowing group dispatched")
+	}
+	fake.groups[gaListed] = wa.Group{JID: gaListed, Members: []wa.GroupMember{{JID: gaSelf, Role: "super admin"}}}
+	_, out, err = worker.standingAddGroupMembers(ctx, sign(big), big)
+	if err != nil || out.State != "processed" || len(out.Members) != 1023 || len(fake.sent) != 2 {
+		t.Fatal("full capacity or super admin failed")
+	}
+	big.Participants = append(big.Participants, gaAlice)
+	denied(sign(big), big)
+	fake.writeErr = errors.New("uncertain")
+	req = sign(in)
+	if _, _, err = worker.standingAddGroupMembers(ctx, req, in); err == nil {
+		t.Fatal("ambiguous dispatch returned success")
+	}
+	denied(req, in)
 }

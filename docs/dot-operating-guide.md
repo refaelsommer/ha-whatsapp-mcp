@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.301 · [Add people to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions. Check the current group, explicit title or verified recent creation (`recent_group_jid` for a clear private follow-up). Use trusted hints and saved contacts before asking one question covering only the missing details. Never demand numbers upfront.
+
 **0.0.300 · [Create a group by name or number](owner-phone-pairing.md#create-a-group-from-an-owner-message).** Review the full owner text. Use `owner_chat_request` → `resolve_group` for all names together when advertised. Clarify all ambiguities in one reply. Check the ready roster and pass `draft_id` and `participants` to `create_group` once. Numbers alone need no draft. Report partial results. Never retry an uncertain creation.
 
 **0.0.298 · [One call for a known chat](agent-discovery.md#one-call-for-a-known-chat).** Use the authorized action directly. MCP checks the current grant in that call, including account-wide Write for new chats. Skip routine permission lookups. Verify the returned data or receipt and stop on denial or uncertainty.
@@ -869,7 +871,8 @@ approved action. Discovery of another write tool does not enable group tools.
   `jid` and every member result. Creation may succeed while some participants are
   refused. It does not automatically authorize future reads/writes to the new
   group. Repeating creation can create another group.
-- `update_group_members`: exact `chat_jid`, `action` and `members` (at most 20).
+- For [owner additions to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group) on 0.0.301, require the advertised `owner_chat_request` operation `add_group_members`. Use the exact unique `group_name` directly or a verified `group_jid` or `alias`. Preserve the group identity across review and dispatch. This route only adds people. Stop on an unsupported connector or denied request.
+- The legacy standalone `update_group_members` uses exact `chat_jid`, `action` and `members` (at most 20).
   Actions are add/remove/promote/demote. Upstream additionally checks participant
   allowlists for add/promote; remove/demote act on existing members. Cloud and
   owner approval must still constrain the exact action and members. Inspect each

@@ -219,6 +219,21 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
+                if group_source and verified.get('group_source_length') and profile.get('token'):
+                    from invocation_text import add_request
+                    from group_creation import recent_creation
+                    from chat_registration import blocked_read
+                    from legacy_permissions import blocked
+                    if add_request(verified['source_text'], names):
+                        with closing(approvals.accounts.connect()) as db:
+                            db.execute('BEGIN')
+                            jid = recent_creation(db,generation,chat,event[2])
+                            if (jid and settings(db,ref,generation)['cross_chat']
+                                    and account_role(db,ref,generation)=='write'
+                                    and not blocked_read(db,(ref,generation,alias_for_chat(profile['token'],ref,generation,jid)),
+                                                         jid,'update_group_members')
+                                    and not blocked(db,ref,generation,'send_message','recipient',jid)):
+                                verified['recent_group_jid'] = jid
                 if paired_request:
                     from account_inventory import stamp as generation_stamp
                     verified.update(owner_reply_scope=paired_request, generation_stamp=generation_stamp(ref, generation))
@@ -733,15 +748,26 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat, message_id=mid, generation_stamp=stamp(ref, generation),
                              owner_request_permissions=permissions,
-                             owner_request_guidance='For requests to read or write another chat, create a group (review full source_text against group_source_length then batch resolve_group for names using trusted context and matching private chat. Clarify unresolved entries together. Use create_group with the complete reviewed participants and draft_id when ready, requires cross_chat and account-wide Write), or schedule a message, '
-                             'use only owner_chat_request with this fence and enabled switches. Missing or off means stop. '
-                             'Never substitute another tool, account or scheduler. Use invocation_finish for this reply.')
+                             owner_request_guidance=(
+                                 'Use only owner_chat_request with this fence and enabled switches for other chats, '
+                                 'groups and scheduling. Missing or off means stop. Reply via invocation_finish. '
+                                 'Group writes require cross_chat and account-wide Write. Review the full source '
+                                 'against group_source_length. Resolve what you can before asking. Batch all literal '
+                                 'names in resolve_group with trusted context hints and matching direct chat. '
+                                 'Ask once for unresolved entries only. Never require numbers upfront. '
+                                 'For creation use name then create_group. To add to an existing group as admin '
+                                 'use one target instead of name: full group_name, verified group_jid or alias. '
+                                 'For this group use current group chat_jid. For a clear private follow-up check '
+                                 'recent_group_jid from one confirmed creation here within 24h. '
+                                 'Use add_group_members once with the verified group and full reviewed participants. '
+                                 'For either write include the ready draft_id for names, omit for numbers alone. '
+                                 'Never substitute another operation, tool, account or scheduler.'))
                 if pending_group:
                     value['pending_group_draft_id'] = pending_group
                     value['owner_request_guidance'] += (
                         ' Only for an explicit reply clarifying the pending group, review its original command via '
                         'group_source(offset=0,draft_id=pending_group_draft_id), then resolve_group with the same '
-                        'draft_id and updated hints. Never apply an unrelated request or cancellation.')
+                        'draft_id and updated hints. For additions retain the same group target on both calls. Never apply an unrelated request or cancellation.')
                 if history and event[0] in ('new','edit') and args.get('event_ref'):
                     record(chat,mid,args['event_ref'],value.get('source_text'))
                 elif history and event[0]=='reaction' and args.get('event_ref') and value.get('target_message'):

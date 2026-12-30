@@ -1,4 +1,4 @@
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.67@sha256:3f09b40fc9bfc63d5e9725dde4f2c2ce0da6b0a1f4ff5cf087febf6076c3c741 AS worker
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.68@sha256:a95dd63674dfd98eaca0a6147db50282f1173ef8ad08095403558ea9a5bb9467 AS worker
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.56@sha256:74fb085f76b846a9c7b54d33ffe4ef38e865f786b569a6d0e5bd02baaa3c8484
 # Upgrade only the shared native worker. Keep the existing Python provisioning and runtime.

@@ -18,7 +18,7 @@ class WorkerTextClient(NativeScopedClient):
         # Private transport only. The caller cannot supply headers via tool arguments.
         operation = params.get('name')
         if not self.standing_text_key or operation not in ('send_message', 'send_media', 'send_poll', 'typing',
-                'edit_message', 'delete_message', 'react', 'get_profile_picture', 'create_group'):
+                'edit_message', 'delete_message', 'react', 'get_profile_picture', 'create_group', 'add_group_members'):
             return {}
         fields = params['arguments']
         stamp, nonce = str(int(time.time())), secrets.token_hex(16)
@@ -28,6 +28,8 @@ class WorkerTextClient(NativeScopedClient):
         header = 'X-HA-Standing-Action'
         if operation == 'create_group':
             parts += (fields['name'], *fields['participants'][1:])
+        elif operation == 'add_group_members':
+            parts += tuple(fields['participants'])
         elif operation == 'send_message':
             header = 'X-HA-Standing-Text'
             parts += (fields.get('reply_to', ''), fields['text'])

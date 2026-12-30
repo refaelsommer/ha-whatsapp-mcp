@@ -22,4 +22,11 @@ def parse(text, names):
 def group_request(text, names):
     """Route candidate group texts. The assistant evaluates intent before calling."""
     body = command(text, names)
-    return bool(re.search(r'קבוצ|\bgroups?\b', body, re.I))
+    return bool(re.search(r'קבוצ|\bgroups?\b|\d@g\.us\b', body, re.I))
+
+
+def add_request(text, names):
+    """Distinguish explicit additions from group creation on the same owner tool."""
+    body = command(text, names)
+    return bool(re.match(r'(?:(?:can you|could you|please|בבקשה|נא|תוכל|תוכלי)[, ]+){0,2}(?:add|להוסיף|תוסיף|תוסיפי|הוסף|הוסיפי|לצרף|צרף|צרפי|תצרף|תצרפי)\b',
+                         body, re.I))

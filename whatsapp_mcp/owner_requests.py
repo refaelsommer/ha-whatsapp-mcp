@@ -8,7 +8,7 @@ import time
 
 from accounts import account_is_current
 from account_inventory import stamp
-from automation_schema import tool, validate
+from automation_schema import MAX_STORED_COUNTER, tool, validate
 from chat_alias import ALIAS, CHAT
 from chat_payloads import MAX_TEXT_LENGTH
 from tool_failures import failure, outcome
@@ -19,7 +19,7 @@ POLL_SECONDS = 2
 DELIVERY_GRACE_SECONDS = 120
 HISTORY_SECONDS = 7 * 24 * 3600
 MAX_PER_TICK = 16
-MAX_EPOCH = (1 << 63) - 1
+MAX_EPOCH = MAX_STORED_COUNTER
 
 
 def install(db):
@@ -69,6 +69,7 @@ def set_permission(accounts, ref, generation, key, enabled, *, expected):
 
 
 def schema():
+    from group_creation import MAX_INVITEES, MAX_NAME
     from scoped_invocation import COMMON
     base = dict(**COMMON, account_ref={'type':'string','pattern':'^person-[a-j]$'},
                 generation_stamp={'type':'string','pattern':'^[a-f0-9]{64}$'},
@@ -101,15 +102,17 @@ def schema():
         'Only schedule explicitly requested messages. Finish the parent normally to confirm. '
         'Use status(job_id) or cancel(job_id) from the original chat. Never retry uncertain sends or use another route.',base)
     entry['inputSchema']['properties'] = dict(base,
-        name={'type':'string','minLength':1,'maxLength':160},
+        name={'type':'string','minLength':1,'maxLength':160,
+              'description':f'For resolve use the lookup name (up to 160 characters). For resolve_group and create_group '
+                            f'use the exact new group title (up to {MAX_NAME} characters). For additions use group_name, group_jid or alias.'},
         group_name={'type':'string','minLength':1,'maxLength':160},
         group_jid={'type':'string','pattern':r'^[0-9]+(?:-[0-9]+)?@g\.us$','maxLength':128},
         draft_id={'type':'string','pattern':'^[a-f0-9]{64}$'},
-        contact_hints={'type':'array','minItems':1,'maxItems':1023,
+        contact_hints={'type':'array','minItems':1,'maxItems':MAX_INVITEES,
                        'items':{'type':'string','maxLength':160}},
-        contact_names={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
+        contact_names={'type':'array','minItems':1,'maxItems':MAX_INVITEES,'uniqueItems':True,
                        'items':{'type':'string','minLength':1,'maxLength':160}},
-        participants={'type':'array','minItems':1,'maxItems':1023,'uniqueItems':True,
+        participants={'type':'array','minItems':1,'maxItems':MAX_INVITEES,'uniqueItems':True,
                       'items':{'type':'string','pattern':r'^\+[1-9][0-9]{7,14}$','maxLength':16}},
         offset={'type':'integer','minimum':0,'maximum':65535},
         chat_type={'type':'string','enum':['contact','group']},
@@ -138,6 +141,7 @@ FIELDS = {
 
 
 def valid(args):
+    from group_creation import MAX_NAME
     spec = schema()['inputSchema']
     validate(args, spec, NAME)
     required, optional = FIELDS[args['operation']]
@@ -148,7 +152,7 @@ def valid(args):
     if (targets > 1 or (args['operation']=='add_group_members' and targets != 1)
             or ('group_name' in args and CHAT.fullmatch(args['group_name']))):
         raise ValueError('Use one exact group target')
-    if args['operation']=='resolve_group' and (targets + int('name' in args) != 1 or len(args.get('name','')) > 100
+    if args['operation']=='resolve_group' and (targets + int('name' in args) != 1 or len(args.get('name','')) > MAX_NAME
             or len(args.get('contact_hints',args['contact_names'])) != len(args['contact_names'])):
         raise ValueError('Invalid name batch')
     if args['operation']=='add_group_members' and any(
@@ -157,7 +161,7 @@ def valid(args):
         raise ValueError('Invalid group member')
     if args['operation']=='create_group' and 'draft_id' in args and 'contact_names' in args:
         raise ValueError('Use complete reviewed numbers for a draft')
-    if args['operation']=='create_group' and (len(args['name']) > 100 or not ('participants' in args or 'contact_names' in args) or any(
+    if args['operation']=='create_group' and (len(args['name']) > MAX_NAME or not ('participants' in args or 'contact_names' in args) or any(
             not re.fullmatch(spec['properties']['participants']['items']['pattern'], number)
             for number in args.get('participants',()))):
         raise ValueError('Invalid group request')
@@ -211,7 +215,7 @@ class OwnerRequests:
             valid(args)
         except (TypeError, ValueError, KeyError):
             if isinstance(args,dict) and args.get('operation')=='resolve_group':
-                return failure('INVALID_ARGUMENT','Use the original owner fence, exact title for creation or group_name/group_jid/alias for additions and literal contact_names. '
+                return failure('INVALID_ARGUMENT','Use the original owner fence, exact title (1–100 characters) for creation or group_name/group_jid/alias for additions and literal contact_names. '
                                'Supply one contact_hints entry per name if used, with empty strings for unknowns.',
                                next_step='Review the complete owner request and preserve the original order.')
             if isinstance(args,dict) and args.get('operation')=='add_group_members':

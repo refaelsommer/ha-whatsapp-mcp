@@ -552,10 +552,11 @@ def query(db, args):
     if args.get('cursor'):
         seek = ' AND (m.timestamp,m.seq)<(?,?)'
         params.extend(map(int,args['cursor'].split(':')))
+    from archive_search import MAX_TEXT
     mid_field = 'm.message_id' if 'message_id' in columns else 'NULL'
     kind_field = 'm.media_type' if 'media_type' in columns else 'NULL'
     rows = db.execute(f"""
-        SELECT m.seq,m.timestamp,substr(m.text,1,4096),{direction},c.name,{mid_field},{kind_field}
+        SELECT m.seq,m.timestamp,substr(coalesce(m.text,''),1,{MAX_TEXT+1}),{direction},c.name,{mid_field},{kind_field}
         FROM messages m LEFT JOIN chats c ON c.jid=CASE
             WHEN {direction}=0 AND m.chat_jid LIKE '%@g.us' THEN {participant}
             WHEN {direction}=0 THEN m.chat_jid END
@@ -564,7 +565,9 @@ def query(db, args):
         {seek} ORDER BY m.timestamp DESC,m.seq DESC LIMIT ?""", (*params,args['limit']))
     messages = []
     for seq, ts, text, outgoing, label, mid, media_type in rows:
-        message = dict(timestamp=ts,text=text)
+        message = dict(timestamp=ts,text=text[:MAX_TEXT])
+        if len(text) > MAX_TEXT:
+            message['text_truncated'] = True
         if args.get('paged'):
             message['cursor'] = f'{ts}:{seq}'
             if mid:

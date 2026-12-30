@@ -90,7 +90,11 @@ class ReadInitializationError(RuntimeError):
         self.reason = reason
 
 
-class InlineMediaTooLarge(RuntimeError):
+class WorkerResponseTooLarge(RuntimeError):
+    """The worker envelope exceeded the transport cap. Execution may already have occurred."""
+
+
+class InlineMediaTooLarge(WorkerResponseTooLarge):
     """Attachment bytes cannot be returned through this inline channel."""
 
 
@@ -144,7 +148,7 @@ class ScopedClient:
         except ResponseTooLarge:
             if body and body.get('method') == 'tools/call' and body['params'].get('name') == 'get_media':
                 raise InlineMediaTooLarge('Scoped account response unavailable') from None
-            raise RuntimeError('Scoped account response unavailable') from None
+            raise WorkerResponseTooLarge('Scoped account response unavailable') from None
         except (http.client.HTTPException, ResponseBodyError):
             raise RuntimeError('Scoped account response unavailable') from None
         finally:

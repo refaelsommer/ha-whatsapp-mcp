@@ -116,15 +116,27 @@ class StandingChat(CoordinatorFixture):
                      size=len(data), sha256=digest, request_key='fixture')
         def role(value):
             hosted.chat_permissions.set_account_role(host.accounts, ref, ref, value)
+        oversized = dict(data='A' * (1024**2 + 4), file_name='sample.pdf', mime_type='application/pdf')
         role('read')
         self.assertEqual(call(**begin)['error_code'], 'WRITE_NOT_GRANTED')
+        self.assertEqual(call(**oversized)['error_code'], 'WRITE_NOT_GRANTED')
         role('write')
+        # In-process callers still get the limit and the authorized original-file route.
+        large = call(**oversized)
+        self.assertEqual(large['error_code'], 'INLINE_UPLOAD_TOO_LARGE')
+        self.assertEqual((large['limit_scope'],large['limit_bytes']), ('inline_request', 1024**2))
+        self.assertFalse(large['automatic_retry'])
+        for field in ('write_approved_chat','operation=send_media','stage=begin','2000000000'):
+            self.assertIn(field, large['next_step'])
+        self.assertNotIn(alias, str(large))
+        self.assertNotIn('sample.pdf', str(large))
         self.assertEqual(call(data=base64.b64encode(data).decode(),file_name='sample.pdf',
                               mime_type='application/pdf')['id'], 'receipt')
         self.assertEqual(call(**dict(begin,caption=''))['error_code'], 'INVALID_DOCUMENT_METADATA')
         token = cross_account_call.set(True)
         try:
             self.assertEqual(call(**begin)['error_code'], 'VIDEO_DOCUMENT_UNAVAILABLE')
+            self.assertNotIn('stage=begin',call(**oversized)['next_step'])
         finally:
             cross_account_call.reset(token)
         from contextlib import closing
@@ -133,6 +145,7 @@ class StandingChat(CoordinatorFixture):
                 db.execute('INSERT INTO revoked_legacy_scopes VALUES (?,?,?,?,?)',
                            (ref,host.accounts.generation(ref),op,'recipient',hosted.CHAT[ref]))
             self.assertEqual(call(**begin)['error_code'], 'VIDEO_DOCUMENT_UNAVAILABLE')
+            self.assertNotIn('stage=begin',call(**oversized)['next_step'])
             with closing(host.accounts.connect()) as db, db:
                 db.execute('DELETE FROM revoked_legacy_scopes WHERE account=? AND operation=?',(ref,op))
         self.assertFalse(self.pool.jobs)
@@ -169,6 +182,50 @@ class Test(CoordinatorFixture):
     def setUp(self):
         super().setUp()
         self.revoked = self.enterContext(patch('legacy_permissions.blocked',return_value=False))
+
+    def test_document_page_and_caption_limits_are_separate(self):
+        from cloud_listener import NORMAL_REQUEST_BYTES
+        from chat_payloads import MAX_INLINE_BASE64_LENGTH
+        from media_rpc import MAX_BODY
+        from video_document_client import LIMIT, MAX_PAGE
+        from worker_media import standing_profile
+        self.assertEqual(NORMAL_REQUEST_BYTES, MAX_INLINE_BASE64_LENGTH)
+        self.assertEqual(video.MAX_BYTES, LIMIT)
+        self.assertEqual(video.MAX_BYTES, PayloadPool.MAX_DOCUMENT)
+        self.assertEqual(video_upload.PAGE_BYTES, MAX_PAGE)
+        self.assertEqual(video.CHUNK_BYTES, PayloadPool.MAX_CHUNK)
+        self.assertLess(4*((video.CHUNK_BYTES + 2)//3) + video_upload.ENVELOPE_BYTES, MAX_BODY)
+        args = dict(request_key='test', filename='v.pdf', mime_type='application/pdf',
+                    size=video.MAX_BYTES, sha256='0'*64, caption='🤖'*512)
+        self.service.profile['media'] = standing_profile('person-a')
+        policy = self.service.profile['media']['config']['policy']
+        with patch.object(drive_admin, 'media_call') as coordinator:
+            for change, scope, limit in (({'size':video.MAX_BYTES+1},'document',video.MAX_BYTES),
+                                         ({'caption':args['caption']+'א'},'caption',2048)):
+                detail = self.invoke('begin', **(args|change))
+                self.assertEqual((detail['limit_scope'],detail['limit_bytes']), (scope,limit))
+                self.assertFalse(detail['automatic_retry'])
+                self.assertTrue(detail['reason'] and detail['next_step'])
+            policy['max_file_bytes'] = 1024
+            self.assertEqual(self.invoke('begin',**args)['limit_bytes'],1024)
+            coordinator.assert_not_called()
+        policy['max_file_bytes'] = video.MAX_BYTES
+        begin = self.invoke('begin', **args)
+        self.assertEqual(begin['size'], video.MAX_BYTES)
+        self.assertEqual(begin['chunk_bytes'], video_upload.PAGE_BYTES)
+        handle = dict(job=begin['job'], proof=begin['proof'])
+        # A page one byte too large can share the same encoded length as a valid page.
+        raw = bytes(video_upload.PAGE_BYTES+1)
+        over = self.invoke('chunk',offset=0,data_base64=base64.b64encode(raw).decode(),
+                           sha256=hashlib.sha256(raw).hexdigest(),**handle)
+        self.assertEqual((over['limit_scope'],over['limit_bytes']),('chunk',video_upload.PAGE_BYTES))
+        self.assertIn('stage=status',over['next_step'])
+        self.assertNotIn(handle['proof'],str(over))
+        self.assertFalse(over['automatic_retry'])
+        self.assertEqual(self.manager.payloads.status('person-a',begin['job'])['received'],0)
+        self.assertEqual(self.invoke('cancel',**handle)['state'],'cancelled')
+        self.assertFalse(self.pool.jobs)
+        self.assertEqual(self.count,0)
 
     def test_denials(self):
         self.assertEqual(video.MAX_BYTES, 2_000_000_000)

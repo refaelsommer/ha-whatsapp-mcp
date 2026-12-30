@@ -31,13 +31,15 @@ def read_failure_hint(params, detail=None):
         return ''
     account, _, operation = name.partition('__')
     if name != 'context_db_search' and not (
-            account in ('person_a', 'person_b', 'paired_phone') and (operation in CHAT_READS or operation in ("transcribe_invocation_audio", "get_invocation_audio"))):
+            (account == 'paired_phone' or re.fullmatch(r'person_[a-j]', account)) and (operation in CHAT_READS or operation in ("transcribe_invocation_audio", "get_invocation_audio"))):
         return ''
     args = params.get('arguments')
     locale = 'he' if isinstance(args, dict) and args.get('language') == 'he' else 'en'
     hint = translate('responder.read_failure', locale)
     code = detail.get('error_code') if isinstance(detail, dict) else None
-    if code in ('VIDEO_PREPARING', 'TRANSCRIPTION_PREPARING'):
+    if code in ('VIDEO_PREPARING', 'TRANSCRIPTION_PREPARING', 'AUDIO_PREPARING'):
+        return ''
+    if code in ('VIDEO_TOO_LARGE','MEDIA_INLINE_TOO_LARGE') and detail.get('next_step') and detail.get('limit_scope'):
         return ''
     if code == 'VIDEO_TOO_LARGE':
         return hint + ' ' + translate('responder.video_size', locale)
@@ -80,6 +82,20 @@ class CloudServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def reject_envelope(self, length):
+        # An unrecognized or oversized body has no trustworthy RPC id or tool.
+        # Do not parse unbounded JSON, reflect input or imply a write was attempted.
+        self.close_connection = True
+        return self.respond(413, dict(
+            error_code='REQUEST_SIZE_LIMIT', dispatched=False, automatic_retry=False,
+            limit_scope='json_rpc_request', limit_bytes=NORMAL_REQUEST_BYTES, request_bytes=length,
+            max_chunk_bytes=video_upload.PAGE_BYTES, max_chunk_request_bytes=video_upload.MAX_REQUEST,
+            reason='The request exceeds the normal JSON limit and is not an accepted direct upload page.',
+            next_step=('Reduce the serialized request. For image replies keep the original finish, resize the PNG '
+                       'and preserve the full checkpoint. Never send separately. Only direct document chunk and probe requests '
+                       'may exceed this limit. For a new document only: ' + video_upload.INLINE_UPLOAD_HINT
+                       + ' For an existing upload: ' + video_upload.CHUNK_UPLOAD_HINT)))
+
     def log_message(self, *args):
         pass
 
@@ -185,11 +201,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400)
         if len(self.headers.get_all('Content-Length', [])) != 1 or 'Transfer-Encoding' in self.headers:
             return self.respond(400)
-        if not 0 < length <= video_upload.MAX_REQUEST:
-            return self.respond(413)
+        if length <= 0:
+            return self.respond(400)
+        if length > video_upload.MAX_REQUEST:
+            return self.reject_envelope(length)
         large = length > NORMAL_REQUEST_BYTES
         if large and not video_upload.LARGE_SLOT.acquire(timeout=UPLOAD_SLOT_SECONDS):
-            return self.respond(429)
+            return self.respond(429, dict(error_code='UPLOAD_SLOT_BUSY', dispatched=False,
+                automatic_retry=False, reason='The large request slot is in use.',
+                next_step='Preserve the current job. Check its status and offset. Never replay a send.'))
         try:
             try:
                 self.connection.settimeout(15)
@@ -198,8 +218,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(400)
                 req = video_upload.parse_large(body) if large else json.loads(body)
                 del body
+            except video_upload.InlineEnvelopeTooLarge as exc:
+                result = failure('INLINE_UPLOAD_TOO_LARGE', 'The encoded document exceeds the inline request limit.',
+                    limit_scope='inline_request', limit_bytes=NORMAL_REQUEST_BYTES, request_bytes=length,
+                    max_file_bytes=video_upload.MAX_DOCUMENT_BYTES, max_chunk_bytes=video_upload.PAGE_BYTES,
+                    dispatched=False, automatic_retry=False, next_step=video_upload.INLINE_UPLOAD_HINT)
+                return self.respond(200, dict(jsonrpc='2.0', id=exc.args[0], result=result))
             except (ValueError, OSError, RecursionError):
-                return self.respond(413 if large else 400)
+                return self.reject_envelope(length) if large else self.respond(400)
             return self.dispatch_request(req, catalog, received_ms)
         finally:
             if large:
@@ -319,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             if method != 'tools/call':
                 return error(-32603, 'Service unavailable.')
-            result = classify(self.trace_operation, exc)
+            result = classify(params['name'], exc)
         if method == 'tools/call' and result.get('isError') is True:
             hint = read_failure_hint(params, result.get('structuredContent'))
             if hint:

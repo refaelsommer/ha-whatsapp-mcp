@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+**0.0.303 · [Choosing a transfer mode](message-fidelity.md#choosing-a-transfer-mode).** The 2 MiB inline response limit is separate from the 2 GB original. Prefer advertised original paging. Older direct document readers can use exactly `alias`, `message_id`, `byte_offset` and `byte_limit` within client limits. Follow safe next steps and stop on denial or uncertain delivery.
+
 **0.0.302 · Worker discovery.** Use this patch or later for the [existing group operations](owner-phone-pairing.md#add-people-to-an-existing-group). After each worker upgrade verify admin `GET /cloud-tools` and fresh responder discovery. If authenticated discovery fails, check the packaged worker revision before changing credentials. Keep grants unchanged.
 
 **0.0.301 · [Add people to an existing group](owner-phone-pairing.md#add-people-to-an-existing-group).** For an explicit owner request use `owner_chat_request` with one exact target (`group_name`, `group_jid` or `alias`). For names, batch `resolve_group` then use its ready group ID, draft and numbers. Call `add_group_members` once. The linked phone must be a group admin. Report existing members and partial results. Never retry uncertain additions. Check the current group, explicit title or verified recent creation (`recent_group_jid` for a clear private follow-up). Use trusted hints and saved contacts before asking one question covering only the missing details. Never demand numbers upfront.

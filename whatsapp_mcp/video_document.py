@@ -16,10 +16,26 @@ import legacy_permissions
 from drive_jobs import MAX_UPLOAD_BYTES as MAX_BYTES
 
 CHUNK_BYTES = video_upload.BLOCK_BYTES
+CAPTION_BYTES = 2048
+RECONCILE = ('Stop. Reconcile only the original job with stage=status and the same job and proof when available. '
+             'Never switch routes, resend, repeat a commit or replace the request key.')
 TOOLS = {'begin': 'approved_media_begin', 'chunk': 'media_upload_chunk', 'commit': 'media_commit',
          'status': 'media_status', 'cancel': 'media_cancel'}
 FIELDS = {'begin': {'request_key', 'filename', 'size', 'sha256', 'caption', 'mime_type'},
           'chunk': {'offset', 'data_base64', 'sha256'}}
+
+
+def document_limit(service):
+    """The coordinator also enforces any smaller configured file or total storage ceiling."""
+    config = (service.profile.get('media') or {}).get('config', {})
+    policy = config.get('policy', {})
+    return min(n for n in (MAX_BYTES, config.get('quota'), policy.get('max_file_bytes'))
+               if type(n) is int and n > 0)
+
+
+def invalid_stage(reason, next_step=RECONCILE, **fields):
+    return result(dict(error_code='INVALID_VIDEO_STAGE', reason=reason, next_step=next_step,
+                       automatic_retry=False, **fields), True)
 
 
 def unavailable_reason(service, db, jid):
@@ -48,8 +64,8 @@ def write(service, db, binding, jid, fields):
                            automatic_retry=False, next_step='Stop. Preserve the original job and reconcile any prior commit.'), True)
     args = dict(fields)
     stage = args.pop('stage', None)
-    invalid = result(dict(error_code='INVALID_VIDEO_STAGE',
-                          reason=f'Check document size (1–{MAX_BYTES} bytes), stage, proof, offset, canonical base64, SHA-256 and chunk_bytes (max {video_upload.PAGE_BYTES}).'), True)
+    invalid = invalid_stage('Invalid document stage, fields, job or proof. Use kind=document and one of '
+                            'begin, chunk, status, commit or cancel.')
     if not isinstance(stage, str) or stage not in TOOLS or args.pop('kind', None) != 'document':
         return invalid
 
@@ -59,16 +75,23 @@ def write(service, db, binding, jid, fields):
         return hmac.digest(service.profile['token'].encode(), data, 'sha256').hex()
 
     if stage == 'begin':
-        if (args.keys() != FIELDS[stage] or type(args['size']) is not int or not 1 <= args['size'] <= MAX_BYTES
+        if (args.keys() != FIELDS[stage]
                 or not isinstance(args['request_key'], str) or not re.fullmatch('[a-zA-Z0-9_-]{1,128}', args['request_key'])):
             return invalid
+        limit = document_limit(service)
+        if type(args['size']) is not int or not 1 <= args['size'] <= limit:
+            return invalid_stage(f'Document size must be 1–{limit} bytes under the current account limits.',
+                                 'Stop. Check the original byte length and account quota. Smaller chunks cannot '
+                                 'raise the total file limit. Never split into multiple sends automatically.',
+                                 limit_bytes=limit, limit_scope='document')
         from media_controller import valid_display_filename
         mime = args['mime_type']
         if (not isinstance(mime, str) or len(mime) > 255
                 or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', mime)
                 or not valid_display_filename(args['filename'], mime)):
-            return result(dict(error_code='INVALID_DOCUMENT_METADATA',
-                               reason='Use a simple ASCII filename (1–128 letters, digits, dots, underscores or hyphens, no path or dot entries) and lowercase type/subtype without parameters. For unknown data use application/octet-stream.'), True)
+            return result(dict(error_code='INVALID_DOCUMENT_METADATA', automatic_retry=False,
+                               reason='Invalid document filename or MIME type.',
+                               next_step='Use a simple ASCII filename (1–128 letters, digits, dots, underscores or hyphens, no path or dot entries) and lowercase type/subtype without parameters. For unknown data use application/octet-stream.'), True)
         args.update(recipient=jid, request_key=sign('key', args['request_key']))
     else:
         proof = args.pop('proof', None)
@@ -80,14 +103,18 @@ def write(service, db, binding, jid, fields):
                                 or not isinstance(args['data_base64'], str)
                                 or not 0 < len(args['data_base64']) <= video_upload.MAX_ENCODED
                                 or not args['data_base64'].isascii()):
-            return invalid
+            return invalid_stage('Invalid document chunk offset or encoded length.', video_upload.CHUNK_UPLOAD_HINT,
+                                 limit_bytes=video_upload.PAGE_BYTES, limit_scope='chunk')
     if 'sha256' in args and (not isinstance(args['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', args['sha256'])):
-        return invalid
-    if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > 2048):
-        return invalid
+        return invalid_stage('Use the lowercase 64-hex SHA-256 of the original file for begin or of the decoded page for chunk.')
+    if stage == 'begin' and (not isinstance(args['caption'], str) or len(args['caption'].encode()) > CAPTION_BYTES):
+        return invalid_stage(f'The caption must fit {CAPTION_BYTES} UTF-8 bytes, including the account prefix.',
+                             'Stop. Obtain approval for a shorter caption. Do not truncate it or remove a required prefix.',
+                             limit_bytes=CAPTION_BYTES, limit_scope='caption')
     if stage == 'begin' and not args['caption'].startswith(service.caption_prefix):
         return result(dict(error_code='INVALID_DOCUMENT_METADATA', automatic_retry=False,
-                           reason='The staged caption must start with the account’s required prefix. Check the account tool description before sending.'), True)
+                           reason='The staged caption must start with the account’s required prefix.',
+                           next_step='Check the account tool description before sending.'), True)
     progress = getattr(service.workers, 'transfer_progress', None)
 
     def cancelled(job):
@@ -111,17 +138,19 @@ def write(service, db, binding, jid, fields):
             try:
                 data = video_upload.decode(args)
             except ValueError:
-                return invalid
+                return invalid_stage('Invalid document chunk size, encoding or digest.', video_upload.CHUNK_UPLOAD_HINT,
+                                     limit_bytes=video_upload.PAGE_BYTES, limit_scope='chunk')
             end = args['offset'] + len(data)
             if end > MAX_BYTES:
-                return invalid
+                return invalid_stage('The chunk would exceed the maximum document size.',
+                                     limit_bytes=MAX_BYTES, limit_scope='document')
             if len(data) > CHUNK_BYTES:
                 status = drive_admin.media_call(service.ref, 'media_status', dict(job=args['job']))
                 if stop := cancelled(args['job']):
                     return stop
                 if (status.get('job') != args['job'] or status.get('state') != 'receiving'
                         or type(status.get('size')) is not int or end > status['size']):
-                    return invalid
+                    return invalid_stage('The original receiving job or the document size could not be verified.')
             for pos in range(0, len(data), CHUNK_BYTES):
                 block = data[pos:pos+CHUNK_BYTES]
                 offset = args['offset'] + pos
@@ -157,10 +186,11 @@ def write(service, db, binding, jid, fields):
     except PermissionError:
         if stage != 'begin' and (stop := cancelled(args['job'])):
             return stop
-        return result(dict(error_code='VIDEO_STAGE_DENIED',
-                           reason='Check recipient policy, active jobs, offset, bytes and SHA-256. Preserve the original intent and reconcile status.'), True)
+        return result(dict(error_code='VIDEO_STAGE_DENIED', automatic_retry=False,
+                           reason='The coordinator refused this stage. Check account policy, available storage, '
+                                  'active jobs, offset, bytes and SHA-256.', next_step=RECONCILE), True)
     except (OSError, ValueError, http.client.HTTPException):
         if stage in ('commit', 'cancel'):
             observe(args['job'], 'unconfirmed')
         return result(dict(error_code='COORDINATOR_UNAVAILABLE', automatic_retry=False,
-                           reason='Unconfirmed document stage. Check the same job status. Never repeat a send or replace the request key.'), True)
+                           reason='Unconfirmed document stage.', next_step=RECONCILE), True)

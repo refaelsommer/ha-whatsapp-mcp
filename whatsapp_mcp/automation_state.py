@@ -1,15 +1,11 @@
 """Fenced runtime mutations and record encoding for the private automation registry."""
-from automation_schema import valid_key
+from automation_schema import ACTION_EVIDENCE_BYTES, AUTOMATION_RECORD_BYTES, EXECUTOR, RecordLimitError, valid_key
 from invocation_timing import CHAT_LEASE_SECONDS, INVOCATION_WINDOW_SECONDS
 import hashlib
 import hmac
 import json
 import re
 import time
-
-
-AUTOMATION_RECORD_BYTES = 256 * 1024
-ACTION_EVIDENCE_BYTES = 2048
 
 
 def digest(text):
@@ -22,8 +18,9 @@ def encode(obj, limit):
     text = json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False)
     if re.search(r'https://hooks\.slack\.com/services/|xox[baprs]-[A-Za-z0-9-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----', text):
         raise ValueError('Use a private HA credential binding')
-    if len(text.encode()) > limit:
-        raise ValueError('Record too large')
+    size = len(text.encode())
+    if size > limit:
+        raise RecordLimitError(limit, size)
     return text
 
 
@@ -54,7 +51,7 @@ class StateStore:
                            (key,)).fetchone() or (0,'{}',0,'',0)
         rev, checkpoint, epoch, owner, expires = state
         token = args['executor_token']
-        if not isinstance(token,str) or not re.fullmatch('[A-Za-z0-9_-]{32,128}', token) or type(args['epoch']) is not int:
+        if not isinstance(token,str) or not re.fullmatch(EXECUTOR['pattern'], token) or type(args['epoch']) is not int:
             raise ValueError('Invalid executor')
         fingerprint = digest(token)
         now = int(time.time())

@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from automation_schema import DefinitionError
+from automation_schema import DefinitionError, RecordLimitError
 
 
 # These messages contain no request values and identify pre-dispatch corrections.
@@ -50,7 +50,7 @@ SAFE_REASONS = START_ERRORS | {
     'Use a private HA credential binding', 'Account binding is immutable; use a new key',
     'Revision conflict or library full', 'Invalid revision', 'Conflicting account selector',
     'Invalid compact option', 'Invalid reaction', 'An exact outgoing message ID is required',
-    'Account permission changed', 'Invalid attachment request', 'Invalid profile picture request',
+    'Account permission changed', 'Invalid profile picture request',
 }
 
 
@@ -78,10 +78,40 @@ def failure(code, reason, *, next_step=None, **fields):
 
 
 def classify(operation, exc):
+    if isinstance(exc, RecordLimitError):
+        return failure('RECORD_TOO_LARGE', str(exc), limit_scope='serialized_record',
+                       limit_bytes=exc.limit_bytes, actual_bytes=exc.actual_bytes, automatic_retry=False,
+                       next_step='Preserve state and receipts. Compact redundant metadata without truncating safeguards. '
+                                 'Reconcile any action before a fresh revision-checked save. Never replay a send.')
     if isinstance(exc, DefinitionError):
         return failure('INVALID_ARGUMENT', str(exc))
     if isinstance(exc, ValueError):
         reason = str(exc)
+        if reason == 'Base64 audio exceeds 192 KiB':
+            from scoped_client import MAX_INLINE_AUDIO_BYTES
+            step = 'Stop. This is an inline audio limit only. Do not change scope or use an unapproved chat.'
+            if operation.endswith('__get_media') and '_on_' not in operation:
+                step = ('Only with independent direct standing Read or Write on this same chat, use the account’s '
+                        'advertised get_approved_chat_media with its verified alias, same message_id, audio_output=base64, '
+                        'byte_offset=0 and byte_limit up to 5242880. Verify every page and the complete hash. '
+                        'Stop if unavailable, denied or uncertain.')
+            return failure('AUDIO_INLINE_TOO_LARGE', reason, limit_scope='inline_audio',
+                           limit_bytes=MAX_INLINE_AUDIO_BYTES, automatic_retry=False, next_step=step)
+        if reason == 'Invalid attachment request':
+            from audio_transfer import PAGE_BYTES
+            from drive_jobs import MAX_DOCUMENT_BYTES
+            return failure('INVALID_ARGUMENT', 'Invalid attachment fields or paging limits.',
+                           next_step='Stop and check the original authorized tool schema and media type. '
+                                     'Use the same alias and message_id. Only if supported, select file_output=original '
+                                     'without any other output field. Use one private random 64-character lowercase hex '
+                                     'transfer_key across all pages when advertised. Cancel only with alias, message_id, '
+                                     'transfer_key and cancel=true. Never switch scope or restart an uncertain transfer.',
+                           automatic_retry=False, max_page_bytes=PAGE_BYTES, max_file_bytes=MAX_DOCUMENT_BYTES)
+        if reason == 'Invalid original file batch. Start with parallel=true at offset zero, then supply its window_id.':
+            return failure('INVALID_ARGUMENT', 'Invalid parallel attachment fields.', automatic_retry=False,
+                           next_step='Stop and verify the existing transfer. Only if supported, parallel=true requires '
+                                     'file_output=original, no window_id on page zero and its returned window_id '
+                                     'on later pages. Never start over after a lost page.')
         if operation in LOOKUPS and reason == 'Unavailable automation':
             return outcome(dict(state='not_found', found=False,
                                 reason='No matching automation in the current library view.'), False)
@@ -114,6 +144,19 @@ def classify(operation, exc):
                            'Message read rejected. Check the exact chat, current read scope and list_messages fields.')
         return failure('SCOPE_OR_INPUT_REJECTED',
                        'Check the tool name, arguments and existing account scope. Reconcile any write before retrying.')
+    from scoped_client import WorkerResponseTooLarge, MAX_RESPONSE_BYTES
+    if isinstance(exc, WorkerResponseTooLarge):
+        # Do not infer that a worker-side write failed from a missing response.
+        step = 'Stop. Reconcile the original receipt and any side effects. Never replay a write.'
+        if operation.endswith(('__list_messages','__list_chats','__search_messages','__search_history','__list_active_chats')):
+            step = ('For an authorized read use smaller supported pages or narrow the query in the same scope. '
+                    'Keep the last verified cursor. Do not infer that results are absent.')
+        elif operation.endswith('__get_media') and '_on_' not in operation:
+            step = ('For an independently permitted direct read only, check the same account for '
+                    'get_approved_chat_media with the verified alias, exact message_id and file_output=original. '
+                    'Use its paging contract. Stop if unsupported or access is unclear.')
+        return failure('WORKER_RESPONSE_TOO_LARGE', 'The worker response exceeded its encoded transport limit.',
+                       limit_bytes=MAX_RESPONSE_BYTES, limit_scope='worker_response', automatic_retry=False, next_step=step)
     if isinstance(exc, (OSError, RuntimeError, sqlite3.Error)):
         return failure('ACCOUNT_SERVICE_UNAVAILABLE',
                        'Account service unavailable. Check status before retrying a write.')

@@ -1,4 +1,7 @@
 from contextlib import closing
+import base64
+import hashlib
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -15,6 +18,122 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class SharedPermissions(unittest.TestCase):
+    def test_media_limits_distinguish_preview_inline_and_total(self):
+        from cloud_catalog import cross_account_call
+        from named_chat_reads import ApprovedChatReads, CHAT_MEDIA
+        from scoped_client import InlineMediaTooLarge
+        from worker_download import MAX_BYTES, MAX_DOCUMENT_BYTES
+
+        reader = ApprovedChatReads(None,None,'person-a','gen',None,Mock(return_value='video'),None)
+        reader._authorized_worker = Mock(return_value=Mock(token='fixture'))
+        binding = ('person-a','gen','alias')
+        def read(**extra):
+            reply = reader.read_media(CHAT_MEDIA,dict(alias='alias',message_id='mid',**extra),binding,'1@g.us')
+            self.assertTrue(reply['isError'])
+            self.assertEqual(json.loads(reply['content'][0]['text']),reply['structuredContent'])
+            return reply['structuredContent']
+        reader.videos.read = Mock(return_value=dict(isError=True, structuredContent=dict(
+            error_code='VIDEO_TOO_LARGE', limit_bytes=MAX_BYTES, bytes=MAX_BYTES+1)))
+        preview = read()
+        self.assertEqual(preview['limit_scope'],'video_preview')
+        self.assertIn('file_output=original',preview['next_step'])
+        self.assertNotIn('older direct',preview['next_step'])
+        reader.videos.read.return_value['structuredContent']['bytes'] = MAX_DOCUMENT_BYTES+1
+        self.assertNotIn('file_output',read()['next_step'])
+        reader.audio.read = Mock()
+        for kind,mode in [('video',dict(video_output='original')),('file',dict(file_output='original')),
+                          ('audio',dict(audio_output='base64'))]:
+            reader.archive.return_value = 'document' if kind=='file' else kind
+            reader.audio.read.return_value = dict(isError=True, structuredContent=dict(
+                error_code=kind.upper()+'_TOO_LARGE', limit_bytes=MAX_DOCUMENT_BYTES, bytes=MAX_DOCUMENT_BYTES+1))
+            total = read(**mode)
+            self.assertEqual(total['limit_scope'],'original_file')
+            self.assertNotIn('file_output',total['next_step'])
+        with patch('codex_sends.WorkerTextClient.request',side_effect=InlineMediaTooLarge):
+            self.assertIn('audio_output=base64',read()['next_step'])
+            reader.archive.return_value='document'
+            token = cross_account_call.set(True)
+            try:
+                scoped = read()
+                self.assertNotIn('file_output',scoped['next_step'])
+                self.assertNotIn('byte_offset',scoped['next_step'])
+            finally:
+                cross_account_call.reset(token)
+            reader.archive.side_effect = ['document',None]
+            self.assertEqual(read(),dict(error_code='ATTACHMENT_UNAVAILABLE'))
+
+    def test_legacy_document_pages_share_authorization_and_original_limits(self):
+        from cloud_catalog import cross_account_call, requesting_only, all_chats_binding
+        from named_chat_catalog import CHAT_MEDIA
+        from responder_context import grok_request
+        from scoped_client import MAX_RESPONSE_BYTES
+        from tool_failures import classify
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        accounts = Accounts(root)
+        ref = accounts.add('Example','generation')
+        grants.initialize(accounts)
+        worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
+        workers = SimpleNamespace(account_locks={ref:RLock()},running={ref:worker})
+        native = AccountEndpoint(ref,{RESOLVE,STATUS,'list_messages'},lambda:[],Mock())
+        endpoint = bind(native,{'token':'fixture'},SimpleNamespace(root=root,accounts=accounts),workers)
+        with patch('named_chats.archive_client.query', return_value=['1@g.us']):
+            alias = endpoint.call_tool(RESOLVE,dict(name='Fixture'))['structuredContent']['alias']
+        archive = self.enterContext(patch('named_chats.archive_client.query', return_value='document'))
+        data = b'a' * MAX_RESPONSE_BYTES + b'b'
+        def download(client, jid, mid, file, kind, mimes, *, metadata, original):
+            self.assertTrue(original)
+            self.assertEqual((jid, mid, kind, mimes), ('1@g.us','fixture','FILE',None))
+            metadata['mime'] = 'application/zip'
+            file.write(data)
+            return len(data), hashlib.sha256(data).hexdigest()
+        stream = self.enterContext(patch('audio_transfer.download',side_effect=download))
+        inline = self.enterContext(patch('codex_sends.WorkerTextClient.request'))
+        fields = dict(alias=alias,message_id='fixture',byte_offset=0,byte_limit=MAX_RESPONSE_BYTES)
+        def read(**changes):
+            return endpoint.call_tool(CHAT_MEDIA,dict(fields,**changes))['structuredContent']
+        self.assertEqual(read()['error_code'],'READ_NOT_GRANTED')
+        grants.set_account_role(accounts,ref,'generation','read')
+        for context, value in ((cross_account_call,True),(requesting_only,True),(all_chats_binding,('source','target'))):
+            token = context.set(value)
+            try:
+                with self.assertRaises(ValueError):
+                    read()
+            finally:
+                context.reset(token)
+        for kind in ('audio','image','video'):
+            archive.return_value = kind
+            self.assertEqual(read()['error_code'],'INVALID_ARGUMENT')
+        archive.return_value = 'document'
+        for extra in (dict(audio_output='native'),dict(byte_limit=5242881),dict(byte_offset=2_000_000_000),
+                      dict(byte_limit=False),dict(transfer_key='a'*64),dict(parallel=True)):
+            with self.assertRaises(ValueError) as rejected:
+                read(**extra)
+            detail = classify('tools/call',rejected.exception)['structuredContent']
+            self.assertEqual(detail['error_code'],'INVALID_ARGUMENT')
+            self.assertFalse(detail['automatic_retry'])
+            self.assertIn('file_output=original',detail['next_step'])
+            self.assertNotIn('a'*64,str(detail))
+        stream.assert_not_called()
+        first = read()
+        self.assertEqual(first['source_kind'],'file')
+        self.assertFalse(first['complete'])
+        self.assertEqual(first['next_byte_offset'],MAX_RESPONSE_BYTES)
+        with grok_request():
+            self.assertEqual(read(byte_offset=first['next_byte_offset'])['error_code'],'AUDIO_BUSY')
+        self.assertEqual(read(file_output='original',byte_offset=first['next_byte_offset'])['error_code'],'AUDIO_BUSY')
+        second = read(byte_offset=first['next_byte_offset'])
+        self.assertTrue(second['complete'])
+        for page in (first,second):
+            raw = base64.b64decode(page['base64'],validate=True)
+            self.assertEqual(raw,data[page['byte_offset']:page['byte_offset']+page['byte_count']])
+            self.assertEqual(page['chunk_sha256'],hashlib.sha256(raw).hexdigest())
+            self.assertEqual(page['sha256'],hashlib.sha256(data).hexdigest())
+        stream.assert_called_once()
+        grants.set_account_role(accounts,ref,'generation','individual')
+        self.assertEqual(read()['error_code'],'READ_NOT_GRANTED')
+        inline.assert_not_called()
+
     def test_late_invocation_remembers_the_original_approval_request(self):
         import invocation_queue
         from invocation_timing import INVOCATION_WINDOW_SECONDS
@@ -432,7 +551,17 @@ class SharedPermissions(unittest.TestCase):
                 from scoped_client import InlineMediaTooLarge, MAX_RESPONSE_BYTES
                 with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='"document"')), patch('codex_sends.WorkerTextClient.request',side_effect=InlineMediaTooLarge):
                     large = call(attachment,alias=alias,message_id='fixture')
-                    self.assertEqual(large['structuredContent'],dict(error_code='MEDIA_INLINE_TOO_LARGE',limit_bytes=MAX_RESPONSE_BYTES))
+                    detail = large['structuredContent']
+                    self.assertEqual(json.loads(large['content'][0]['text']),detail)
+                    self.assertEqual(detail['error_code'],'MEDIA_INLINE_TOO_LARGE')
+                    self.assertEqual(detail['limit_bytes'],MAX_RESPONSE_BYTES)
+                    self.assertEqual(detail['limit_scope'],'inline_worker_response')
+                    self.assertEqual(detail['max_file_bytes'],2_000_000_000)
+                    self.assertEqual(detail['max_page_bytes'],5*1024*1024)
+                    self.assertFalse(detail['automatic_retry'])
+                    for text in ('file_output=original', 'transfer_key','byte_offset=0','byte_limit=5242880',
+                                 'next_byte_offset','exactly alias, message_id, byte_offset and byte_limit'):
+                        self.assertIn(text,detail['next_step'])
                 image = dict(kind='image',data='/9j/',mime_type='image/jpeg')
                 call('write_approved_chat',alias=alias,operation='send_media',arguments=image)
                 self.assertEqual(send.call_args.args[1]['arguments'],dict(image,recipient='1@g.us'))

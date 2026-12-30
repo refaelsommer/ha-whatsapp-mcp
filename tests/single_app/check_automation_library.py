@@ -11,7 +11,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from accounts import Accounts
 from automation_library import AutomationLibrary
+from automation_schema import (ACTION_EVIDENCE_BYTES, AUTOMATION_RECORD_BYTES, INPUT_SCHEMAS,
+                               MAX_STORED_COUNTER, DefinitionError, RecordLimitError)
 from cloud_catalog import CloudCatalog
+from tool_failures import classify
 
 
 class Handoff(unittest.TestCase):
@@ -238,13 +241,30 @@ class Handoff(unittest.TestCase):
     def test_multilingual_definition_size_boundary(self):
         call = self.client(self.ref)
         key = 'example.invocation'
+        for operation, field, expected in [('automation_save', 'definition', 262144),
+                                            ('checkpoint_save', 'checkpoint', 262144),
+                                            ('automation_action', 'evidence', 2048)]:
+            prop = INPUT_SCHEMAS[operation]['properties'][field]
+            self.assertIn(f'{expected} UTF-8 bytes', prop['description'])
         doc = dict(self.document, instructions='שלום 🤖')
         size = len(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode())
         doc['instructions'] += 'x' * (256 * 1024 - size)
         call('automation_save', key=key, revision=0, definition=doc)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(RecordLimitError) as error:
             call('automation_save', key=key, revision=1,
                  definition=dict(doc, instructions=doc['instructions'] + 'x'))
+        self.assertEqual(error.exception.limit_bytes, AUTOMATION_RECORD_BYTES)
+        self.assertEqual(error.exception.actual_bytes, AUTOMATION_RECORD_BYTES + 1)
+        self.assertNotIn('שלום', str(error.exception))
+        rejected = classify('automation_save', error.exception)
+        detail = rejected['structuredContent']
+        self.assertEqual(json.loads(rejected['content'][0]['text']), detail)
+        self.assertTrue(rejected['isError'])
+        self.assertEqual(detail['error_code'], 'RECORD_TOO_LARGE')
+        self.assertEqual((detail['limit_bytes'], detail['actual_bytes']), (262144, 262145))
+        self.assertFalse(detail['automatic_retry'])
+        self.assertIn('revision', detail['next_step'])
+        self.assertNotIn('שלום', str(rejected))
         saved = call('automation_get', key=key)
         self.assertEqual((saved['revision'], saved['definition']), (1, doc))
 
@@ -257,6 +277,42 @@ class Handoff(unittest.TestCase):
             call('checkpoint_save', **fence, revision=1, checkpoint={'text': checkpoint['text'] + 'x'})
         backup = call('automation_backup', key=key)
         self.assertEqual((backup['definition'], backup['checkpoint']), (doc, checkpoint))
+
+    def test_evidence_limit_preserves_reserved_action(self):
+        call = self.client(self.ref)
+        key = 'evidence-limit'
+        call('automation_save', key=key, revision=0, definition=self.document)
+        fence = dict(key=key, executor_token='_' * 32)
+        fence['epoch'] = call('automation_lease', **fence, epoch=0, operation='claim')['epoch']
+        data = {'proof':'פרטי'}
+        data['proof'] += 'x' * (ACTION_EVIDENCE_BYTES - len(json.dumps(data, ensure_ascii=False).encode()))
+        action = dict(fence, action_key='receipt')
+        self.assertTrue(call('automation_action', **action, operation='reserve', evidence=data)['may_execute'])
+        before = call('checkpoint_get', key=key)
+        with self.assertRaises(RecordLimitError) as error:
+            call('automation_action', **action, operation='complete', evidence={'proof':data['proof'] + 'x'})
+        self.assertEqual((error.exception.limit_bytes, error.exception.actual_bytes), (2048, 2049))
+        self.assertNotIn('פרטי', str(error.exception))
+        self.assertEqual(call('checkpoint_get', key=key), before)
+        self.assertFalse(call('automation_action', **action, operation='reserve', evidence=data)['may_execute'])
+
+    def test_lease_and_revision_schema_match_runtime(self):
+        call = self.client(self.ref)
+        key = 'boundary'
+        call('automation_save', key=key, revision=0, definition=self.document)
+        props = INPUT_SCHEMAS['automation_lease']['properties']
+        token = props['executor_token']
+        self.assertEqual((token['minLength'], token['maxLength']), (32, 128))
+        self.assertEqual(props['epoch']['maximum'], MAX_STORED_COUNTER)
+        self.assertEqual(INPUT_SCHEMAS['automation_get']['properties']['if_revision_matches']['maximum'],
+                         MAX_STORED_COUNTER)
+        for text in ['a'*31, 'b'*129, '?'*32]:
+            with self.assertRaises(DefinitionError):
+                call('automation_lease', key=key, executor_token=text, epoch=0, operation='claim')
+        for size in (32,128):
+            token = 'A-'*(size//2)
+            lease = call('automation_lease', key=key, executor_token=token, epoch=0, operation='claim')
+            call('automation_lease', key=key, executor_token=token, epoch=lease['epoch'], operation='release')
 
     def test_concurrent_definitions(self):
         self.client(self.ref)('automation_save', key='reminder', revision=0, definition=self.document)

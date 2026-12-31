@@ -1,3 +1,7 @@
+## 0.0.310
+
+- Correlate redacted listener, scoped worker, outgoing receipt and response-write timing for timeout investigations. No change to delivery or retry behavior.
+
 ## 0.0.309
 
 - Disable group creation, participant additions, related roster workflows and recovery across all accounts. Preserve regular group reads and chat permissions.

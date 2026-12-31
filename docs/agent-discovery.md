@@ -244,6 +244,16 @@ Check the tool-specific result even when `isError` is false. A [missing checkpoi
 
 On POST to `/mcp`, the listener rejects a supplied Origin header with HTTP 403 before checking credentials. Missing or invalid credentials return HTTP 401.
 
+### Trace a timeout
+
+From 0.0.310, search the HA app journal by UTC and server-generated `request_id` (returned as `X-MCP-Request-ID`). Use the same ID for synchronous `scoped_call_timing` records. Each listener stage has cumulative monotonic milliseconds. Where available, compare the first 24 hex digits of SHA-256 of the exact X-Request-ID or CF-Ray header with `edge_id_hash` or `ray_hash`. These optional client-supplied hints cannot prove identity. Never include credentials, message text, media, recipient IDs or raw receipts in a diagnostic report.
+
+1. `awaiting_headers` starts when the handler begins reading. `headers_received` follows authenticated MCP headers. `body_parsed` precedes RPC validation. A connection can close without a valid request. `ended_without_response` means the normal response path was never reached.
+2. `dispatch` enters tool handling before authorization checks in the catalog. `worker_dispatch`, `worker_returned` and `worker_failed` identify the scoped transport phase. `worker_request_written` means the operation left the local HTTP writer. For direct text/media, `worker_receipt` with `matched=true` means a structured outgoing result matched the requested chat and valid message ID. It cannot prove delivery to the recipient. Missing or unmatched evidence never permits replay.
+3. `catalog_returned` precedes result wrapping. `response` is before writing. `response_written` records local write completion only. `response_write_failed` means some bytes may already have left. Use the original operation's authoritative receipt to reconcile writes.
+
+Pre-handler delays (client, DNS, TLS, tunnel, proxy and accept queue), downstream receipt and detached work require separate evidence. Compare connector and proxy timings if available. Never infer non-dispatch from missing logs or use a fresh send as a diagnostic.
+
 Correlate connector errors using the UTC time, operation and X-MCP-Request-ID. The listener distinguishes HTTP 401 from authenticated HTTP 200 carrying a tool or RPC error. A hosted authentication warning alone cannot identify the cause. Respect explicit no-retry responses and reconcile uncertain writes.
 
 ### Safe error contract for new APIs

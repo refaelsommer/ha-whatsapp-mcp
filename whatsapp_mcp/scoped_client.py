@@ -17,6 +17,7 @@ from chat_payloads import NATIVE_READS
 from config_json import unique_fields
 from http_response import ResponseBodyError, ResponseTooLarge, read_bounded_body
 from worker_http import WorkerConnection
+from responder_context import request_trace, trace_stage
 
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -129,6 +130,8 @@ class ScopedClient:
         conn = self.connection()
         try:
             conn.request(method, self.path, json.dumps(body).encode() if body else None, headers)
+            if body and body.get('method') == 'tools/call':
+                trace_stage('worker_request_written')
             handoff = _worker_handoff.get()
             if (handoff and isinstance(self, NativeScopedClient) and self.ref == handoff[0]
                     and method == 'POST' and body.get('method') == 'tools/call' and body['params'] == handoff[1]):
@@ -162,11 +165,15 @@ class ScopedClient:
         def exchange(stage, *args):
             before = time.monotonic_ns()
             try:
-                return self._exchange(*args)
+                trace_stage('worker_dispatch', phase=stage)
+                reply = self._exchange(*args)
+                trace_stage('worker_returned', phase=stage)
+                return reply
             except (OSError, RuntimeError) as exc:
                 reason = ('refused' if isinstance(exc, ConnectionRefusedError) else
                           'timeout' if isinstance(exc, TimeoutError) else
                           'connection' if isinstance(exc, OSError) else 'protocol')
+                trace_stage('worker_failed', phase=stage, failure_category=reason)
                 if stage != 'close':
                     failure.update(failed_stage=stage, failure_category=reason)
                 if (stage == 'initialize' and isinstance(self, NativeScopedClient)
@@ -184,6 +191,20 @@ class ScopedClient:
             if (method == 'tools/call' and params.get('name') == 'drive_begin'
                     and (result.get('structuredContent') or {}).get('error_code') == 'DRIVE_REAUTH_REQUIRED'):
                 result['isError'] = True
+            if (request_trace.get() and method == 'tools/call'
+                    and params.get('name') in ('send_message', 'send_media')):
+                detail = result.get('structuredContent') if isinstance(result, dict) else None
+                args = params.get('arguments')
+                matched = False
+                if (isinstance(detail, dict) and not result.get('isError')
+                        and isinstance(args, dict) and args.get('recipient')):
+                    from invocation_provider import InvocationProvider
+                    try:
+                        InvocationProvider._receipt(args['recipient'], detail)
+                        matched = True
+                    except RuntimeError:
+                        pass
+                trace_stage('worker_receipt', matched=matched)
             return result
         finally:
             if session:
@@ -192,7 +213,8 @@ class ScopedClient:
                 except (OSError, RuntimeError, http.client.HTTPException):
                     pass
             if method == 'tools/call':
-                print(json.dumps({'event': 'scoped_call_timing', 'unix_ms': time.time_ns() // 1_000_000,
+                active = request_trace.get()
+                print(json.dumps({'event': 'scoped_call_timing', **({'request_id': active[0]} if active else {}), 'unix_ms': time.time_ns() // 1_000_000,
                                   'tool': params['name'], 'stages_ms': dict(timings), **failure,
                                   'elapsed_ms': (time.monotonic_ns() - started) // 1_000_000}), flush=True)
 

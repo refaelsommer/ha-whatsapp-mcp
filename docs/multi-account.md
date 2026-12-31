@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+### 2026-12-31 · Request timing
+
+0.0.310 adds [redacted timeout diagnostics](agent-discovery.md#trace-a-timeout). The 19:35 UTC timeout on .309 has no confirmed worker receipt. Preserve uncertainty and do not replay.
+
 ### 2026-12-30 · Group operations disabled
 
 Home Assistant started 0.0.309 after an idle check. Both dashboard headers showed the installed release. Admin discovery retained owner_chat_request and omitted resume_request. Five CI jobs and 167 local checks passed. No live group operation was used to test enforcement.

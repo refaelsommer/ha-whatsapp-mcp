@@ -19,6 +19,7 @@ import voice_outcome
 import voice_audio
 import audio_transfer
 import video_upload
+from responder_context import request_trace
 
 NORMAL_REQUEST_BYTES = 1024 * 1024
 UPLOAD_SLOT_SECONDS = 5
@@ -99,13 +100,30 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def handle_one_request(self):
+        self.begin_trace()
+        self.trace('awaiting_headers')
+        try:
+            super().handle_one_request()
+        finally:
+            if not self.response_attempted and not getattr(self, 'stream_started', False):
+                self.trace('ended_without_response')
+
     def begin_trace(self):
+        self.response_attempted = False
         self.trace_id = uuid4().hex
         self.trace_started = time.monotonic_ns()
         self.trace_auth = 'unchecked'
         self.trace_operation = 'unknown'
 
     def trace(self, stage, **fields):
+        try:
+            self._emit_trace(stage, **fields)
+        except OSError:
+            # A failed diagnostic sink must not change a send outcome.
+            pass
+
+    def _emit_trace(self, stage, **fields):
         print(json.dumps(dict(event='mcp_request', utc=datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
                               request_id=self.trace_id, port=self.server.server_port, stage=stage,
                               authentication=self.trace_auth, operation=self.trace_operation,
@@ -144,7 +162,16 @@ class Handler(BaseHTTPRequestHandler):
             result = body.get('result') or {}
             if (result.get('structuredContent') or {}).get('found') is False:
                 details['category'] = 'NOT_FOUND'
+        self.response_attempted = True
         self.trace('response',http_status=status,**details)
+        try:
+            self._write_response(status, data)
+        except OSError:
+            self.trace('response_write_failed', http_status=status)
+            raise
+        self.trace('response_written', http_status=status)
+
+    def _write_response(self, status, data):
         self.send_response(status)
         self.send_header('X-MCP-Request-ID',self.trace_id)
         self.send_header('Content-Type', 'application/json')
@@ -154,7 +181,6 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def transfer(self):
-        self.begin_trace()
         self.close_connection = True
         sync = getattr(self.server.catalog,'context_sync',None)
         if not sync and self.server.extra_principal:
@@ -173,11 +199,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=='/context-db':
             return self.transfer()
-        self.begin_trace()
         self.respond(405)
 
     def do_POST(self):
-        self.begin_trace()
         received_ms = time.time_ns() // 1_000_000
         if self.path != '/mcp':
             return self.respond(404)
@@ -193,6 +217,12 @@ class Handler(BaseHTTPRequestHandler):
             self.trace_auth = 'invalid' if auth else 'missing'
             return self.respond(401)
         self.trace_auth = 'accepted'
+        correlation = {}
+        for header, key in (('X-Request-ID', 'edge_id_hash'), ('CF-Ray', 'ray_hash')):
+            value = self.headers.get(header)
+            if value and re.fullmatch(r'[A-Za-z0-9._:-]{8,128}', value):
+                correlation[key] = hashlib.sha256(value.encode('ascii')).hexdigest()[:24]
+        self.trace('headers_received', **correlation)
         if self.headers.get_content_type() != 'application/json':
             return self.respond(415)
         try:
@@ -226,7 +256,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, dict(jsonrpc='2.0', id=exc.args[0], result=result))
             except (ValueError, OSError, RecursionError):
                 return self.reject_envelope(length) if large else self.respond(400)
-            return self.dispatch_request(req, catalog, received_ms)
+            self.trace('body_parsed')
+            token = request_trace.set((self.trace_id, self.trace))
+            try:
+                return self.dispatch_request(req, catalog, received_ms)
+            finally:
+                request_trace.reset(token)
         finally:
             if large:
                 video_upload.LARGE_SLOT.release()
@@ -256,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         elif method == 'tools/call':
             self.trace_operation = 'tools/call'
             for prefix in ('person_a__','person_b__','paired_phone__'):
-                for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status',
+                for name in ('invocation_start','invocation_finish','account_permissions','send_approved_chat_text','send_message','send_media','write_approved_chat','invocation_finish_status',
                              'list_active_chats','search_history','group_info','list_messages','get_approved_chat_media'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
@@ -265,8 +300,7 @@ class Handler(BaseHTTPRequestHandler):
             if params.get('name') in ('automation_action','automation_lease','context_db_search',
                                       'automation_get','automation_save','automation_revision','automation_list','checkpoint_get'):
                 self.trace_operation = params['name']
-            if self.trace_operation.endswith('__invocation_finish'):
-                self.trace('dispatch')
+            self.trace('dispatch')
         try:
             if method == 'initialize':
                 versions = ('2025-03-26', '2025-06-18', '2025-11-25')
@@ -297,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                 identity = caller.set('dot') if self.server.dot and catalog is self.server.catalog else None
                 try:
                     result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                    self.trace('catalog_returned', tool_error=isinstance(result, dict) and bool(result.get('isError')))
                 finally:
                     if identity is not None:
                         caller.reset(identity)

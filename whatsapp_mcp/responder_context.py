@@ -15,3 +15,13 @@ def grok_request(*, source=False):
     finally:
         include_verified_source.reset(context)
         caller.reset(identity)
+
+
+# Only a server-generated ID and a trace callback cross synchronous tool boundaries.
+request_trace = ContextVar('whatsapp_request_trace', default=None)
+
+
+def trace_stage(stage, **fields):
+    active = request_trace.get()
+    if active:
+        active[1](stage, **fields)

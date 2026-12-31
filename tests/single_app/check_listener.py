@@ -26,6 +26,56 @@ class CloudListener(unittest.TestCase):
         self.assertNotIn('private-fixture', str(reply))
         return details['reason']
 
+    def test_request_boundaries(self):
+        from unittest.mock import Mock, patch
+        from scoped_client import ScopedClient
+        from responder_context import request_trace
+        from cloud_listener import Handler
+        from hashlib import sha256
+        worker = object.__new__(ScopedClient)
+        catalog = Mock()
+        catalog.call_tool.side_effect = lambda *_: worker.request('tools/call', dict(
+            name='send_message', arguments=dict(recipient='private-fixture', text='private-fixture')))
+        secret = secrets.token_hex(24)
+        with CloudServer(0, secret, catalog) as server:
+            def execute(delivery):
+                worker._exchange = Mock(side_effect=[(None, 'session'), (None, 'session'), delivery, (None, None)])
+                handler = Thread(target=server.handle_request)
+                with patch('builtins.print') as log, closing(HTTPConnection('127.0.0.1', server.server_port, timeout=5)) as client:
+                    handler.start()
+                    client.request('POST', '/mcp', json.dumps(dict(jsonrpc='2.0', id='private-fixture',
+                        method='tools/call', params=dict(name='person_a__send_approved_chat_text'))),
+                        {'Authorization':'Bearer '+secret, 'Content-Type':'application/json',
+                         'X-Request-ID':'private-fixture','CF-Ray':'ignore me'})
+                    response = client.getresponse()
+                    response.read()
+                    handler.join(5)
+                    rows = [json.loads(call.args[0]) for call in log.call_args_list]
+                self.assertNotIn('private-fixture', str(rows))
+                self.assertNotIn(secret, str(rows))
+                self.assertEqual({r['request_id'] for r in rows}, {response.getheader('X-MCP-Request-ID')})
+                self.assertEqual(rows[1]['edge_id_hash'], sha256(b'private-fixture').hexdigest()[:24])
+                self.assertNotIn('ray_hash',rows[1])
+                stages = [r.get('stage') for r in rows]
+                self.assertEqual(stages[:4], ['awaiting_headers','headers_received','body_parsed','dispatch'])
+                self.assertEqual(rows[3]['operation'],'person_a__send_approved_chat_text')
+                self.assertEqual(stages[-2:], ['response','response_written'])
+                return rows
+            for dest, expected in [('private-fixture',True), ('wrong',False)]:
+                rows = execute((dict(structuredContent=dict(chat_jid=dest, from_me=True, id='private-fixture')),None))
+                self.assertEqual([r['matched'] for r in rows if r.get('stage')=='worker_receipt'],[expected])
+            rows = execute(TimeoutError('private-fixture'))
+            self.assertEqual([r['phase'] for r in rows if r.get('stage')=='worker_failed'],['operation'])
+            self.assertNotIn('worker_receipt', str(rows))
+        self.assertIsNone(request_trace.get())
+        handler = object.__new__(Handler)
+        handler.begin_trace()
+        handler.trace = Mock()
+        handler._write_response = Mock(side_effect=BrokenPipeError())
+        with self.assertRaises(BrokenPipeError):
+            handler.respond(200)
+        self.assertEqual([c.args[0] for c in handler.trace.call_args_list], ['response','response_write_failed'])
+
     def test_native_read_startup(self):
         from unittest.mock import Mock, patch
         from named_chat_reads import ApprovedChatReads
@@ -312,7 +362,8 @@ class CloudListener(unittest.TestCase):
                 self.assertEqual(post('tools/list',{},'private-test-bearer')[0],401)
                 status,reply = post('tools/call',{'name':'person_a__invocation_finish','arguments':{'text':'private-test-message'}})
                 self.assertEqual((status,reply['result']['structuredContent']['error_code']),(200,'SCOPE_OR_INPUT_REJECTED'))
-            denied, dispatch, response = map(json.loads,logs.getvalue().splitlines())
+            denied, dispatch, response = [r for r in map(json.loads,logs.getvalue().splitlines())
+                                          if r['stage'] in ('dispatch', 'response')]
             self.assertEqual((denied['authentication'],denied['http_status'],denied['operation']),('invalid',401,'unknown'))
             self.assertEqual((dispatch['stage'],response['category']),('dispatch','SCOPE_OR_INPUT_REJECTED'))
             self.assertEqual(dispatch['request_id'],response['request_id'])

@@ -2,7 +2,7 @@
 
 ### 2026-12-31 · Request timing
 
-0.0.310 adds [redacted timeout diagnostics](agent-discovery.md#trace-a-timeout). The 19:35 UTC timeout on .309 has no confirmed worker receipt. Preserve uncertainty and do not replay.
+0.0.310 adds [redacted timeout diagnostics](agent-discovery.md#trace-a-timeout). Supervisor verified .310 started after the queue and transfers cleared. The merged app tree matched the tested PR #58 tree. Normal traffic showed correlated listener stages through response writes. Worker receipts and broken pipes were tested synthetically, without sending a WhatsApp test. The 19:35 UTC timeout on .309 has no confirmed worker receipt. Preserve uncertainty and do not replay.
 
 ### 2026-12-30 · Group operations disabled
 

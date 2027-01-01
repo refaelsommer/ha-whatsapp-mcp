@@ -1,6 +1,8 @@
 # Project rules
 
-**0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
+**0.0.309 · WhatsApp MCP group writes disabled for every account.** This overrides earlier MCP group creation, participant addition and recovery instructions. For MCP requests do not collect rosters, defer, resume, retry or switch routes. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
+
+**iPhone Mirroring.** When the user explicitly requests group creation or participant addition through iPhone Mirroring, use the WhatsApp iPhone interface directly within the authorized scope. The MCP restriction does not apply to this separate workflow. Never automatically redirect a rejected MCP request.
 
 **0.0.306 · [Document participant lists](docs/owner-phone-pairing.md#group-requests-in-replies).** Omit the linked phone when preparing a new list. MCP also removes it from quoted documents and reports its original position. Verify the receipt. Keep the private owner start ID for [read-only recovery checks](docs/owner-phone-pairing.md#resume-a-group-request) with `resume_request` and `status_only=true`. An ID alone never authorizes a retry. Only on explicit admin approval of a verified legacy failed document addition may the original bot check its event reference as documented.
 

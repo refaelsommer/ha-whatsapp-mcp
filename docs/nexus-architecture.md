@@ -12,7 +12,7 @@ Keep the existing WhatsApp service independently restartable. Preserve the curre
 
 1. Measure the existing request path and rehearse an offline restore. Collect at least 500 comparable samples per operation and path under cold and warm conditions. Use fixtures for writes.
 2. Build a portable core with a read-only WhatsApp directory, separate hub recovery and an optional HA shell. Pilot Pocket with one consenting profile. Verify authorized reads, cross-profile denial, cancellation and cleanup.
-3. Validate the Linux bundle and guided Windows setup without HA. Qualify the Mac launcher and a Pi 5 image separately.
+3. Validate the Linux bundle and guided Windows setup without HA. Qualify the Mac installer and a Pi 5 image separately.
 4. Compare routine revisions and checkpoints in read-only mode, then move one idle routine at a time. Keep existing assignments and pause states until an explicit handover.
 5. Only expand after matching or improving performance and verifying each provider. Pilot Gmail reads before adding any outbound mail.
 
@@ -67,14 +67,23 @@ Today the repository ships WhatsApp MCP for Home Assistant OS. These Nexus distr
 | Setup | Path available today | Standalone plan |
 | --- | --- | --- |
 | Home Assistant OS | Install the existing WhatsApp MCP app from the repository on ARM64 or AMD64. | Add Nexus as a separate HA app. Reuse the installed WhatsApp service. Do not start a second phone worker. |
-| Windows 11 x64 | Run Home Assistant OS in a supported VM if HA is acceptable. | First desktop pilot. A signed setup wizard checks Docker Desktop with WSL 2, then starts Linux containers. No HA account required. |
-| macOS | Use the official UTM route on a supported Apple silicon Mac. | A signed and notarized launcher uses a compatible Linux runtime. Qualify Apple silicon first. Test Intel independently. |
+| Windows 11 x64 | Run Home Assistant OS in a supported VM if HA is acceptable. | First desktop pilot. A signed wizard installs a local server with a managed Linux runtime and optional startup service. |
+| macOS | Use the official UTM route on a supported Apple silicon Mac. | A signed and notarized wizard installs the local server and manages its Linux runtime. Qualify Apple silicon first. Test Intel independently. |
 | Linux server | Use an HAOS VM. The HA Container by itself has no app store. | Ship a versioned Docker Compose bundle, pinned amd64 and arm64 images, private networking and persistent volumes. |
 | Raspberry Pi 5 | Write the official Pi 5 HAOS image to spare boot media. Install the app and enable startup. | Start with ARM64 Compose on a supported 64-bit Linux host. Later publish a signed, bootable Pi image with first-run setup. |
 
 **Why use a Linux runtime on desktops?**
 
 The existing worker checks the account user ID against the live socket in /proc/net/tcp. Preserve that check inside Linux. Do not remove it to make a native desktop build start.
+
+## Desktop server lifecycle
+
+The [Windows and Mac wizards](install-options.md#desktop-setup-wizards) should install a background server with the same private dashboard. Keep setup independent of HA and avoid requiring the user to configure Docker or a VM. Preserve the worker’s Linux identity checks inside a managed runtime. Validate the runtime separately on each supported OS edition and CPU family.
+
+- **Install.** Check virtualization support, available space, ports and existing instances. Explain any required host approval and verify signed components. Never start a second worker for an existing account.
+- **Start.** Offer automatic startup through a Windows service or an approved macOS background service. Keep the dashboard on loopback by default. Open the browser only after a local readiness check. Show a specific repair step if the service fails to start.
+- **Verify.** Test closing the browser, signing out, rebooting, unlocking the credential store and waking from sleep. Distinguish startup before sign-in from startup at login. Display that distinction in the installer. Never weaken credential storage to start a locked integration.
+- **Maintain.** Provide local status, start, stop and update controls. Preserve persistent data on uninstall by default. Rehearse rollback and restore without dispatching pending work twice.
 
 ## First boot on a PC, server or Raspberry Pi
 
@@ -102,7 +111,7 @@ Create Personal A, select one integration, authorize it and confirm the linked i
 
 **3   Prove it survives**
 
-Restart with no jobs running. Verify the same profile and data, then run a backup and restore rehearsal. Desktop sleep or logout may suspend service. Prefer a server or Pi for unattended schedules.
+Restart with no jobs running. Verify the same profile and data, then run a backup and restore rehearsal. Desktop sleep or logout may suspend service. Prefer an always-on Home Assistant host, server or Pi for unattended schedules.
 
 **Release checklist for each package**
 

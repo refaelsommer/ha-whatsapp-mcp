@@ -60,9 +60,19 @@ For a Docker-only server, see the [standalone roadmap](#standalone-nexus-roadmap
 
 | Proposed distribution | Planned setup without HA | Required before publishing |
 | --- | --- | --- |
-| Windows 11 x64 | Signed setup wizard checks Docker Desktop using WSL 2 and launches the shared Linux stack. | Test a clean PC, reboot, sign-out, sleep and recovery. |
-| macOS | Signed, notarized launcher uses a compatible Linux container runtime. | Test supported CPU types, updates and Keychain access. |
+| Windows 11 x64 | Signed setup wizard installs a local Nexus server with a managed runtime and optional automatic startup. | Test a clean PC, reboot, sign-out, sleep and recovery. |
+| macOS | Signed, notarized installer sets up a local server, a managed runtime and an optional background service. | Test supported CPU types, updates and Keychain access. |
 | Linux Docker server | Versioned Compose bundle with pinned amd64 and arm64 images, private service networking and durable volumes. | Verify initial owner setup, upgrade, rollback and restore on both architectures. |
 | Raspberry Pi 5 appliance | Bootable ARM64 image with the same stack and a first-run owner wizard. | Verify image signatures, unique first-boot secrets, power-loss recovery and unattended reboot on real hardware. |
 
 These packages must work with HA absent. A separately configured HA connection would be optional. Until each package passes its checks, use the HAOS routes above. Installers must never include another user's credentials, phone sessions, memory or backups.
+
+## Desktop setup wizards
+
+**Proposed experience for Windows and Mac.** The aim is one download, with no terminal commands, separate Home Assistant installation, manual Docker setup or VM configuration.
+
+1. **Open the installer.** The wizard checks the computer, available storage, virtualization and ports. It explains any system approval or restart before proceeding.
+2. **Choose Install local server.** The wizard installs the runtime and starts Nexus on this computer. The dashboard is local by default. Choose whether the server should start automatically.
+3. **Open dashboard.** Set up the owner, save the recovery key and connect one account. Confirm the local server stays available when the dashboard closes.
+
+Sleep and shutdown interrupt service. Verify whether your platform requires sign-in after a restart. For continuous availability, prefer Home Assistant OS, a dedicated Pi or an always-on server. See [service startup and recovery tests](nexus-architecture.md#desktop-server-lifecycle).

@@ -12,7 +12,9 @@ Start with **WhatsApp MCP**, the current multi-account app for Home Assistant OS
 | Linux server or Docker host | [Run the HAOS VM and check Docker options](docs/install-options.md#linux-server-and-docker) |
 | Raspberry Pi 5 | [Write boot media, start the Pi and enable automatic startup](docs/install-options.md#raspberry-pi-5-boot-media) |
 
-**Without Home Assistant** · [Nexus AI Hub](docs/nexus-architecture.md) is the proposed standalone parent application. Windows and Mac installers, a Docker Compose stack and a Pi 5 appliance image are [planned, not released](docs/install-options.md#standalone-nexus-roadmap). Home Assistant Container alone cannot install this HAOS app.
+**Always-on hosts** · Home Assistant OS on dedicated hardware, a Raspberry Pi 5 or an always-on server can keep WhatsApp MCP running when your laptop is asleep. Enable **Start on boot** in the app. If you use a VM, configure it to start with the host too.
+
+**Without Home Assistant** · [Nexus AI Hub](docs/nexus-architecture.md) is the proposed parent application. The planned [Windows and Mac setup wizards](docs/install-options.md#desktop-setup-wizards) would install a local server and open its dashboard. The wizards, [Docker Compose stack and Pi 5 image](docs/install-options.md#standalone-nexus-roadmap) are still in planning. Home Assistant Container alone cannot install the current HAOS app.
 
 Already connected? [Connect your assistant](docs/fresh-install.md#connect-the-responder) · [Recover an existing setup](docs/fresh-install.md#replace-a-hosted-account) · [Feature guides](#feature-guides)
 

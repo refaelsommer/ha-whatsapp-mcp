@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+For a new host, start with [installation options](install-options.md). The standalone Nexus packages are proposals. Use the installed HA app and the actual connected tool catalog for current tasks.
+
 **0.0.310 · [Trace a timeout](agent-discovery.md#trace-a-timeout).** Report UTC, operation and X-MCP-Request-ID if available. A connection timeout leaves a write uncertain. Do not retry or switch routes.
 
 **0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.

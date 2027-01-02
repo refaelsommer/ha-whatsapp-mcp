@@ -1,5 +1,23 @@
 # WhatsApp MCP for Home Assistant OS
 
+## Choose your setup
+
+Start with **WhatsApp MCP**, the current multi-account app for Home Assistant OS (HAOS). New to Home Assistant? Choose your machine below. The guides cover first boot, phone linking and how to keep your assistant online.
+
+| Your setup | Install today |
+| --- | --- |
+| Home Assistant OS already running | [Add this repository and install WhatsApp MCP](docs/install-options.md#existing-home-assistant-os) |
+| Windows PC | [Install HAOS in a Windows virtual machine](docs/install-options.md#windows-pc) |
+| Apple silicon Mac | [Set up HAOS with UTM](docs/install-options.md#mac) |
+| Linux server or Docker host | [Run the HAOS VM and check Docker options](docs/install-options.md#linux-server-and-docker) |
+| Raspberry Pi 5 | [Write boot media, start the Pi and enable automatic startup](docs/install-options.md#raspberry-pi-5-boot-media) |
+
+**Without Home Assistant** · [Nexus AI Hub](docs/nexus-architecture.md) is the proposed standalone parent application. Windows and Mac installers, a Docker Compose stack and a Pi 5 appliance image are [planned, not released](docs/install-options.md#standalone-nexus-roadmap). Home Assistant Container alone cannot install this HAOS app.
+
+Already connected? [Connect your assistant](docs/fresh-install.md#connect-the-responder) · [Recover an existing setup](docs/fresh-install.md#replace-a-hosted-account) · [Feature guides](#feature-guides)
+
+## Recent changes
+
 **0.0.310 · [Trace a timeout](docs/agent-discovery.md#trace-a-timeout).** Report UTC, operation and X-MCP-Request-ID if available. A connection timeout leaves a write uncertain. Do not retry or switch routes.
 
 **0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.

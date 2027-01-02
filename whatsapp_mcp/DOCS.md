@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+[Choose your installation](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/install-options.md) for Home Assistant OS, a desktop or server VM, or Raspberry Pi 5 boot media. Standalone Nexus installers are planned.
+
 **0.0.310 · [Trace a timeout](../docs/agent-discovery.md#trace-a-timeout).** Report UTC, operation and X-MCP-Request-ID if available. A connection timeout leaves a write uncertain. Do not retry or switch routes.
 
 **0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.

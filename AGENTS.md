@@ -1,5 +1,7 @@
 # Project rules
 
+Keep the [installation matrix](docs/install-options.md) and README aligned. Label each proposed [Nexus AI Hub](docs/nexus-architecture.md) distribution as planned until its artifacts and clean installation are verified. Preserve the current HAOS path.
+
 **0.0.309 · WhatsApp MCP group writes disabled for every account.** This overrides earlier MCP group creation, participant addition and recovery instructions. For MCP requests do not collect rosters, defer, resume, retry or switch routes. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
 
 **iPhone Mirroring.** When the user explicitly requests group creation or participant addition through iPhone Mirroring, use the WhatsApp iPhone interface directly within the authorized scope. The MCP restriction does not apply to this separate workflow. Never automatically redirect a rejected MCP request.

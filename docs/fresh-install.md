@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+**Choose a host first.** [Installation options](install-options.md) covers HAOS, Windows, Mac, Linux servers and Raspberry Pi 5 boot media. The following steps require a running Home Assistant OS installation.
+
 **0.0.309 · Group writes disabled for every account.** This overrides all earlier group creation, participant addition and recovery instructions. Do not collect rosters, defer, resume, retry or use another route. Stale requests return `GROUP_WRITES_DISABLED` with `automatic_retry=false`. Explain the stop briefly. Approved group lookups and regular chat operations remain available.
 
 **0.0.306 · [Document participant lists](owner-phone-pairing.md#group-requests-in-replies).** Omit the linked phone when preparing a new list. MCP also removes it from quoted documents and reports its original position. Verify the receipt. Keep the private owner start ID for [read-only recovery checks](owner-phone-pairing.md#resume-a-group-request) with `resume_request` and `status_only=true`. An ID alone never authorizes a retry.

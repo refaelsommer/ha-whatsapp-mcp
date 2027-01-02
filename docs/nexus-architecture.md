@@ -6,7 +6,22 @@ Nexus would link each person to their own accounts, assistants and automations. 
 
 Keep the existing WhatsApp service independently restartable. Preserve the current MCP endpoint, local live permission checks and receipts. Move automation management, scheduling, backups and assistant selection into Nexus progressively. Changes to bot assignments must invalidate old authority before enabling a new executor.
 
-[Installation](#choose-the-installation-that-fits-the-host) · [Storage](#give-every-record-one-owner) · [Memory](#a-shared-database-with-private-search) · [Memory Spaces](#memory-spaces) · [Interfaces](#what-each-integration-receives-and-returns) · [Recovery](#back-up-the-hub-and-restore-it-safely) · [Acceptance tests](#what-must-pass-before-release)
+[Installation](#choose-the-installation-that-fits-the-host) · [Assistants](#ai-assistants-dashboard) · [Storage](#give-every-record-one-owner) · [Memory](#a-shared-database-with-private-search) · [Permissions](#memory-permissions-by-person) · [Memory Spaces](#memory-spaces) · [Interfaces](#what-each-integration-receives-and-returns) · [Recovery](#back-up-the-hub-and-restore-it-safely) · [Acceptance tests](#what-must-pass-before-release)
+
+## AI assistants dashboard
+
+Open **AI assistants** in Nexus and select a profile. Each provider card shows its connection state, verified capabilities and current assignment. These are illustrative states for one profile.
+
+| Assistant | Provider | Example state | What the dashboard offers |
+| --- | --- | --- | --- |
+| Grok | xAI | Active | Review the active assignment and allowed integrations. |
+| Dot | OpenAI | Standby | Check the available tools and preview the change of assistant. |
+| Gemini | Google | Planned | Show qualification requirements and keep assignment disabled. |
+| Claude | Anthropic | Planned | Show qualification requirements and keep assignment disabled. |
+
+Before switching, compare the incoming assistant's supported operations with the profile's linked accounts, allowed memory spaces and active routines. Show any missing capabilities and affected tasks. Changing the assistant leaves the person's saved facts in Nexus. Each assistant needs its own authorization to retrieve them.
+
+Wait for active work to finish, revoke the outgoing executor's authority and verify the new assignment before accepting work. Leave unavailable operations disabled. Preserve historical receipts and the identity of the assistant that performed each action.
 
 ## Delivery order
 
@@ -197,6 +212,36 @@ Retain FTS5 and test Hebrew with and without niqqud, quoted text and older pages
 A user asks about a school trip. A Pocket meeting mentions 08:00 and a packed lunch. A Gmail notice gives a consent deadline. A later teacher message on WhatsApp explicitly changes the meeting time to 07:45. An authorized private brief can combine the lunch reminder, the corrected time and the deadline, with a source for each. It cannot claim that the user submitted the form without evidence. Conflicting or ambiguous updates need clarification.
 
 Show the source history, corrections, visibility and expiry of each saved item. Forgetting a saved fact removes its derived entries and prevents automatic reimport of that item while leaving the original provider records intact. On a switch from Grok to Dot, a saved preference such as putting deadlines first is available only if the new assistant independently has access. Avoid loading unrelated memory on simple requests.
+
+### Everyday memory examples
+
+These fictional examples show how a single installation could serve several people.
+
+- **Private meeting.** Person A approves a confidential Pocket summary for private memory. Grok can find it. After Claude qualifies, Person A can authorize Claude to use the same summary. Person B has no access by default.
+- **Family trip.** An approved automation extracts the date and meeting point from a school email in Person B's Gmail. It publishes only those details to Family memory. When Person C asks “מתי הטיול של הילדים?” the assistant can cite the shared fact. The private email and its link stay hidden.
+- **Summer plans.** For “מה סיכמנו לגבי החופשה בקיץ?” the assistant could combine permitted WhatsApp messages, Pocket summaries, Gmail confirmations, a linked calendar, Family memory and explicitly saved AI conversations. Cite the sources for each claim. A hotel receipt can confirm the dates while a draft train itinerary still leaves the departure time open.
+
+### Memory permissions by person
+
+Open **People → profile → Memory permissions**. Select a space, set the role and preview what the selected assistant can read or change. Shared access defaults to **Disabled**. This example shows the result after deliberate grants.
+
+| Memory | Person A | Person B | Person C |
+| --- | --- | --- | --- |
+| Own private memory | Read/write | Read/write | Read/write |
+| Family | Read/write | Read/write | Read |
+| Parents’ | Read/write | Read/write | Disabled |
+| Work | Read/write | Disabled | Disabled |
+
+The first row refers to a different private space for each person. Person C can read the trip date but cannot edit it, open Person B's mailbox or search Work. Apply the intersection of person, assistant, purpose, source and destination permissions before retrieval, including semantic matches, counts and cached results. Revalidate before passing any excerpt to the assistant and again before sharing an answer.
+
+### Memory on Raspberry Pi 5
+
+Use a shared SQLite memory database with explicit owner and space IDs. Keep private and shared records separate from hub configuration, credentials and raw WhatsApp history.
+
+1. **Index in the background.** Preserve source text. Normalize Hebrew for FTS5 so a search can match text with or without niqqud. Limit indexing work during live requests.
+2. **Retrieve selectively.** Search the authorized subset. Supply only relevant excerpts and permitted source references. Keep local vector search optional and require the same access filters before ranking. If a search engine cannot enforce them, leave it off.
+3. **Keep files outside SQLite.** Store large recordings, video and documents separately with access and expiry controls. Index only approved extracts, metadata and references.
+4. **Export and restore one profile.** Export the person's authorized records and source references without another person's data or provider credentials. Stage restores privately, check ownership, deletions and current grants, then rebuild indexes. Rejoin shared spaces only under current permissions.
 
 ### Memory Spaces
 

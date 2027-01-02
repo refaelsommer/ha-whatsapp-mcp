@@ -16,6 +16,8 @@ Start with **WhatsApp MCP**, the current multi-account app for Home Assistant OS
 
 **Without Home Assistant** · [Nexus AI Hub](docs/nexus-architecture.md) is the proposed parent application. The planned [Windows and Mac setup wizards](docs/install-options.md#desktop-setup-wizards) would install a local server and open its dashboard. The wizards, [Docker Compose stack and Pi 5 image](docs/install-options.md#standalone-nexus-roadmap) are still in planning. Home Assistant Container alone cannot install the current HAOS app.
 
+The [Nexus Memory Spaces proposal](docs/nexus-architecture.md#memory-spaces) explains how people could share selected facts across family and project spaces while keeping individual accounts private.
+
 Already connected? [Connect your assistant](docs/fresh-install.md#connect-the-responder) · [Recover an existing setup](docs/fresh-install.md#replace-a-hosted-account) · [Feature guides](#feature-guides)
 
 ## Recent changes

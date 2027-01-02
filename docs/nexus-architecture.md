@@ -6,7 +6,7 @@ Nexus would link each person to their own accounts, assistants and automations. 
 
 Keep the existing WhatsApp service independently restartable. Preserve the current MCP endpoint, local live permission checks and receipts. Move automation management, scheduling, backups and assistant selection into Nexus progressively. Changes to bot assignments must invalidate old authority before enabling a new executor.
 
-[Installation](#choose-the-installation-that-fits-the-host) · [Storage](#give-every-record-one-owner) · [Memory](#a-shared-database-with-private-search) · [Interfaces](#what-each-integration-receives-and-returns) · [Recovery](#back-up-the-hub-and-restore-it-safely) · [Acceptance tests](#what-must-pass-before-release)
+[Installation](#choose-the-installation-that-fits-the-host) · [Storage](#give-every-record-one-owner) · [Memory](#a-shared-database-with-private-search) · [Memory Spaces](#memory-spaces) · [Interfaces](#what-each-integration-receives-and-returns) · [Recovery](#back-up-the-hub-and-restore-it-safely) · [Acceptance tests](#what-must-pass-before-release)
 
 ## Delivery order
 
@@ -191,6 +191,31 @@ For example, the owner approves a school trip date for the family. Publish a sep
 **Keep the first release small**
 
 Retain FTS5 and test Hebrew with and without niqqud, quoted text and older pages. Index in the background. Add semantic search only after measuring its recall, privacy and resource use.
+
+### How Nexus Memory helps
+
+A user asks about a school trip. A Pocket meeting mentions 08:00 and a packed lunch. A Gmail notice gives a consent deadline. A later teacher message on WhatsApp explicitly changes the meeting time to 07:45. An authorized private brief can combine the lunch reminder, the corrected time and the deadline, with a source for each. It cannot claim that the user submitted the form without evidence. Conflicting or ambiguous updates need clarification.
+
+Show the source history, corrections, visibility and expiry of each saved item. Forgetting a saved fact removes its derived entries and prevents automatic reimport of that item while leaving the original provider records intact. On a switch from Grok to Dot, a saved preference such as putting deadlines first is available only if the new assistant independently has access. Avoid loading unrelated memory on simple requests.
+
+### Memory Spaces
+
+**Future feature.** One installation can hold multiple personal accounts. Each account has its own profile, linked services and private memory. A shared space is a named collection of approved facts. Use a many-to-many membership table so a person can join multiple spaces with different roles. Never share a provider login by adding a member.
+
+| Dashboard setting | Proposed behavior |
+| --- | --- |
+| Name and description | Give the space a purpose and a stable ID that survives renaming. |
+| Members | Invite named accounts, designate an owner and support removal. |
+| Read and write permissions | Assign rights per member. Keep sharing and administration separate. |
+| Authorized assistants | Enable only named assistants and actions. Require both current user and assistant authority. |
+| Integration sources | Restrict collection to approved account connections and resources such as one Gmail label or WhatsApp chat. |
+| Retention | Set expiry per space and respect shorter deadlines on the source. |
+| Automatic collection | Default off. Let the owner define filters and review suggested facts before publishing. |
+| Backup and restore | Control the encrypted backup schedule and retention. Restore privately, reconcile deletion records and recheck grants before sharing. |
+
+For example, Person B may read Family and edit Project Orion. Person C can read Project Orion without seeing Family. Scope queries, caches, exports, indexes and counts to the selected space. Require separate approval to copy data between spaces. Keep private source links hidden from members who lack access to the original. Invalidate cached access on membership changes.
+
+Start with private memory. Enable shared spaces only after testing overlapping memberships, cross-space denial, source revocation, correction, expiry and restore. For businesses that require independent administrators and recovery keys, use separate installations until tenant isolation is implemented and verified.
 
 ## What each integration receives and returns
 
